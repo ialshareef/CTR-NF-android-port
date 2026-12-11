@@ -14,4 +14,4 @@
 | ENV-3 | FEXCore/Mesa cross-builds need Linux tooling (Meson); no Linux build host yet | BLOCKED (needs approval for WSL2) |
 | ENV-2 | Windows path-length limit broke parts of ZIP extraction | Use `git clone` with `core.longpaths=true` |
 | SRC-1 | Portuguese Android build analysed: OCTR (ARM64 NDK) + FEXCore (`libbbcpu`) + Mesa Turnip/PanVK + CPython; see analysis/reference_apks/ | RESOLVED |
-| SRC-2 | Source of the reference app's `guest_cpu_*` FEXCore bridge not available | OPEN (search Bloodborne-Android project / GPL source request / write our own) |
+| SRC-2 | Source of the `guest_cpu_*` FEXCore bridge: found in ducvd89/Bloodborne-Android (GPL-2.0+), `cpu/guest_cpu_fex.cpp` at tag android-1.2.0; see analysis/reference_apks/BLOODBORNE_ANDROID_SOURCE.md | RESOLVED |
