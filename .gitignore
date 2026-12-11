@@ -1,0 +1,15 @@
+# Reference sources (downloaded, not part of this repo)
+/sources/
+# Never commit game files or user data
+CUSA*/
+*.pkg
+eboot.bin
+sce_module/
+sce_sys/
+user/
+# Build outputs
+build/
+.gradle/
+*.apk
+*.aab
+local.properties
