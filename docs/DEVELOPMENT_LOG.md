@@ -8,4 +8,6 @@
 - Decision: offline-first; online (RyuNET) deferred.
 - Toolchain: installed Git, CMake, Ninja (winget) and Android cmdline-tools 24.0 (checksum verified). SDK/NDK packages not installed until the user accepts the Android SDK license.
 - Project repo initialised (`main`, tag `phase-a-complete`); OCTR cloned recursively to `sources/OCTR` @ 309417bd (ignored by git).
-- Blockers recorded in KNOWN_ISSUES.md. Phase B not started (architecture not yet proven on device).
+- Blockers recorded in KNOWN_ISSUES.md.
+- User accepted the Android SDK license; installed platform-tools 37.0.3, build-tools 37.0.0, platforms android-36, NDK 30.0.16248370 (`--no-metrics`).
+- Reference APK analysis (v0.4.0, v0.5.14; static, read-only): the app is OCTR built for ARM64 with FEXCore embedded as `libbbcpu.so` (`guest_cpu_*` API), shadPS4-derived `libbbgpu.so`, bundled Mesa Turnip/PanVK, and CPython running OCTR prep scripts on device; the game runs in a separate process started via `/system/bin/sh` (targetSdk 28). This confirms the Phase-A hybrid architecture. Decision D (B + A). Reports: `analysis/reference_apks/`. Phase B not started (architecture not yet proven on device).

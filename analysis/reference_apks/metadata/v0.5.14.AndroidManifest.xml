@@ -1,0 +1,11 @@
+﻿apkanalyzer.bat : Exception in thread "main" java.lang.IllegalStateException: Cannot locate latest build tools
+At line:1 char:634
++ ... d-Android-$k.apk"; "===== $k"; & $az manifest print $apk 2>&1 | Out-F ...
++                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Exception in th...est build tools:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+	at com.android.tools.apk.analyzer.AaptInvoker.getPathToAapt(AaptInvoker.java:129)
+	at com.android.tools.apk.analyzer.AaptInvoker.<init>(AaptInvoker.java:48)
+	at com.android.tools.apk.analyzer.ApkAnalyzerCli.getAaptInvokerFromSdk(ApkAnalyzerCli.java:284)
+	at com.android.tools.apk.analyzer.ApkAnalyzerCli.main(ApkAnalyzerCli.java:132)

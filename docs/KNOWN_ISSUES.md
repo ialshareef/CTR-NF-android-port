@@ -10,6 +10,8 @@
 | R6 | Upstream is already GPU-thread-bound on Steam Deck | NOT TESTED on Android |
 | R7 | `gpu/` contains xbyak JIT, x86 intrinsics, Zydis | Port needed |
 | R8 | Offline prep tooling is Python/Bash (iced-x86) | Decision in Phase B |
-| ENV-1 | Git/CMake/Ninja/cmdline-tools installed 2026-12-11; SDK platform, NDK, adb pending license acceptance | BLOCKED (user license OK) |
+| ENV-1 | Toolchain installed 2026-12-11 (Git, CMake, Ninja, SDK platform 36, build-tools 37.0.0, platform-tools, NDK 30.0.16248370) | RESOLVED |
+| ENV-3 | FEXCore/Mesa cross-builds need Linux tooling (Meson); no Linux build host yet | BLOCKED (needs approval for WSL2) |
 | ENV-2 | Windows path-length limit broke parts of ZIP extraction | Use `git clone` with `core.longpaths=true` |
-| SRC-1 | Portuguese Android build: technology unknown | BLOCKED (needs APK/logs) |
+| SRC-1 | Portuguese Android build analysed: OCTR (ARM64 NDK) + FEXCore (`libbbcpu`) + Mesa Turnip/PanVK + CPython; see analysis/reference_apks/ | RESOLVED |
+| SRC-2 | Source of the reference app's `guest_cpu_*` FEXCore bridge not available | OPEN (search Bloodborne-Android project / GPL source request / write our own) |

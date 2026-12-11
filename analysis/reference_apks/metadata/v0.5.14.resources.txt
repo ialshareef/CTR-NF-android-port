@@ -1,0 +1,80 @@
+﻿Binary APK
+Package name=com.brunosousaf.port.ctr id=7f
+  type drawable id=02 entryCount=37
+    resource 0x7f020000 drawable/btn_circle
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_circle.png type=PNG
+    resource 0x7f020001 drawable/btn_cross
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_cross.png type=PNG
+    resource 0x7f020002 drawable/btn_down
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_down.png type=PNG
+    resource 0x7f020003 drawable/btn_drift_auto
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_drift_auto.png type=PNG
+    resource 0x7f020004 drawable/btn_l1
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_l1.png type=PNG
+    resource 0x7f020005 drawable/btn_l2
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_l2.png type=PNG
+    resource 0x7f020006 drawable/btn_l3
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_l3.png type=PNG
+    resource 0x7f020007 drawable/btn_left
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_left.png type=PNG
+    resource 0x7f020008 drawable/btn_menu
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_menu.png type=PNG
+    resource 0x7f020009 drawable/btn_online
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_online.png type=PNG
+    resource 0x7f02000a drawable/btn_r1
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_r1.png type=PNG
+    resource 0x7f02000b drawable/btn_r2
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_r2.png type=PNG
+    resource 0x7f02000c drawable/btn_r3
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_r3.png type=PNG
+    resource 0x7f02000d drawable/btn_right
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_right.png type=PNG
+    resource 0x7f02000e drawable/btn_square
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_square.png type=PNG
+    resource 0x7f02000f drawable/btn_start
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_start.png type=PNG
+    resource 0x7f020010 drawable/btn_triangle
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_triangle.png type=PNG
+    resource 0x7f020011 drawable/btn_up
+      (nodpi-v4) (file) res/drawable-nodpi-v4/btn_up.png type=PNG
+    resource 0x7f020012 drawable/checker_strip
+      (nodpi-v4) (file) res/drawable-nodpi-v4/checker_strip.png type=PNG
+    resource 0x7f020013 drawable/ic_add
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_add.png type=PNG
+    resource 0x7f020014 drawable/ic_back
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_back.png type=PNG
+    resource 0x7f020015 drawable/ic_channel
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_channel.png type=PNG
+    resource 0x7f020016 drawable/ic_film
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_film.png type=PNG
+    resource 0x7f020017 drawable/ic_flag
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_flag.png type=PNG
+    resource 0x7f020018 drawable/ic_gear
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_gear.png type=PNG
+    resource 0x7f020019 drawable/ic_info
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_info.png type=PNG
+    resource 0x7f02001a drawable/ic_pad
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_pad.png type=PNG
+    resource 0x7f02001b drawable/ic_sound_off
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_sound_off.png type=PNG
+    resource 0x7f02001c drawable/ic_sound_on
+      (nodpi-v4) (file) res/drawable-nodpi-v4/ic_sound_on.png type=PNG
+    resource 0x7f02001d drawable/icon
+      () (file) res/drawable/icon.png type=PNG
+    resource 0x7f02001e drawable/pill_blue
+      (nodpi-v4) (file) res/drawable-nodpi-v4/pill_blue.png type=PNG
+    resource 0x7f02001f drawable/pill_dark
+      (nodpi-v4) (file) res/drawable-nodpi-v4/pill_dark.png type=PNG
+    resource 0x7f020020 drawable/pill_gold
+      (nodpi-v4) (file) res/drawable-nodpi-v4/pill_gold.png type=PNG
+    resource 0x7f020021 drawable/pill_red
+      (nodpi-v4) (file) res/drawable-nodpi-v4/pill_red.png type=PNG
+    resource 0x7f020022 drawable/stick_base
+      (nodpi-v4) (file) res/drawable-nodpi-v4/stick_base.png type=PNG
+    resource 0x7f020023 drawable/stick_knob
+      (nodpi-v4) (file) res/drawable-nodpi-v4/stick_knob.png type=PNG
+    resource 0x7f020024 drawable/title_logo
+      (nodpi-v4) (file) res/drawable-nodpi-v4/title_logo.png type=PNG
+  type xml id=03 entryCount=1
+    resource 0x7f030000 xml/game_mode_config
+      () (file) res/xml/game_mode_config.xml type=XML
