@@ -10,6 +10,6 @@
 | R6 | Upstream is already GPU-thread-bound on Steam Deck | NOT TESTED on Android |
 | R7 | `gpu/` contains xbyak JIT, x86 intrinsics, Zydis | Port needed |
 | R8 | Offline prep tooling is Python/Bash (iced-x86) | Decision in Phase B |
-| ENV-1 | Git, Android SDK/NDK, CMake missing on dev PC | BLOCKED |
+| ENV-1 | Git/CMake/Ninja/cmdline-tools installed 2026-12-11; SDK platform, NDK, adb pending license acceptance | BLOCKED (user license OK) |
 | ENV-2 | Windows path-length limit broke parts of ZIP extraction | Use `git clone` with `core.longpaths=true` |
 | SRC-1 | Portuguese Android build: technology unknown | BLOCKED (needs APK/logs) |
