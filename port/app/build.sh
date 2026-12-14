@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the test app: the OCTR loader with graphics, our test program, and BBA's app side (BbPresent.java,
-# bbpresent.c) unmodified. Nothing is downloaded and there is nothing of any game in it.
+# Builds the test app: the OCTR loader with graphics, our test program, and BBA's app side (BbPresent.java
+# unmodified; bbpresent.c with present/bbpresent-pacing.patch, frame pacing). Nothing is downloaded and there is
+# nothing of any game in it.
 #   port/app/build.sh LOADER_DIR GUEST_DIR LIBRARY_DIR
 # LOADER_DIR: bb-gfx-test (tests/core/build.sh with BBGPU_DIR); GUEST_DIR: gfx.bin (tests/core/build-guest.sh);
 # LIBRARY_DIR: libbbgpu.so, libbbcpu.so, libc++_shared.so. BRIDGE_BUILD, ANDROID_SDK, BB_NDK: as in ../../tests/present/build.sh.
@@ -25,9 +26,18 @@ turnip=$HOME/turnip/out/libvulkan_freedreno.so
 [ -f "$turnip" ] && default_extra=$turnip || default_extra=
 for extra in ${BB_EXTRA_LIBS-$default_extra}; do cp "$extra" "$work/lib/arm64-v8a/"; done
 cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
+# BBA's presenter with our frame pacing (a patch on a copy: BBA's tree stays as it is)
+mkdir -p "$work/present"
+cp "$android/frontend/jni/bbpresent/bbpresent.c" "$work/present/"
+patch -s -d "$work/present" -p1 < "$here/present/bbpresent-pacing.patch"
 "$bin/aarch64-linux-android30-clang" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-soname,libbbpresent.so -Wl,-z,max-page-size=16384 \
-    -I"$android/present" "$android/frontend/jni/bbpresent/bbpresent.c" -landroid -llog -lnativewindow -o "$work/lib/arm64-v8a/libbbpresent.so"
+    -I"$android/present" "$work/present/bbpresent.c" -landroid -llog -lnativewindow -o "$work/lib/arm64-v8a/libbbpresent.so"
 "$bin/llvm-strip" "$work"/lib/arm64-v8a/*.so
+# The builder's home folder appears in source paths the libraries keep for their messages (__FILE__): its user name
+# is replaced by as many 'b's, byte for byte (same length: nothing else in the file moves), in these copies only.
+me=$(basename "$HOME")
+perl -0777 -pi -e "s|/home/\Q$me\E/|'/home/' . ('b' x length('$me')) . '/'|ge" "$work"/lib/arm64-v8a/*.so
+if grep -l -a "/home/$me/" "$work"/lib/arm64-v8a/*.so; then echo "the user name is still in the libraries above" >&2; exit 1; fi
 cd "$work"
 "$tools/aapt2" link --manifest "$here/AndroidManifest.xml" -A assets -I "$jar" -o base.apk
 javac -Xlint:-options --release 11 -cp "$jar" -d classes "$here"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java"

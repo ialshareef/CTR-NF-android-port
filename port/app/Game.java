@@ -37,12 +37,22 @@ final class Game {
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
     int code = -1;
+    /** An added GPU driver in use (Drivers.java; null: the bundled one), and what became of it. */
+    private Drivers.Driver driver;
+    private final Context context;
+    private long framesAtStart, runningMs;
+    private boolean driverChecked;
+    private volatile String gpuLine, vulkanLine;
+    String driverNote;
+    /** Where the game writes its saves (BB_PROGRESS_DIR, else the user folder): Exit Game waits until it is quiet. */
+    File saves;
 
     static File pad(Context c) { return new File(c.getFilesDir(), "pad"); }
     static File socket(Context c) { return new File(c.getFilesDir(), "p.sock"); } // short: sockaddr_un holds 108 bytes
     static File logFile(Context c) { return new File(c.getExternalFilesDir(null), "game.log"); }
 
     Game(Context c, String mode) throws Exception {
+        context = c.getApplicationContext();
         File files = c.getFilesDir(), app0 = new File(files, "app0"), user = new File(files, "user"), home = new File(files, "home");
         app0.mkdirs(); user.mkdirs(); home.mkdirs();
         new File(home, ".local/share").mkdirs(); // the GPU library's default data folder (BB_DUMP_SHADERS creates its folder under it)
@@ -83,6 +93,9 @@ final class Game {
         // (analysis/TURNIP_DRIVER_TEST.md). "game BB_VULKAN_DRIVER=" (empty) goes back to the stock driver.
         File turnip = new File(library, "libvulkan_freedreno.so");
         if (turnip.exists()) env.put("BB_VULKAN_DRIVER", turnip.getPath());
+        // An added driver chosen on the start screen (Drivers.java); mode words BB_VULKAN_DRIVER=... still win.
+        String chosen = Drivers.active(c);
+        if (!chosen.equals(Drivers.BUNDLED) && (driver = Drivers.get(c, chosen)) != null) env.put("BB_VULKAN_DRIVER", driver.lib.getPath());
         if (game) { // as run.py offline: base PS4, 60 Hz
             env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", "Player"); env.put("BB_LANGUAGE", "1");
             env.put("BB_NEO", "0"); env.put("BB_VBLANK_HZ", "60");
@@ -98,11 +111,28 @@ final class Game {
                 monitor = new Monitor(c, perfName, perfMs);
                 env.put("BB_FRAME_LOG", monitor.frameLog().getPath());
             }
+            // The user's mods and graphics settings (Mods.java; nothing with the defaults). "MODS=0" leaves them out.
+            if (!java.util.Arrays.asList(words).contains("MODS=0")) {
+                Mods.Plan plan = Mods.plan(c, this::line);
+                env.putAll(plan.env);
+                if (plan.patches != null) { b.command().add("--patches"); b.command().add(plan.patches.getPath()); }
+            }
             for (int i = 1; i < words.length; ++i) {
                 final int eq = words[i].indexOf('=');
                 if (words[i].startsWith("BB_") && eq > 0) env.put(words[i].substring(0, eq), words[i].substring(eq + 1));
             }
+            // Optional game patches (off unless asked): "PATCHES=name" passes boot/patches-name.bin, compiled on the PC by
+            // OCTR's scripts/patches.py from the user's own executable (analysis/CTR_GAME_PATCHES_TEST.md).
+            for (int i = 1; i < words.length; ++i) {
+                if (!words[i].startsWith("PATCHES=")) continue;
+                String name = words[i].substring(8);
+                File blob = new File(boot, "patches-" + name + ".bin");
+                if (!name.matches("[a-z0-9_-]+") || !blob.isFile()) throw new java.io.IOException("no patch file " + blob);
+                b.command().add("--patches"); b.command().add(blob.getPath());
+            }
         }
+        if (driver != null && !driver.lib.getPath().equals(env.get("BB_VULKAN_DRIVER"))) driver = null; // the words chose another
+        saves = env.containsKey("BB_PROGRESS_DIR") ? new File(env.get("BB_PROGRESS_DIR")) : user;
         for (String kind : new String[] {"CONFIG", "DATA", "CACHE"}) env.put("FEX_APP_" + kind + "_LOCATION", home.getPath() + "/");
         try {
             process = b.start();
@@ -115,6 +145,10 @@ final class Game {
         pid = m.find() ? Integer.parseInt(m.group(1)) : 0;
         if (monitor != null) { monitor.start(pid, words); line("A| performance monitor: " + monitor.dir.getPath()); }
         line("A| started, process " + pid + ", mode " + mode);
+        line("A| GPU driver: " + (driver != null ? "added \"" + driver.name + "\" " + driver.version + " (" + driver.status + ")"
+            : "bundled Turnip " + Drivers.bundledVersion(c)) + ", " + env.get("BB_VULKAN_DRIVER"));
+        framesAtStart = ro.cobrabm.fexdroid.BbPresent.framesIfLoaded();
+        if (driver != null) main.postDelayed(this::watchDriver, 5000);
         new Thread(this::read, "game-output").start();
     }
 
@@ -127,6 +161,9 @@ final class Game {
     /** A line for the log, from the loader or from the app itself ("A| ", "S| "). */
     void line(String s) {
         if (s.startsWith("P| ")) lastPad = s;
+        if (s.startsWith("GPU: ") && s.contains("Vulkan 1.") && gpuLine == null) gpuLine = s.substring(5); // the device line
+        if (s.startsWith("STOP: ") || s.startsWith("Vulkan: ") && (s.contains("cannot") || s.contains("rejected") || s.contains("exports none") || s.contains("no ")))
+            vulkanLine = s;
         if (monitor != null) monitor.feed(s);
         synchronized (tail) {
             tail.add(s);
@@ -148,7 +185,46 @@ final class Game {
         if (monitor != null) monitor.finish(result);
         synchronized (tail) { log.close(); logged = LOG_LIMIT; }
         final int c = result;
-        main.post(() -> { code = c; ended = true; if (onEnd != null) onEnd.run(); });
+        main.post(() -> {
+            code = c; ended = true;
+            if (driver != null && !driverChecked) driverFailed(vulkanLine != null ? vulkanLine : "the game ended (code " + c + ") before its first picture");
+            if (onEnd != null) onEnd.run();
+        });
+    }
+
+    /** Every 5 s while an added driver is unproven: a picture means it works; 60 s of running without one (time
+     *  stopped in the background not counted) means it does not, and the game is stopped. */
+    private void watchDriver() {
+        if (ended || driverChecked) return;
+        if (ro.cobrabm.fexdroid.BbPresent.framesIfLoaded() > framesAtStart) {
+            driverChecked = true;
+            Drivers.mark(context, driver.id, "ok", null, gpuLine);
+            line("A| GPU driver \"" + driver.name + "\" works: " + (gpuLine != null ? gpuLine : "frames arrive"));
+            return;
+        }
+        if (!stopped) runningMs += 5000;
+        if (runningMs >= 60000) {
+            driverFailed(vulkanLine != null ? vulkanLine : "no picture after 60 s");
+            kill();
+            return;
+        }
+        main.postDelayed(this::watchDriver, 5000);
+    }
+    private void driverFailed(String why) {
+        driverChecked = true;
+        Drivers.mark(context, driver.id, "failed", why, gpuLine);
+        try { Drivers.setActive(context, Drivers.BUNDLED); } catch (Exception ignored) { }
+        driverNote = "التعريف \"" + driver.name + "\" لم يعمل (" + why + "). عاد التطبيق إلى التعريف المدمج للتشغيل التالي.";
+        line("A| GPU driver \"" + driver.name + "\" failed: " + why + "; the next start uses the bundled driver");
+    }
+
+    /** The newest change in the save folder, in ms since 1970 (0: nothing there). */
+    long lastSaveWrite() { return newest(saves, 0); }
+    private static long newest(File f, int depth) {
+        long t = f.lastModified();
+        File[] in = depth < 6 ? f.listFiles() : null;
+        if (in != null) for (File x : in) t = Math.max(t, newest(x, depth + 1));
+        return t;
     }
 
     // ---- the activity, on the main thread ----

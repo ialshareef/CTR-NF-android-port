@@ -1,0 +1,345 @@
+--- a/bbpresent.c
++++ b/bbpresent.c
+@@ -48,6 +48,7 @@
+  */
+ #include <android/hardware_buffer.h>
+ #include <android/log.h>
++#include <android/looper.h>
+ #include <android/native_window.h>
+ #include <android/native_window_jni.h>
+ #include <android/surface_control.h>
+@@ -89,6 +90,8 @@
+     int (*prev_release_fence)(ASurfaceTransactionStats*, ASurfaceControl*);
+     void (*get_controls)(ASurfaceTransactionStats*, ASurfaceControl***, size_t*);
+     void (*release_controls)(ASurfaceControl**);
++    void (*set_desired)(ASurfaceTransaction*, int64_t); /* optional: frame pacing (below) */
++    int64_t (*latch_time)(ASurfaceTransactionStats*);   /* optional: frame pacing */
+     int ok;
+ } api;
+ 
+@@ -96,6 +99,8 @@
+     void* lib = dlopen("libandroid.so", RTLD_NOW);
+     if (!lib) return;
+     *(void**)&api.set_on_commit = dlsym(lib, "ASurfaceTransaction_setOnCommit"); /* optional */
++    *(void**)&api.set_desired = dlsym(lib, "ASurfaceTransaction_setDesiredPresentTime"); /* optional */
++    *(void**)&api.latch_time = dlsym(lib, "ASurfaceTransactionStats_getLatchTime"); /* optional */
+ #define SYM(field, name) if (!(*(void**)&api.field = dlsym(lib, name))) return
+     SYM(create_from_window, "ASurfaceControl_createFromWindow");
+     SYM(release, "ASurfaceControl_release");
+@@ -152,6 +157,181 @@
+ 
+ /* ---- lock held for everything below unless noted ---- */
+ 
++/* CTR Android port: frame pacing for "newest wins" (BB_PRESENT_PACING=0 in the app's environment turns it off).
++ * The game's frames come on its own vblank clock, which is not the display's: with a game at 30 FPS on a 60 Hz
++ * display each frame lands at a random point of the refresh, and a few ms of jitter sends about one frame in ten
++ * to the refresh before or after its own (16.7 / 50 ms on screen instead of 33.3: measured with SurfaceFlinger's
++ * present times, analysis/CTR_ANDROID_DEFAULT_EXPERIENCE_OPTIMIZATION.md). With pacing each frame asks for a
++ * present time (ASurfaceTransaction_setDesiredPresentTime) one game frame after the previous one's, so frames
++ * keep their place even when one arrives a little early or late. Only for a steady game rate under about 40 FPS
++ * (frames 25..70 ms apart); anything else (loading hitches, 60 FPS) is shown at once, as before. Costs about one
++ * refresh of latency.
++ * The asked times drift slowly against the display's refreshes; when they come close to a refresh boundary, small
++ * timing differences in SurfaceFlinger flip frames between two refreshes again (bursts of 16.7 / 50 ms). So the
++ * latch time of each paced frame is watched: an interval a refresh off the step moves the asked times by half a
++ * refresh, away from the boundary (then a few frames are not watched while that settles). */
++#define PACE_MIN_GAP 25000000LL   /* ns between frames: pace only between these */
++#define PACE_MAX_GAP 70000000LL
++#define PACE_EARLIEST 20000000LL  /* a paced time is kept only between now + EARLIEST and now + LATEST */
++#define PACE_ANCHOR 34000000LL    /* else the frame is anchored here, past the usual latch-to-present delay */
++#define PACE_LATEST 52000000LL
++static struct {
++    int on;
++    int64_t arrival, gap, desired; /* last frame's arrival, smoothed gap, last asked present time; ns */
++    int64_t step, last_latch;      /* the step in use; SurfaceFlinger's latch time of the last paced frame */
++    int nudge, settle;             /* move by half a refresh at the next frame; paced frames not watched */
++    uint64_t paced, anchors, nudges;
++} pace;
++
++static int64_t mono_ns(void) {
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
++}
++
++static void pace_reset(void) {
++    pace.arrival = pace.gap = pace.desired = pace.step = pace.last_latch = 0;
++    pace.nudge = pace.settle = 0;
++}
++
++/* on_complete of a paced frame: SurfaceFlinger latched it at `latch` (ns, CLOCK_MONOTONIC). */
++static void pace_latched(int64_t latch) {
++    const int64_t dt = pace.last_latch && latch > 0 ? latch - pace.last_latch : 0;
++    if (latch > 0) pace.last_latch = latch;
++    if (pace.settle > 0) { pace.settle--; return; }
++    if (!pace.desired || !pace.step || dt <= 0 || dt > PACE_MAX_GAP) return;
++    if (dt < pace.step - 8000000 || dt > pace.step + 8000000) {
++        pace.nudge = 1;
++        pace.settle = 8;
++    }
++}
++
++/* The present time for a frame that arrives now, 0 to show it at once. */
++static int64_t pace_target(void) {
++    if (!pace.on || !api.set_desired) return 0;
++    const int64_t now = mono_ns();
++    const int64_t gap = pace.arrival ? now - pace.arrival : 0;
++    pace.arrival = now;
++    if (gap < PACE_MIN_GAP || gap > PACE_MAX_GAP) { pace.gap = pace.desired = 0; return 0; }
++    pace.gap = pace.gap ? pace.gap + (gap - pace.gap) / 64 : gap;
++    /* The game flips on whole vblanks of its 60 Hz clock: a gap close to 2, 3 or 4 of them is taken exactly. */
++    int64_t step = pace.gap;
++    for (int k = 2; k <= 4; k++) {
++        const int64_t whole = k * 16666667LL;
++        if (step > whole - 1500000 && step < whole + 1500000) { step = whole; break; }
++    }
++    int64_t next = pace.desired ? pace.desired + step : 0;
++    if (next && pace.nudge) {
++        next += 8333333; /* half a 60 Hz refresh */
++        pace.nudges++;
++    }
++    pace.nudge = 0;
++    pace.step = step;
++    if (!next || next < now + PACE_EARLIEST || next > now + PACE_LATEST) {
++        next = now + PACE_ANCHOR;
++        pace.anchors++;
++        pace.settle = 2;
++    }
++    pace.desired = next;
++    pace.paced++;
++    return next;
++}
++
++/* Experimental, off unless BB_PRESENT_PACING=timeline (then it replaces the pacing above): the display's own
++ * vsync grid, from AChoreographer's frame timelines (API 33; a thread with a looper gets every vsync's expected
++ * present times and ids). Each game frame is shown k refreshes after the last one (k from the game's own gap:
++ * 2 at 30 FPS), aimed with ASurfaceTransaction_setFrameTimeline at that exact vsync. The display runs a little
++ * faster than twice the game's clock, so the delay from a frame's arrival to its present shrinks by a fraction of
++ * a millisecond each frame: when it would fall under TL_EARLIEST the frame goes one refresh later (one long frame,
++ * no short one); when a frame arrives early enough to be shown a refresh sooner with room to spare (after a hitch)
++ * it goes one refresh sooner. All found by dlsym: without the API the pacing above stays. */
++#define TL_EARLIEST_DEFAULT 20000000LL
++static struct {
++    pthread_mutex_t lock;
++    int on, n;
++    int64_t id[8], expect[8], period;          /* the newest vsync's timelines; the display's period, ns */
++    int64_t target, earliest;                  /* the last asked present time; the least arrival-to-present delay */
++    uint64_t later, sooner, anchors, aimed;
++    void* (*instance)(void);
++    int (*post)(void*, void (*)(const void*, void*), void*);
++    size_t (*count)(const void*);
++    int64_t (*vsync_id)(const void*, size_t);
++    int64_t (*expected)(const void*, size_t);
++    void (*set_timeline)(ASurfaceTransaction*, int64_t);
++} tl = {.lock = PTHREAD_MUTEX_INITIALIZER};
++
++static void tl_vsync(const void* data, void* user) {
++    (void)user;
++    size_t n = tl.count(data);
++    if (n > 8) n = 8;
++    pthread_mutex_lock(&tl.lock);
++    tl.n = (int)n;
++    for (size_t i = 0; i < n; i++) { tl.id[i] = tl.vsync_id(data, i); tl.expect[i] = tl.expected(data, i); }
++    if (n >= 2) {
++        const int64_t p = (tl.expect[n - 1] - tl.expect[0]) / (int64_t)(n - 1);
++        if (p > 4000000 && p < 50000000) tl.period = tl.period ? tl.period + (p - tl.period) / 16 : p;
++    }
++    pthread_mutex_unlock(&tl.lock);
++    tl.post(tl.instance(), tl_vsync, NULL);
++}
++static void* tl_thread(void* arg) {
++    (void)arg;
++    ALooper_prepare(0);
++    void* ch = tl.instance();
++    if (!ch) return NULL;
++    tl.post(ch, tl_vsync, NULL);
++    for (;;) ALooper_pollOnce(-1, NULL, NULL, NULL);
++    return NULL;
++}
++static int tl_start(void) {
++    void* lib = dlopen("libandroid.so", RTLD_NOW);
++    if (!lib) return 0;
++    *(void**)&tl.instance = dlsym(lib, "AChoreographer_getInstance");
++    *(void**)&tl.post = dlsym(lib, "AChoreographer_postVsyncCallback");
++    *(void**)&tl.count = dlsym(lib, "AChoreographerFrameCallbackData_getFrameTimelinesLength");
++    *(void**)&tl.vsync_id = dlsym(lib, "AChoreographerFrameCallbackData_getFrameTimelineVsyncId");
++    *(void**)&tl.expected = dlsym(lib, "AChoreographerFrameCallbackData_getFrameTimelineExpectedPresentationTimeNanos");
++    *(void**)&tl.set_timeline = dlsym(lib, "ASurfaceTransaction_setFrameTimeline");
++    if (!tl.instance || !tl.post || !tl.count || !tl.vsync_id || !tl.expected || !tl.set_timeline) return 0;
++    const char* e = getenv("BB_PRESENT_TL_MIN_MS");
++    const long ms = e ? strtol(e, NULL, 10) : 0;
++    tl.earliest = ms >= 8 && ms <= 60 ? ms * 1000000LL : TL_EARLIEST_DEFAULT;
++    pthread_t th;
++    if (pthread_create(&th, NULL, tl_thread, NULL) != 0) return 0;
++    pthread_detach(th);
++    return 1;
++}
++
++/* Timeline mode: the present time (and vsync id, 0 if beyond the known timelines) for a frame arriving now. */
++static int64_t tl_target(int64_t* id) {
++    *id = 0;
++    const int64_t now = mono_ns();
++    const int64_t gap = pace.arrival ? now - pace.arrival : 0;
++    pace.arrival = now;
++    int64_t ids[8], ex[8], P;
++    int n;
++    pthread_mutex_lock(&tl.lock);
++    n = tl.n; P = tl.period;
++    memcpy(ids, tl.id, sizeof ids); memcpy(ex, tl.expect, sizeof ex);
++    pthread_mutex_unlock(&tl.lock);
++    if (!P || n == 0) return 0;
++    if (gap < PACE_MIN_GAP || gap > PACE_MAX_GAP) { pace.gap = 0; tl.target = 0; return 0; }
++    pace.gap = pace.gap ? pace.gap + (gap - pace.gap) / 64 : gap;
++    int k = (int)((pace.gap + P / 2) / P);
++    if (k < 1) k = 1;
++    int64_t next = tl.target ? tl.target + k * P : 0;
++    if (next && next < now + tl.earliest) { next += P; tl.later++; }
++    else if (next && next - P >= now + tl.earliest + P / 4) { next -= P; tl.sooner++; }
++    if (!next || next < now + tl.earliest || next > now + tl.earliest + 3 * P) { next = now + tl.earliest + P / 2; tl.anchors++; }
++    int best = 0;
++    for (int i = 1; i < n; i++) if (llabs(ex[i] - next) < llabs(ex[best] - next)) best = i;
++    if (llabs(ex[best] - next) <= P / 2) { next = ex[best]; *id = ids[best]; tl.aimed++; }
++    else next = ex[0] + ((next - ex[0] + P / 2) / P) * P; /* on the grid, past the timelines */
++    tl.target = next;
++    pace.paced++;
++    return next;
++}
++
+ static void send_release(uint32_t generation, uint32_t index, uint64_t frame, int fence) {
+     bb_present_msg m = bb_present_make(BB_PRESENT_RELEASE);
+     m.generation = generation;
+@@ -215,6 +395,7 @@
+     uint64_t frame;
+     uint64_t seq; /* the transaction's id (S.txn_seq), compared with S.inflight */
+     int gates;    /* FIFO without a commit callback: this on_complete ends the outstanding state */
++    int paced;    /* asked a present time (frame pacing) */
+ } DoneCtx;
+ 
+ typedef struct {
+@@ -237,6 +418,7 @@
+     if (n > 0) fence = api.prev_release_fence(stats, controls[0]);
+     if (controls) api.release_controls(controls);
+     pthread_mutex_lock(&S.lock);
++    if (ctx->paced && !tl.on && ctx->session == S.session && api.latch_time) pace_latched(api.latch_time(stats));
+     if (ctx->index != ~0u && ctx->session == S.session && S.conn_fd >= 0) {
+         send_release(ctx->generation, ctx->index, ctx->frame, fence);
+     } else if (fence >= 0) {
+@@ -265,17 +447,67 @@
+     free(ctx);
+ }
+ 
++/* Display modes, chosen in the app (Display.java) and read once at start from the environment:
++ * BB_PRESENT_SCALE = fit (default: the whole picture, its own shape, bars where the window is
++ * longer), stretch (the whole window, the picture's shape changes), crop (the whole window, the
++ * picture's shape kept: the buffer's overflow is cut evenly), integer (a whole multiple of the
++ * buffer's pixels, or a whole fraction when it is larger than the window), aspect (the whole
++ * picture drawn in the shape BB_PRESENT_ASPECT=W:H); then BB_PRESENT_ZOOM percent (50..100) of
++ * that, centred (rounded screen corners, a notch). Only the geometry changes: no copy, no shader. */
++enum { VIEW_FIT, VIEW_STRETCH, VIEW_CROP, VIEW_INTEGER, VIEW_ASPECT };
++static struct { int mode, an, ad, zoom; } view = {VIEW_FIT, 16, 9, 100};
++static void view_read(void) {
++    const char* s = getenv("BB_PRESENT_SCALE");
++    view.mode = !s ? VIEW_FIT : !strcmp(s, "stretch") ? VIEW_STRETCH : !strcmp(s, "crop") ? VIEW_CROP
++              : !strcmp(s, "integer") ? VIEW_INTEGER : !strcmp(s, "aspect") ? VIEW_ASPECT : VIEW_FIT;
++    int an = 0, ad = 0;
++    const char* a = getenv("BB_PRESENT_ASPECT");
++    if (a && sscanf(a, "%d:%d", &an, &ad) == 2 && an > 0 && ad > 0 && an <= 100 && ad <= 100) { view.an = an; view.ad = ad; }
++    const char* z = getenv("BB_PRESENT_ZOOM");
++    const int zoom = z ? atoi(z) : 100;
++    view.zoom = zoom >= 50 && zoom <= 100 ? zoom : 100;
++}
++static void view_rects(int w, int h, int bw, int bh, ARect* src, ARect* dst) {
++    *src = (ARect){0, 0, bw, bh};
++    int64_t dw = w, dh = h;
++    if (bw <= 0 || bh <= 0) bw = w, bh = h;
++    switch (view.mode) {
++    case VIEW_STRETCH: break;
++    case VIEW_CROP:
++        if ((int64_t)w * bh > (int64_t)h * bw) { /* the window is longer: cut top and bottom */
++            const int64_t sh = (int64_t)bw * h / w;
++            src->top = (int32_t)((bh - sh) / 2); src->bottom = src->top + (int32_t)sh;
++        } else {
++            const int64_t sw = (int64_t)bh * w / h;
++            src->left = (int32_t)((bw - sw) / 2); src->right = src->left + (int32_t)sw;
++        }
++        break;
++    case VIEW_INTEGER: {
++        const int k = w / bw < h / bh ? w / bw : h / bh;
++        if (k >= 1) { dw = (int64_t)bw * k; dh = (int64_t)bh * k; break; }
++        int d = 2;
++        while (bw / d > w || bh / d > h) ++d;
++        dw = bw / d; dh = bh / d;
++        break;
++    }
++    default: { /* fit, aspect */
++        const int64_t an = view.mode == VIEW_ASPECT ? view.an : bw, ad = view.mode == VIEW_ASPECT ? view.ad : bh;
++        dh = (int64_t)w * ad / an;
++        if (dh > h) { dh = h; dw = (int64_t)h * an / ad; }
++    }
++    }
++    dw = dw * view.zoom / 100; dh = dh * view.zoom / 100;
++    *dst = (ARect){(int32_t)((w - dw) / 2), (int32_t)((h - dh) / 2), (int32_t)((w - dw) / 2 + dw), (int32_t)((h - dh) / 2 + dh)};
++}
++
+ /* Hands one frame to SurfaceFlinger: a transaction with the buffer, the fit-to-window geometry and
+  * the acquire fence (taken). Needs S.sc and the API; the frame's buffer is checked by the callers. */
+ static void show_frame(uint32_t generation, uint32_t index, uint64_t frame, uint32_t width, uint32_t height,
+                        int acquire_fd) {
+     int w = ANativeWindow_getWidth(S.window), h = ANativeWindow_getHeight(S.window);
+     if (w <= 0 || h <= 0) { w = (int)width; h = (int)height; }
+-    /* Fit the buffer into the window keeping its aspect. */
+-    int dw = w, dh = (int)((int64_t)w * height / (width ? width : 1));
+-    if (dh > h) { dh = h; dw = (int)((int64_t)h * width / (height ? height : 1)); }
+-    ARect src = {0, 0, (int32_t)width, (int32_t)height};
+-    ARect dst = {(w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh};
++    ARect src, dst; /* the display mode's geometry (view_rects) */
++    view_rects(w, h, (int)width, (int)height, &src, &dst);
+     DoneCtx* ctx = malloc(sizeof *ctx);
+     if (!ctx) { send_release(generation, index, frame, acquire_fd); return; }
+     ctx->session = S.session;
+@@ -299,6 +531,15 @@
+     api.set_transparency(t, S.sc, ASURFACE_TRANSACTION_TRANSPARENCY_OPAQUE);
+     api.set_visibility(t, S.sc, ASURFACE_TRANSACTION_VISIBILITY_SHOW);
+     api.set_on_complete(t, ctx, on_complete);
++    ctx->paced = 0;
++    if (!S.fifo) {
++        int64_t id = 0;
++        const int64_t when = tl.on ? tl_target(&id) : pace_target();
++        if (when) {
++            if (id) tl.set_timeline(t, id); else api.set_desired(t, when);
++            ctx->paced = 1;
++        }
++    }
+     if (commit) api.set_on_commit(t, commit, on_commit);
+     api.txn_apply(t);
+     api.txn_delete(t);
+@@ -342,6 +583,7 @@
+     fifo = fifo != 0;
+     if (fifo == S.fifo) return;
+     S.fifo = fifo;
++    pace_reset();
+     S.inflight = 0;
+     if (!fifo) {
+         Queued newest = {0};
+@@ -426,6 +668,7 @@
+     drop_buffers(); /* also the FIFO queue (no connection to release to) and the outstanding id */
+     S.count = 0;
+     S.fifo = 0;
++    pace_reset();
+     /* The control stays: the next game connection shows on the same surface. */
+ }
+ 
+@@ -550,8 +793,13 @@
+     const char* path = (*env)->GetStringUTFChars(env, jpath, NULL);
+     char msg[160];
+     pthread_mutex_lock(&S.lock);
++    view_read(); /* each start: the app's display choice may have changed while the presenter ran */
+     if (!S.started) {
+         load_api();
++        const char* pacing = getenv("BB_PRESENT_PACING");
++        pace.on = !(pacing && pacing[0] == '0');
++        tl.on = pace.on && pacing && !strcmp(pacing, "timeline") && api.set_desired && tl_start();
++        __android_log_print(ANDROID_LOG_INFO, "bbpresent", "pacing %s", !pace.on ? "off" : tl.on ? "timeline" : "on");
+         if (S.wake_fd < 0) /* kept for the life of the process: the receive thread may still poll it */
+             S.wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+         if (S.wake_fd < 0) {

@@ -52,13 +52,30 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         SurfaceView view = surface = new SurfaceView(this);
         controls = new Controls(this, Game.pad(this));
+        controls.onMenu(this::showMenu);
         root.addView(view);
         root.addView(controls);
         setContentView(root);
+        // The presenter (present/bbpresent-pacing.patch) reads the app's environment: frame pacing (on unless the
+        // mode words say BB_PRESENT_PACING=0; read once, when it first starts) and the display mode (Display.java;
+        // read at every start). BB_PRESENT_* mode words win over the stored display choice (tests by adb).
+        String words = getIntent().getStringExtra("mode");
+        java.util.Map<String, String> present = Display.env(this);
+        if (words != null) for (String w : words.trim().split("\\s+")) {
+            int eq = w.indexOf('=');
+            if (w.startsWith("BB_PRESENT_") && eq > 0) present.put(w.substring(0, eq), w.substring(eq + 1));
+        }
+        for (String k : new String[] {"BB_PRESENT_SCALE", "BB_PRESENT_ASPECT", "BB_PRESENT_ZOOM", "BB_PRESENT_PACING"}) {
+            try {
+                if (present.containsKey(k)) android.system.Os.setenv(k, present.get(k), true); else android.system.Os.unsetenv(k);
+            } catch (Exception e) { }
+        }
         String started = BbPresent.start(view.getHolder(), Game.socket(this).getPath());
         if (Game.current == null || !Game.current.running()) start(getIntent().getStringExtra("mode"));
         else Game.current.whenEnded(this::showEnd);
-        if (Game.current != null) Game.current.line("A| " + started);
+        if (Game.current != null) Game.current.line("A| " + started + "; frame pacing "
+            + ("0".equals(present.get("BB_PRESENT_PACING")) ? "off (BB_PRESENT_PACING=0)" : "timeline".equals(present.get("BB_PRESENT_PACING")) ? "timeline (experimental, AChoreographer)" : "on")
+            + "; display " + Display.describe(Mods.load(Display.state(this))) + (present.isEmpty() ? "" : " " + present));
         attachMonitor();
     }
 
@@ -106,11 +123,18 @@ public final class MainActivity extends Activity {
     }
 
     private void apply() {
+        if (exiting) return; // the game runs on until it is ended
         final boolean away = !visible || !focused || menu;
         if (away) controls.release();
         if (Game.current != null) Game.current.pause(away);
     }
-    @Override protected void onResume() { super.onResume(); visible = true; apply(); }
+    @Override protected void onResume() {
+        super.onResume();
+        visible = true;
+        controls.reload(); // the editor may have changed the layout
+        if (editing) { editing = false; menu = false; }
+        apply();
+    }
     @Override protected void onPause() { super.onPause(); visible = false; apply(); }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
@@ -122,12 +146,71 @@ public final class MainActivity extends Activity {
         c.hide(WindowInsets.Type.systemBars());
     }
 
-    @Override public void onBackPressed() {
+    @Override public void onBackPressed() { showMenu(); }
+
+    /** The pause menu (Back, or the ☰ control): the game is stopped while it is open. */
+    private void showMenu() {
         if (Game.current == null || !Game.current.running()) { finish(); return; }
+        if (menu || exiting) return;
         menu = true;
         apply();
-        new AlertDialog.Builder(this).setTitle("إيقاف مؤقت").setPositiveButton("متابعة", null)
-            .setNegativeButton("إنهاء", (d, w) -> finish()).setOnDismissListener(d -> { menu = false; apply(); }).show();
+        String[] items = {"متابعة", "Edit Touch Controls", "Exit Game"};
+        final int[] chosen = {0};
+        new AlertDialog.Builder(this).setTitle("إيقاف مؤقت").setItems(items, (d, which) -> chosen[0] = which)
+            .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
+                if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
+                if (chosen[0] == 2) { confirmExit(); return; }
+                menu = false;
+                apply();
+            }).show();
+    }
+    private boolean editing;
+
+    private void confirmExit() {
+        menu = true;
+        apply();
+        new AlertDialog.Builder(this).setTitle("Exit Game").setMessage("Are you sure you want to exit the game?")
+            .setPositiveButton("Yes", (d, w) -> exitGame()).setNegativeButton("No", null)
+            .setOnDismissListener(d -> { menu = false; if (!exiting) apply(); }).show();
+    }
+
+    /** Exit Game: the game runs on (a save it was writing when it was stopped is finished), then, once its save
+     *  folder has had no change for 3 s (at most 20 s), it is ended and this screen closes: back to the start
+     *  screen, nothing left running. The game itself has no exit of its own on the PS4; it saves as it goes. */
+    private boolean exiting;
+    /** Closes this screen onto the start screen: when the game was started some other way (adb), it is opened. */
+    private void toLauncher() {
+        if (isTaskRoot()) startActivity(new android.content.Intent(this, Launcher.class));
+        finish();
+    }
+    private void exitGame() {
+        final Game game = Game.current;
+        if (game == null || !game.running()) { toLauncher(); return; }
+        exiting = true;
+        controls.release();
+        controls.setVisibility(View.GONE);
+        game.pause(false);
+        TextView note = new TextView(this);
+        note.setText("جارٍ الخروج… ينتظر انتهاء أي حفظ");
+        note.setTextSize(18);
+        note.setGravity(Gravity.CENTER);
+        note.setBackgroundColor(0xc0101418);
+        root.addView(note, new FrameLayout.LayoutParams(-1, -1));
+        final long from = android.os.SystemClock.uptimeMillis();
+        final Runnable[] check = new Runnable[1];
+        check[0] = () -> {
+            if (!game.running()) { toLauncher(); return; }
+            long quiet = System.currentTimeMillis() - game.lastSaveWrite();
+            long waited = android.os.SystemClock.uptimeMillis() - from;
+            if ((quiet >= 3000 && waited >= 1000) || waited >= 20000) {
+                game.line("A| Exit Game: save folder quiet for " + quiet / 1000 + " s, after " + waited / 1000 + " s; ending the game");
+                game.whenEnded(this::toLauncher);
+                game.kill();
+                return;
+            }
+            root.postDelayed(check[0], 250);
+        };
+        root.post(check[0]);
     }
 
     @Override protected void onDestroy() {
@@ -138,7 +221,10 @@ public final class MainActivity extends Activity {
         if (isFinishing() && game != null) { game.kill(); Game.current = null; }
     }
 
-    private void showEnd() { showEnd(Game.current.meaning() + " (" + Game.current.code + ")", Game.current.shownLog()); }
+    private void showEnd() {
+        Game g = Game.current;
+        showEnd((g.driverNote != null ? g.driverNote + "\n" : "") + g.meaning() + " (" + g.code + ")", g.shownLog());
+    }
     private void showEnd(String title, String log) {
         controls.setVisibility(View.GONE);
         if (ending != null) root.removeView(ending);
@@ -154,7 +240,7 @@ public final class MainActivity extends Activity {
         head.setTextSize(20);
         bar.addView(head, new LinearLayout.LayoutParams(0, -2, 1));
         bar.addView(button("نسخ السجل", v -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("game.log", log))));
-        bar.addView(button("إعادة التشغيل", v -> start(null)));
+        bar.addView(button("إعادة التشغيل", v -> start(getIntent().getStringExtra("mode")))); // the same start again (was the test program)
         bar.addView(button("إغلاق", v -> finish()));
         panel.addView(bar);
         TextView text = new TextView(this);

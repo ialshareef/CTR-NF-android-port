@@ -2,46 +2,131 @@ package dev.ctrnf.testapp;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.util.SparseArray;
 import android.view.MotionEvent;
 import android.view.View;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
 
-/** The PS4 pad on the screen. Every change replaces the pad file (BB_PAD_FILE), which the loader reads. */
+/** The PS4 pad on the screen. Every change replaces the pad file (BB_PAD_FILE), which the loader reads. Where each
+ *  control is, how large, how opaque and whether it is shown come from a layout (Layout, settings/controls/), which
+ *  the editor (ControlsEditor) changes with this same view in edit mode. The "menu" control is the app's own: it
+ *  opens the pause menu and is never sent to the game. */
 final class Controls extends View {
     /** x and y from the nearer side edge and the bottom (negative: right edge), in units of the screen's height. */
-    private static final class Button {
-        final String name, label; final float x, y, r;
-        Button(String name, String label, double x, double y, double r) { this.name = name; this.label = label; this.x = (float) x; this.y = (float) y; this.r = (float) r; }
+    static final class Control {
+        final String name, label; final float x, y, r; final boolean stick;
+        Control(String name, String label, double x, double y, double r, boolean stick) {
+            this.name = name; this.label = label; this.x = (float) x; this.y = (float) y; this.r = (float) r; this.stick = stick;
+        }
     }
-    private static final Button[] BUTTONS = {
-        new Button("cross", "✕", -.26, .14, .085), new Button("circle", "○", -.12, .28, .085),
-        new Button("square", "□", -.40, .28, .085), new Button("triangle", "△", -.26, .42, .085),
-        new Button("l2", "L2", .10, .90, .07), new Button("l1", "L1", .10, .73, .07),
-        new Button("r2", "R2", -.10, .90, .07), new Button("r1", "R1", -.10, .73, .07),
-        new Button("up", "▲", .70, .25, .05), new Button("down", "▼", .70, .07, .05),
-        new Button("left", "◀", .60, .16, .05), new Button("right", "▶", .80, .16, .05),
-        new Button("touchpad", "PAD", .98, .07, .05), new Button("options", "OPT", -.98, .07, .05),
-        new Button("l3", "L3", .30, .62, .045), new Button("r3", "R3", -.85, .34, .045),
+    /** The default layout (as before layouts existed), then the two sticks (r: the radius of full travel), then the menu. */
+    static final Control[] CONTROLS = {
+        new Control("cross", "✕", -.26, .14, .085, false), new Control("circle", "○", -.12, .28, .085, false),
+        new Control("square", "□", -.40, .28, .085, false), new Control("triangle", "△", -.26, .42, .085, false),
+        new Control("l2", "L2", .10, .90, .07, false), new Control("l1", "L1", .10, .73, .07, false),
+        new Control("r2", "R2", -.10, .90, .07, false), new Control("r1", "R1", -.10, .73, .07, false),
+        new Control("up", "▲", .70, .25, .05, false), new Control("down", "▼", .70, .07, .05, false),
+        new Control("left", "◀", .60, .16, .05, false), new Control("right", "▶", .80, .16, .05, false),
+        new Control("touchpad", "PAD", .98, .07, .05, false), new Control("options", "OPT", -.98, .07, .05, false),
+        new Control("l3", "L3", .30, .62, .045, false), new Control("r3", "R3", -.85, .34, .045, false),
+        new Control("lstick", "", .27, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
+        new Control("menu", "☰", .30, .92, .045, false),
     };
-    /** The sticks' places: centre as above, then the radius of full travel. */
-    private static final float[][] STICKS = {{.27f, .30f, .17f}, {-.72f, .17f, .12f}};
-    private static final int NONE = -1, STICK = 100;
+    static final int LSTICK = 16, RSTICK = 17, MENU = 18;
+    /** Groups the editor's spacing control moves apart or together. */
+    static final int[][] GROUPS = {{0, 1, 2, 3}, {8, 9, 10, 11}};
 
+    /** One layout: per control its place (as CONTROLS), size and opacity factors and whether it is hidden. */
+    static final class Layout {
+        final float[] x = new float[CONTROLS.length], y = new float[CONTROLS.length], size = new float[CONTROLS.length], alpha = new float[CONTROLS.length];
+        final boolean[] hidden = new boolean[CONTROLS.length];
+        Layout() {
+            for (int i = 0; i < CONTROLS.length; ++i) { x[i] = CONTROLS[i].x; y[i] = CONTROLS[i].y; size[i] = 1; alpha[i] = 1; }
+        }
+        Layout copy() {
+            Layout l = new Layout();
+            System.arraycopy(x, 0, l.x, 0, x.length); System.arraycopy(y, 0, l.y, 0, y.length);
+            System.arraycopy(size, 0, l.size, 0, size.length); System.arraycopy(alpha, 0, l.alpha, 0, alpha.length);
+            System.arraycopy(hidden, 0, l.hidden, 0, hidden.length);
+            return l;
+        }
+        /** Smaller controls, nearer the edges (and so further from the picture's middle). */
+        static Layout compact() {
+            Layout l = new Layout();
+            for (int i = 0; i < CONTROLS.length; ++i) { l.x[i] *= .85f; l.y[i] = CONTROLS[i].y >= .5f ? 1 - (1 - CONTROLS[i].y) * .85f : CONTROLS[i].y * .85f; l.size[i] = .8f; }
+            return l;
+        }
+        Properties toProperties() {
+            Properties p = new Properties();
+            for (int i = 0; i < CONTROLS.length; ++i)
+                p.setProperty(CONTROLS[i].name, x[i] + "," + y[i] + "," + size[i] + "," + alpha[i] + "," + (hidden[i] ? 1 : 0));
+            return p;
+        }
+        static Layout from(Properties p, Layout base) {
+            Layout l = base.copy();
+            for (int i = 0; i < CONTROLS.length; ++i) {
+                String v = p.getProperty(CONTROLS[i].name);
+                if (v == null) continue;
+                String[] f = v.split(",");
+                try {
+                    l.x[i] = Float.parseFloat(f[0]); l.y[i] = Float.parseFloat(f[1]);
+                    l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
+                    l.hidden[i] = f[4].trim().equals("1") && i != MENU; // the menu stays: it is the way to the editor and to Exit
+                } catch (RuntimeException ignored) { }
+            }
+            return l;
+        }
+    }
+    static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    // ---- the stored layouts: settings/controls/<id>.properties, the chosen one in settings/controls/active ----
+    static final String[] LAYOUTS = {"default", "compact", "custom1", "custom2"};
+    static final String[] LAYOUT_NAMES = {"Default", "Compact", "Custom 1", "Custom 2"};
+    static File layoutDir(Context c) { File d = new File(Mods.settingsDir(c), "controls"); d.mkdirs(); return d; }
+    static String active(Context c) {
+        String a = Mods.load(new File(layoutDir(c), "active.properties")).getProperty("layout", "default");
+        for (String id : LAYOUTS) if (id.equals(a)) return a;
+        return "default";
+    }
+    static void setActive(Context c, String id) throws Exception {
+        Properties p = new Properties();
+        p.setProperty("layout", id);
+        Mods.store(new File(layoutDir(c), "active.properties"), p);
+    }
+    static Layout builtin(String id) { return id.equals("compact") ? Layout.compact() : new Layout(); }
+    static boolean changed(Context c, String id) { return new File(layoutDir(c), id + ".properties").isFile(); }
+    static Layout load(Context c, String id) {
+        File f = new File(layoutDir(c), id + ".properties");
+        return f.isFile() ? Layout.from(Mods.load(f), builtin(id)) : builtin(id);
+    }
+    static void save(Context c, String id, Layout l) throws Exception { Mods.store(new File(layoutDir(c), id + ".properties"), l.toProperties()); }
+    static void reset(Context c, String id) { new File(layoutDir(c), id + ".properties").delete(); }
+
+    private static final int NONE = -1, STICK = 100;
     private final File file, next;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final SparseArray<Integer> held = new SparseArray<>(); // pointer -> button, or STICK + number
+    private final SparseArray<Integer> held = new SparseArray<>(); // pointer -> control index (sticks: STICK + 0 or 1)
     private final int[] axes = {128, 128, 128, 128};
     private String written = "";
+    Layout layout;
+    private Runnable onMenu;
 
     Controls(Context context, File file) {
         super(context);
         this.file = file;
-        next = new File(file.getPath() + ".new");
+        next = file == null ? null : new File(file.getPath() + ".new");
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        layout = load(context, active(context));
     }
+    void onMenu(Runnable r) { onMenu = r; }
+    /** The stored layout again (after the editor). */
+    void reload() { layout = load(getContext(), active(getContext())); invalidate(); }
 
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
@@ -69,22 +154,78 @@ final class Controls extends View {
         if (ms > 0 && !tokens.isEmpty()) postDelayed(letGo, ms);
     }
 
-    private float px(float x) { return x < 0 ? getWidth() + x * getHeight() : x * getHeight(); }
-    private float py(float y) { return (1 - y) * getHeight(); }
+    // ---- geometry: the layout's place of control i, in pixels ----
+    float px(int i) { float x = layout.x[i]; return x < 0 ? getWidth() + x * getHeight() : x * getHeight(); }
+    float py(int i) { return (1 - layout.y[i]) * getHeight(); }
+    float pr(int i) { return CONTROLS[i].r * layout.size[i] * getHeight(); }
+    /** Puts control i's centre at pixel (cx, cy), kept whole on the screen, in the layout's units (from the nearer edge). */
+    void place(int i, float cx, float cy) {
+        float r = pr(i), w = getWidth(), h = getHeight();
+        cx = clamp(cx, r, w - r); cy = clamp(cy, r, h - r);
+        layout.x[i] = cx < w / 2 ? cx / h : -(w - cx) / h;
+        layout.y[i] = 1 - cy / h;
+    }
 
     private int find(float x, float y) {
-        for (int i = 0; i < STICKS.length; ++i)
-            if (Math.hypot(x - px(STICKS[i][0]), y - py(STICKS[i][1])) < STICKS[i][2] * 1.15 * getHeight()) return STICK + i;
+        for (int s = 0; s < 2; ++s) {
+            int i = LSTICK + s;
+            if (!layout.hidden[i] && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
+        }
         int best = NONE;
         double nearest = 1.25; // a little beyond the drawn edge still counts
-        for (int i = 0; i < BUTTONS.length; ++i) {
-            double d = Math.hypot(x - px(BUTTONS[i].x), y - py(BUTTONS[i].y)) / (BUTTONS[i].r * getHeight());
+        for (int i = 0; i < CONTROLS.length; ++i) {
+            if (CONTROLS[i].stick || layout.hidden[i]) continue;
+            double d = Math.hypot(x - px(i), y - py(i)) / pr(i);
             if (d < nearest) { nearest = d; best = i; }
         }
         return best;
     }
 
+    // ---- edit mode (ControlsEditor) ----
+    boolean editing;
+    int selected = NONE;
+    private float grabX, grabY;
+    Runnable onSelect;
+
+    /** Pairs of shown controls whose circles cross (a touch between them would be taken by either). */
+    List<int[]> overlaps() {
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < CONTROLS.length; ++i) for (int j = i + 1; j < CONTROLS.length; ++j) {
+            if (layout.hidden[i] || layout.hidden[j]) continue;
+            if (Math.hypot(px(i) - px(j), py(i) - py(j)) < pr(i) + pr(j)) out.add(new int[] {i, j});
+        }
+        return out;
+    }
+    private boolean overlapping(int i) {
+        for (int[] p : overlaps()) if (p[0] == i || p[1] == i) return true;
+        return false;
+    }
+
+    private boolean edit(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                int best = NONE;
+                double nearest = 1.3;
+                for (int i = 0; i < CONTROLS.length; ++i) {
+                    double d = Math.hypot(x - px(i), y - py(i)) / Math.max(pr(i), getHeight() * .04f);
+                    if (d < nearest) { nearest = d; best = i; }
+                }
+                selected = best;
+                if (best != NONE) { grabX = px(best) - x; grabY = py(best) - y; }
+                if (onSelect != null) onSelect.run();
+                break;
+            }
+            case MotionEvent.ACTION_MOVE:
+                if (selected != NONE) place(selected, x + grabX, y + grabY);
+                break;
+        }
+        invalidate();
+        return true;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (editing) return edit(e);
         int action = e.getActionMasked(), index = e.getActionIndex(), id = e.getPointerId(index);
         switch (action) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN:
@@ -95,6 +236,7 @@ final class Controls extends View {
                 Integer was = held.get(id);
                 if (was != null && was >= STICK) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
                 held.remove(id);
+                if (was != null && was == MENU && find(e.getX(index), e.getY(index)) == MENU && onMenu != null) post(onMenu);
                 break;
             }
             case MotionEvent.ACTION_CANCEL: release(); return true;
@@ -108,8 +250,8 @@ final class Controls extends View {
                 held.put(e.getPointerId(p), now >= STICK ? what : now);
                 continue;
             }
-            float[] s = STICKS[what - STICK];
-            double dx = (x - px(s[0])) / (s[2] * getHeight()), dy = (y - py(s[1])) / (s[2] * getHeight()), far = Math.max(1, Math.hypot(dx, dy));
+            int s = LSTICK + what - STICK;
+            double dx = (x - px(s)) / pr(s), dy = (y - py(s)) / pr(s), far = Math.max(1, Math.hypot(dx, dy));
             axes[(what - STICK) * 2] = axis(dx / far);
             axes[(what - STICK) * 2 + 1] = axis(dy / far);
         }
@@ -132,7 +274,7 @@ final class Controls extends View {
             who[i] = new MotionEvent.PointerProperties();
             who[i].id = i;
             where[i] = new MotionEvent.PointerCoords();
-            for (Button b : BUTTONS) if (b.name.equals(names[i])) { where[i].x = px(b.x); where[i].y = py(b.y); }
+            for (int k = 0; k < CONTROLS.length; ++k) if (CONTROLS[k].name.equals(names[i])) { where[i].x = px(k); where[i].y = py(k); }
             touch(i == 0 ? MotionEvent.ACTION_DOWN : MotionEvent.ACTION_POINTER_DOWN | i << MotionEvent.ACTION_POINTER_INDEX_SHIFT, i + 1, who, where);
         }
         postDelayed(() -> {
@@ -147,14 +289,14 @@ final class Controls extends View {
         e.recycle();
     }
 
-    private boolean down(int button) {
-        for (int i = 0; i < held.size(); ++i) if (held.valueAt(i) == button) return true;
+    private boolean down(int control) {
+        for (int i = 0; i < held.size(); ++i) if (held.valueAt(i) == control) return true;
         return false;
     }
 
     private void publish() {
         StringBuilder text = new StringBuilder();
-        for (int i = 0; i < BUTTONS.length; ++i) if (down(i)) text.append(BUTTONS[i].name).append(' ');
+        for (int i = 0; i < LSTICK; ++i) if (down(i)) text.append(CONTROLS[i].name).append(' ');
         text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]);
         if (!script.isEmpty()) text.append(' ').append(script); // later words win in the loader
         text.append('\n');
@@ -164,7 +306,7 @@ final class Controls extends View {
 
     /** A whole new file in the old one's place: the loader never reads half of a change. */
     synchronized void put(String text) {
-        if (text.equals(written)) return;
+        if (file == null || text.equals(written)) return;
         try (FileOutputStream out = new FileOutputStream(next)) {
             out.write(text.getBytes("US-ASCII"));
         } catch (java.io.IOException e) { return; }
@@ -172,29 +314,38 @@ final class Controls extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        float h = getHeight();
         paint.setTextAlign(Paint.Align.CENTER);
-        for (int i = 0; i < BUTTONS.length; ++i) {
-            Button b = BUTTONS[i];
-            circle(canvas, px(b.x), py(b.y), b.r * h, down(i));
-            paint.setColor(0xe0ffffff);
+        for (int i = 0; i < CONTROLS.length; ++i) {
+            boolean hidden = layout.hidden[i];
+            if (hidden && !editing) continue;
+            float x = px(i), y = py(i), r = pr(i), a = hidden ? .35f : layout.alpha[i];
+            int ring = !editing ? 0xffffffff : i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0xffffffff;
+            if (CONTROLS[i].stick) {
+                int s = i - LSTICK;
+                circle(canvas, x, y, r, false, a, ring, hidden);
+                float kx = (axes[s * 2] - 128) / 128f * r, ky = (axes[s * 2 + 1] - 128) / 128f * r;
+                circle(canvas, x + kx, y + ky, r * .42f, axes[s * 2] != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
+                continue;
+            }
+            circle(canvas, x, y, r, down(i), a, ring, hidden);
+            paint.setPathEffect(null);
+            paint.setColor(scale(0xe0ffffff, a));
             paint.setStyle(Paint.Style.FILL);
-            paint.setTextSize(b.r * h * (b.label.length() > 1 ? .7f : 1));
-            canvas.drawText(b.label, px(b.x), py(b.y) - (paint.ascent() + paint.descent()) / 2, paint);
-        }
-        for (int i = 0; i < STICKS.length; ++i) {
-            float x = px(STICKS[i][0]), y = py(STICKS[i][1]), r = STICKS[i][2] * h;
-            circle(canvas, x, y, r, false);
-            circle(canvas, x + (axes[i * 2] - 128) / 128f * r, y + (axes[i * 2 + 1] - 128) / 128f * r, r * .42f, axes[i * 2] != 128 || axes[i * 2 + 1] != 128);
+            paint.setTextSize(r * (CONTROLS[i].label.length() > 1 ? .7f : 1));
+            canvas.drawText(CONTROLS[i].label, x, y - (paint.ascent() + paint.descent()) / 2, paint);
         }
     }
-    private void circle(Canvas canvas, float x, float y, float r, boolean on) {
+    private static int scale(int argb, float a) { return ((int) ((argb >>> 24) * a) << 24) | (argb & 0xffffff); }
+    private void circle(Canvas canvas, float x, float y, float r, boolean on, float a, int ring, boolean dashed) {
+        paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(on ? 0x90ffffff : 0x28ffffff);
+        paint.setColor(scale(on ? 0x90ffffff : 0x28ffffff, a));
         canvas.drawCircle(x, y, r, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(2, getHeight() / 400f));
-        paint.setColor(0x80ffffff);
+        paint.setStrokeWidth(Math.max(2, getHeight() / (editing ? 250f : 400f)));
+        paint.setColor(scale((ring & 0xffffff) | 0x80000000, editing ? 1 : a));
+        if (dashed) paint.setPathEffect(new DashPathEffect(new float[] {12, 10}, 0));
         canvas.drawCircle(x, y, r, paint);
+        paint.setPathEffect(null);
     }
 }

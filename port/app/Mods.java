@@ -1,0 +1,354 @@
+package dev.ctrnf.testapp;
+
+import android.content.Context;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Optional mods and graphics settings (analysis/CTR_ANDROID_MODS_AND_GRAPHICS_SETTINGS.md). All of it is in the app's
+ *  external files folder, next to the user's game files and never in the APK:
+ *    mods/ID/mod.json (+ patches.bin)        a package, made on the PC by tools/mods/make_packages.py
+ *    graphics/graphics.json, render-RES.bin  the render resolutions, from the same tool
+ *    settings/mods.properties                which mods are on (ID=1)
+ *    settings/graphics.properties            the quality preset and its custom values
+ *    settings/bbport.ini                     written at each start for the GPU library (BB_CONFIG), when needed
+ *    saves/mods-IDS/                         the progress of sessions with mods that change saves
+ *  With nothing chosen (the defaults) the game starts exactly as before: no patch file, no settings file, base PS4.
+ *  A mod that is broken, incompatible or in conflict is left out of that start, with a line in game.log; the game
+ *  still starts. Mods cannot run code: a package holds byte writes checked against the user's own executable, and
+ *  settings and environment values from short allow-lists. */
+final class Mods {
+    static final int FORMAT = 1;
+    static final String TITLE = "CUSA13795", APP_VERSION = "01.21";
+    /** Settings a mod may set in bbport.ini, and environment values it may set (nothing that reaches files or code). */
+    static final Set<String> SETTING_KEYS = Set.of("patch_60fps", "patch_no_motion_blur", "fps_limit");
+    static final Set<String> ENV_KEYS = Set.of("BB_VBLANK_HZ");
+    /** Render resolutions (height of the 3D scene). 1080 is the game's own; the others need render-RES.bin. */
+    static final String[] RESOLUTIONS = {"720", "900", "1080", "1440", "2160"};
+    static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "custom"};
+
+    static final class Mod {
+        String id, name = "", description = "", version = "", author = "", save = "none", patchSha = "";
+        File dir, patch;
+        final Map<String, String> settings = new TreeMap<>(), env = new TreeMap<>();
+        final List<String> conflicts = new ArrayList<>();
+        /** Why the mod cannot be used, or null. */
+        String problem;
+        boolean enabled;
+    }
+
+    /** What one start of the game gets. */
+    static final class Plan {
+        final Map<String, String> env = new LinkedHashMap<>();
+        File patches;
+        final List<String> applied = new ArrayList<>();
+    }
+
+    static File root(Context c) { return c.getExternalFilesDir(null); }
+    static File settingsDir(Context c) { File d = new File(root(c), "settings"); d.mkdirs(); return d; }
+
+    // ---- stored choices ----
+
+    static Properties load(File f) {
+        Properties p = new Properties();
+        if (f.isFile()) try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (Exception e) { /* defaults */ }
+        return p;
+    }
+
+    static void store(File f, Properties p) throws Exception {
+        File tmp = new File(f.getPath() + ".tmp");
+        try (OutputStream out = new FileOutputStream(tmp)) { p.store(out, "CTR test app"); }
+        if (!tmp.renameTo(f)) { Files.copy(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); tmp.delete(); }
+    }
+
+    static File modsState(Context c) { return new File(settingsDir(c), "mods.properties"); }
+    static File graphicsState(Context c) { return new File(settingsDir(c), "graphics.properties"); }
+
+    static void setEnabled(Context c, String id, boolean on) throws Exception {
+        Properties p = load(modsState(c));
+        if (on) p.setProperty(id, "1"); else p.remove(id);
+        store(modsState(c), p);
+    }
+
+    static void disableAll(Context c) throws Exception { store(modsState(c), new Properties()); }
+
+    // ---- graphics ----
+
+    /** The preset's resolution and motion blur (on = the game's own). */
+    static String resolution(Properties g) {
+        switch (g.getProperty("preset", "balanced")) {
+            case "performance": return "720";
+            case "efficient": return "900";
+            case "quality": return "1440";
+            case "ultra": return "2160";
+            case "custom": return Arrays.asList(RESOLUTIONS).contains(g.getProperty("render_res")) ? g.getProperty("render_res") : "1080";
+            default: return "1080";
+        }
+    }
+
+    static boolean motionBlur(Properties g) {
+        switch (g.getProperty("preset", "balanced")) {
+            case "performance": return false;
+            case "custom": return !"0".equals(g.getProperty("motion_blur"));
+            default: return true;
+        }
+    }
+
+    /** Why a render resolution cannot be used now, or null. */
+    static String resolutionProblem(Context c, String res) {
+        if (res.equals("1080")) return null;
+        // Tested on the REDMAGIC 9 Pro (2026-12-14): the game faults at boot (guest thread LegalScreen, signal 11 at
+        // its stack's end) with 2160p's larger GPU heap and BB_DMEM_MB=7168. Kept out until that is understood.
+        if (res.equals("2160")) return "يتعطل عند التشغيل على هذا الهاتف (خطأ ذاكرة في خيط LegalScreen)";
+        File dir = new File(root(c), "graphics");
+        try {
+            JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "graphics.json").toPath()), StandardCharsets.UTF_8));
+            String want = j.optString("eboot_sha256");
+            if (j.optInt("format") != FORMAT) return "graphics.json: صيغة غير مدعومة";
+            if (!want.equalsIgnoreCase(gameSha(c))) return "ملفات الدقة صُنعت لملف تشغيل آخر";
+            File blob = new File(dir, "render-" + (res.equals("900") ? "720" : res) + ".bin");
+            if (!blob.isFile()) return "لا يوجد " + blob.getName();
+            renderPatch(c, res);
+            return null;
+        } catch (java.io.FileNotFoundException | java.nio.file.NoSuchFileException e) {
+            return "لم تُجهَّز ملفات الدقة بعد (tools/mods/make_packages.py)";
+        } catch (Exception e) {
+            return "ملفات الدقة تالفة: " + e.getMessage();
+        }
+    }
+
+    // ---- the user's executable ----
+
+    /** SHA-256 of game/eboot.bin, kept with its size and time so it is read once. */
+    static String gameSha(Context c) throws Exception {
+        File eboot = new File(root(c), "game/eboot.bin");
+        if (!eboot.isFile()) return "";
+        File cache = new File(settingsDir(c), "eboot.sha256");
+        String key = eboot.length() + " " + eboot.lastModified();
+        Properties p = load(cache);
+        if (key.equals(p.getProperty("key")) && p.getProperty("sha256") != null) return p.getProperty("sha256");
+        MessageDigest d = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[1 << 20];
+        try (InputStream in = new FileInputStream(eboot)) { for (int n; (n = in.read(buf)) > 0; ) d.update(buf, 0, n); }
+        StringBuilder s = new StringBuilder();
+        for (byte b : d.digest()) s.append(String.format("%02x", b));
+        p.setProperty("key", key);
+        p.setProperty("sha256", s.toString());
+        store(cache, p);
+        return s.toString();
+    }
+
+    // ---- patch files (the loader's BBPATCH2: magic, base, count, then offset, length, bytes) ----
+
+    static final class Write { long offset; byte[] data; String owner; }
+
+    /** The render-scale patch for a resolution. 900p has no file of its own: it is the 720p patch (made on the PC
+     *  from the user's executable) with its scale, the float in `mov $imm32,%eax` that replaces the game's
+     *  `mov 0x48(%r12),%eax` (docs/sacredfire/13-resolution.md, relative to 1920x1080), set to 900/1080 instead of
+     *  720/1080. The 720p file must have exactly that instruction with 0.6667, or 900p is refused. */
+    static List<Write> renderPatch(Context c, String res) throws Exception {
+        File dir = new File(root(c), "graphics");
+        if (!res.equals("900")) return readPatch(new File(dir, "render-" + res + ".bin"));
+        List<Write> w = readPatch(new File(dir, "render-720.bin"));
+        Write scale = null;
+        for (Write x : w) if (x.data.length == 5 && (x.data[0] & 0xff) == 0xb8) scale = x;
+        if (scale == null) throw new Exception("render-720.bin: no scale instruction");
+        ByteBuffer f = ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN);
+        if (Math.abs(f.getFloat() - 720f / 1080f) > 1e-4) throw new Exception("render-720.bin: unexpected scale");
+        ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN).putFloat(900f / 1080f);
+        return w;
+    }
+
+    static long base;
+
+    static List<Write> readPatch(File f) throws Exception {
+        if (f.length() > (8 << 20)) throw new Exception("patch file too large");
+        ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(f.toPath())).order(ByteOrder.LITTLE_ENDIAN);
+        byte[] magic = new byte[8];
+        if (b.remaining() < 24) throw new Exception("short patch file");
+        b.get(magic);
+        if (!new String(magic, StandardCharsets.US_ASCII).equals("BBPATCH2")) throw new Exception("not a BBPATCH2 file");
+        base = b.getLong();
+        long count = b.getLong();
+        List<Write> out = new ArrayList<>();
+        for (long i = 0; i < count; ++i) {
+            if (b.remaining() < 16) throw new Exception("truncated patch entry");
+            Write w = new Write();
+            w.offset = b.getLong();
+            long len = b.getLong();
+            if (len <= 0 || len > 4096 || len > b.remaining() || w.offset < 0 || w.offset > (1L << 30)) throw new Exception("bad patch entry");
+            w.data = new byte[(int) len];
+            b.get(w.data);
+            out.add(w);
+        }
+        if (b.hasRemaining()) throw new Exception("trailing data in patch file");
+        return out;
+    }
+
+    static void writePatch(File f, long base, List<Write> writes) throws Exception {
+        int size = 24;
+        for (Write w : writes) size += 16 + w.data.length;
+        ByteBuffer b = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+        b.put("BBPATCH2".getBytes(StandardCharsets.US_ASCII)).putLong(base).putLong(writes.size());
+        for (Write w : writes) b.putLong(w.offset).putLong(w.data.length).put(w.data);
+        Files.write(f.toPath(), b.array());
+    }
+
+    static String overlap(List<Write> have, List<Write> add) {
+        for (Write a : add) for (Write h : have)
+            if (a.offset < h.offset + h.data.length && h.offset < a.offset + a.data.length) return h.owner;
+        return null;
+    }
+
+    // ---- packages ----
+
+    static List<Mod> list(Context c) {
+        List<Mod> mods = new ArrayList<>();
+        File[] dirs = new File(root(c), "mods").listFiles(File::isDirectory);
+        if (dirs == null) return mods;
+        Arrays.sort(dirs);
+        Properties on = load(modsState(c));
+        String sha;
+        try { sha = gameSha(c); } catch (Exception e) { sha = ""; }
+        for (File dir : dirs) {
+            Mod m = new Mod();
+            m.id = dir.getName();
+            m.dir = dir;
+            m.enabled = "1".equals(on.getProperty(m.id));
+            try {
+                JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "mod.json").toPath()), StandardCharsets.UTF_8));
+                m.name = j.optString("name", m.id);
+                m.description = j.optString("description");
+                m.version = j.optString("version");
+                m.author = j.optString("author");
+                m.save = j.optString("save", "none");
+                if (j.optInt("format") != FORMAT) throw new Exception("صيغة المود " + j.optInt("format") + " غير مدعومة (المدعومة " + FORMAT + ")");
+                if (!m.id.matches("[a-z0-9][a-z0-9_-]{0,39}") || !m.id.equals(j.optString("id"))) throw new Exception("اسم المجلد لا يطابق id");
+                JSONObject game = j.optJSONObject("game");
+                if (game == null || !TITLE.equals(game.optString("title")) || !APP_VERSION.equals(game.optString("version")))
+                    throw new Exception("للعبة أو إصدار آخر");
+                if (!m.save.equals("none") && !m.save.equals("separate")) throw new Exception("save: none أو separate");
+                JSONObject s = j.optJSONObject("settings");
+                if (s != null) for (String k : iterable(s.keys())) {
+                    if (!SETTING_KEYS.contains(k)) throw new Exception("إعداد غير مسموح: " + k);
+                    m.settings.put(k, s.getString(k));
+                }
+                JSONObject e = j.optJSONObject("env");
+                if (e != null) for (String k : iterable(e.keys())) {
+                    if (!ENV_KEYS.contains(k)) throw new Exception("متغير غير مسموح: " + k);
+                    m.env.put(k, e.getString(k));
+                }
+                JSONArray cs = j.optJSONArray("conflicts");
+                if (cs != null) for (int i = 0; i < cs.length(); ++i) m.conflicts.add(cs.getString(i));
+                String patch = j.optString("patch");
+                if (!patch.isEmpty()) {
+                    if (!patch.equals("patches.bin")) throw new Exception("patch: patches.bin فقط");
+                    m.patch = new File(dir, patch);
+                    if (!game.optString("eboot_sha256").equalsIgnoreCase(sha)) throw new Exception("صُنع لملف تشغيل آخر غير ملف لعبتك");
+                    readPatch(m.patch);
+                }
+                if (m.patch == null && m.settings.isEmpty() && m.env.isEmpty()) throw new Exception("لا يغيّر شيئًا");
+            } catch (Exception ex) {
+                m.problem = ex.getMessage() == null ? ex.toString() : ex.getMessage();
+            }
+            mods.add(m);
+        }
+        return mods;
+    }
+
+    private static <T> Iterable<T> iterable(java.util.Iterator<T> it) { return () -> it; }
+
+    // ---- one start ----
+
+    /** The environment and patch file for a start, from the stored choices. Never throws: what fails is left out. */
+    static Plan plan(Context c, Consumer<String> log) {
+        Plan p = new Plan();
+        try {
+            List<Write> writes = new ArrayList<>();
+            long writesBase = -1;
+            Map<String, String> ini = new TreeMap<>(), iniOwner = new TreeMap<>();
+            Properties g = load(graphicsState(c));
+            String res = resolution(g);
+            String problem = resolutionProblem(c, res);
+            if (problem != null) { log.accept("A| graphics: " + res + "p not available (" + problem + "), using 1080p"); res = "1080"; }
+            if (!res.equals("1080")) {
+                List<Write> r = renderPatch(c, res);
+                writesBase = base;
+                for (Write w : r) w.owner = "graphics " + res + "p";
+                writes.addAll(r);
+                p.env.put("BB_NEO", "1"); // the game's PS4 Pro path takes the render scale (docs/sacredfire/13-resolution.md)
+                if (res.equals("2160")) p.env.put("BB_DMEM_MB", "7168"); // the larger GPU heap of native 4K
+            }
+            if (!motionBlur(g)) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
+            p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (motionBlur(g) ? "on" : "off"));
+
+            List<String> accepted = new ArrayList<>();
+            boolean separate = false;
+            for (Mod m : list(c)) {
+                if (!m.enabled) continue;
+                String why = m.problem;
+                if (why == null) for (String other : accepted) if (m.conflicts.contains(other)) why = "conflicts with " + other;
+                List<Write> mw = null;
+                if (why == null && m.patch != null) {
+                    mw = readPatch(m.patch);
+                    if (writesBase >= 0 && base != writesBase) why = "different patch base";
+                    for (Write w : mw) w.owner = m.id;
+                    String hit = why == null ? overlap(writes, mw) : null;
+                    if (hit != null) why = "changes the same bytes as " + hit;
+                }
+                if (why == null) for (Map.Entry<String, String> e : m.settings.entrySet())
+                    if (ini.containsKey(e.getKey()) && !ini.get(e.getKey()).equals(e.getValue())) why = e.getKey() + " set otherwise by " + iniOwner.get(e.getKey());
+                if (why != null) { log.accept("A| mod " + m.id + " left out: " + why); continue; }
+                if (mw != null) { writesBase = base; writes.addAll(mw); }
+                for (Map.Entry<String, String> e : m.settings.entrySet()) { ini.put(e.getKey(), e.getValue()); iniOwner.put(e.getKey(), m.id); }
+                p.env.putAll(m.env);
+                separate |= m.save.equals("separate");
+                accepted.add(m.id);
+                p.applied.add("mod " + m.id + " " + m.version);
+            }
+            if (!writes.isEmpty()) {
+                p.patches = new File(c.getFilesDir(), "run-patches.bin");
+                writePatch(p.patches, writesBase, writes);
+            }
+            if (!ini.isEmpty()) {
+                File f = new File(settingsDir(c), "bbport.ini");
+                StringBuilder s = new StringBuilder("# written by the app at each start (Mods.java)\n");
+                for (Map.Entry<String, String> e : ini.entrySet()) s.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+                Files.write(f.toPath(), s.toString().getBytes(StandardCharsets.UTF_8));
+                p.env.put("BB_CONFIG", f.getPath());
+            }
+            if (separate) { // never the user's own save: these mods get their own progress folder
+                List<String> ids = new ArrayList<>();
+                for (Mod m : list(c)) if (accepted.contains(m.id) && m.save.equals("separate")) ids.add(m.id);
+                File dir = new File(root(c), "saves/mods-" + String.join("+", ids));
+                dir.mkdirs();
+                p.env.put("BB_PROGRESS_DIR", dir.getPath());
+            }
+        } catch (Exception e) {
+            log.accept("A| mods and graphics settings failed (" + e + "): starting without them");
+            Plan none = new Plan();
+            none.applied.add("none (error)");
+            return none;
+        }
+        log.accept("A| settings: " + String.join("; ", p.applied) + (p.env.isEmpty() ? "" : " | env " + p.env));
+        return p;
+    }
+}

@@ -1,0 +1,47 @@
+# Mods and render resolutions for the Android test app
+
+The app (`port/app/Mods.java`, `Launcher.java`) reads packages from its external files folder on the phone:
+
+```
+/sdcard/Android/data/dev.ctrnf.testapp/files/
+  mods/<id>/mod.json   (+ patches.bin)    one folder per mod
+  graphics/graphics.json, render-<res>.bin
+  settings/                               the user's choices (written by the app)
+  saves/mods-<ids>/                       progress of sessions with save-changing mods
+```
+
+Build them from **your own** decrypted `eboot.bin` (USA 1.21, CUSA13795) with OCTR's checkout:
+
+```
+python3 tools/mods/make_packages.py /path/to/eboot.bin OUT_DIR --octr ~/Projects/octr-android
+adb push OUT_DIR/mods /sdcard/Android/data/dev.ctrnf.testapp/files/
+adb push OUT_DIR/graphics /sdcard/Android/data/dev.ctrnf.testapp/files/
+```
+
+Nothing built here goes into the repository or the APK.
+
+## mod.json (format 1)
+
+```json
+{
+  "format": 1,
+  "id": "unlock-everything",            // = folder name, [a-z0-9_-]
+  "name": "Unlock Everything", "version": "1.0", "author": "...", "description": "...",
+  "game": {"title": "CUSA13795", "version": "01.21", "eboot_sha256": "<sha256 of game/eboot.bin>"},
+  "patch": "patches.bin",               // optional: the loader's BBPATCH2 byte writes
+  "settings": {"patch_60fps": "1"},     // optional: allowed bbport.ini keys only
+  "env": {"BB_VBLANK_HZ": "480"},       // optional: allowed environment values only
+  "save": "separate",                   // "none", or "separate": the mod gets its own save folder
+  "conflicts": ["other-id"]             // optional
+}
+```
+
+Rules the app enforces at every start (a mod that breaks one is left out, with a line in `game.log`; the game still
+starts):
+
+- `format` 1 only; `title`/`version` must be CUSA13795 / 01.21.
+- A mod with `patch` must name the SHA-256 of the user's `game/eboot.bin`; the file must parse as BBPATCH2.
+- `settings` keys: `patch_60fps`, `patch_no_motion_blur`, `fps_limit`. `env` keys: `BB_VBLANK_HZ`. Nothing else.
+- Two mods that write the same bytes, set one setting differently, or list each other in `conflicts`: the later one
+  (by id) is left out.
+- No package runs code, and none replaces a game file.
