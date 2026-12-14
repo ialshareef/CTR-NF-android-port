@@ -1,0 +1,61 @@
+From 394c248e506f81f4709e0f9bf77f2c507ffb74a7 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:38:15 +0300
+Subject: [PATCH] Loader: tell the guest CPU about memory the game makes
+ executable
+
+---
+ src/runtime_memory.c | 33 +++++++++++++++++++++++++++++++--
+ 1 file changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/src/runtime_memory.c b/src/runtime_memory.c
+index f75a4bc..16ea940 100644
+--- a/src/runtime_memory.c
++++ b/src/runtime_memory.c
+@@ -454,15 +454,44 @@ static void zero_phys(uint64_t phys, uint64_t size) {
+     }
+ }
+ void runtime_memory_reserve(void) {}
++/* A guest CPU runs code only where it was told that code is, and keeps its translation until it is told to drop it:
++ * memory the game makes executable is announced here, and code it replaces there is dropped (by then the new mapping
++ * or protection is in place). Code rewritten in memory that stays writable and executable is not noticed. Write lock
++ * held; a range stays announced when it is unmapped, as nothing runs there. */
++#ifdef GUEST_CPU_NATIVE
++static void note_code(uintptr_t address, uint64_t size, int prot) { (void)address; (void)size; (void)prot; }
++#else
++static void note_code(uintptr_t address, uint64_t size, int prot) {
++    static struct { uintptr_t start, end; } known[256];
++    static int count;
++    int covered=0;
++    for (int i=0;i<count;++i) if (address<known[i].end && known[i].start<address+size) {
++        guest_cpu_invalidate(address,size);
++        covered=known[i].start<=address && address+size<=known[i].end;
++        if (covered) break;
++    }
++    if (!(prot & PROT_EXEC) || covered) return;
++    guest_cpu_code(address,size);
++    if (count==256) { fputs("STOP: too many executable ranges\n",stderr); exit(21); }
++    known[count].start=address; known[count++].end=address+size;
++}
++#endif
+ static int host_map(uintptr_t address, uint64_t size, int prot, int reserved, uint64_t phys) {
+     MEMORY_CHANGED();
+     void *mapped = !reserved
+         ? map_phys(address,size,prot,phys)
+         : mmap((void *)address,size,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE|MAP_FIXED,-1,0);
+-    return mapped==MAP_FAILED ? -1 : 0;
++    if (mapped==MAP_FAILED) return -1;
++    note_code(address,size,prot);
++    return 0;
+ }
+ static int host_unmap(uintptr_t address, uint64_t size) { MEMORY_CHANGED(); return munmap((void *)address,size); }
+-static int host_protect(uintptr_t address, uint64_t size, int prot) { if (!(prot & PROT_READ)) MEMORY_CHANGED(); return mprotect((void *)address,size,prot); }
++static int host_protect(uintptr_t address, uint64_t size, int prot) {
++    if (!(prot & PROT_READ)) MEMORY_CHANGED();
++    if (mprotect((void *)address,size,prot)) return -1;
++    note_code(address,size,prot);
++    return 0;
++}
+ static void host_discard(uint64_t phys, uint64_t size) { zero_phys(phys,size); }
+ #endif
+ static void queue_hook(int kind, uintptr_t address, uint64_t size) {

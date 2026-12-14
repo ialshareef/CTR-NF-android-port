@@ -1,0 +1,27 @@
+From 8362bd31ee1d3b2fe3328fff4633475f74f8410e Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 04:49:17 +0300
+Subject: [PATCH] Graphics: a full pool sees what the GPU has finished
+
+The search kept the GPU's progress by value, so refreshing it changed nothing: a pool without a free
+entry grew although the GPU was done with all of them. The presenter's pool of command buffers grew
+for as long as frames were shown: about 60 MiB of memory in ten minutes at 60 frames a second.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp
+index 157d282..d7cf16d 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp
+@@ -16,7 +16,7 @@ ResourcePool::ResourcePool(Semaphore* work_semaphore_, std::size_t grow_step_)
+ 
+ std::size_t ResourcePool::CommitResource() {
+     u64 gpu_tick = work_semaphore->KnownGpuTick();
+-    const auto search = [this, gpu_tick](std::size_t begin,
++    const auto search = [this, &gpu_tick](std::size_t begin,
+                                          std::size_t end) -> std::optional<std::size_t> {
+         for (std::size_t iterator = begin; iterator < end; ++iterator) {
+             if (gpu_tick >= ticks[iterator]) {

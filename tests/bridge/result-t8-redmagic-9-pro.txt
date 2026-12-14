@@ -1,0 +1,195 @@
+#### FEXCore defaults
+== T0: the device
+INFO  kernel 6.1.145-android14-11-g11c274d0441f-ab14259673 aarch64
+INFO  NX769J, Android 16, SoC SM8650
+INFO  uid 11255, SELinux context u:r:untrusted_app:s0:c231,c260,c512,c768
+PASS  page size 4096 (condition C4: 4096)
+INFO  39-bit virtual addresses
+PASS  anonymous RWX memory (the JIT's code buffer)
+INFO  malloc returns 0xb400006ed37ac7e0 (tagged pointer)
+INFO  already mapped in the guest's range: 557cc9c000-557cca3000 r--p 00000000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  already mapped in the guest's range: 557cca6000-557ccac000 r-xp 00006000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  already mapped in the guest's range: 557ccaf000-557ccb0000 r--p 0000b000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  already mapped in the guest's range: 557ccb3000-557ccb4000 rw-p 0000b000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  136 mappings inside [0x800000000, 0xfc00000000) before the guest starts
+INFO  Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp flagm2 frint i8mm bf16 dgh bti ecv afp
+== T1: calls into the guest
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  no arguments, 64-bit result
+PASS  6 register arguments
+PASS  8 arguments, two on the stack
+PASS  stack alignment at entry
+PASS  1,000,000 calls into the guest
+INFO  host -> guest -> host: 99 ns per call
+PASS  400000 nested guest calls (more than FEXCore's call-return stack holds): 400000
+INFO  7 faults handled by the guest CPU itself during the recursion
+== T2: calls of host functions
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  host function with 14 integer and 8 double arguments, double result
+PASS  host function with float arguments and a float result: 3.5
+PASS  16-byte structure result in rax:rdx
+PASS  7 nested guest/host levels, callee-saved registers intact: 28
+PASS  one stub per host function
+PASS  the stub is below 1 TiB: 0x800000050
+PASS  1,000,000 round trips host -> guest -> host function
+INFO  148 ns per round trip
+== T3: code patched while it runs
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  code before the patch
+INFO  patched without guest_cpu_invalidate: the OLD code still runs, silently
+PASS  patched and invalidated on the same thread
+PASS  3000 patches while another thread runs the code: 0 stale results in 116117430 calls
+PASS  function before the detour
+PASS  OCTR-style 14-byte jump to a host function, installed after the code ran
+PASS  function before guest_cpu_hook
+PASS  guest_cpu_hook edits RAX and RIP
+== T4: faults and unaligned atomics
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  guest write to a protected page: unprotected in the handler, then retried (1 faults)
+PASS  RIP at the fault is inside the function: offset +8, the write is at +8
+PASS  RDI, RSI and RBX at the fault
+PASS  32-byte store across two protected pages (2 faults)
+PASS  rep stosb across three protected pages (3 faults)
+PASS  atomic add on a protected page
+PASS  host function called by the guest writes to a protected page
+PASS  that fault is reported as a host call, with the guest's return address
+PASS  speculative read in a host function recovers with siglongjmp
+PASS  the guest still runs after the recovery
+PASS  lock xadd at offset 0 of a cache line
+PASS  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 1 of a cache line
+INFO  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 4 of a cache line
+INFO  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 12 of a cache line
+INFO  ... from two threads at once: 199738 of 200000 (NOT atomic)
+PASS  lock xadd at offset 60 of a cache line
+INFO  ... from two threads at once: 198147 of 200000 (NOT atomic)
+== T5: threads, TLS and memory order
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  8 threads, each with its own GS base: 0 wrong reads
+PASS  longjmp out of guest code (pthread_exit), then guest_cpu_abandon
+INFO  TSO emulation: on
+PASS  message passing, plain moves: 0 violations of x86 order
+INFO  message passing, SSE moves: 81117 violations (VectorTSOEnabled is off by default)
+PASS  guest writes, host reads with acquire: 0 violations
+PASS  lock inc from 4 threads
+PASS  cmpxchg16b from 4 threads
+== T6: instructions against a real x86 CPU
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  reference recorded on a real x86-64 CPU
+DIFF  vdpps, special (NaN/inf/denormal) input 12
+      got  7fc12345_7fc12345_7fc12345_7fc12345_7fc12345_7fc12345_7fc12345_7fc12345 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+      want 7fe00001_7fe00001_7fc12345_7fe00001_7fc12345_7fc12345_7fc12345_7fc12345 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+DIFF  vrcpps, special (NaN/inf/denormal) input 12
+      got  b0000000_3f800000_7fe00001_7fc12345_fe800001_80000000_00200000_00200000 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+      want affff000_3f7ff000_7fe00001_7fc12345_ff800000_80000000_00000000_00000000 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+DIFF  vrsqrtps, special (NaN/inf/denormal) input 12
+      got  ffc00000_3f800000_7fe00001_7fc12345_ffc00000_ffc00000_1f800001_1f800001 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+      want ffc00000_3f7ff000_7fe00001_7fc12345_ff800000_ffc00000_1f800800_1f800800 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+PASS  138 of 138 instruction tests match x86 on ordinary values; 3 of them differ on special values only
+== T7: floating point calls
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  float f(void *, int, 5 floats) through a guest thunk: -7.125
+PASS  double f(8 doubles) through a guest thunk: -144
+== OK: 8 of 8 groups passed
+INFO  exit code 0; first line after 10 ms, end after 1537 ms
+#### FEX_VECTORTSOENABLED=1 FEX_STRICTINPROCESSSPLITLOCKS=1
+== T0: the device
+INFO  kernel 6.1.145-android14-11-g11c274d0441f-ab14259673 aarch64
+INFO  NX769J, Android 16, SoC SM8650
+INFO  uid 11255, SELinux context u:r:untrusted_app:s0:c231,c260,c512,c768
+PASS  page size 4096 (condition C4: 4096)
+INFO  39-bit virtual addresses
+PASS  anonymous RWX memory (the JIT's code buffer)
+INFO  malloc returns 0xb400007ef3049ba0 (tagged pointer)
+INFO  already mapped in the guest's range: 5feb71c000-5feb723000 r--p 00000000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  already mapped in the guest's range: 5feb726000-5feb72c000 r-xp 00006000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  already mapped in the guest's range: 5feb72f000-5feb730000 r--p 0000b000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  already mapped in the guest's range: 5feb733000-5feb734000 rw-p 0000b000 fe:37 2893262                        /data/app/~~ZEzOu4t9SWvyojz
+INFO  136 mappings inside [0x800000000, 0xfc00000000) before the guest starts
+INFO  Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 sm3 sm4 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp flagm2 frint i8mm bf16 dgh bti ecv afp
+== T1: calls into the guest
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  no arguments, 64-bit result
+PASS  6 register arguments
+PASS  8 arguments, two on the stack
+PASS  stack alignment at entry
+PASS  1,000,000 calls into the guest
+INFO  host -> guest -> host: 100 ns per call
+PASS  400000 nested guest calls (more than FEXCore's call-return stack holds): 400000
+INFO  7 faults handled by the guest CPU itself during the recursion
+== T2: calls of host functions
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  host function with 14 integer and 8 double arguments, double result
+PASS  host function with float arguments and a float result: 3.5
+PASS  16-byte structure result in rax:rdx
+PASS  7 nested guest/host levels, callee-saved registers intact: 28
+PASS  one stub per host function
+PASS  the stub is below 1 TiB: 0x800000050
+PASS  1,000,000 round trips host -> guest -> host function
+INFO  127 ns per round trip
+== T3: code patched while it runs
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  code before the patch
+INFO  patched without guest_cpu_invalidate: the OLD code still runs, silently
+PASS  patched and invalidated on the same thread
+PASS  3000 patches while another thread runs the code: 0 stale results in 89514143 calls
+PASS  function before the detour
+PASS  OCTR-style 14-byte jump to a host function, installed after the code ran
+PASS  function before guest_cpu_hook
+PASS  guest_cpu_hook edits RAX and RIP
+== T4: faults and unaligned atomics
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  guest write to a protected page: unprotected in the handler, then retried (1 faults)
+PASS  RIP at the fault is inside the function: offset +8, the write is at +8
+PASS  RDI, RSI and RBX at the fault
+PASS  32-byte store across two protected pages (2 faults)
+PASS  rep stosb across three protected pages (3 faults)
+PASS  atomic add on a protected page
+PASS  host function called by the guest writes to a protected page
+PASS  that fault is reported as a host call, with the guest's return address
+PASS  speculative read in a host function recovers with siglongjmp
+PASS  the guest still runs after the recovery
+PASS  lock xadd at offset 0 of a cache line
+PASS  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 1 of a cache line
+INFO  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 4 of a cache line
+INFO  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 12 of a cache line
+INFO  ... from two threads at once: 200000 of 200000
+PASS  lock xadd at offset 60 of a cache line
+INFO  ... from two threads at once: 200000 of 200000
+== T5: threads, TLS and memory order
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  8 threads, each with its own GS base: 0 wrong reads
+PASS  longjmp out of guest code (pthread_exit), then guest_cpu_abandon
+INFO  TSO emulation: on
+PASS  message passing, plain moves: 0 violations of x86 order
+INFO  message passing, SSE moves: 0 violations (VectorTSOEnabled is off by default)
+PASS  guest writes, host reads with acquire: 0 violations
+PASS  lock inc from 4 threads
+PASS  cmpxchg16b from 4 threads
+== T6: instructions against a real x86 CPU
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  reference recorded on a real x86-64 CPU
+DIFF  vdpps, special (NaN/inf/denormal) input 12
+      got  7fc12345_7fc12345_7fc12345_7fc12345_7fc12345_7fc12345_7fc12345_7fc12345 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+      want 7fe00001_7fe00001_7fc12345_7fe00001_7fc12345_7fc12345_7fc12345_7fc12345 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+DIFF  vrcpps, special (NaN/inf/denormal) input 12
+      got  b0000000_3f800000_7fe00001_7fc12345_fe800001_80000000_00200000_00200000 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+      want affff000_3f7ff000_7fe00001_7fc12345_ff800000_80000000_00000000_00000000 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+DIFF  vrsqrtps, special (NaN/inf/denormal) input 12
+      got  ffc00000_3f800000_7fe00001_7fc12345_ffc00000_ffc00000_1f800001_1f800001 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+      want ffc00000_3f7ff000_7fe00001_7fc12345_ff800000_ffc00000_1f800800_1f800800 rax=7f7fffff7f7fffff rdx=807fffffff800000 flags=0
+PASS  138 of 138 instruction tests match x86 on ordinary values; 3 of them differ on special values only
+== T7: floating point calls
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+PASS  float f(void *, int, 5 floats) through a guest thunk: -7.125
+PASS  double f(8 doubles) through a guest thunk: -144
+== OK: 8 of 8 groups passed
+INFO  exit code 0; first line after 16 ms, end after 1721 ms
+#### program copied to the app's data directory
+INFO  not allowed: Cannot run program "/data/user/0/dev.ctrnf.bridgetest/files/bridge-test" (in directory "/data/user/0/dev.ctrnf.bridgetest/files"): error=13, Permission denied
+#### T8 PASSED

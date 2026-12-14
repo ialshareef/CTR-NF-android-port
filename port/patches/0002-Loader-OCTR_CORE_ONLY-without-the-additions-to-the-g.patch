@@ -1,0 +1,185 @@
+From e77d48567249b415e7e1a393145de418c092b464 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:00:10 +0300
+Subject: [PATCH] Loader: OCTR_CORE_ONLY, without the additions to the game
+
+---
+ src/probe.c              |  4 +++
+ src/runtime_core_stubs.c | 67 ++++++++++++++++++++++++++++++++++++++++
+ tests/core/build.sh      | 33 ++++++++++++++++++++
+ tests/core/gpu_none.c    | 22 +++++++++++++
+ 4 files changed, 126 insertions(+)
+ create mode 100755 src/runtime_core_stubs.c
+ create mode 100755 tests/core/build.sh
+ create mode 100755 tests/core/gpu_none.c
+
+diff --git a/src/probe.c b/src/probe.c
+index e67cb76..133819f 100644
+--- a/src/probe.c
++++ b/src/probe.c
+@@ -1372,7 +1372,9 @@ int main(int argc, char **argv) {
+         runtime_set_report_hook(isa_report_hook);
+         protect(stubs, stub_area, 5);
+     }
++#ifndef OCTR_CORE_ONLY
+     runtime_lzma_patch(image, size);
++#endif
+     protect(traps, round_page((import_count + 1) * 32), 5);
+     protect(image, round_page(size), 0);
+     int executable_entry = 0;
+@@ -1409,6 +1411,7 @@ int main(int argc, char **argv) {
+             if (result) fail("module initializer failed");
+         }
+     }
++#ifndef OCTR_CORE_ONLY /* runtime_core_stubs.c: the game without OCTR's additions */
+     runtime_cinematic_start(image);
+     runtime_frontend_start(image);
+     if (!runtime_friends_native_start(image, size)) fail("native Friends refresh callback could not be installed");
+@@ -1427,6 +1430,7 @@ int main(int argc, char **argv) {
+     /* After the replays: N.Sane chains through their item-box hook (runtime_nsane.c). */
+     if (!runtime_nsane_start(image, size)) fail("native N.Sane item callbacks could not be installed");
+     if (!runtime_hero_guard_start(image, size)) fail("start screen racer guard could not be installed");
++#endif
+     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
+     entered_game=1;
+     struct { uint64_t argc; const char *argv[2]; } params = {1, {"/app0/eboot.bin", NULL}};
+diff --git a/src/runtime_core_stubs.c b/src/runtime_core_stubs.c
+new file mode 100755
+index 0000000..2ae7af2
+--- /dev/null
++++ b/src/runtime_core_stubs.c
+@@ -0,0 +1,67 @@
++/* OCTR_CORE_ONLY: the loader without OCTR's additions to the game (online modes, races with other rules, replays,
++ * friends, menus). What the remaining files ask of them is answered here: the feature is off.
++ * Empty in a normal build. SPDX-License-Identifier: GPL-2.0-or-later */
++#include "runtime.h"
++#ifdef OCTR_CORE_ONLY
++#include "runtime_ai_catchup.h"
++
++/* Files that only speed up or restyle the game: it runs its own code. */
++void runtime_cinematic_video(int delta) { (void)delta; }
++void runtime_load_guard_note(const void *buffer, size_t size) { (void)buffer; (void)size; }
++void runtime_lzma_report(void) {}
++void runtime_reserves_bar_save_closed(void) {}
++
++/* Replays: none is played. */
++int runtime_replay_keeps_save_aside(void) { return 0; }
++int runtime_replay_no_crates(void) { return 0; }
++int runtime_replay_playing(void);
++int runtime_replay_playing(void) { return 0; }
++
++/* Race modes: the game's own. */
++int runtime_online_mode_in_private(void) { return 0; }
++int runtime_online_mode_private_cup_race(void) { return 0; }
++int runtime_online_party_active(void) { return 0; }
++int runtime_private_match_active(void) { return 0; }
++int runtime_public_itemless_active(void) { return 0; }
++void runtime_public_itemless_guest_left(const char *session_id) { (void)session_id; }
++void runtime_public_itemless_refused(int refused);
++void runtime_public_itemless_refused(int refused) { (void)refused; }
++void runtime_public_itemless_reset(void) {}
++
++/* Rooms and friends: no server. */
++int runtime_party_hosting(void) { return 0; }
++int runtime_party_server_enabled(void) { return 0; }
++int runtime_party_server_admit(const char *sid);
++int runtime_party_server_admit(const char *sid) { (void)sid; return 0; }
++int runtime_party_server_create(const char *sid) { (void)sid; return 0; }
++int runtime_party_server_join(const char *sid) { (void)sid; return 0; }
++void runtime_room_mode_host_name(char out[24]) { out[0] = 0; }
++void runtime_room_mode_hosting(void) {}
++void runtime_room_mode_joined(const char *session_id) { (void)session_id; }
++void runtime_room_mode_left(void) {}
++int runtime_room_mode_race_frozen(void) { return 0; }
++void runtime_friends_start(void);
++void runtime_friends_start(void) {}
++void runtime_friends_notice(int kind, const char *name);
++void runtime_friends_notice(int kind, const char *name) { (void)kind; (void)name; }
++int runtime_friends_invite_online(void);
++int runtime_friends_invite_online(void) { return 0; }
++const char *runtime_friends_names(unsigned *serial);
++const char *runtime_friends_names(unsigned *serial) { if (serial) *serial = 0; return ""; }
++void runtime_ranked_start(void) {}
++void runtime_spectate_start(void);
++void runtime_spectate_start(void) {}
++
++/* Extra packets between players: none is sent, and none received is ours. */
++int runtime_ai_catchup_discovery(void) { return 0; }
++size_t runtime_ai_catchup_send(const char *peer, uint8_t *out, uint64_t now) { (void)peer; (void)out; (void)now; return 0; }
++int runtime_ai_catchup_receive(const char *peer, const uint8_t *in, size_t len, uint64_t now) {
++    (void)peer; (void)in; (void)len; (void)now; return 0;
++}
++size_t runtime_elimination_net_send(const char *peer, uint8_t *out, uint64_t now) { (void)peer; (void)out; (void)now; return 0; }
++int runtime_elimination_net_receive(const char *peer, const uint8_t *in, size_t len, uint64_t now) {
++    (void)peer; (void)in; (void)len; (void)now; return 0;
++}
++#else
++typedef int runtime_core_stubs_unused;
++#endif
+diff --git a/tests/core/build.sh b/tests/core/build.sh
+new file mode 100755
+index 0000000..c0470b6
+--- /dev/null
++++ b/tests/core/build.sh
+@@ -0,0 +1,33 @@
++#!/usr/bin/env bash
++# The loader without OCTR's additions, SDL and the GPU library: the part that runs a program's CPU side.
++#   tests/core/build.sh OUT_DIR
++# Needs a C compiler only. LibAtrac9 is taken from ATRAC9_DIR (default third_party/LibAtrac9).
++set -euo pipefail
++cd -- "$(dirname -- "$0")/../.."
++out=${1:?output directory}
++cc=${CC:-cc}
++atrac9=${ATRAC9_DIR:-third_party/LibAtrac9}  # .../third_party/LibAtrac9
++core=(ajm audio content content_crypt core_stubs cpu eventflag file http json2 kernel memory mutex net net_bridge net_eos
++      net_overrides net_ping net_tunnel np_online pad rtc rwlock savedata sema services text thread time)
++mkdir -p "$out/obj"
++sources=(src/probe.c src/runtime.c)
++for name in "${core[@]}"; do [[ -f src/runtime_$name.c ]] && sources+=("src/runtime_$name.c"); done
++[[ -n ${CORE_EXTRA:-} ]] && sources+=($CORE_EXTRA)
++flags=(-std=c11 -O2 -g -Wall -Wextra -Werror -Wno-format-truncation -Wno-stringop-truncation -pthread
++       -DOCTR_CORE_ONLY=1 -DBB_NO_SDL=1 -I. -Isrc -I"$atrac9/../..")
++"$cc" "${flags[@]}" -mgeneral-regs-only -c src/isa_emulate.c -o "$out/obj/isa_emulate.o"
++objects=("$out/obj/isa_emulate.o")
++for source in "${sources[@]}" src/cpu_check.c src/isa_rewrite.c tests/core/gpu_none.c; do
++    object=$out/obj/$(basename "${source%.c}").o
++    "$cc" "${flags[@]}" -c "$source" -o "$object"
++    objects+=("$object")
++done
++if [[ ! -f $out/libatrac9.a ]]; then
++    mkdir -p "$out/obj/atrac9"
++    for source in "$atrac9"/C/src/*.c; do
++        "$cc" -std=c99 -O2 -g -w -c "$source" -o "$out/obj/atrac9/$(basename "${source%.c}").o"
++    done
++    ar rcs "$out/libatrac9.a" "$out"/obj/atrac9/*.o
++fi
++"$cc" -pthread -no-pie -rdynamic "${objects[@]}" "$out/libatrac9.a" -lm -ldl -o "$out/bb-core-test"
++echo "Built $out/bb-core-test"
+diff --git a/tests/core/gpu_none.c b/tests/core/gpu_none.c
+new file mode 100755
+index 0000000..c42d63b
+--- /dev/null
++++ b/tests/core/gpu_none.c
+@@ -0,0 +1,22 @@
++/* Test build without the GPU library (bb-core-test, --cpu-only): gpu/bbgpu.h with nothing behind it.
++ * SPDX-License-Identifier: GPL-2.0-or-later */
++#include "gpu/bbgpu.h"
++void bbgpu_register_kernel(void) {}
++int bbgpu_init(const BbGpuConfig *config) { (void)config; return -1; }
++uintptr_t bbgpu_resolve(const char *scoped_nid) { (void)scoped_nid; return 0; }
++int bbgpu_handle_fault(void *ucontext, void *address) { (void)ucontext; (void)address; return 0; }
++void bbgpu_dump_guest_writes(void *ucontext) { (void)ucontext; }
++int bbgpu_text_input_begin(const char *initial, const char *prompt) { (void)initial; (void)prompt; return 0; }
++int bbgpu_text_input_poll(char *out, uint64_t size) { (void)out; (void)size; return 2; }
++int bbgpu_overlay_captures_input(void) { return 0; }
++void bbgpu_refresh_graphics_tab(void) {}
++int bbgpu_pad_rescan_take(void) { return 0; }
++void bbgpu_pad_status(int port, const char *name, int pressing) { (void)port; (void)name; (void)pressing; }
++int bbgpu_audio_volume(void) { return 100; }
++void bbgpu_notify(const char *title, const char *name, const char *detail, int kind, const void *png, uint64_t png_size) {
++    (void)title; (void)name; (void)detail; (void)kind; (void)png; (void)png_size;
++}
++void bbgpu_patch_image(unsigned char *image, uint64_t size) { (void)image; (void)size; }
++unsigned bbgpu_symbol_count(void) { return 0; }
++int vulkan_smoke(void);
++int vulkan_smoke(void) { return 1; }

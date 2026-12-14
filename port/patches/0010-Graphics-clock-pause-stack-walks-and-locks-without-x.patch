@@ -1,0 +1,443 @@
+From e8355950113cb9b1b0e39b297897860ab5902859 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:58:57 +0300
+Subject: [PATCH] Graphics: clock, pause, stack walks and locks without x86 or
+ glibc
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ gpu/shadps4/video_core/amdgpu/liverpool.cpp   |  3 +-
+ .../video_core/buffer_cache/buffer_cache.cpp  |  4 +-
+ .../video_core/buffer_cache/region_manager.h  |  3 +-
+ .../renderer_vulkan/vk_bind_helper.h          | 14 ++---
+ .../video_core/renderer_vulkan/vk_draw_pipe.h | 22 +++----
+ .../renderer_vulkan/vk_rasterizer.cpp         |  8 +--
+ .../renderer_vulkan/vk_scheduler.cpp          |  9 +--
+ gpu/shim/bbport_backtrace.h                   | 60 +++++++++++++++++++
+ gpu/shim/bbport_cpu_time.h                    | 36 +++++++++++
+ gpu/shim/bbport_sections.h                    |  6 +-
+ gpu/shim/bbport_wait_trace.cpp                |  4 +-
+ 11 files changed, 133 insertions(+), 36 deletions(-)
+ create mode 100644 gpu/shim/bbport_backtrace.h
+ create mode 100644 gpu/shim/bbport_cpu_time.h
+
+diff --git a/gpu/shadps4/video_core/amdgpu/liverpool.cpp b/gpu/shadps4/video_core/amdgpu/liverpool.cpp
+index 1690021..3acf75b 100644
+--- a/gpu/shadps4/video_core/amdgpu/liverpool.cpp
++++ b/gpu/shadps4/video_core/amdgpu/liverpool.cpp
+@@ -15,6 +15,7 @@
+ #include "bbport_ce_stats.h"
+ #include "bbport_timeline.h"
+ #include "bbport_copy.h"
++#include "bbport_cpu_time.h"
+ #include "bbport_toggles.h"
+ #include "bbport_pm4_census.h"
+ #include "bbport_native_vk.h"
+@@ -178,7 +179,7 @@ void Liverpool::Process(std::stop_token stoken) {
+                 for (u32 spins = 1; !(num_commands || num_submits || submit_done) &&
+                                     !stoken.stop_requested();
+                      ++spins) {
+-                    __builtin_ia32_pause();
++                    BbPause();
+                     if (!(spins & 255) && std::chrono::steady_clock::now() >= spin_until) {
+                         break;
+                     }
+diff --git a/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp b/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp
+index 4e3b063..83ae52c 100644
+--- a/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp
++++ b/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp
+@@ -31,7 +31,7 @@
+ 
+ #include <mutex>
+ #include <pthread.h>
+-#include <x86intrin.h>
++#include "bbport_cpu_time.h"
+ #include <vk_mem_alloc.h>
+ 
+ extern "C" int runtime_memory_vma_info(uintptr_t address, int* prot, int* type, uintptr_t* end);
+@@ -1132,7 +1132,7 @@ bool BufferCache::IsRegionGpuModified(VAddr addr, size_t size) {
+         // counts as not done, which only takes the slower, always correct path; the GPU signal
+         // thread refreshes the known tick on every fence anyway).
+         thread_local u64 last_refresh = 0;
+-        if (const u64 now = __rdtsc(); now - last_refresh > 800000) {
++        if (const u64 now = BbTicks(); now - last_refresh > BbTicksFromCycles(800000)) {
+             last_refresh = now;
+             scheduler.GetWorkSemaphore()->Refresh();
+         }
+diff --git a/gpu/shadps4/video_core/buffer_cache/region_manager.h b/gpu/shadps4/video_core/buffer_cache/region_manager.h
+index d2e7d00..2d09045 100644
+--- a/gpu/shadps4/video_core/buffer_cache/region_manager.h
++++ b/gpu/shadps4/video_core/buffer_cache/region_manager.h
+@@ -14,9 +14,8 @@
+ 
+ #ifdef __unix__
+ #include "common/adaptive_mutex.h"
+-#else
+-#include "common/spin_lock.h"
+ #endif
++#include "common/spin_lock.h" // Bionic has no adaptive mutex
+ #include "common/debug.h"
+ #include "common/types.h"
+ #include "video_core/buffer_cache/region_definitions.h"
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_bind_helper.h b/gpu/shadps4/video_core/renderer_vulkan/vk_bind_helper.h
+index 0a2a6c7..ddf6e68 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_bind_helper.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_bind_helper.h
+@@ -9,7 +9,7 @@
+ #include <atomic>
+ #include <chrono>
+ #include <thread>
+-#include <x86intrin.h>
++#include "bbport_cpu_time.h"
+ 
+ #include "common/thread.h"
+ #include "common/types.h"
+@@ -70,11 +70,11 @@ public:
+         }
+         const u64 target = posted.load(std::memory_order_relaxed);
+         if (done.load(std::memory_order_acquire) != target) {
+-            const u64 start = __rdtsc();
++            const u64 start = BbTicks();
+             while (done.load(std::memory_order_acquire) != target) {
+-                __builtin_ia32_pause();
++                BbPause();
+             }
+-            wait_cycles += __rdtsc() - start;
++            wait_cycles += BbTicks() - start;
+         }
+         active = false;
+     }
+@@ -94,7 +94,7 @@ private:
+             const auto spin_until = std::chrono::steady_clock::now() + std::chrono::microseconds(100);
+             u64 now = posted.load(std::memory_order_acquire);
+             for (u32 spins = 1; now == seen; ++spins) {
+-                __builtin_ia32_pause();
++                BbPause();
+                 if (!(spins & 255) && std::chrono::steady_clock::now() >= spin_until) {
+                     sleeping.store(true, std::memory_order_seq_cst);
+                     posted.wait(seen, std::memory_order_seq_cst);
+@@ -106,9 +106,9 @@ private:
+                 break;
+             }
+             seen = now;
+-            const u64 start = __rdtsc();
++            const u64 start = BbTicks();
+             task(context);
+-            task_cycles.fetch_add(__rdtsc() - start, std::memory_order_relaxed);
++            task_cycles.fetch_add(BbTicks() - start, std::memory_order_relaxed);
+             done.store(seen, std::memory_order_release);
+         }
+     }
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_draw_pipe.h b/gpu/shadps4/video_core/renderer_vulkan/vk_draw_pipe.h
+index 18d48b0..b4b73b6 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_draw_pipe.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_draw_pipe.h
+@@ -21,7 +21,7 @@
+ #include <cstring>
+ #include <memory>
+ #include <thread>
+-#include <x86intrin.h>
++#include "bbport_cpu_time.h"
+ 
+ #include "common/assert.h"
+ #include "common/thread.h"
+@@ -110,15 +110,15 @@ public:
+         ++drains;
+         const u32 slot = reason < NumReasons ? reason : ReasonRasterizer;
+         ++drains_by_reason[slot];
+-        const u64 start = __rdtsc();
++        const u64 start = BbTicks();
+         for (u32 spins = 0; consumed.load(std::memory_order_acquire) != head; ++spins) {
+             if (spins < 4096) {
+-                __builtin_ia32_pause();
++                BbPause();
+             } else {
+                 std::this_thread::yield();
+             }
+         }
+-        const u64 waited = __rdtsc() - start;
++        const u64 waited = BbTicks() - start;
+         drain_cycles += waited;
+         cycles_by_reason[slot] += waited;
+     }
+@@ -139,15 +139,15 @@ public:
+         ++drains;
+         const u32 slot = reason < NumReasons ? reason : ReasonRasterizer;
+         ++drains_by_reason[slot];
+-        const u64 start = __rdtsc();
++        const u64 start = BbTicks();
+         for (u32 spins = 0; !ReachedPacket(number); ++spins) {
+             if (spins < 4096) {
+-                __builtin_ia32_pause();
++                BbPause();
+             } else {
+                 std::this_thread::yield();
+             }
+         }
+-        const u64 waited = __rdtsc() - start;
++        const u64 waited = BbTicks() - start;
+         drain_cycles += waited;
+         cycles_by_reason[slot] += waited;
+     }
+@@ -190,7 +190,7 @@ private:
+ 
+     void WaitForSpace(u64 at, u64 size) {
+         while (at + size - consumed.load(std::memory_order_acquire) > Capacity) {
+-            __builtin_ia32_pause();
++            BbPause();
+         }
+     }
+ 
+@@ -218,7 +218,7 @@ private:
+                     if (stop.stop_requested()) {
+                         return;
+                     }
+-                    __builtin_ia32_pause();
++                    BbPause();
+                     if (!(spins & 255) && std::chrono::steady_clock::now() >= spin_until) {
+                         const u32 seen = wake.load(std::memory_order_seq_cst);
+                         sleeping.store(true, std::memory_order_seq_cst);
+@@ -237,9 +237,9 @@ private:
+                 consumed.store(at, std::memory_order_release);
+                 continue;
+             }
+-            const u64 start = __rdtsc();
++            const u64 start = BbTicks();
+             handler(context, reinterpret_cast<const u8*>(header + 1), header->payload);
+-            busy_cycles.fetch_add(__rdtsc() - start, std::memory_order_relaxed);
++            busy_cycles.fetch_add(BbTicks() - start, std::memory_order_relaxed);
+             at += header->size;
+             consumed_packets.fetch_add(1, std::memory_order_release);
+             consumed.store(at, std::memory_order_release);
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index 94d98c4..911ff8c 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -1200,13 +1200,13 @@ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
+         self.buffer_cache.NewPacket();
+         const auto& task = *reinterpret_cast<const TaskPacket*>(data);
+         if (BbSections::Enabled()) {
+-            const u64 t0 = __rdtsc();
++            const u64 t0 = BbTicks();
+             task.task(self, data + sizeof(TaskPacket));
+             void* fn = reinterpret_cast<void*>(task.task);
+             for (std::size_t k = 0; k < TaskKinds; ++k) {
+                 if (task_kinds[k] == fn || !task_kinds[k]) {
+                     task_kinds[k] = fn;
+-                    task_cycles[k] += __rdtsc() - t0;
++                    task_cycles[k] += BbTicks() - t0;
+                     ++task_counts[k];
+                     break;
+                 }
+@@ -1352,13 +1352,13 @@ void Rasterizer::PrintPipeStats() {
+     }
+     static auto window = std::chrono::steady_clock::now();
+     static u64 last_packets = 0, last_drains = 0, last_drain_cycles = 0, last_busy = 0;
+-    static u64 last_tsc = __rdtsc();
++    static u64 last_tsc = BbTicks();
+     const auto now = std::chrono::steady_clock::now();
+     const double seconds = std::chrono::duration<double>(now - window).count();
+     if (seconds < 5.0) {
+         return;
+     }
+-    const u64 tsc = __rdtsc();
++    const u64 tsc = BbTicks();
+     const double cycles = double(tsc - last_tsc);
+     const u64 busy = draw_pipe->busy_cycles.load(std::memory_order_relaxed);
+     std::printf("Draw pipe: %.0f draws/s pipelined, %.0f drains/s that waited, stage A waited "
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+index 518d35b..8129038 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+@@ -10,13 +10,14 @@
+ #include <cstring>
+ #include <string>
+ #ifndef _WIN32
++#include "bbport_backtrace.h"
+ #include <dlfcn.h>
+-#include <execinfo.h>
+ #include <unistd.h>
+ #endif
+ #include <functional>
+ 
+ #include "bbport_copy.h"
++#include "bbport_cpu_time.h"
+ #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
+ #include "bbport_toggles.h"
+ #include "bbport_wait_trace.h"
+@@ -66,8 +67,8 @@ void ReportProducer(const char* what, u32 other, const char* other_where, const
+                  other_where ? other_where : "?");
+ #ifndef _WIN32
+     void* frames[24];
+-    const int depth = backtrace(frames, 24);
+-    backtrace_symbols_fd(frames, depth, 2);
++    const int depth = bb_backtrace(frames, 24);
++    bb_backtrace_symbols_fd(frames, depth, 2);
+ #endif
+ }
+ } // namespace
+@@ -764,7 +765,7 @@ void Scheduler::RecorderThread(std::stop_token stoken, u32 index) {
+             for (u32 spins = 1; worker.queued.load(std::memory_order_acquire) == 0 &&
+                                 ordered_queued.load(std::memory_order_acquire) == 0;
+                  ++spins) {
+-                __builtin_ia32_pause();
++                BbPause();
+                 // The clock is read every 256 pauses, not per iteration.
+                 if (!(spins & 255) &&
+                     (stoken.stop_requested() || std::chrono::steady_clock::now() >= spin_until)) {
+diff --git a/gpu/shim/bbport_backtrace.h b/gpu/shim/bbport_backtrace.h
+new file mode 100644
+index 0000000..0ba208f
+--- /dev/null
++++ b/gpu/shim/bbport_backtrace.h
+@@ -0,0 +1,60 @@
++// bbport: backtrace() for diagnostics. Bionic has none (execinfo.h arrives with API 33 and is
++// unusable at API 30): there the stack is walked with the unwinder.
++#pragma once
++
++#ifdef __ANDROID__
++#include <dlfcn.h>
++#include <unistd.h>
++#include <unwind.h>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++
++namespace BbBacktrace {
++struct State {
++    void** frames;
++    int count, max;
++};
++inline _Unwind_Reason_Code Step(struct _Unwind_Context* context, void* argument) {
++    auto* state = static_cast<State*>(argument);
++    const std::uintptr_t pc = _Unwind_GetIP(context);
++    if (!pc || state->count >= state->max) {
++        return _URC_END_OF_STACK;
++    }
++    state->frames[state->count++] = reinterpret_cast<void*>(pc);
++    return _URC_NO_REASON;
++}
++} // namespace BbBacktrace
++
++inline int bb_backtrace(void** frames, int max) {
++    BbBacktrace::State state{frames, 0, max};
++    _Unwind_Backtrace(BbBacktrace::Step, &state);
++    return state.count;
++}
++
++inline void bb_backtrace_symbols_fd(void* const* frames, int count, int fd) {
++    for (int i = 0; i < count; ++i) {
++        Dl_info info{};
++        char line[256];
++        if (dladdr(frames[i], &info) && info.dli_fname) {
++            std::snprintf(line, sizeof(line), "%s(%s+0x%lx) [%p]\n", info.dli_fname,
++                          info.dli_sname ? info.dli_sname : "?",
++                          static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(frames[i]) -
++                              reinterpret_cast<std::uintptr_t>(info.dli_saddr ? info.dli_saddr : info.dli_fbase)),
++                          frames[i]);
++        } else {
++            std::snprintf(line, sizeof(line), "[%p]\n", frames[i]);
++        }
++        const ssize_t written = write(fd, line, std::strlen(line));
++        (void)written;
++    }
++}
++#else
++#include <execinfo.h>
++inline int bb_backtrace(void** frames, int max) {
++    return backtrace(frames, max);
++}
++inline void bb_backtrace_symbols_fd(void* const* frames, int count, int fd) {
++    backtrace_symbols_fd(frames, count, fd);
++}
++#endif
+diff --git a/gpu/shim/bbport_cpu_time.h b/gpu/shim/bbport_cpu_time.h
+new file mode 100644
+index 0000000..8e52fc2
+--- /dev/null
++++ b/gpu/shim/bbport_cpu_time.h
+@@ -0,0 +1,36 @@
++// bbport: the host CPU's cycle counter and spin-wait hint: TSC and PAUSE on x86-64, the generic timer
++// (CNTVCT_EL0) and YIELD on ARM64. A count is only compared with another one; its rate differs between
++// hosts (ARM64: 19.2 MHz to 1 GHz), so a duration goes through BbTicksFromCycles().
++#pragma once
++
++#include <cstdint>
++
++#if defined(__x86_64__) || defined(_M_X64)
++#include <x86intrin.h>
++inline std::uint64_t BbTicks() {
++    return __rdtsc();
++}
++inline void BbPause() {
++    __builtin_ia32_pause();
++}
++/// Ticks of BbTicks() that last as long as `cycles` of the ~3.2 GHz counter the thresholds were chosen for.
++inline std::uint64_t BbTicksFromCycles(std::uint64_t cycles) {
++    return cycles;
++}
++#elif defined(__aarch64__)
++inline std::uint64_t BbTicks() {
++    std::uint64_t value;
++    asm volatile("mrs %0, cntvct_el0" : "=r"(value));
++    return value;
++}
++inline void BbPause() {
++    asm volatile("yield");
++}
++inline std::uint64_t BbTicksFromCycles(std::uint64_t cycles) {
++    std::uint64_t hz;
++    asm volatile("mrs %0, cntfrq_el0" : "=r"(hz));
++    return cycles * hz / 3'200'000'000u;
++}
++#else
++#error "No cycle counter for this architecture"
++#endif
+diff --git a/gpu/shim/bbport_sections.h b/gpu/shim/bbport_sections.h
+index f88cc52..118b151 100644
+--- a/gpu/shim/bbport_sections.h
++++ b/gpu/shim/bbport_sections.h
+@@ -7,7 +7,7 @@
+ #include <atomic>
+ #include <cstdint>
+ #include <cstdlib>
+-#include <x86intrin.h>
++#include "bbport_cpu_time.h"
+ 
+ namespace BbSections {
+ enum Id : std::uint32_t {
+@@ -56,10 +56,10 @@ inline bool Enabled() {
+ inline thread_local bool recording_thread = false;
+ 
+ struct Scope {
+-    explicit Scope(Id id_) : id{id_}, start{Enabled() && recording_thread ? __rdtsc() : 0} {}
++    explicit Scope(Id id_) : id{id_}, start{Enabled() && recording_thread ? BbTicks() : 0} {}
+     ~Scope() {
+         if (start) {
+-            cycles[id].fetch_add(__rdtsc() - start, std::memory_order_relaxed);
++            cycles[id].fetch_add(BbTicks() - start, std::memory_order_relaxed);
+         }
+     }
+     Id id;
+diff --git a/gpu/shim/bbport_wait_trace.cpp b/gpu/shim/bbport_wait_trace.cpp
+index 66fc4f1..f826ae8 100644
+--- a/gpu/shim/bbport_wait_trace.cpp
++++ b/gpu/shim/bbport_wait_trace.cpp
+@@ -15,7 +15,7 @@
+ #include <windows.h>
+ #else
+ #include <dlfcn.h>
+-#include <execinfo.h>
++#include "bbport_backtrace.h"
+ #include <pthread.h>
+ #endif
+ 
+@@ -70,7 +70,7 @@ void ThreadName(std::array<char, 16>& out) {
+ }
+ #else
+ int CaptureStack(void** frames, int count) {
+-    return backtrace(frames, count);
++    return bb_backtrace(frames, count);
+ }
+ 
+ std::string Describe(void* address) {

@@ -1,0 +1,203 @@
+From e405b99d924a36e172f4d12d0fde2f3ab7a6c865 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:58:57 +0300
+Subject: [PATCH] Graphics: the game's registers at a memory fault on ARM64
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ gpu/shadps4/common/signal_context.cpp   | 35 ++++++++++++++++++++++++
+ gpu/shadps4/video_core/page_manager.cpp | 36 ++++++++++++++++++-------
+ gpu/shim/bbport_clobber.cpp             | 12 ++++++++-
+ 3 files changed, 73 insertions(+), 10 deletions(-)
+
+diff --git a/gpu/shadps4/common/signal_context.cpp b/gpu/shadps4/common/signal_context.cpp
+index de6461b..9bc9e6b 100644
+--- a/gpu/shadps4/common/signal_context.cpp
++++ b/gpu/shadps4/common/signal_context.cpp
+@@ -1,6 +1,10 @@
+ // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
++#include <algorithm>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
+ #include "common/arch.h"
+ #include "common/signal_context.h"
+ 
+@@ -26,6 +30,8 @@ void* GetRip(void* ctx) {
+     return (void*)((ucontext_t*)ctx)->uc_mcontext.mc_rip;
+ #elif defined(ARCH_X86_64)
+     return (void*)((ucontext_t*)ctx)->uc_mcontext.gregs[REG_RIP];
++#elif defined(ARCH_ARM64)
++    return (void*)((ucontext_t*)ctx)->uc_mcontext.pc;
+ #else
+ #error "Unsupported architecture"
+ #endif
+@@ -53,6 +59,33 @@ u64 GetRbp(void* ctx) {
+ #endif
+ }
+ 
++#if defined(__linux__) && defined(ARCH_ARM64)
++// bbport: the kernel stores the data abort's ESR in a record of the signal frame's reserved area
++// (struct esr_context of <asm/sigcontext.h>, which conflicts with glibc's signal headers).
++static uint64_t FaultEsr(void* ctx) {
++    struct Record {
++        uint32_t magic, size;
++        uint64_t esr;
++    };
++    constexpr uint32_t EsrMagic = 0x45535201;
++    const auto& mcontext = ((ucontext_t*)ctx)->uc_mcontext;
++    const auto* reserved = reinterpret_cast<const unsigned char*>(mcontext.__reserved);
++    for (size_t offset = 0; offset + 8 <= sizeof(mcontext.__reserved);) {
++        Record record;
++        std::memcpy(&record, reserved + offset,
++                    std::min(sizeof(record), sizeof(mcontext.__reserved) - offset));
++        if (record.magic == 0 || record.size == 0) {
++            break;
++        }
++        if (record.magic == EsrMagic) {
++            return record.esr;
++        }
++        offset += record.size;
++    }
++    return 0;
++}
++#endif
++
+ bool IsWriteError(void* ctx) {
+ #if defined(_WIN32)
+     return ((EXCEPTION_POINTERS*)ctx)->ExceptionRecord->ExceptionInformation[0] == 1;
+@@ -64,6 +97,8 @@ bool IsWriteError(void* ctx) {
+     return ((ucontext_t*)ctx)->uc_mcontext.mc_err & 0x2;
+ #elif defined(ARCH_X86_64)
+     return ((ucontext_t*)ctx)->uc_mcontext.gregs[REG_ERR] & 0x2;
++#elif defined(__linux__) && defined(ARCH_ARM64)
++    return FaultEsr(ctx) & 0x40; // ESR_ELx.WnR
+ #else
+ #error "Unsupported architecture"
+ #endif
+diff --git a/gpu/shadps4/video_core/page_manager.cpp b/gpu/shadps4/video_core/page_manager.cpp
+index 98279cf..9e5be88 100644
+--- a/gpu/shadps4/video_core/page_manager.cpp
++++ b/gpu/shadps4/video_core/page_manager.cpp
+@@ -48,8 +48,10 @@
+ #include <unistd.h>
+ #include <sys/ioctl.h>
+ #include <sys/syscall.h>
+-#else
+-#include "common/spin_lock.h"
++#endif
++#include "common/spin_lock.h" // Bionic has no adaptive mutex either
++#ifdef __aarch64__
++#include "../../../src/guest_cpu.h"
+ #endif
+ 
+ extern "C" void runtime_memory_set_write_watch(uintptr_t address, uint64_t size, int watch);
+@@ -93,6 +95,22 @@ std::string SiteName(u64 key) {
+     return fmt::format("{}host:{:#x}", access, address);
+ }
+ 
++/// The registers of a faulting access. Where the guest CPU translates the game's code, the signal holds
++/// the host's registers: the game's come from the guest CPU, and rip is the host's only in host code.
++struct FaultRegs {
++    u64 rip, rsp, rbp;
++};
++FaultRegs ReadFaultRegs(void* context) {
++#ifdef __aarch64__
++    GuestRegs regs{};
++    const int where = guest_cpu_signal_regs(context, &regs);
++    return {where == GUEST_CPU_IN_GUEST ? regs.rip : u64(guest_cpu_host_pc(context)),
++            regs.gpr[GUEST_RSP], regs.gpr[GUEST_RBP]};
++#else
++    return {u64(Common::GetRip(context)), Common::GetRsp(context), Common::GetRbp(context)};
++#endif
++}
++
+ /// The write fault this thread is handling (guest offsets; 0: none).
+ thread_local u64 current_fault_rip = 0, current_fault_caller = 0;
+ 
+@@ -104,7 +122,7 @@ struct ImageFaultSite {
+ };
+ std::array<ImageFaultSite, 256> image_fault_sites;
+ 
+-void NoteFaultSite(void* context, VAddr address) {
++void NoteFaultSite(void* context, const FaultRegs& regs, VAddr address) {
+     current_fault_rip = 0;
+     // lab: a diagnostic (the "Write fault sites" lines), BB_FAULT_SITES=1: it reads the stack
+     // through a system call at every fault, ~14% of the game's render thread while a menu video
+@@ -116,13 +134,13 @@ void NoteFaultSite(void* context, VAddr address) {
+     if (!on) {
+         return;
+     }
+-    const u64 rip = u64(Common::GetRip(context));
++    const u64 rip = regs.rip;
+     const bool guest_code = rip >= GuestImage && rip < GuestImageEnd;
+     u64 caller = 0;
+     if (guest_code) {
+         // The caller: [rbp + 8] when the guest code keeps frames (its memcpy-like leaves do not).
+         u64 saved[2] = {};
+-        iovec local{saved, sizeof(saved)}, remote{reinterpret_cast<void*>(Common::GetRbp(context)), sizeof(saved)};
++        iovec local{saved, sizeof(saved)}, remote{reinterpret_cast<void*>(regs.rbp), sizeof(saved)};
+         if (process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == ssize_t(sizeof(saved)) &&
+             saved[1] >= GuestImage && saved[1] < GuestImageEnd) {
+             caller = saved[1];
+@@ -132,7 +150,7 @@ void NoteFaultSite(void* context, VAddr address) {
+         // address on the stack is its guest caller.
+         std::array<u64, 64> stack{};
+         iovec local{stack.data(), sizeof(stack)},
+-            remote{reinterpret_cast<void*>(Common::GetRsp(context)), sizeof(stack)};
++            remote{reinterpret_cast<void*>(regs.rsp), sizeof(stack)};
+         const ssize_t got = process_vm_readv(getpid(), &local, 1, &remote, 1, 0);
+         for (ssize_t i = 0; i < got / 8; ++i) {
+             if (stack[i] >= GuestImage && stack[i] < GuestImageEnd) {
+@@ -307,7 +325,8 @@ struct PageManager::Impl {
+ 
+     static bool GuestFaultSignalHandler(void* context, void* fault_address) {
+         const auto addr = reinterpret_cast<VAddr>(fault_address);
+-        NoteFaultSite(context, addr);
++        const FaultRegs regs = ReadFaultRegs(context);
++        NoteFaultSite(context, regs, addr);
+         // bbport: the draw recording thread handles its faults inline too (vk_draw_pipe.h).
+         const auto is_gpu_thread = IsGpuThread();
+         if (is_gpu_thread) {
+@@ -316,8 +335,7 @@ struct PageManager::Impl {
+         if (Common::IsWriteError(context)) {
+             BbStats::Timer timer{BbStats::t_write_faults};
+             const bool handled = !rasterizer ? owner->on_write_fault(addr) : rasterizer->OnWriteFault(
+-                addr, is_gpu_thread,
+-                u64(Common::GetRip(context)));
++                addr, is_gpu_thread, regs.rip);
+             current_fault_rip = 0;
+             return handled;
+         } else {
+diff --git a/gpu/shim/bbport_clobber.cpp b/gpu/shim/bbport_clobber.cpp
+index 2924d31..197b99f 100644
+--- a/gpu/shim/bbport_clobber.cpp
++++ b/gpu/shim/bbport_clobber.cpp
+@@ -67,6 +67,16 @@ struct Protected {
+ };
+ std::array<Protected, 64> protected_copies;
+ 
++#ifndef _WIN32
++unsigned long long FaultPc(const ucontext_t* uc) {
++#ifdef __aarch64__
++    return uc->uc_mcontext.pc;
++#else
++    return uc->uc_mcontext.gregs[REG_RIP];
++#endif
++}
++#endif
++
+ std::size_t RoundUp(std::size_t bytes) {
+     return (bytes + Page - 1) & ~(Page - 1);
+ }
+@@ -359,7 +369,7 @@ bool OnFault(void* ucontext, std::uint64_t address) {
+                 (unsigned long long)p.seq.load(std::memory_order_relaxed),
+                 (unsigned long long)(address - base), (unsigned long long)address,
+                 (unsigned long long)bytes, (unsigned long long)base,
+-                (unsigned long long)uc->uc_mcontext.gregs[REG_RIP], thread);
++                FaultPc(uc), thread);
+             if (n > 0) {
+                 const ssize_t written = write(2, line, std::min<std::size_t>(n, sizeof(line) - 1));
+                 (void)written;

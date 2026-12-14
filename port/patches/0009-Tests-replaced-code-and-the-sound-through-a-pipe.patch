@@ -1,0 +1,68 @@
+From 8072c05b2d852aecf3a41e03d3638ab977fc0f65 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:38:15 +0300
+Subject: [PATCH] Tests: replaced code, and the sound through a pipe
+
+---
+ tests/core/guest.c | 11 +++++++++++
+ tests/core/run.sh  | 18 ++++++++----------
+ 2 files changed, 19 insertions(+), 10 deletions(-)
+
+diff --git a/tests/core/guest.c b/tests/core/guest.c
+index 0498a8a..610210e 100755
+--- a/tests/core/guest.c
++++ b/tests/core/guest.c
+@@ -278,8 +278,19 @@ static void *locker(void *p) { /* every kind of lock, and a thread of its own no
+     }
+     return NULL;
+ }
++static void test_new_code(void) { /* code replaced the two ways a program may: protection changed, or memory mapped anew */
++    u8 *code = NULL; static u8 bytes[] = {0xb8, 5, 0, 0, 0, 0xc3};
++    sceKernelMapNamedFlexibleMemory((void **)&code, 0x4000, 3, 0, "code"); memcpy(code, bytes, 6);
++    sceKernelMprotect(code, 0x4000, 5); int first = ((int (*)(void))code)();
++    sceKernelMprotect(code, 0x4000, 3); bytes[1] = 9; memcpy(code, bytes, 6);
++    sceKernelMprotect(code, 0x4000, 5); check("code replaced under mprotect", first == 5 && ((int (*)(void))code)() == 9);
++    void *again = code; sceKernelMunmap(code, 0x4000);
++    sceKernelMapNamedFlexibleMemory(&again, 0x4000, 7, 0x10, "code"); bytes[1] = 13; memcpy(again, bytes, 6);
++    check("code in memory mapped anew", again == code && ((int (*)(void))again)() == 13);
++}
+ static void test_stress(void) {
+     void *a, *b, *t[8];
++    test_new_code();
+     for (int round = 0; round < 5; ++round) {
+         published = consumed = 0;
+         scePthreadCreate(&a, NULL, producer, NULL, "producer"); scePthreadCreate(&b, NULL, consumer, NULL, "consumer");
+diff --git a/tests/core/run.sh b/tests/core/run.sh
+index 9b44131..9b630a4 100755
+--- a/tests/core/run.sh
++++ b/tests/core/run.sh
+@@ -11,21 +11,19 @@ cd "$work"
+ isolate=; unshare -rn true 2>/dev/null && isolate='unshare -rn'
+ for mode in ${*:-exit fault unresolved abort stress}; do
+     printf '%s' "$mode" > app0/mode.txt
+-    code=0; pad=; fifo=; limit=120
+-    if [ "$mode" = stress ]; then
+-        limit=600; pad=pad.txt; printf 'cross lx=200' > pad.txt
+-        fifo=sound; rm -f sound played; mkfifo sound
+-        # The other end of the sound: a little slower than real time, until the loader ends.
+-        (while [ ! -e ended ]; do dd bs=8192 count=1 2>/dev/null; sleep 0.02; done <sound >played) & reader=$!
+-    fi
+-    env -i PATH="$PATH" HOME="$work" BB_ONLINE=1 LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" BB_PAD_FILE="$pad" BB_AUDIO_FIFO="$fifo" \
++    rm -f code; pad=; fifo=; limit=120
++    if [ "$mode" = stress ]; then limit=600; pad=pad.txt; printf 'cross lx=200' > pad.txt; fifo=/proc/self/fd/9; fi
++    # The other end of the sound is a pipe (Android's shell may not make a FIFO), read a little slower than real time.
++    { code=0
++      env -i PATH="$PATH" HOME="$work" BB_ONLINE=1 LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" BB_PAD_FILE="$pad" BB_AUDIO_FIFO="$fifo" \
+         ${FEX_ENV:-} $isolate "$loader" "$guest/boot.bin" --cpu-only --app0 app0 --user user \
+-        --import-names "$guest/names.txt" --timeout $limit > "$result/$mode.log" 2>&1 || code=$?
++        --import-names "$guest/names.txt" --timeout $limit 9>&1 > "$result/$mode.log" 2>&1 || code=$?
++      echo "$code" > code; } | while [ ! -e code ]; do dd bs=8192 count=1 2>/dev/null; sleep 0.02; done > played
++    code=$(cat code)
+     { grep '^T| ' "$result/$mode.log" || true
+       grep -E '^(STOP|API|Caller|Guest fault|Host fault|Fault|Runtime: (guest (requested|threads)|static|_init_env|process)|Module|Native|Original)' "$result/$mode.log" |
+           sed -E 's/0x[0-9a-f]{9,}/ADDRESS/g' || true
+       if [ "$mode" = stress ]; then
+-          touch ended; wait $reader || true; rm ended
+           # 0.25 of full scale is 0x1fff: one 0xff byte per sample, two per frame
+           echo "sound: $(($(tr -cd '\377' < played | wc -c) / 2)) frames arrived"
+       fi

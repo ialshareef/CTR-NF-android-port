@@ -1,0 +1,2873 @@
+Graphics: Adreno diagnostics, Dynamic State Re-emission, synchronization experiments and performance counters
+
+Working state of the graphics library on top of 0018 (not a commit in the work copy: exported with
+`git diff` plus the new file gpu/shim/bb_perf_hooks.h; apply with `git apply` after 0018).
+Every addition is optional and off unless its BB_* word is set, so without them the library behaves as in 0018.
+
+- Adreno GPU-hang investigation: breadcrumbs context (BB_CRUMB_CONTEXT), frame lists and diffs (BB_FRAME_LIST,
+  BB_FRAME_DIFF), pipeline and shader inspection (BB_PIPE_DUMP, BB_INSPECT_SHADER, BB_INSPECT_TEST),
+  big-image log (BB_LOG_BIG_IMAGES), empty render pass clamp (BB_CLAMP_EMPTY_PASS).
+- Dynamic State Re-emission: BB_REEMIT_STATE_ALL, BB_REEMIT_STATE_BEFORE_3053, BB_REEMIT_MASK,
+  BB_NO_VERTEX_INPUT_DYNAMIC.
+- GPU synchronization experiments: BB_SPLIT_BEFORE_3053, BB_WAIT_BEFORE_3053, BB_AHB_CPU_FENCE.
+- Image transfer / compression: BB_IMAGE_COMPRESSION, BB_COMPRESS_QUERY_ADDR, BB_NO_COMPRESS_ADDR,
+  BB_NONSPARSE_ARENAS, BB_RT_NO_STORAGE, BB_SAMPLE_GENERAL.
+- Performance monitoring: BB_PERF installs per-second Vulkan call counters (gpu/shim/bb_perf_hooks.h, one
+  "Perf|" line a second); the BB_FRAME_LOG per-frame CSV is now written by its own thread.
+Analysis of each experiment: analysis/ADRENO_*.md, analysis/TURNIP_DRIVER_TEST.md,
+analysis/CTR_PERFORMANCE_MONITORING_REPORT.md.
+
+diff --git a/gpu/shadps4/core/libraries/videoout/driver.cpp b/gpu/shadps4/core/libraries/videoout/driver.cpp
+index 48999c4..ee8f633 100644
+--- a/gpu/shadps4/core/libraries/videoout/driver.cpp
++++ b/gpu/shadps4/core/libraries/videoout/driver.cpp
+@@ -1,9 +1,13 @@
+ // SPDX-FileCopyrightText: Copyright 2025-2026 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
++#include "bbport_pm4_census.h"
+ #include <algorithm>
+ #include <cmath>
+ #include <vector>
++#include <mutex>
++#include <string>
++#include <thread>
+ #include <chrono>
+ #include <cstdio>
+ #include <time.h>
+@@ -311,6 +315,10 @@ int VideoOutDriver::ChangeBufferAttribute(VideoOutPort* port, s32 attributeIndex
+ 
+ /// bbport: memory per statistics window: the kernel's count for the game (VRAM and GTT of its
+ /// DRM clients, RSS) and the parts we know of. GTT holds the game's direct memory (fixed).
++// bbport: BB_FRAME_LOG lines waiting for the writer thread.
++static std::mutex g_frame_log_mutex;
++static std::string g_frame_log_buffer;
++
+ static void PrintMemory() {
+     u64 vram_kib = 0, gtt_kib = 0;
+     std::vector<u64> clients;
+@@ -452,6 +460,31 @@ void VideoOutDriver::Flip(const Request& req) {
+         const u64 images = BbStats::images_registered.load();
+         const u64 image_bytes = BbStats::image_upload_bytes.load();
+         const u64 buffer_bytes = BbStats::buffer_upload_bytes.load();
++        {
++            // bbport: the command processor's phases in the stalled frame (wall ms each).
++            static std::array<std::uint64_t, BbPm4::Phases> last_phase{};
++            static const char* const phase_names[BbPm4::Phases] = {
++                "labels wait", "idle wait", "frame start", "commands", "decode", "after decode",
++                "submission end", "end: submit+flush", "end: frame signals", "end: draw pipe",
++                "end: deferred writes", "end: idle signal", "on submit: draw pipe",
++                "on submit: faults", "on submit: downloads", "on submit: garbage collector",
++                "on submit: tick", "flush"};
++            std::string phases;
++            for (int p = 0; p < BbPm4::Phases; ++p) {
++                const std::uint64_t now = BbPm4::phase_ns[p].load(std::memory_order_relaxed);
++                const double ms = (now - last_phase[p]) / 1e6;
++                last_phase[p] = now;
++                if (ms >= 1.0) {
++                    char buf[64];
++                    std::snprintf(buf, sizeof(buf), "%s%s %.1f", phases.empty() ? "" : ", ",
++                                  phase_names[p], ms);
++                    phases += buf;
++                }
++            }
++            if (frame_ms > 40.0 && last_gpu_ns != 0) {
++                std::printf("       GPU thread phases (ms): %s\n", phases.c_str());
++            }
++        }
+         if (frame_ms > 40.0 && last_gpu_ns != 0) {
+             std::printf("Stall: %.1f ms frame; GPU thread on CPU %.1f ms; %llu images registered, "
+                         "%.1f MB image uploads, %.1f MB buffer uploads\n",
+@@ -502,6 +535,20 @@ void VideoOutDriver::Flip(const Request& req) {
+             const char* path = std::getenv("BB_FRAME_LOG");
+             FILE* file = path && *path ? std::fopen(path, "w") : nullptr;
+             if (file) {
++                std::thread([file] {
++                    for (;;) {
++                        std::this_thread::sleep_for(std::chrono::seconds(1));
++                        std::string out;
++                        {
++                            std::lock_guard lock{g_frame_log_mutex};
++                            out.swap(g_frame_log_buffer);
++                        }
++                        if (!out.empty()) {
++                            std::fwrite(out.data(), 1, out.size(), file);
++                            std::fflush(file);
++                        }
++                    }
++                }).detach();
+                 std::fprintf(file, "t_s,frame_ms,present_wait_ms,tick_wait_ms,stage_a_cpu_ms,"
+                                    "images,image_mb,buffer_mb,protect_ms,resident_ms,create_ms,"
+                                    "refresh_ms,write_fault_ms,read_faults,guest_copy_mb,draws,"
+@@ -522,7 +569,8 @@ void VideoOutDriver::Flip(const Request& req) {
+                 last_value = now_value;
+                 return d;
+             };
+-            std::fprintf(frame_log,
++            char fl_line[768];
++            const int fl_n = std::snprintf(fl_line, sizeof(fl_line),
+                          "%.4f,%.2f,%.2f,%.2f,%.2f,%llu,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,"
+                          "%.2f,%llu,%llu,%llu,%llu,%.2f,%.2f,%.1f,%.1f\n",
+                          std::chrono::duration<double>(now - log_start).count(), frame_ms,
+@@ -543,10 +591,10 @@ void VideoOutDriver::Flip(const Request& req) {
+                          last_gpu_ns ? (sys_us - last_sys) / 1e3 : 0.0,
+                          delta(BbStats::device_alloc_bytes.load(), log_alloc) / 1e6,
+                          delta(BbStats::device_free_bytes.load(), log_free) / 1e6);
+-            static u32 unflushed = 0;
+-            if (++unflushed >= 120) {
+-                std::fflush(frame_log);
+-                unflushed = 0;
++            // bbport: no disk writes on this thread; the writer thread started with the file does them.
++            if (fl_n > 0) {
++                std::lock_guard lock{g_frame_log_mutex};
++                g_frame_log_buffer.append(fl_line, std::min<size_t>(fl_n, sizeof(fl_line) - 1));
+             }
+         }
+         last_copy_ns = copy_ns;
+diff --git a/gpu/shadps4/video_core/amdgpu/liverpool.cpp b/gpu/shadps4/video_core/amdgpu/liverpool.cpp
+index 3acf75b..df2972c 100644
+--- a/gpu/shadps4/video_core/amdgpu/liverpool.cpp
++++ b/gpu/shadps4/video_core/amdgpu/liverpool.cpp
+@@ -596,8 +596,16 @@ void RunDmaData(Vulkan::Rasterizer& rasterizer, const u8* data) {
+ }
+ 
+ void SignalFlip(Vulkan::Rasterizer& rasterizer, const u8*) {
++    const auto t0 = std::chrono::steady_clock::now();
+     rasterizer.WaitDeferredSignals();
++    const auto t1 = std::chrono::steady_clock::now();
+     Platform::IrqC::Instance()->Signal(Platform::InterruptId::GfxFlip);
++    const auto t2 = std::chrono::steady_clock::now();
++    if (t2 - t0 > std::chrono::milliseconds(20)) { // bbport (lab)
++        const auto ms = [](auto d) { return std::chrono::duration<double, std::milli>(d).count(); };
++        std::printf("Slow flip: deferred signals %.1f ms, flip interrupt %.1f ms\n", ms(t1 - t0),
++                    ms(t2 - t1));
++    }
+ }
+ 
+ void RunWriteData(Vulkan::Rasterizer& rasterizer, const u8* data) {
+@@ -663,10 +671,21 @@ void RunEventWriteEos(Vulkan::Rasterizer& rasterizer, const u8* data) {
+         return;
+     }
+     // Copies deferred to the recording thread precede writes the guest sees.
++    // bbport (lab) BB_SLOW_ITEMS=1: the time of each step when the whole takes over 20 ms.
++    const auto t0 = std::chrono::steady_clock::now();
+     rasterizer.WaitHostCopies();
++    const auto t1 = std::chrono::steady_clock::now();
+     rasterizer.WaitDeferredSignals();
++    const auto t2 = std::chrono::steady_clock::now();
+     rasterizer.ProcessDownloadImages();
++    const auto t3 = std::chrono::steady_clock::now();
+     event_eos.SignalFence(&WriteEosLabel);
++    const auto t4 = std::chrono::steady_clock::now();
++    if (t4 - t0 > std::chrono::milliseconds(20)) {
++        const auto ms = [](auto d) { return std::chrono::duration<double, std::milli>(d).count(); };
++        std::printf("Slow EOS: host copies %.1f ms, deferred signals %.1f ms, downloads %.1f ms, "
++                    "label %.1f ms\n", ms(t1 - t0), ms(t2 - t1), ms(t3 - t2), ms(t4 - t3));
++    }
+     if (event_eos.command == PM4CmdEventWriteEos::Command::GdsStore) {
+         ASSERT(event_eos.size == 1);
+         rasterizer.Finish();
+diff --git a/gpu/shadps4/video_core/buffer_cache/buffer.cpp b/gpu/shadps4/video_core/buffer_cache/buffer.cpp
+index a14e433..129b92c 100644
+--- a/gpu/shadps4/video_core/buffer_cache/buffer.cpp
++++ b/gpu/shadps4/video_core/buffer_cache/buffer.cpp
+@@ -28,6 +28,8 @@ std::string_view BufferTypeName(MemoryType type) {
+         return "DeviceLocal";
+     case MemoryType::Sparse:
+         return "Sparse";
++    case MemoryType::Backed:
++        return "Backed";
+     default:
+         return "Invalid";
+     }
+@@ -90,15 +92,21 @@ void UniqueBuffer::Destroy() {
+     } else if (buffer) {
+         device.destroyBuffer(buffer);
+     }
++    if (memory) {
++        // bbport MemoryType::Backed: the buffer's own memory goes with it.
++        device.freeMemory(memory);
++    }
+     buffer = VK_NULL_HANDLE;
+     allocation = VK_NULL_HANDLE;
++    memory = VK_NULL_HANDLE;
++    memory_size = 0;
+     bda_addr = 0;
+ }
+ 
+ void UniqueBuffer::Create(vk::BufferCreateInfo& buffer_ci, MemoryType mem_type,
+                           VmaAllocationInfo* out_alloc_info) {
+     const bool with_bda = bool(buffer_ci.usage & vk::BufferUsageFlagBits::eShaderDeviceAddress);
+-    if (mem_type != MemoryType::Sparse) {
++    if (mem_type != MemoryType::Sparse && mem_type != MemoryType::Backed) {
+         const VmaAllocationCreateFlags bda_flag =
+             with_bda ? VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT : 0;
+         const VmaAllocationCreateInfo alloc_ci = {
+@@ -130,6 +138,46 @@ void UniqueBuffer::Create(vk::BufferCreateInfo& buffer_ci, MemoryType mem_type,
+         ASSERT_MSG(result == VK_SUCCESS, "Failed allocating buffer with error {}",
+                    vk::to_string(vk::Result{result}));
+         buffer = vk::Buffer{unsafe_buffer};
++    } else if (mem_type == MemoryType::Backed) {
++        // bbport (from BBA): an arena without sparse binding (BufferCache non_sparse_arenas): a
++        // plain buffer with one dedicated memory of its full size, allocated and bound here.
++        // Device-local memory first (phones are UMA: the same memory), then any type it accepts.
++        buffer = Vulkan::Check(device.createBuffer(buffer_ci));
++        const auto reqs = device.getBufferMemoryRequirements(buffer);
++        const VkPhysicalDeviceMemoryProperties* props = nullptr;
++        vmaGetMemoryProperties(allocator, &props);
++        std::array<u32, VK_MAX_MEMORY_TYPES> candidates{};
++        u32 candidate_count = 0;
++        for (const bool want_device_local : {true, false}) {
++            for (u32 i = 0; i < props->memoryTypeCount; ++i) {
++                const bool local =
++                    props->memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
++                if ((reqs.memoryTypeBits & (1u << i)) && local == want_device_local) {
++                    candidates[candidate_count++] = i;
++                }
++            }
++        }
++        const vk::MemoryAllocateFlagsInfo flags_info{
++            .flags = vk::MemoryAllocateFlagBits::eDeviceAddress,
++        };
++        vk::Result allocated = vk::Result::eErrorOutOfDeviceMemory;
++        for (u32 i = 0; i < candidate_count && !memory; ++i) {
++            const vk::MemoryAllocateInfo allocate_info{
++                .pNext = with_bda ? &flags_info : nullptr,
++                .allocationSize = reqs.size,
++                .memoryTypeIndex = candidates[i],
++            };
++            allocated = device.allocateMemory(&allocate_info, nullptr, &memory);
++            if (allocated != vk::Result::eSuccess) {
++                memory = VK_NULL_HANDLE;
++            }
++        }
++        ASSERT_MSG(memory, "Out of memory for a {} MiB buffer cache arena ({} memory types tried): {}",
++                   reqs.size >> 20, candidate_count, vk::to_string(allocated));
++        memory_size = reqs.size;
++        const vk::Result bound = device.bindBufferMemory(buffer, memory, 0);
++        ASSERT_MSG(bound == vk::Result::eSuccess, "Binding the memory of a {} MiB arena failed: {}",
++                   reqs.size >> 20, vk::to_string(bound));
+     } else {
+         buffer_ci.flags |=
+             vk::BufferCreateFlagBits::eSparseBinding | vk::BufferCreateFlagBits::eSparseResidency;
+@@ -203,7 +251,8 @@ Buffer::Buffer(const Vulkan::Instance& instance, VAddr cpu_addr_, u64 size_bytes
+     // bbport: arenas are also read by the readback queue (BufferCache::DownloadMemory).
+     const std::array<u32, 2> families = {instance.GetGraphicsQueueFamilyIndex(),
+                                          instance.GetReadbackQueueFamilyIndex()};
+-    if (mem_type == MemoryType::Sparse && instance.GetReadbackQueue()) {
++    if ((mem_type == MemoryType::Sparse || mem_type == MemoryType::Backed) &&
++        instance.GetReadbackQueue()) {
+         buffer_ci.sharingMode = vk::SharingMode::eConcurrent;
+         buffer_ci.queueFamilyIndexCount = static_cast<u32>(families.size());
+         buffer_ci.pQueueFamilyIndices = families.data();
+@@ -218,7 +267,7 @@ Buffer::Buffer(const Vulkan::Instance& instance, VAddr cpu_addr_, u64 size_bytes
+         Vulkan::SetObjectName(device, Handle(), "Buffer {:#x}:{:#x}", cpu_addr, size_bytes);
+     }
+ 
+-    if (mem_type != MemoryType::Sparse) {
++    if (mem_type != MemoryType::Sparse && mem_type != MemoryType::Backed) {
+         VkMemoryPropertyFlags property_flags{};
+         vmaGetAllocationMemoryProperties(instance.GetAllocator(), buffer.allocation,
+                                          &property_flags);
+diff --git a/gpu/shadps4/video_core/buffer_cache/buffer.h b/gpu/shadps4/video_core/buffer_cache/buffer.h
+index c52fff2..1ec7afc 100644
+--- a/gpu/shadps4/video_core/buffer_cache/buffer.h
++++ b/gpu/shadps4/video_core/buffer_cache/buffer.h
+@@ -61,6 +61,9 @@ enum class MemoryType : u8 {
+     HostCached,   ///< Requires a host visible memory type optimized for GPU to CPU readbacks
+     Stream,       ///< Requests device local host visible buffer, falling back host memory.
+     Sparse,       ///< Requires an unbacked sparse resident buffer.
++    /// bbport (from BBA): a plain device buffer that owns one dedicated VkDeviceMemory of its full
++    /// size, allocated and bound at creation (BufferCache arenas without sparse binding).
++    Backed,
+ };
+ 
+ constexpr vk::BufferUsageFlags ReadFlags =
+@@ -82,7 +85,9 @@ struct UniqueBuffer {
+         : device{other.device}, buffer{std::exchange(other.buffer, VK_NULL_HANDLE)},
+           bda_addr{std::exchange(other.bda_addr, 0)},
+           allocator{std::exchange(other.allocator, VK_NULL_HANDLE)},
+-          allocation{std::exchange(other.allocation, VK_NULL_HANDLE)} {}
++          allocation{std::exchange(other.allocation, VK_NULL_HANDLE)},
++          memory{std::exchange(other.memory, VK_NULL_HANDLE)},
++          memory_size{std::exchange(other.memory_size, 0)} {}
+ 
+     UniqueBuffer& operator=(UniqueBuffer&& other) noexcept {
+         if (this != &other) {
+@@ -92,6 +97,8 @@ struct UniqueBuffer {
+             bda_addr = std::exchange(other.bda_addr, 0);
+             allocator = std::exchange(other.allocator, VK_NULL_HANDLE);
+             allocation = std::exchange(other.allocation, VK_NULL_HANDLE);
++            memory = std::exchange(other.memory, VK_NULL_HANDLE);
++            memory_size = std::exchange(other.memory_size, 0);
+         }
+         return *this;
+     }
+@@ -106,6 +113,9 @@ struct UniqueBuffer {
+     vk::DeviceAddress bda_addr{};
+     VmaAllocator allocator;
+     VmaAllocation allocation{};
++    /// MemoryType::Backed: the buffer's own device memory (freed with it), and its size.
++    vk::DeviceMemory memory{};
++    u64 memory_size{};
+ };
+ 
+ struct Buffer {
+@@ -142,6 +152,11 @@ struct Buffer {
+         return buffer.buffer;
+     }
+ 
++    /// MemoryType::Backed: the dedicated memory the whole buffer is bound to (offset 0).
++    vk::DeviceMemory BackingMemory() const noexcept {
++        return buffer.memory;
++    }
++
+     vk::DeviceAddress BufferDeviceAddress() const noexcept {
+         ASSERT_MSG(buffer.bda_addr != 0, "Can't get BDA from a non BDA buffer");
+         return buffer.bda_addr;
+diff --git a/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp b/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp
+index 83ae52c..11d54eb 100644
+--- a/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp
++++ b/gpu/shadps4/video_core/buffer_cache/buffer_cache.cpp
+@@ -495,10 +495,40 @@ BufferCache::BufferCache(const Vulkan::Instance& instance_, Vulkan::Scheduler& s
+     const std::array<u32, 2> families = {instance.GetGraphicsQueueFamilyIndex(),
+                                          instance.GetReadbackQueueFamilyIndex()};
+     const bool shared = bool(instance.GetReadbackQueue()); // as Buffer creates the arenas
+-#ifdef _WIN32
+-    // Windows drivers (AMD: 2 GiB) can limit buffers below two 4 GiB arena pages. Linux keeps
+-    // SacredFire's tested 4 GiB pages.
+-    while (arena_page_bits > MIN_ARENA_PAGE_BITS &&
++    {
++        // bbport (from BBA): arenas without sparse binding where the driver has none, or with
++        // BB_NONSPARSE_ARENAS=1 (=0 keeps sparse arenas). The in-place modes bind guest memory into
++        // a sparse arena: off then.
++        const auto features = instance.GetPhysicalDevice().getFeatures();
++        const char* env = std::getenv("BB_NONSPARSE_ARENAS");
++        non_sparse_arenas = env && *env ? env[0] != '0'
++                                        : !(features.sparseBinding && features.sparseResidencyBuffer);
++        if (non_sparse_arenas) {
++            DisableGuestInPlace();
++        }
++    }
++    if (non_sparse_arenas) {
++        const auto pdev = instance.GetPhysicalDevice();
++        vk::PhysicalDeviceMaintenance3Properties m3;
++        vk::PhysicalDeviceMaintenance4Properties m4;
++        vk::PhysicalDeviceProperties2 props2;
++        props2.pNext = &m3;
++        m3.pNext = &m4;
++        pdev.getProperties2(&props2);
++        max_arena_bytes = std::min<u64>({m4.maxBufferSize, m3.maxMemoryAllocationSize, u64{4} << 30});
++        ASSERT_MSG(max_arena_bytes >= (u64{2} << BACKED_ARENA_PAGE_BITS),
++                   "The driver takes no buffer or allocation of 256 MiB or more");
++        arena_page_bits = BACKED_ARENA_PAGE_BITS;
++        std::printf("Buffer cache: no sparse binding: arenas of %llu MiB that own their memory "
++                    "(maxBufferSize %llu MiB, maxMemoryAllocationSize %llu MiB)\n",
++                    (unsigned long long)(u64{1} << (arena_page_bits - 20)),
++                    (unsigned long long)(m4.maxBufferSize >> 20),
++                    (unsigned long long)(m3.maxMemoryAllocationSize >> 20));
++    }
++#if defined(_WIN32) || defined(__ANDROID__)
++    // Windows drivers (AMD: 2 GiB) and Android's (Adreno 750: 1 GiB) can limit buffers below two 4 GiB
++    // arena pages. Linux keeps SacredFire's tested 4 GiB pages.
++    while (!non_sparse_arenas && arena_page_bits > MIN_ARENA_PAGE_BITS &&
+            (u64{2} << arena_page_bits) > instance.GetMaxBufferSize()) {
+         --arena_page_bits;
+     }
+@@ -510,8 +540,9 @@ BufferCache::BufferCache(const Vulkan::Instance& instance_, Vulkan::Scheduler& s
+                  arena_page_size >> 20, instance.GetMaxBufferSize() >> 20);
+     }
+     const vk::BufferCreateInfo probe_ci = {
+-        .flags =
+-            vk::BufferCreateFlagBits::eSparseBinding | vk::BufferCreateFlagBits::eSparseResidency,
++        .flags = non_sparse_arenas ? vk::BufferCreateFlags{}
++                                   : vk::BufferCreateFlagBits::eSparseBinding |
++                                         vk::BufferCreateFlagBits::eSparseResidency,
+         .size = arena_page_size,
+         .usage = ARENA_USAGE,
+         .sharingMode = shared ? vk::SharingMode::eConcurrent : vk::SharingMode::eExclusive,
+@@ -1168,7 +1199,8 @@ const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
+             const u64 num_pages = last_page - first_page + 1;
+             const auto* new_arena =
+                 &arenas.emplace_back(instance, base_block << block_shift,
+-                                     num_pages << arena_page_bits, MemoryType::Sparse);
++                                     num_pages << arena_page_bits,
++                                     non_sparse_arenas ? MemoryType::Backed : MemoryType::Sparse);
+             address_space[first_page] = new_arena;
+             address_space[last_page] = new_arena;
+         }
+@@ -1184,18 +1216,27 @@ const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
+     const u64 base_block = first_addr >> block_shift;
+     const u64 total_size = first_size + last_size;
+     const u64 end_block = (first_addr + total_size) >> block_shift;
+-    auto* new_arena = &arenas.emplace_back(instance, first_addr, total_size, MemoryType::Sparse);
+-    auto* bind = BindsForArena(new_arena);
+-    resident_ranges.ForEachInRange(base_block, end_block, [&](const Backing& backing) {
+-        const u64 start = std::max(base_block, backing.start);
+-        const u64 end = std::min(end_block, backing.end);
+-        bind->binds.push_back(vk::SparseMemoryBind{
+-            .resourceOffset = (start - base_block) << block_shift,
+-            .size = (end - start) << block_shift,
+-            .memory = backing.memory,
+-            .memoryOffset = (backing.offset + (start - backing.start)) << block_shift,
++    ASSERT_MSG(!non_sparse_arenas || total_size <= max_arena_bytes,
++               "Merged arena of {} MiB exceeds the {} MiB buffers the driver takes",
++               total_size >> 20, max_arena_bytes >> 20);
++    auto* new_arena = &arenas.emplace_back(instance, first_addr, total_size,
++                                           non_sparse_arenas ? MemoryType::Backed
++                                                             : MemoryType::Sparse);
++    if (non_sparse_arenas) {
++        MigrateBackedArenas(new_arena, base_block, end_block);
++    } else {
++        auto* bind = BindsForArena(new_arena);
++        resident_ranges.ForEachInRange(base_block, end_block, [&](const Backing& backing) {
++            const u64 start = std::max(base_block, backing.start);
++            const u64 end = std::min(end_block, backing.end);
++            bind->binds.push_back(vk::SparseMemoryBind{
++                .resourceOffset = (start - base_block) << block_shift,
++                .size = (end - start) << block_shift,
++                .memory = backing.memory,
++                .memoryOffset = (backing.offset + (start - backing.start)) << block_shift,
++            });
+         });
+-    });
++    }
+ 
+     u64 base_page = first_addr >> arena_page_bits;
+     for (u32 page = 0; page < (first_size >> arena_page_bits); ++page) {
+@@ -1208,6 +1249,86 @@ const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
+     return new_arena;
+ }
+ 
++void BufferCache::MigrateBackedArenas(const Buffer* merged, u64 base_block, u64 end_block) {
++    // bbport (from BBA): the old arenas stay in `arenas` and keep their memory: commands recorded
++    // so far may still use them. Their blocks resident now are copied into the merged arena, which
++    // every later binding uses, and the page table entries point there.
++    struct Moved {
++        u64 start, end;
++        const Buffer* source;
++    };
++    std::vector<Moved> moved;
++    resident_ranges.ForEachInRange(base_block, end_block, [&](const Backing& backing) {
++        const Buffer* source = nullptr;
++        for (const auto& old : arenas) {
++            if (&old != merged && old.BackingMemory() == backing.memory) {
++                source = &old;
++                break;
++            }
++        }
++        ASSERT_MSG(source, "A resident block of a merged arena lies in no arena");
++        moved.push_back({std::max(base_block, backing.start), std::min(end_block, backing.end),
++                         source});
++    });
++    if (moved.empty()) {
++        return;
++    }
++    u64 total_blocks = 0;
++    for (const auto& range : moved) {
++        total_blocks += range.end - range.start;
++    }
++    boost::container::small_vector<vk::BufferCopy, 8> table_copies;
++    const auto staging =
++        staging_pool.Request(total_blocks * sizeof(vk::DeviceAddress), MemoryType::HostUncached);
++    auto* bda_addrs = reinterpret_cast<vk::DeviceAddress*>(staging.mapped);
++    u64 staging_offset = staging.offset;
++    for (const auto& range : moved) {
++        const u64 new_offset = (range.start << block_shift) - merged->cpu_addr;
++        for (u64 block = range.start; block < range.end; ++block) {
++            *(bda_addrs++) = merged->BufferDeviceAddress() + new_offset +
++                             ((block - range.start) << block_shift);
++        }
++        const u64 table_size = (range.end - range.start) * sizeof(vk::DeviceAddress);
++        table_copies.emplace_back(staging_offset, range.start * sizeof(vk::DeviceAddress),
++                                  table_size);
++        staging_offset += table_size;
++    }
++    std::vector<const Buffer*> sources;
++    for (const auto& range : moved) {
++        if (std::ranges::find(sources, range.source) == sources.end()) {
++            sources.push_back(range.source);
++        }
++    }
++    for (const Buffer* source : sources) {
++        boost::container::small_vector<vk::BufferCopy, 8> copies;
++        for (const auto& range : moved) {
++            if (range.source == source) {
++                copies.emplace_back((range.start << block_shift) - source->cpu_addr,
++                                    (range.start << block_shift) - merged->cpu_addr,
++                                    (range.end - range.start) << block_shift);
++            }
++        }
++        runtime.CopyBuffer(source, merged, copies);
++    }
++    staging.Flush();
++    runtime.CopyBuffer(staging.buffer, bda_pagetable_buffer.get(), table_copies);
++    // A readback of GPU-written blocks waits for the tick that records the copy.
++    const u64 tick = scheduler.CurrentTick();
++    for (const auto& range : moved) {
++        gpu_modified_ranges.ForEachInRange(
++            range.start << block_shift, (range.end - range.start) << block_shift,
++            [&](VAddr start, VAddr end) { WriteTicks().Note(start, end - start, tick); });
++    }
++    for (const auto& range : moved) {
++        Backing backing;
++        backing.start = range.start;
++        backing.end = range.end;
++        backing.memory = merged->BackingMemory();
++        backing.offset = ((range.start << block_shift) - merged->cpu_addr) >> block_shift;
++        resident_ranges.Add(backing);
++    }
++}
++
+ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_block,
+                                  bool in_place) {
+     BB_SECTION(EnsureResident);
+@@ -1235,7 +1356,15 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
+     // bbport BB_GUEST_IN_PLACE: blocks of the game's direct memory are bound to the memory it
+     // lives in; the rest (and everything without it) gets VRAM as before.
+     std::vector<ResidentBind> binds;
+-    if (GuestInPlace()) {
++    if (non_sparse_arenas) {
++        // bbport (from BBA): the arena owns its memory: a block is resident at its place in it,
++        // nothing is allocated or bound (the page table entries below are the same).
++        for (const auto& range : bind_ranges) {
++            binds.push_back({range.start, range.end, arena->BackingMemory(),
++                             (range.start << block_shift) - arena->cpu_addr});
++        }
++        bind_ranges.Clear();
++    } else if (GuestInPlace()) {
+         IntervalList rest;
+         for (const auto& range : bind_ranges) {
+             BindInPlace(range.start, range.end, binds, rest, in_place);
+@@ -1285,7 +1414,7 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
+     boost::container::small_vector<vk::BufferCopy, 8> copies;
+     const auto staging =
+         staging_pool.Request(total_blocks * sizeof(vk::DeviceAddress), MemoryType::HostUncached);
+-    ArenaBinds* arena_binds = BindsForArena(arena);
++    ArenaBinds* arena_binds = non_sparse_arenas ? nullptr : BindsForArena(arena);
+     auto* bda_addrs = reinterpret_cast<vk::DeviceAddress*>(staging.mapped);
+     u64 offset = staging.offset;
+     for (const auto& bind : binds) {
+@@ -1296,12 +1425,15 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
+         backing.offset = bind.offset >> block_shift;
+         resident_ranges.Add(backing);
+ 
+-        const auto& sparse = arena_binds->binds.emplace_back(vk::SparseMemoryBind{
++        const vk::SparseMemoryBind sparse{
+             .resourceOffset = (bind.start << block_shift) - arena->cpu_addr,
+             .size = (bind.end - bind.start) << block_shift,
+             .memory = bind.memory,
+             .memoryOffset = bind.offset,
+-        });
++        };
++        if (arena_binds) {
++            arena_binds->binds.push_back(sparse);
++        }
+         for (u64 block = 0; block < sparse.size; block += block_size) {
+             *(bda_addrs++) = arena->BufferDeviceAddress() + sparse.resourceOffset + block;
+         }
+@@ -1315,6 +1447,7 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
+ }
+ 
+ std::pair<vk::DeviceMemory, u64> BufferCache::AllocateResidency(u64 bytes) {
++    ASSERT_MSG(!non_sparse_arenas, "Residency memory requested for an arena that owns its memory");
+     if (bytes == block_size && free_slot_count != 0) {
+         // bbport: a slot of the fullest chunk: the emptier ones drain and go back to the driver.
+         auto best = residency_chunks.end();
+@@ -1415,6 +1548,9 @@ void BufferCache::ReleaseResidencySlot(vk::DeviceMemory memory, u64 offset) {
+ }
+ 
+ void BufferCache::EvictVramBlock(u64 block) {
++    if (non_sparse_arenas) {
++        return; // an arena's memory is its own: no block leaves it
++    }
+     const auto old = resident_ranges.Find(block);
+     if (old == resident_ranges.end() || in_place_blocks.Contains(block) ||
+         !residency_chunks.contains(static_cast<VkDeviceMemory>(old->memory))) {
+@@ -1629,6 +1765,9 @@ void BufferCache::NoteCpuWrite(VAddr address, u64 guest_rip) {
+ }
+ 
+ void BufferCache::ProcessDemotions() {
++    if (non_sparse_arenas) {
++        return; // nothing is in place, so nothing is rebound
++    }
+     if (demotes_requested.load(std::memory_order_acquire)) {
+         std::scoped_lock lk{dynamic_mutex};
+         for (const u64 block : demote_requests) {
+@@ -2071,7 +2210,7 @@ void BufferCache::NoteGpuWrite(VAddr addr, u64 size) {
+ }
+ 
+ void BufferCache::QueueCopyBacks(u64 submitted) {
+-    if (copy_back_blocks.Empty()) {
++    if (copy_back_blocks.Empty() || non_sparse_arenas) {
+         return;
+     }
+     std::vector<u64> blocks;
+@@ -2146,7 +2285,7 @@ void BufferCache::QueueCopyBacks(u64 submitted) {
+ }
+ 
+ void BufferCache::QueuePromotions(u64 submitted) {
+-    if (promote_candidates.Empty()) {
++    if (promote_candidates.Empty() || non_sparse_arenas) {
+         return;
+     }
+     std::vector<u64> blocks;
+@@ -2691,6 +2830,11 @@ void BufferCache::Preupload(u64 budget) {
+ }
+ 
+ void BufferCache::SubmitPendingArenaBinds(Vulkan::SubmitInfo& info) {
++    if (non_sparse_arenas) {
++        // Nothing to bind: the arenas own their memory (vkQueueBindSparse is never called).
++        ASSERT_MSG(pending_binds.empty(), "Pending sparse binds of arenas that own their memory");
++        return;
++    }
+     // The submission going out has the tick before the current one.
+     const u64 submitted = scheduler.CurrentTick() - 1;
+     if (pending_binds.empty()) {
+diff --git a/gpu/shadps4/video_core/buffer_cache/buffer_cache.h b/gpu/shadps4/video_core/buffer_cache/buffer_cache.h
+index 559ca53..30bf6ca 100644
+--- a/gpu/shadps4/video_core/buffer_cache/buffer_cache.h
++++ b/gpu/shadps4/video_core/buffer_cache/buffer_cache.h
+@@ -69,7 +69,9 @@ class BufferCache {
+     // Windows driver: 2 GiB); an arena spans up to two pages, so they shrink to half the limit.
+     static constexpr u64 MAX_ARENA_PAGE_BITS = 32;
+     static constexpr u64 MIN_ARENA_PAGE_BITS = 30;
+-    static constexpr u64 MAX_ARENA_PAGES = u64{1} << (ADDRESS_SPACE_BITS - MIN_ARENA_PAGE_BITS);
++    /// bbport: arenas without sparse binding own their memory, committed a page at a time: 128 MiB.
++    static constexpr u64 BACKED_ARENA_PAGE_BITS = 27;
++    static constexpr u64 MAX_ARENA_PAGES = u64{1} << (ADDRESS_SPACE_BITS - BACKED_ARENA_PAGE_BITS);
+     static constexpr u64 MIN_BLOCK_SIZE = 16_KB;
+ 
+ public:
+@@ -311,6 +313,9 @@ private:
+     void ReleaseResidencySlot(vk::DeviceMemory memory, u64 offset);
+     /// Unbinds a VRAM block of memory the game unmapped (uploaded again if mapped and used).
+     void EvictVramBlock(u64 block);
++    /// bbport (from BBA), non_sparse_arenas: the blocks resident in the arenas that `merged`
++    /// (covering blocks [base_block, end_block)) replaces are copied into it.
++    void MigrateBackedArenas(const Buffer* merged, u64 base_block, u64 end_block);
+     [[nodiscard]] static u32 VramIdleSeconds();
+     /// BB_CHUNK_TEXTURES: texture data read by the GPU straight from the guest memory chunk it is
+     /// in (no CPU copy, no VRAM buffer copy), when the range is contiguous there.
+@@ -356,6 +361,10 @@ private:
+ 
+     std::array<const Buffer*, MAX_ARENA_PAGES> address_space{};
+     u64 arena_page_bits{MAX_ARENA_PAGE_BITS};
++    /// bbport (from BBA): arenas are plain buffers that own their memory (MemoryType::Backed): no
++    /// vkQueueBindSparse; a block is resident at its place in its arena. BB_NONSPARSE_ARENAS=1/0.
++    bool non_sparse_arenas = false;
++    u64 max_arena_bytes = 0;
+     u64 arena_page_size{u64{1} << MAX_ARENA_PAGE_BITS};
+     u64 num_arena_pages{u64{1} << (ADDRESS_SPACE_BITS - MAX_ARENA_PAGE_BITS)};
+     std::deque<Buffer> arenas;
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.cpp
+index 8e50db2..ccb9893 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.cpp
+@@ -1,3 +1,5 @@
++#include <iterator>
++#include <string>
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <algorithm>
+@@ -90,6 +92,18 @@ std::atomic<u32> num_streams{0};
+ bool enabled = false;
+ std::once_flag init_once;
+ vk::Buffer marker_buffer{};
++/// bbport: no VK_AMD_buffer_marker (Adreno, Mali) and BB_BREADCRUMBS=1: each mark outside render
++/// passes is a barrier on everything recorded before it and a fillBuffer of the marker.
++bool fill_marks = false;
++/// bbport: with fill_marks, a GPU timestamp at every mark too: the time between two marks is the
++/// work recorded between them (a render pass, a dispatch). Printed in batches of TimingHalf marks.
++constexpr u32 TimingQueries = 8192, TimingHalf = 512; // TimingHalf: the marks of one batch
++vk::Device timing_device{};
++vk::QueryPool timing_pool{};
++double timing_period_ns = 1.0;
++u64 timing_mask = ~u64{0};
++std::array<std::atomic<u64>, TimingQueries> timing_keys{};
++std::atomic<u64> timing_next{0};
+ VmaAllocation marker_allocation{};
+ volatile u32* markers = nullptr;
+ volatile u32* args = nullptr;
+@@ -179,9 +193,30 @@ void Init(const Instance& instance) {
+         return;
+     }
+     if (!instance.IsBufferMarkerSupported()) {
+-        std::printf("GPU breadcrumbs: VK_AMD_buffer_marker unavailable, GPU hangs will not be "
+-                    "located\n");
+-        return;
++        if (!(env && env[0] == '1')) {
++            std::printf("GPU breadcrumbs: VK_AMD_buffer_marker unavailable, GPU hangs will not be "
++                        "located (BB_BREADCRUMBS=1: marks between render passes and dispatches)\n");
++            return;
++        }
++        fill_marks = true;
++        const auto device = instance.GetDevice();
++        const auto [result, pool] = device.createQueryPool(vk::QueryPoolCreateInfo{
++            .queryType = vk::QueryType::eTimestamp,
++            .queryCount = TimingQueries,
++        });
++        const auto pdev = instance.GetPhysicalDevice();
++        const u32 bits =
++            pdev.getQueueFamilyProperties()[instance.GetGraphicsQueueFamilyIndex()].timestampValidBits;
++        if (result == vk::Result::eSuccess && bits != 0) {
++            timing_device = device;
++            timing_pool = pool;
++            timing_period_ns = pdev.getProperties().limits.timestampPeriod;
++            timing_mask = bits >= 64 ? ~u64{0} : (u64{1} << bits) - 1;
++            std::printf("GPU timing: a timestamp at every mark (%u bits, %.2f ns a tick)\n", bits,
++                        timing_period_ns);
++        }
++        std::printf("GPU breadcrumbs: without VK_AMD_buffer_marker: a barrier and a fill at every "
++                    "mark outside render passes (BB_BREADCRUMBS=1, slower)\n");
+     }
+     const VkBufferCreateInfo buffer_ci = {
+         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+@@ -332,15 +367,26 @@ void PrintEntry(const Stream& stream, u64 id, const char* label) {
+     case Kind::Barrier: {
+         std::printf(", %llu image transitions%s", (unsigned long long)c.size,
+                     c.count[2] ? " and a memory barrier" : "");
++        if (c.count[2]) {
++            std::printf(" [memory src stage %#llx access %#llx]", (unsigned long long)c.masks[0],
++                        (unsigned long long)c.masks[1]);
++        }
++        if (c.size) {
++            std::printf(" [image 0: stage %#llx->%#llx access %#llx->%#llx]",
++                        (unsigned long long)c.masks[2], (unsigned long long)c.masks[4],
++                        (unsigned long long)c.masks[3], (unsigned long long)c.masks[5]);
++        }
+         if (c.size) {
+             std::printf(", first layout %u -> %u, images", c.count[0], c.count[1]);
+             const u64 images[4] = {c.dst, c.src, c.hash[0], c.hash[1]};
+             std::scoped_lock lock{destroyed_mutex};
+-            for (u64 image : images) {
++            for (u32 n = 0; n < 4; ++n) {
++                const u64 image = images[n];
+                 if (!image) {
+                     continue;
+                 }
+-                std::printf(" %#llx", (unsigned long long)image);
++                std::printf(" %#llx [%u->%u]", (unsigned long long)image, c.layouts[2 * n],
++                            c.layouts[2 * n + 1]);
+                 if (const auto it = live_images.find(image); it != live_images.end()) {
+                     std::printf(" (%ux%u format %u, %llu bytes)", it->second.width,
+                                 it->second.height, it->second.format,
+@@ -429,10 +475,84 @@ bool Enabled() noexcept {
+     return enabled;
+ }
+ 
++// bbport (lab) BB_FRAME_DIFF=1: each frame's commands (no handles or addresses) against the
++// frame before; prints what was added and removed when they differ.
++static void FrameDiff(const Crumb& c) {
++    static const bool on = [] {
++        const char* env = std::getenv("BB_FRAME_DIFF");
++        const char* list = std::getenv("BB_FRAME_LIST");
++        return (env && env[0] == '1') || (list && list[0] != '0');
++    }();
++    if (!on) {
++        return;
++    }
++    static std::mutex mutex;
++    static std::vector<std::string> current, previous;
++    static u64 frame = 0;
++    std::scoped_lock lock{mutex};
++    if (c.kind == Kind::Pass && c.name && std::strcmp(c.name, "presenter post process") == 0) {
++        ++frame;
++        // bbport (lab) BB_FRAME_LIST=N: every command of frames 1..N, in order.
++        static const u64 list = [] {
++            const char* env = std::getenv("BB_FRAME_LIST");
++            return env ? std::strtoull(env, nullptr, 10) : 0ull;
++        }();
++        if (frame <= list) {
++            for (size_t i = 0; i < current.size(); ++i) {
++                std::printf("Frame list %llu #%zu: %s\n", (unsigned long long)frame, i,
++                            current[i].c_str());
++            }
++        }
++        std::vector<std::string> a = previous, b = current;
++        std::sort(a.begin(), a.end());
++        std::sort(b.begin(), b.end());
++        if (frame > 1 && a != b) {
++            std::vector<std::string> added, removed;
++            std::set_difference(b.begin(), b.end(), a.begin(), a.end(), std::back_inserter(added));
++            std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(removed));
++            std::printf("Frame diff: frame %llu, %zu commands (before %zu): %zu added, %zu removed\n",
++                        (unsigned long long)frame, current.size(), previous.size(), added.size(),
++                        removed.size());
++            for (size_t i = 0; i < added.size() && i < 25; ++i) {
++                std::printf("  + %s\n", added[i].c_str());
++            }
++            for (size_t i = 0; i < removed.size() && i < 25; ++i) {
++                std::printf("  - %s\n", removed[i].c_str());
++            }
++        }
++        previous.swap(current);
++        current.clear();
++        return;
++    }
++    char line[256];
++    switch (c.kind) {
++    case Kind::Barrier:
++        std::snprintf(line, sizeof(line), "barrier %llu images%s, layouts %u>%u %u>%u %u>%u %u>%u",
++                      (unsigned long long)c.size, c.count[2] ? " +memory" : "", c.layouts[0],
++                      c.layouts[1], c.layouts[2], c.layouts[3], c.layouts[4], c.layouts[5],
++                      c.layouts[6], c.layouts[7]);
++        break;
++    case Kind::Transfer:
++    case Kind::Pass:
++        std::snprintf(line, sizeof(line), "%s %s %ux%u fmt %u, %llu bytes",
++                      c.kind == Kind::Pass ? "pass" : "transfer", c.name ? c.name : "?", c.count[0],
++                      c.count[1], c.count[2], (unsigned long long)c.size);
++        break;
++    default:
++        std::snprintf(line, sizeof(line), "kind %u %08llx %08llx, %u %u %u", u32(c.kind),
++                      (unsigned long long)(c.hash[0] & 0xffffffffull),
++                      (unsigned long long)(c.hash[1] & 0xffffffffull), c.count[0], c.count[1],
++                      c.count[2]);
++        break;
++    }
++    current.emplace_back(line);
++}
++
+ u32 Note(u32 stream_index, const Crumb& crumb) {
+     if (stream_index >= MaxStreams) {
+         return 0;
+     }
++    FrameDiff(crumb);
+     Stream& stream = streams[stream_index];
+     const u64 id = stream.next.fetch_add(1, std::memory_order_relaxed);
+     Entry& entry = stream.ring[id & (RingSize - 1)];
+@@ -445,10 +565,110 @@ u32 Note(u32 stream_index, const Crumb& crumb) {
+     return u32(id);
+ }
+ 
+-void Mark(vk::CommandBuffer cmdbuf, u32 stream, u32 id, bool after) {
++/// The marks of slots [start, start + TimingHalf), the batch before the last: the five
++/// longest stretches of GPU time between two marks of one stream, and their total.
++void ReadTimings(u32 start) {
++    std::vector<u64> data(TimingHalf * 2);
++    (void)timing_device.getQueryPoolResults(
++        timing_pool, start, TimingHalf, data.size() * sizeof(u64), data.data(), 2 * sizeof(u64),
++        vk::QueryResultFlagBits::e64 | vk::QueryResultFlagBits::eWithAvailability);
++    struct Gap {
++        double ms;
++        u64 key;
++    };
++    std::array<Gap, 5> top{};
++    double total = 0;
++    u32 gaps = 0;
++    for (u32 i = 0; i + 1 < TimingHalf; ++i) {
++        const u64 a = timing_keys[start + i].load(std::memory_order_relaxed);
++        const u64 b = timing_keys[start + i + 1].load(std::memory_order_relaxed);
++        if (!a || !b || (a >> 56) != (b >> 56) || !data[2 * i + 1] || !data[2 * i + 3]) {
++            continue;
++        }
++        const double ms = double((data[2 * i + 2] - data[2 * i]) & timing_mask) * timing_period_ns / 1e6;
++        if (ms > 10000.0) {
++            // The clock went back: Adreno's kernel driver reset the GPU after a hang here
++            // (or the marks are out of order). Printed: where.
++            static int printed = 0;
++            if (printed++ < 12) {
++                const u32 s = u32(a >> 56);
++                const u64 id = (a & ((u64{1} << 56) - 1)) >> 1;
++                std::printf("GPU timing: the GPU clock went back between these marks (a GPU reset?):\n");
++                // bbport (lab) BB_CRUMB_CONTEXT=N: the N entries recorded before, too.
++                static const u64 context = [] {
++                    const char* env = std::getenv("BB_CRUMB_CONTEXT");
++                    return env ? std::strtoull(env, nullptr, 10) : 0ull;
++                }();
++                for (u64 k = id > context ? id - context : 0; k < id; ++k) {
++                    PrintEntry(streams[s], k, "  before");
++                }
++                PrintEntry(streams[s], id, (a & 1) ? "from its after mark" : "from its before mark");
++                const u64 id_b = (b & ((u64{1} << 56) - 1)) >> 1;
++                for (u64 k = id + 1; k < id_b && k < id + 8; ++k) {
++                    PrintEntry(streams[s], k, "  between");
++                    DumpPrograms(streams[s], k);
++                }
++                PrintEntry(streams[u32(b >> 56)], id_b, (b & 1) ? "to its after mark" : "to its before mark");
++            }
++            continue;
++        }
++        total += ms;
++        ++gaps;
++        auto smallest = std::ranges::min_element(top, {}, &Gap::ms);
++        if (ms > smallest->ms) {
++            *smallest = {ms, a};
++        }
++    }
++    std::ranges::sort(top, std::greater{}, &Gap::ms);
++    std::printf("GPU timing: %u stretches between marks, %.1f ms of GPU time; the longest:\n", gaps,
++                total);
++    for (const auto& gap : top) {
++        if (!gap.key) {
++            continue;
++        }
++        const u32 s = u32(gap.key >> 56);
++        const u64 id = (gap.key & ((u64{1} << 56) - 1)) >> 1;
++        char label[64];
++        std::snprintf(label, sizeof(label), "%.2f ms from its %s mark", gap.ms,
++                      (gap.key & 1) ? "after" : "before");
++        PrintEntry(streams[s], id, label);
++        PrintEntry(streams[s], id + 1, "  then");
++    }
++    std::fflush(stdout);
++}
++
++void Mark(vk::CommandBuffer cmdbuf, u32 stream, u32 id, bool after, bool in_pass) {
+     if (!enabled || stream >= MaxStreams) {
+         return;
+     }
++    if (fill_marks) {
++        if (in_pass) {
++            return;
++        }
++        // Written once everything recorded before it has finished, as a bottom-of-pipe marker.
++        const vk::MemoryBarrier before{
++            .srcAccessMask = vk::AccessFlagBits::eMemoryWrite,
++            .dstAccessMask = vk::AccessFlagBits::eTransferWrite,
++        };
++        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
++                               vk::PipelineStageFlagBits::eTransfer, {}, before, {}, {});
++        cmdbuf.fillBuffer(marker_buffer, stream * StreamStride, sizeof(u32), id * 2 + (after ? 1 : 0));
++        if (timing_pool) {
++            static std::mutex timing_mutex; // marks of several recording threads
++            std::scoped_lock lock{timing_mutex};
++            const u32 slot = u32(timing_next.fetch_add(1) % TimingQueries);
++            if (slot % TimingHalf == 0 && timing_next.load() > 2 * TimingHalf) {
++                // The batch before the last: the GPU has mostly done it (a query not yet
++                // available is left out), and its queries are reset only on the next lap.
++                ReadTimings((slot + TimingQueries - 2 * TimingHalf) % TimingQueries);
++            }
++            timing_keys[slot].store((u64(stream) << 56) | (u64(id) << 1) | (after ? 1 : 0),
++                                    std::memory_order_relaxed);
++            cmdbuf.resetQueryPool(timing_pool, slot, 1);
++            cmdbuf.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, timing_pool, slot);
++        }
++        return;
++    }
+     cmdbuf.writeBufferMarkerAMD(vk::PipelineStageFlagBits::eBottomOfPipe, marker_buffer,
+                                 stream * StreamStride, id * 2 + (after ? 1 : 0));
+ }
+@@ -459,6 +679,60 @@ void NoteDestroyed(const char* what, u64 handle, u64 gpu_address, u64 size, u32
+         return;
+     }
+     const u64 time = Now();
++    // bbport (lab) BB_DESTROY_CHECK=1: is the image still referenced by commands the GPU has
++    // not finished? (Only barriers and transfers name images; draws' bindings are not noted.)
++    static const bool check = [] {
++        const char* env = std::getenv("BB_DESTROY_CHECK");
++        return env && env[0] == '1';
++    }();
++    if (check && enabled && markers) {
++        static std::atomic<u64> checked{0}, in_use{0};
++        ++checked;
++        for (u32 s = 0; s < num_streams.load(); ++s) {
++            Stream& stream = streams[s];
++            const u64 newest = stream.next.load() - 1;
++            if (!stream.ring || newest == 0) {
++                continue;
++            }
++            const u32 marker = markers[s * StreamStride / sizeof(u32)];
++            const u64 value = newest * 2 + 1 - u32(u32(newest * 2 + 1) - marker);
++            const u64 finished = marker ? value / 2 : 0;
++            u64 ref = 0;
++            const Entry* ref_entry = nullptr;
++            const u64 first = newest > RingSize ? newest - RingSize + 1 : 1;
++            for (u64 id = newest; id >= first && id > finished; --id) {
++                const Entry& e = stream.ring[id & (RingSize - 1)];
++                if (e.id != id) {
++                    break;
++                }
++                const Crumb& k = e.crumb;
++                const bool names = (k.kind == Kind::Barrier &&
++                                    (k.dst == handle || k.src == handle || k.hash[0] == handle ||
++                                     k.hash[1] == handle)) ||
++                                   (k.kind == Kind::Transfer && (k.dst == handle || k.src == handle));
++                if (names) {
++                    ref = id;
++                    ref_entry = &e;
++                    break;
++                }
++            }
++            if (ref) {
++                ++in_use;
++                std::printf("Destroy check: %s %#llx (%ux%u format %u) destroyed while stream %u "
++                            "command #%llu naming it is not finished on the GPU (finished #%llu, "
++                            "newest #%llu, recorded %.1f ms ago); %llu of %llu destroys so far\n",
++                            what, (unsigned long long)handle, width, height, format, s,
++                            (unsigned long long)ref, (unsigned long long)finished,
++                            (unsigned long long)newest, double(time - ref_entry->time) / 1e6,
++                            (unsigned long long)in_use.load(), (unsigned long long)checked.load());
++                PrintEntry(stream, ref, "  naming it");
++            }
++        }
++        if (true) { // bbport (lab): every destroy
++            std::printf("Destroy check: %llu destroys, %llu while named by unfinished commands (this one: %ux%u format %u)\n",
++                        (unsigned long long)checked.load(), (unsigned long long)in_use.load(), width, height, format);
++        }
++    }
+     std::scoped_lock lock{destroyed_mutex};
+     destroyed[destroyed_count++ % DestroyedSize] = {what,  handle, gpu_address, size,
+                                                     time,  width,  height,      format};
+@@ -554,6 +828,12 @@ void Report(const char* title, const char* where) {
+             PrintEntry(stream, id, "STUCK");
+             std::fflush(stdout);
+             DumpPrograms(stream, id);
++            if (fill_marks && id < last) {
++                // Marks inside render passes are not written: the draws after it ran or hang there.
++                PrintEntry(stream, id + 1, "next (inside the pass, unmarked)");
++                std::fflush(stdout);
++                DumpPrograms(stream, id + 1);
++            }
+         }
+         for (u64 next = id + 2; next <= std::min(last, id + 4); ++next) {
+             PrintEntry(stream, next, "later");
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.h b/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.h
+index d4cbac1..4b3aee6 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_breadcrumbs.h
+@@ -41,6 +41,10 @@ struct Crumb {
+     /// Transfers: the Vulkan handles written and read (images or buffers), the bytes, and the
+     /// GPU address of a buffer written (0 when it has none).
+     u64 dst = 0, src = 0, size = 0, dst_gpu = 0;
++    /// bbport (lab) barriers: memory barrier src stage/access, first image barrier src stage,
++    /// src access, dst stage, dst access.
++    u64 masks[6]{};
++    u32 layouts[8]{}; ///< bbport (lab) barriers: old and new layout of the first 4 images
+ };
+ 
+ /// A Vulkan handle as a number, for Crumb::dst/src and NoteDestroyed.
+@@ -62,7 +66,9 @@ u32 NewStream(const Instance& instance, const char* name);
+ /// Recording side, in command order: numbers the next command of `stream`.
+ u32 Note(u32 stream, const Crumb& crumb);
+ /// Recorded right before (`after` false) and right after the command numbered `id`.
+-void Mark(vk::CommandBuffer cmdbuf, u32 stream, u32 id, bool after);
++/// `in_pass`: recorded inside a render pass, where the marks of drivers without
++/// VK_AMD_buffer_marker (fillBuffer after a barrier, BB_BREADCRUMBS=1) cannot go: none is written.
++void Mark(vk::CommandBuffer cmdbuf, u32 stream, u32 id, bool after, bool in_pass = false);
+ /// Indirect dispatches: a slot of a host-visible buffer for the arguments the GPU reads (the
+ /// report and the statistics show them), ~0u when off. CopyArgs is recorded before the dispatch.
+ u32 ArgsSlot();
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
+index 4f9492a..47bf0d1 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
+@@ -14,6 +14,7 @@
+ #include "sdl_window.h"
+ #include "video_core/renderer_vulkan/liverpool_to_vk.h"
+ #include "bbport_toggles.h"
++#include "bb_perf_hooks.h"
+ #include "video_core/renderer_vulkan/vk_dlss_ngx.h"
+ #include "video_core/renderer_vulkan/vk_instance.h"
+ #include "video_core/renderer_vulkan/vk_platform.h"
+@@ -392,7 +393,15 @@ bool Instance::CreateDevice() {
+     custom_border_color = add_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
+     depth_clip_control = add_extension(VK_EXT_DEPTH_CLIP_CONTROL_EXTENSION_NAME);
+     depth_clip_enable = add_extension(VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME);
+-    vertex_input_dynamic_state = add_extension(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
++    // bbport (lab) BB_NO_VERTEX_INPUT_DYNAMIC=1: VK_EXT_vertex_input_dynamic_state left off;
++    // pipelines bake their vertex input (the path for drivers without it).
++    if (const char* env = std::getenv("BB_NO_VERTEX_INPUT_DYNAMIC"); env && env[0] == '1') {
++        std::printf("Isolation test: VK_EXT_vertex_input_dynamic_state not enabled "
++                    "(BB_NO_VERTEX_INPUT_DYNAMIC), build %s %s\n", __DATE__, __TIME__);
++        vertex_input_dynamic_state = false;
++    } else {
++        vertex_input_dynamic_state = add_extension(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME);
++    }
+     list_restart = add_extension(VK_EXT_PRIMITIVE_TOPOLOGY_LIST_RESTART_EXTENSION_NAME);
+     if (list_restart) {
+         list_restart_features =
+@@ -830,6 +839,34 @@ bool Instance::CreateDevice() {
+     if (!device_fault) {
+         device_chain.unlink<vk::PhysicalDeviceFaultFeaturesEXT>();
+     }
++    // bbport (lab) BB_IMAGE_COMPRESSION=1: VK_EXT_image_compression_control enabled (only then),
++    // to read the compression of images and, with BB_NO_COMPRESS_ADDR, turn it off for one.
++    static vk::PhysicalDeviceImageCompressionControlFeaturesEXT bb_icc_features{};
++    if (const char* env = std::getenv("BB_IMAGE_COMPRESSION"); env && env[0] == '1') {
++        const bool listed =
++            std::find(available_extensions.begin(), available_extensions.end(),
++                      std::string(VK_EXT_IMAGE_COMPRESSION_CONTROL_EXTENSION_NAME)) !=
++            available_extensions.end();
++        bool feature = false;
++        if (listed) {
++            const auto chain = physical_device.getFeatures2<
++                vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceImageCompressionControlFeaturesEXT>();
++            feature =
++                chain.get<vk::PhysicalDeviceImageCompressionControlFeaturesEXT>().imageCompressionControl;
++        }
++        std::printf("Compression test: VK_EXT_image_compression_control listed %d, feature %d\n",
++                    int(listed), int(feature));
++        if (feature) {
++            enabled_extensions.push_back(VK_EXT_IMAGE_COMPRESSION_CONTROL_EXTENSION_NAME);
++            auto& ci = device_chain.get<vk::DeviceCreateInfo>();
++            ci.enabledExtensionCount = static_cast<u32>(enabled_extensions.size());
++            ci.ppEnabledExtensionNames = enabled_extensions.data();
++            bb_icc_features.imageCompressionControl = vk::True;
++            bb_icc_features.pNext = const_cast<void*>(ci.pNext);
++            ci.pNext = &bb_icc_features;
++            bb_image_compression_control = true;
++        }
++    }
+     auto [device_result, dev] = physical_device.createDeviceUnique(device_chain.get());
+     if (device_result != vk::Result::eSuccess) {
+         LOG_CRITICAL(Render_Vulkan, "Failed to create device: {}", vk::to_string(device_result));
+@@ -838,6 +875,9 @@ bool Instance::CreateDevice() {
+     device = std::move(dev);
+ 
+     VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);
++    if (const char* perf = std::getenv("BB_PERF"); perf && *perf && *perf != '0') {
++        BbPerf::Install(VULKAN_HPP_DEFAULT_DISPATCHER); // bbport: performance monitor counters
++    }
+     if (auto* dlss = DlssNgx::Get()) {
+         dlss->Initialize(*instance, physical_device, *device);
+     }
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h
+index 9f17200..c6f26af 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h
+@@ -172,6 +172,10 @@ public:
+     }
+ 
+     /// Returns true if VK_EXT_attachment_feedback_loop_layout is supported
++    bool IsImageCompressionControlEnabled() const {
++        return bb_image_compression_control;
++    }
++
+     bool IsAttachmentFeedbackLoopLayoutSupported() const {
+         return attachment_feedback_loop;
+     }
+@@ -627,6 +631,7 @@ private:
+     bool maintenance_8{};
+     bool buffer_marker{};
+     bool device_fault{};
++    bool bb_image_compression_control{}; ///< bbport (lab) BB_IMAGE_COMPRESSION=1
+     bool attachment_feedback_loop{};
+     bool feedback_loop_layout{}; // bbport: VK_EXT_attachment_feedback_loop_layout alone
+     bool image_2d_view_of_3d{};
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index 6f6f7a4..bde1d54 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -544,6 +544,25 @@ void NoteDrawTarget(const AmdGpu::Regs& regs) {
+ }
+ } // namespace
+ 
++
++// bbport (lab) BB_PIPE_DUMP=<8 hex digits>: the SPIR-V hash of that shader when translated, and
++// each distinct graphics pipeline key that uses it (raw bytes), for comparing two runs.
++static u32 BbPipeDumpHash() {
++    static const u32 wanted = [] {
++        const char* env = std::getenv("BB_PIPE_DUMP");
++        return env ? u32(std::strtoul(env, nullptr, 16)) : 0u;
++    }();
++    return wanted;
++}
++static u64 BbFnv(const void* data, size_t size) {
++    u64 h = 1469598103934665603ull;
++    const auto* p = static_cast<const unsigned char*>(data);
++    for (size_t i = 0; i < size; ++i) {
++        h = (h ^ p[i]) * 1099511628211ull;
++    }
++    return h;
++}
++
+ const GraphicsPipeline* PipelineCache::GetGraphicsPipeline(const DrawIndirectParams params,
+                                                            const PreparedDraw* prepared,
+                                                            bool indirect) {
+@@ -559,6 +578,31 @@ const GraphicsPipeline* PipelineCache::GetGraphicsPipeline(const DrawIndirectPar
+     if (!RefreshGraphicsKey(sel)) {
+         return nullptr;
+     }
++    if (const u32 wanted = BbPipeDumpHash()) {
++        bool uses = false;
++        for (const auto* info : sel.infos) {
++            uses |= info && u32(info->pgm_hash) == wanted;
++        }
++        static std::unordered_set<u64> seen;
++        const u64 key_hash = BbFnv(&sel.graphics_key, sizeof(sel.graphics_key));
++        if (uses && seen.insert(key_hash).second && seen.size() <= 16) {
++            std::printf("Pipe dump %08x: key fnv %016llx (%zu bytes):", wanted,
++                        (unsigned long long)key_hash, sizeof(sel.graphics_key));
++            const auto* b = reinterpret_cast<const unsigned char*>(&sel.graphics_key);
++            for (size_t i = 0; i < sizeof(sel.graphics_key); ++i) {
++                std::printf("%s%02x", i % 32 == 0 ? "\n  " : "", b[i]);
++            }
++            std::printf("\n");
++            for (size_t s = 0; s < sel.infos.size(); ++s) {
++                if (sel.infos[s]) {
++                    std::printf("Pipe dump %08x:   stage %zu shader %016llx runtime info fnv %016llx\n",
++                                wanted, s, (unsigned long long)sel.infos[s]->pgm_hash,
++                                (unsigned long long)BbFnv(&sel.runtime_infos[s],
++                                                          sizeof(sel.runtime_infos[s])));
++                }
++            }
++        }
++    }
+     if (const auto found = graphics_pipelines.find(sel.graphics_key); found != graphics_pipelines.end()) {
+         return found->second.get();
+     }
+@@ -1100,6 +1144,11 @@ vk::ShaderModule PipelineCache::CompileModule(Shader::Info& info, Shader::Runtim
+     const auto ir_program = Shader::TranslateProgram(code, pools, info, runtime_info, profile);
+     auto spv = Shader::Backend::SPIRV::EmitSPIRV(profile, runtime_info, ir_program, binding);
+     DumpShader(spv, info.pgm_hash, info.hw_stage, perm_idx, "spv");
++    if (const u32 wanted = BbPipeDumpHash(); wanted && u32(info.pgm_hash) == wanted) {
++        std::printf("Pipe dump %08x: translated permutation %zu, %zu SPIR-V words, fnv %016llx\n",
++                    wanted, size_t(perm_idx), spv.size(),
++                    (unsigned long long)BbFnv(spv.data(), spv.size() * sizeof(u32)));
++    }
+ 
+     vk::ShaderModule module;
+ 
+@@ -1107,6 +1156,8 @@ vk::ShaderModule PipelineCache::CompileModule(Shader::Info& info, Shader::Runtim
+     const bool is_patched = patch && EmulatorSettings.IsPatchShaders();
+     if (is_patched) {
+         LOG_INFO(Loader, "Loaded patch for {} shader {:#x}", info.hw_stage, info.pgm_hash);
++        std::printf("Shader patch loaded: %016llx permutation %zu (%zu words)\n", // bbport (lab)
++                    (unsigned long long)info.pgm_hash, perm_idx, patch->size());
+         module = CompileSPV(*patch, instance.GetDevice());
+     } else if (const auto hud = BbHud::ForModule(info.pgm_hash, perm_idx, spv, false)) {
+         module = CompileSPV(*hud, instance.GetDevice()); // the cache keeps the shader as it is
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
+index 08654e0..0906f1c 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
+@@ -575,7 +575,21 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup&
+             recent_frame_ticks.pop_front();
+             if (recent_frame_ticks.size() == frames_ahead) {
+                 BbStats::WaitTimer timer{BbStats::present_wait_ns};
++                const auto wait_start = std::chrono::steady_clock::now();
+                 draw_scheduler.Wait(tick);
++                const double ms = std::chrono::duration<double, std::milli>(
++                                      std::chrono::steady_clock::now() - wait_start).count();
++                if (ms > 20.0) { // bbport (lab)
++                    std::printf("Slow prepare: waited %.1f ms for the GPU to finish frame tick %llu "
++                                "(this frame: tick %llu)\n",
++                                ms, (unsigned long long)tick, (unsigned long long)frame->ready_tick);
++                    static int dumps = 0;
++                    if (ms > 200.0 && dumps++ < 3) {
++                        std::printf("  draw scheduler %p, presenter scheduler %p\n",
++                                    (void*)&draw_scheduler, (void*)&present_scheduler); std::printf("  flip scheduler %p\n", (void*)&flip_scheduler);
++                        DumpRecentSubmits();
++                    }
++                }
+             }
+         }
+     }
+@@ -785,8 +799,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+     }
+ 
+     auto section = std::chrono::steady_clock::now(); // bbport: timed sections (PresentStats)
++    u64 one_ns[4] = {}; // bbport (lab): this present's sections, printed when over 20 ms
+     const bool acquired_first = swapchain.AcquireNextImage();
+-    present_stats.acquire_ns.fetch_add(NsSince(section), std::memory_order_relaxed);
++    one_ns[0] = NsSince(section); present_stats.acquire_ns.fetch_add(one_ns[0], std::memory_order_relaxed);
+     if (!acquired_first) {
+         bool acquired;
+         {
+@@ -925,7 +940,7 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+         cmdbuf.endDebugUtilsLabelEXT();
+     }
+ 
+-    present_stats.record_ns.fetch_add(NsSince(section), std::memory_order_relaxed);
++    one_ns[1] = NsSince(section); present_stats.record_ns.fetch_add(one_ns[1], std::memory_order_relaxed);
+     section = std::chrono::steady_clock::now();
+ 
+     // Flush vulkan commands.
+@@ -946,19 +961,23 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+     if constexpr (Swapchain::NeedsSubmittedBeforePresent()) {
+         scheduler.WaitSubmitted(scheduler.CurrentTick() - 1);
+     }
+-    present_stats.submit_ns.fetch_add(NsSince(section), std::memory_order_relaxed);
++    one_ns[2] = NsSince(section); present_stats.submit_ns.fetch_add(one_ns[2], std::memory_order_relaxed);
+ 
+     // Present to swapchain.
+     {
+         std::scoped_lock submit_lock{Scheduler::submit_mutex};
+         section = std::chrono::steady_clock::now();
+         const bool presented = swapchain.Present();
+-        present_stats.present_ns.fetch_add(NsSince(section), std::memory_order_relaxed);
++        one_ns[3] = NsSince(section); present_stats.present_ns.fetch_add(one_ns[3], std::memory_order_relaxed);
+         if (!presented && window.GetWidth() != 0 && window.GetHeight() != 0) {
+             swapchain.Recreate(window.GetWidth(), window.GetHeight());
+         }
+     }
+     present_stats.presents.fetch_add(1, std::memory_order_relaxed);
++    if (one_ns[0] + one_ns[1] + one_ns[2] + one_ns[3] > 20000000) {
++        std::printf("Slow present: acquire %.1f ms, record %.1f ms, submit %.1f ms, driver present %.1f ms\n",
++                    one_ns[0] / 1e6, one_ns[1] / 1e6, one_ns[2] / 1e6, one_ns[3] / 1e6);
++    }
+     ReportPresentStats(swapchain.GetImageCount(), swapchain.GetPresentMode());
+ 
+     free_frame();
+@@ -992,6 +1011,7 @@ Frame* Presenter::GetRenderFrame() {
+         return result;
+     };
+ 
++    const auto fence_start = std::chrono::steady_clock::now();
+     // Wait for the presentation to be finished so all frame resources are free
+     while (wait() != vk::Result::eSuccess) {
+         if (result == vk::Result::eErrorDeviceLost) {
+@@ -1006,6 +1026,10 @@ Frame* Presenter::GetRenderFrame() {
+     }
+ 
+     present_stats.frame_wait_ns.fetch_add(NsSince(wait_start), std::memory_order_relaxed);
++    if (NsSince(wait_start) > 20000000) { // bbport (lab)
++        std::printf("Slow render frame: %.1f ms for a free frame, %.1f ms for its fence\n",
++                    (NsSince(wait_start) - NsSince(fence_start)) / 1e6, NsSince(fence_start) / 1e6);
++    }
+ 
+     if (frame->width != expected_frame_width || frame->height != expected_frame_height ||
+         frame->is_hdr != swapchain.GetHDR()) {
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index 911ff8c..9277fe5 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -1,3 +1,5 @@
++#include <chrono>
++#include <optional>
+ // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+@@ -48,9 +50,22 @@ extern "C" void runtime_memory_read_backing(std::uintptr_t, void*, std::uint64_t
+ #include "video_core/renderer_vulkan/vk_shader_hle.h"
+ #include "video_core/texture_cache/image_view.h"
+ #include "video_core/texture_cache/texture_cache.h"
++#include <string>
++#include <vk_mem_alloc.h>
+ 
+ namespace Vulkan {
+ 
++extern bool bb_dontcare_next;
++// bbport (lab) BB_INSPECT_TEST=split: the read images' transitions in a barrier of their own,
++// before the colour target's.
++static bool bb_split_next = false;
++static bool InspectShader(u64 hash);
++static bool InspectTest(u64 hash, const char* name);
++// bbport (lab) BB_REEMIT_STATE_BEFORE_3053: dynamic state commands recorded by UpdateDynamicState.
++static thread_local u32 bb_dyn_emitted = 0;
++static thread_local u32* bb_dyn_dirty = nullptr; ///< receives the dirty flags before the commit
++
++
+ static Shader::PushData MakeUserData(const AmdGpu::Regs& regs) {
+     // TODO(roamic): Add support for multiple viewports and geometry shaders when ViewportIndex
+     // is encountered and implemented in the recompiler.
+@@ -1192,8 +1207,48 @@ std::array<void*, TaskKinds> task_kinds{};
+ std::array<u64, TaskKinds> task_cycles{}, task_counts{};
+ } // namespace
+ 
++// bbport (lab) BB_SLOW_ITEMS=1: a draw-pipe item (task or draw) that takes over 20 ms is printed.
++static bool SlowItems() {
++    static const bool on = [] {
++        const char* env = std::getenv("BB_SLOW_ITEMS");
++        return env && env[0] == '1';
++    }();
++    return on;
++}
++
++namespace {
++struct SlowItemTimer {
++    const u8* data;
++    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
++    ~SlowItemTimer() {
++        const double ms = std::chrono::duration<double, std::milli>(
++                              std::chrono::steady_clock::now() - start).count();
++        if (ms < 20.0) {
++            return;
++        }
++        if (*reinterpret_cast<const PacketKind*>(data) == PacketKind::Task) {
++            void* fn = reinterpret_cast<void*>(
++                reinterpret_cast<const TaskPacket*>(data)->task);
++            Dl_info info{};
++            dladdr(fn, &info);
++            std::printf("Slow draw-pipe item: task +0x%llx (%s) %.1f ms\n",
++                        (unsigned long long)(reinterpret_cast<uintptr_t>(fn) -
++                                             reinterpret_cast<uintptr_t>(info.dli_fbase)),
++                        info.dli_sname ? info.dli_sname : "?", ms);
++        } else {
++            std::printf("Slow draw-pipe item: draw %.1f ms\n", ms);
++        }
++        std::fflush(stdout);
++    }
++};
++} // namespace
++
+ void Rasterizer::RunDrawPacket(void* context, const u8* data, u32 size) {
+     BB_SECTION(Packet);
++    std::optional<SlowItemTimer> slow_timer;
++    if (SlowItems()) {
++        slow_timer.emplace(SlowItemTimer{data});
++    }
+     auto& self = *static_cast<Rasterizer*>(context);
+     if (*reinterpret_cast<const PacketKind*>(data) == PacketKind::Task) {
+         BB_SECTION(Task);
+@@ -1463,6 +1518,44 @@ bool Rasterizer::FilterDrawPasses() const {
+     return !(mode == Mode::Disable && (depth_copy || stencil_copy));
+ }
+ 
++bool Rasterizer::DrawHasNoEffect(const GraphicsPipeline* pipeline, const RenderState& state) {
++    // bbport (from BBA): the game draws rect lists with colour and depth off (no target at all)
++    // and no pixel shader. They change nothing, and on the stock Adreno driver such a draw never
++    // finishes: the GPU stops in that render pass. Not recording them is the same everywhere.
++    if (pipeline->GetStages()[u32(Shader::SwStage::Fragment)]) {
++        return false;
++    }
++    const auto& ds = state.depth_stencil_attachment;
++    if (ds.has_depth || ds.has_stencil) {
++        return false;
++    }
++    for (u32 i = 0; i < state.num_color_attachments; ++i) {
++        if (state.color_attachments[i].image_view) {
++            return false;
++        }
++    }
++    for (const auto* info : pipeline->GetStages()) {
++        if (!info) {
++            continue;
++        }
++        for (const auto& buffer : info->buffers) {
++            if (buffer.is_written) {
++                return false;
++            }
++        }
++        for (const auto& image : info->images) {
++            if (image.is_written || image.is_atomic) {
++                return false;
++            }
++        }
++    }
++    static std::atomic_flag said = ATOMIC_FLAG_INIT;
++    if (!said.test_and_set()) {
++        std::printf("Draws without effect (no target, no pixel shader): not recorded\n");
++    }
++    return true;
++}
++
+ void Rasterizer::Draw(bool is_indexed, u32 index_offset, const PreparedDraw* prepared) {
+     RENDERER_TRACE;
+     BbStats::draws.fetch_add(1, std::memory_order_relaxed);
+@@ -1506,6 +1599,115 @@ void Rasterizer::Draw(bool is_indexed, u32 index_offset, const PreparedDraw* pre
+ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw* used_prepared,
+                             bool is_indexed, u32 index_offset) {
+     BB_SECTION(DrawRecord);
++    // bbport (lab) BB_WAIT_BEFORE_3053=1: before anything of a draw of pixel shader 3053fc03 is
++    // recorded, everything recorded so far is submitted with a fence and the CPU waits for the
++    // fence (and the submission's timeline tick): the draw starts on an idle queue. Nothing of
++    // the draw itself changes.
++    {
++        static const bool wait_before = [] {
++            const char* env = std::getenv("BB_WAIT_BEFORE_3053");
++            const bool on = env && env[0] == '1';
++            if (on) {
++                std::printf("Isolation test: wait for the GPU before 3053fc03 (BB_WAIT_BEFORE_3053)\n");
++            }
++            return on;
++        }();
++        const auto* ps_wait = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
++        // bbport (lab) BB_SPLIT_BEFORE_3053=1: the same split as BB_WAIT_BEFORE_3053 (everything
++        // recorded so far ends its command buffer and is submitted, through the scheduler's usual
++        // Flush), but nothing on the CPU waits: no fence, no timeline wait, no queue idle. The
++        // draw is recorded into the next command buffer, submitted later on the same queue.
++        static const bool split_before = [] {
++            const char* env = std::getenv("BB_SPLIT_BEFORE_3053");
++            const bool on = env && env[0] == '1';
++            if (on) {
++                std::printf("Isolation test: split before 3053fc03, no CPU wait "
++                            "(BB_SPLIT_BEFORE_3053), build %s %s\n",
++                            __DATE__, __TIME__);
++            }
++            return on;
++        }();
++        if (split_before && !wait_before && ps_wait && u32(ps_wait->pgm_hash) == 0x3053fc03u) {
++            static u32 splits = 0;
++            static std::chrono::steady_clock::time_point last_split{};
++            const auto start = std::chrono::steady_clock::now();
++            const u64 tick = scheduler.CurrentTick(); // the tick the flushed submission signals
++            const u64 submitted_before = scheduler.BbSubmittedTick();
++            SubmitInfo info{};
++            scheduler.Flush(info);
++            const auto end = std::chrono::steady_clock::now();
++            // Non-blocking reads only (no waiting): where the queue and the GPU are now.
++            auto [counter_result, gpu_value] =
++                instance.GetDevice().getSemaphoreCounterValue(scheduler.GetWorkSemaphore()->Handle());
++            if (splits++ < 60) {
++                std::printf("Split before 3053fc03 #%u: batch 1 ends, signals tick %llu (submitted "
++                            "before: %llu, after Flush returned: %llu); Flush %.3f ms; GPU timeline "
++                            "now %llu (%s); batch 2 begins (tick %llu), 3053fc03 recorded next; "
++                            "%.1f ms since previous split\n",
++                            splits, (unsigned long long)tick, (unsigned long long)submitted_before,
++                            (unsigned long long)scheduler.BbSubmittedTick(),
++                            std::chrono::duration<double, std::milli>(end - start).count(),
++                            (unsigned long long)gpu_value, vk::to_string(counter_result).c_str(),
++                            (unsigned long long)scheduler.CurrentTick(),
++                            last_split.time_since_epoch().count() == 0
++                                ? 0.0
++                                : std::chrono::duration<double, std::milli>(start - last_split)
++                                      .count());
++                std::fflush(stdout);
++            }
++            last_split = start;
++        }
++        if (wait_before && ps_wait && u32(ps_wait->pgm_hash) == 0x3053fc03u) {
++            static u32 waits = 0;
++            const vk::Device device = instance.GetDevice();
++            auto [fence_result, fence] = device.createFence({});
++            const u64 tick = scheduler.CurrentTick();
++            const auto start = std::chrono::steady_clock::now();
++            SubmitInfo info{};
++            info.fence = fence;
++            scheduler.Flush(info);
++            // First until the submission is in the queue (BB_ASYNC_SUBMIT: a recording thread
++            // submits it), then for its fence.
++            double queued_ms = -1.0;
++            while (std::chrono::steady_clock::now() - start < std::chrono::seconds(2)) {
++                if (scheduler.BbSubmittedTick() >= tick) {
++                    queued_ms = std::chrono::duration<double, std::milli>(
++                                    std::chrono::steady_clock::now() - start)
++                                    .count();
++                    break;
++                }
++                std::this_thread::sleep_for(std::chrono::microseconds(200));
++            }
++            const vk::Result waited =
++                device.waitForFences(fence, true, 5'000'000'000ull); // 5 s, then report
++            if (waited != vk::Result::eSuccess || waits < 3) {
++                auto [counter_result, gpu_value] =
++                    device.getSemaphoreCounterValue(scheduler.GetWorkSemaphore()->Handle());
++                std::printf("Wait before 3053fc03 detail: submission tick %llu in the queue after "
++                            "%.3f ms (-1: not within 2 s; last submitted %llu), GPU timeline at "
++                            "%llu (%s)\n",
++                            (unsigned long long)tick, queued_ms,
++                            (unsigned long long)scheduler.BbSubmittedTick(),
++                            (unsigned long long)gpu_value, vk::to_string(counter_result).c_str());
++            }
++            if (waited == vk::Result::eSuccess) {
++                scheduler.Wait(tick);
++            }
++            const auto end = std::chrono::steady_clock::now();
++            device.destroyFence(fence);
++            if (waits++ < 60 || waited != vk::Result::eSuccess) {
++                std::printf("Wait before 3053fc03 #%u: fence %s (create %s), tick %llu, waited %.3f "
++                            "ms; draw recording starts at +%.3f ms\n",
++                            waits, vk::to_string(waited).c_str(),
++                            vk::to_string(fence_result).c_str(), (unsigned long long)tick,
++                            std::chrono::duration<double, std::milli>(end - start).count(),
++                            std::chrono::duration<double, std::milli>(
++                                std::chrono::steady_clock::now() - start)
++                                .count());
++                std::fflush(stdout);
++            }
++        }
++    }
+     buffer_cache.NewPacket();
+     if (DrawPipe::OnStageB()) {
+         FrameCapture::Poll();
+@@ -1582,6 +1784,10 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
+     if (!bound) {
+         return;
+     }
++    if (bb_split_next) {
++        bb_split_next = false;
++        runtime.FlushBarriers();
++    }
+     const auto state = BeginRendering(pipeline);
+ 
+     if (!inputs_resolved) {
+@@ -1703,7 +1909,104 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
+         draw_jitter = ctr_fsr3->DrawJitter(
+             db_desc.first, regs.num_indices <= 6 && regs.num_instances.NumInstances() <= 1);
+     }
++    // bbport (lab) BB_REEMIT_STATE_BEFORE_3053=1: before a draw of pixel shader 3053fc03, every
++    // dynamic state is marked dirty (the scheduler's Invalidate(), as for a new command buffer),
++    // so UpdateDynamicState records all of them again with this draw's values. Same command
++    // buffer, no submission, no wait. Pipeline, push constants, descriptors and vertex input are
++    // recorded for every draw already.
++    static const bool reemit_before = [] {
++        const char* env = std::getenv("BB_REEMIT_STATE_BEFORE_3053");
++        const bool on = env && (env[0] == '1' || env[0] == '2');
++        if (on && env[0] == '2') {
++            std::printf("Measurement: dynamic state commands of 3053fc03 draws, nothing changed "
++                        "(BB_REEMIT_STATE_BEFORE_3053=2), build %s %s\n", __DATE__, __TIME__);
++        } else if (on) {
++            std::printf("Isolation test: re-emit dynamic state before 3053fc03, same command "
++                        "buffer (BB_REEMIT_STATE_BEFORE_3053), build %s %s\n",
++                        __DATE__, __TIME__);
++        }
++        return on;
++    }();
++    const auto* ps_reemit = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
++    static const bool measure_only = [] {
++        const char* env = std::getenv("BB_REEMIT_STATE_BEFORE_3053");
++        return env && env[0] == '2';
++    }();
++    const bool is_3053 = reemit_before && ps_reemit && u32(ps_reemit->pgm_hash) == 0x3053fc03u;
++    const bool reemit = is_3053 && !measure_only;
++    u32 dirty_flags = 0;
++    bb_dyn_dirty = is_3053 ? &dirty_flags : nullptr;
++    const u64 reemit_tick = scheduler.CurrentTick();
++    const u64 reemit_submitted = scheduler.BbSubmittedTick();
++    if (reemit) {
++        scheduler.GetDynamicState().Invalidate();
++    }
++    bb_dyn_emitted = 0;
+     UpdateDynamicState(pipeline, is_indexed);
++    bb_dyn_dirty = nullptr;
++    if (is_3053) {
++        static u32 reemits = 0;
++        if (reemits++ < 60) {
++            std::printf("Reemit before 3053fc03 #%u (%s): %u dynamic state commands recorded, "
++                        "dirty flags %08x; command "
++                        "buffer tick %llu before and %llu after (submitted %llu / %llu)\n",
++                        reemits, reemit ? "re-emitted" : "measured only", bb_dyn_emitted,
++                        dirty_flags, (unsigned long long)reemit_tick,
++                        (unsigned long long)scheduler.CurrentTick(),
++                        (unsigned long long)reemit_submitted,
++                        (unsigned long long)scheduler.BbSubmittedTick());
++        }
++    } else if (reemit_before && ps_reemit && u32(ps_reemit->pgm_hash) == 0x3053fc03u) {
++    }
++    // bbport (lab) BB_INSPECT_SHADER: the state this draw sends besides its pipeline: push
++    // constants, dynamic state (values, bytes), render state (no handles), draw counts.
++    if (const auto* ps = pipeline->GetStages()[u32(Shader::SwStage::Fragment)];
++        ps && InspectShader(ps->pgm_hash)) {
++        static u32 dumps = 0;
++        if (dumps++ < 12) {
++            const unsigned long long h = (unsigned long long)ps->pgm_hash;
++            const auto hex = [](const char* label, unsigned long long hash, const void* p,
++                                size_t n) {
++                std::printf("Inspect %016llx %s (%zu bytes):", hash, label, n);
++                const auto* b = static_cast<const unsigned char*>(p);
++                for (size_t i = 0; i < n; ++i) {
++                    std::printf("%s%02x", i % 32 == 0 ? "\n  " : "", b[i]);
++                }
++                std::printf("\n");
++            };
++            hex("push constants", h, &push_data, sizeof(push_data));
++            const auto& ds = scheduler.GetDynamicState();
++            const auto* base = reinterpret_cast<const char*>(&ds);
++            const auto* values = reinterpret_cast<const char*>(&ds.viewports);
++            hex("dynamic state values", h, values, sizeof(ds) - size_t(values - base));
++            for (const auto& v : ds.viewports) {
++                std::printf("Inspect %016llx viewport %g %g %g %g depth %g..%g\n", h, v.x, v.y,
++                            v.width, v.height, v.minDepth, v.maxDepth);
++            }
++            for (const auto& s : ds.scissors) {
++                std::printf("Inspect %016llx scissor %d %d %u %u\n", h, s.offset.x, s.offset.y,
++                            s.extent.width, s.extent.height);
++            }
++            std::printf("Inspect %016llx render state %ux%u, %u layers, %u colour attachments, "
++                        "draw %u indices x %u instances, indexed %d, jitter %g %g, target scale "
++                        "%g %g\n",
++                        h, state.width, state.height, state.num_layers, state.num_color_attachments,
++                        regs.num_indices, regs.num_instances.NumInstances(), int(is_indexed),
++                        draw_jitter[0], draw_jitter[1], target_scale[0], target_scale[1]);
++            for (u32 i = 0; i < state.num_color_attachments; ++i) {
++                const auto& a = state.color_attachments[i];
++                std::printf("Inspect %016llx   colour %u: layout %d, clear %u, value %08x %08x %08x "
++                            "%08x\n",
++                            h, i, int(a.image_layout), a.is_clear, a.clear_value[0], a.clear_value[1],
++                            a.clear_value[2], a.clear_value[3]);
++            }
++            const auto& d = state.depth_stencil_attachment;
++            std::printf("Inspect %016llx   depth: view %d, layout %d, has depth %d clear %d, "
++                        "stencil %d clear %d\n",
++                        h, int(bool(d.image_view)), int(d.image_layout), int(d.has_depth),
++                        int(d.depth_clear), int(d.has_stencil), int(d.stencil_clear));
++        }
++    }
+     MarkPass(pipeline, state);
+     scheduler.BeginRendering(state);
+     MarkDraw(pipeline);
+@@ -1743,12 +2046,31 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline, const PreparedDraw
+             }
+         }
+     }
++    // bbport (lab): BB_SKIP_SHADERS=<hash>,<hash> (hex, as the breadcrumbs print them) leaves out
++    // the draws whose vertex or pixel shader is one of those, to tell which one hangs the GPU.
++    static const char* skip_shaders = std::getenv("BB_SKIP_SHADERS");
++    if (skip_shaders) {
++        for (const u64 hash : {u64(vs_info.pgm_hash), ps_info ? u64(ps_info->pgm_hash) : u64(0)}) {
++            char name[24];
++            std::snprintf(name, sizeof(name), "%016llx", static_cast<unsigned long long>(hash));
++            if (hash && std::strstr(skip_shaders, name + 8)) {
++                static std::atomic_flag said = ATOMIC_FLAG_INIT;
++                if (!said.test_and_set()) {
++                    std::printf("BB_SKIP_SHADERS: draws of shader %s left out\n", name);
++                }
++                return;
++            }
++        }
++    }
+     const Breadcrumbs::Crumb crumb{
+         .kind = is_indexed ? Breadcrumbs::Kind::DrawIndexed : Breadcrumbs::Kind::Draw,
+         .hash = {vs_info.pgm_hash, ps_info ? ps_info->pgm_hash : 0},
+         .program = {vs_info.ProgramBase(), ps_info ? ps_info->ProgramBase() : 0},
+         .count = {num_indices, num_instances, 0},
+     };
++    if (DrawHasNoEffect(pipeline, state)) {
++        return;
++    }
+     scheduler.RecordCrumb(crumb, [=](vk::CommandBuffer cmdbuf) {
+         cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
+         if (is_indexed) {
+@@ -1894,6 +2216,9 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
+         .address = indirect.args,
+         .count = {max_count, stride, 0},
+     };
++    if (DrawHasNoEffect(pipeline, state)) {
++        return;
++    }
+     scheduler.RecordCrumb(crumb, [=](vk::CommandBuffer cmdbuf) {
+         cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, handle);
+         if (is_indexed) {
+@@ -2891,7 +3216,79 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, const PreparedStage* pre
+     for (u32 buffer_index = 0; buffer_index < stage.buffers.size(); ++buffer_index) {
+         const auto& desc = stage.buffers[buffer_index];
+         const RingBinding* ring = num_ring_stages ? FindRingBinding(stage, buffer_index) : nullptr;
+-        if (ring) {
++        // bbport (lab): BB_INSPECT_SHADER prints the stage's storage buffers (path, size, the
++        // first 40 dwords when they change); BB_INSPECT_TEST=ssbozero binds a valid 256-byte zero
++        // buffer instead, =ssbocopy a fresh copy of the guest data, and BB_SSBO_FIELD=<n> with
++        // ssbocopy zeroes dword n of the copy.
++        bool replaced = false;
++        if (!desc.IsSpecial() && InspectShader(stage.pgm_hash)) {
++            const auto vs = prepared ? prepared->buffer_sharps[buffer_index] : desc.GetSharp(stage);
++            static std::atomic_flag stamp = ATOMIC_FLAG_INIT;
++            if (!stamp.test_and_set()) {
++                std::printf("Inspect build stamp: %s %s\n", __DATE__, __TIME__);
++            }
++            const bool mapped = vs.base_address && memory->IsValidGpuMapping(vs.base_address, 0);
++            std::array<u32, 40> dw{};
++            if (mapped) {
++                const u64 avail = memory->ClampRangeSize(vs.base_address, sizeof(dw));
++                std::memcpy(dw.data(), reinterpret_cast<const void*>(vs.base_address),
++                            std::min<u64>(avail, sizeof(dw)));
++            }
++            static std::array<u32, 40> last{};
++            static u32 prints = 0;
++            if (dw != last || prints == 0) {
++                last = dw;
++                if (prints++ < 40) {
++                    std::printf("Inspect %016llx buffer %u (binding %u): %s, guest %#llx, V# size %u "
++                                "stride %u, written %d, ring offset %llu size %u, alignment %llu, "
++                                "mapped %d\n",
++                                (unsigned long long)stage.pgm_hash, buffer_index, binding.buffer,
++                                ring ? "constant ring" : "buffer cache",
++                                (unsigned long long)vs.base_address, u32(vs.GetSize()),
++                                u32(vs.GetStride()), int(desc.is_written),
++                                (unsigned long long)(ring ? ring->offset : 0), ring ? ring->size : 0,
++                                (unsigned long long)alignment, int(mapped));
++                    std::printf("Inspect %016llx buffer %u dwords:", (unsigned long long)stage.pgm_hash,
++                                buffer_index);
++                    for (u32 i = 0; i < dw.size(); ++i) {
++                        std::printf(" %u=%08x(%g)", i, dw[i], std::bit_cast<float>(dw[i]));
++                    }
++                    std::printf("\n");
++                }
++            }
++            const bool zero = InspectTest(stage.pgm_hash, "ssbozero");
++            const bool copy = InspectTest(stage.pgm_hash, "ssbocopy");
++            if (zero || copy) {
++                std::array<u32, 64> data{};
++                if (copy) {
++                    std::memcpy(data.data(), dw.data(), sizeof(dw));
++                    if (mapped) {
++                        const u64 avail = memory->ClampRangeSize(vs.base_address, sizeof(data));
++                        std::memcpy(data.data(), reinterpret_cast<const void*>(vs.base_address),
++                                    std::min<u64>(avail, sizeof(data)));
++                    }
++                    static const int field = [] {
++                        const char* env = std::getenv("BB_SSBO_FIELD");
++                        return env ? std::atoi(env) : -1;
++                    }();
++                    if (field >= 0 && field < int(data.size())) {
++                        static std::atomic_flag noted = ATOMIC_FLAG_INIT;
++                        if (!noted.test_and_set()) {
++                            std::printf("Isolation test: storage buffer dword %d zeroed (was %08x)\n",
++                                        field, data[field]);
++                        }
++                        data[field] = 0;
++                    }
++                }
++                auto& stream_buffer = buffer_cache.GetStreamBuffer();
++                const u64 offset = stream_buffer.Copy(data.data(), sizeof(data), alignment);
++                push_data.AddOffset(binding.buffer, 0);
++                buffer_infos.emplace_back(stream_buffer.Handle(), offset, sizeof(data));
++                replaced = true;
++            }
++        }
++        if (replaced) {
++        } else if (ring) {
+             // Copied by the GPU command thread into the constant ring (read-only).
+             if (!desc.IsSpecial()) {
+                 if (ring->size == 864 && gbuffer_draw &&
+@@ -3080,6 +3477,38 @@ Rasterizer::ImageDescCacheEntry& Rasterizer::CachedImageDescEntry(const AmdGpu::
+     return entry;
+ }
+ 
++// bbport (lab) BB_INSPECT_SHADER=<low 8 hex digits of a shader hash>: the images and samplers
++// that shader's draws bind, printed for its first draws.
++static bool InspectShader(u64 hash) {
++    static const u64 wanted = [] {
++        const char* env = std::getenv("BB_INSPECT_SHADER");
++        return env ? std::strtoull(env, nullptr, 16) : 0ull;
++    }();
++    static std::atomic<int> printed{0};
++    return wanted && (hash & 0xffffffffull) == wanted && printed.load() < 120;
++}
++/// BB_INSPECT_TEST=<one word>: one isolation change, for the inspected shader's draws only:
++/// general (sampled in the general layout), null (a null image instead), barrier (a full memory
++/// barrier before the draw), point / edge / noaniso (one sampler setting).
++static bool InspectTest(u64 hash, const char* name) {
++    static const std::string test = [] {
++        const char* env = std::getenv("BB_INSPECT_TEST");
++        return std::string(env ? env : "");
++    }();
++    static const u64 wanted = [] {
++        const char* env = std::getenv("BB_INSPECT_SHADER");
++        return env ? std::strtoull(env, nullptr, 16) : 0ull;
++    }();
++    if (!wanted || (hash & 0xffffffffull) != wanted || test != name) {
++        return false;
++    }
++    static std::atomic_flag noted = ATOMIC_FLAG_INIT;
++    if (!noted.test_and_set()) {
++        std::printf("Isolation test '%s' on for shader %08llx\n", name, (unsigned long long)wanted);
++    }
++    return true;
++}
++
+ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* prepared,
+                               Shader::Backend::Bindings& binding, u32& write_index,
+                               bool& barrier, bool on_helper) {
+@@ -3283,10 +3712,43 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                     continue;
+                 }
+             }
++            if (InspectShader(stage.pgm_hash)) {
++                VmaAllocationInfo alloc_info{};
++                vmaGetAllocationInfo(instance.GetAllocator(), image.backing->image.allocation,
++                                     &alloc_info);
++                const auto mem_flags = instance.GetPhysicalDevice()
++                                           .getMemoryProperties()
++                                           .memoryTypes[alloc_info.memoryType]
++                                           .propertyFlags;
++                std::printf("Inspect %016llx image before its barrier: layout %s, stages %s, access %s; "
++                            "usage %s; memory type %u %s, %llu bytes at offset %llu\n",
++                            (unsigned long long)stage.pgm_hash,
++                            vk::to_string(image.backing->state.layout).c_str(),
++                            vk::to_string(image.backing->state.pl_stage).c_str(),
++                            vk::to_string(image.backing->state.access_mask).c_str(),
++                            vk::to_string(image.usage_flags).c_str(), alloc_info.memoryType,
++                            vk::to_string(mem_flags).c_str(), (unsigned long long)alloc_info.size,
++                            (unsigned long long)alloc_info.offset);
++            }
++            if (InspectTest(stage.pgm_hash, "split")) {
++                bb_split_next = true;
++            }
++            if (InspectTest(stage.pgm_hash, "dontcare")) {
++                bb_dontcare_next = true;
++            }
++            if (InspectTest(stage.pgm_hash, "barrier")) {
++                runtime.ForceFullBarrier();
++                barrier = true;
++            }
++            const bool test_general = InspectTest(stage.pgm_hash, "general");
+             // The image is either bound as storage in a separate descriptor or bound as render
+             // target in feedback loop. Depth images are excluded because they can't be bound as
+             // storage and feedback loop doesn't make sense for them
+-            if ((binding.force_general || binding.is_target) && !image.info.props.is_depth) {
++            if (test_general) {
++                barrier |= runtime.Transit(
++                    &image, vk::ImageLayout::eGeneral, vk::PipelineStageFlagBits2::eAllCommands,
++                    vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eShaderWrite);
++            } else if ((binding.force_general || binding.is_target) && !image.info.props.is_depth) {
+                 if (instance.IsAttachmentFeedbackLoopLayoutSupported() && image.binding.is_target) {
+                     barrier |= runtime.Transit(
+                         &image, vk::ImageLayout::eAttachmentFeedbackLoopOptimalEXT,
+@@ -3303,9 +3765,20 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                         vk::AccessFlagBits2::eShaderRead | vk::AccessFlagBits2::eShaderWrite,
+                         desc.view_info.range);
+                 } else {
++                    // bbport (lab) BB_SAMPLE_GENERAL=1: every sampled colour image in the general
++                    // layout instead of shader-read-only (no layout change after rendering).
++                    static const bool sample_general = [] {
++                        const char* env = std::getenv("BB_SAMPLE_GENERAL");
++                        const bool on = env && env[0] == '1';
++                        if (on) {
++                            std::printf("Isolation test: sampled images in the general layout\n");
++                        }
++                        return on;
++                    }();
+                     const auto new_layout = image.info.props.is_depth
+                                                 ? vk::ImageLayout::eDepthStencilReadOnlyOptimal
+-                                                : vk::ImageLayout::eShaderReadOnlyOptimal;
++                                            : sample_general ? vk::ImageLayout::eGeneral
++                                                             : vk::ImageLayout::eShaderReadOnlyOptimal;
+                     barrier |= runtime.Transit(
+                         &image, new_layout, vk::PipelineStageFlagBits2::eAllCommands,
+                         vk::AccessFlagBits2::eShaderRead, desc.view_info.range);
+@@ -3331,7 +3804,37 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                     set_ok = false;
+                 }
+             }
++            if (InspectTest(stage.pgm_hash, "null")) {
++                view = VK_NULL_HANDLE;
++                layout = vk::ImageLayout::eGeneral;
++            }
+             image_infos.emplace_back(VK_NULL_HANDLE, view, layout);
++            if (InspectShader(stage.pgm_hash)) {
++                for (u32 cb = 0; cb < 8; ++cb) {
++                    const auto& col = Regs().color_buffers[cb];
++                    if (col) {
++                        std::printf("Inspect %016llx colour target %u: guest %#llx\n",
++                                    (unsigned long long)stage.pgm_hash, cb,
++                                    (unsigned long long)col.Address());
++                    }
++                }
++                std::printf("Inspect %016llx image binding %u handle %#llx\n",
++                            (unsigned long long)stage.pgm_hash, binding_index,
++                            (unsigned long long)Breadcrumbs::HandleId(image.GetImage()));
++                const auto& ii = image.info;
++                std::printf("Inspect %016llx image binding %u: %ux%ux%u %s type %u, %u mips, %u layers, "
++                            "%u samples, tile mode %u, guest %#llx (%u bytes), target %d, storage %d, "
++                            "layout %d; view %s, mips %u+%u, layers %u+%u, upscaler/FSR redirect %d\n",
++                            (unsigned long long)stage.pgm_hash, binding_index, ii.size.width,
++                            ii.size.height, ii.size.depth, vk::to_string(ii.pixel_format).c_str(),
++                            u32(ii.type), ii.resources.levels, ii.resources.layers, ii.num_samples,
++                            u32(ii.tile_mode), (unsigned long long)ii.guest_address, ii.guest_size,
++                            int(binding.is_target), int(is_storage), int(layout),
++                            vk::to_string(image_view.info.format).c_str(),
++                            image_view.info.range.base.level, image_view.info.range.extent.levels,
++                            image_view.info.range.base.layer, image_view.info.range.extent.layers,
++                            int(view != *image_view.image_view));
++            }
+             if (set_ok && binding_index < resolved.size()) {
+                 resolved[binding_index] = {image_id, *image_view.image_view, image.backing,
+                                            desc.view_info.range};
+@@ -3445,9 +3948,33 @@ void Rasterizer::BindSamplers(const Shader::Info& stage, const PreparedStage* pr
+             }
+         }
+         ForceAnisotropy(ssharp, sampler.is_depth);
++        if (InspectTest(stage.pgm_hash, "point")) {
++            ssharp.xy_mag_filter.Assign(AmdGpu::Filter{});
++            ssharp.xy_min_filter.Assign(AmdGpu::Filter{});
++        }
++        if (InspectTest(stage.pgm_hash, "edge")) {
++            ssharp.clamp_x.Assign(AmdGpu::ClampMode(2));
++            ssharp.clamp_y.Assign(AmdGpu::ClampMode(2));
++        }
++        if (InspectTest(stage.pgm_hash, "noaniso")) {
++            ssharp.max_aniso.Assign(AmdGpu::AnisoRatio{});
++        }
+         const auto vk_sampler = texture_cache.GetSampler(
+             ssharp, Regs().ta_bc_base, sampler.is_depth, sampler.is_depth ? 0.0f : sampler_lod_bias);
+         image_infos.emplace_back(vk_sampler, VK_NULL_HANDLE, vk::ImageLayout::eGeneral);
++        if (InspectShader(stage.pgm_hash)) {
++            u32 raw[4];
++            std::memcpy(raw, &ssharp, sizeof(raw));
++            std::printf("Inspect %016llx sampler: clamp %u/%u/%u, mag %u min %u mip %u, filter mode %u, "
++                        "aniso %u, depth compare %u, border %u, lod bias %.2f; raw %08x %08x %08x %08x\n",
++                        (unsigned long long)stage.pgm_hash, u32(ssharp.clamp_x.Value()),
++                        u32(ssharp.clamp_y.Value()), u32(ssharp.clamp_z.Value()),
++                        u32(ssharp.xy_mag_filter.Value()), u32(ssharp.xy_min_filter.Value()),
++                        u32(ssharp.mip_filter.Value()), u32(ssharp.filter_mode.Value()),
++                        u32(ssharp.max_aniso.Value()), u32(ssharp.depth_compare_func.Value()),
++                        u32(ssharp.border_color_type.Value()), sampler_lod_bias, raw[0], raw[1],
++                        raw[2], raw[3]);
++        }
+         auto& set_write = set_writes[write_index++];
+         set_write.dstSet = VK_NULL_HANDLE;
+         set_write.dstBinding = binding.unified++;
+@@ -3970,6 +4497,43 @@ RenderState Rasterizer::BeginRenderingFull(const GraphicsPipeline* pipeline) {
+         }
+     }
+ 
++    // bbport (lab) BB_CLAMP_EMPTY_PASS=1: a pass with no attachments keeps the device maximum
++    // (16384x16384 here) as its render area; clamp it to the bottom-right of the scissors.
++    {
++        static const bool clamp_empty = [] {
++            const char* env = std::getenv("BB_CLAMP_EMPTY_PASS");
++            const bool on = env && env[0] == '1';
++            if (on) {
++                std::printf("Isolation test: attachment-less passes clamped to the scissor "
++                            "(BB_CLAMP_EMPTY_PASS), build %s %s\n", __DATE__, __TIME__);
++            }
++            return on;
++        }();
++        bool empty = !state.depth_stencil_attachment.has_depth &&
++                     !state.depth_stencil_attachment.has_stencil;
++        for (u32 cb = 0; cb < state.num_color_attachments && empty; ++cb) {
++            empty = !state.color_attachments[cb].image_view;
++        }
++        if (empty && state.width == instance.GetMaxFramebufferWidth()) {
++            const s32 bx = std::min<s32>({regs.screen_scissor.bottom_right_x,
++                                          regs.window_scissor.bottom_right_x,
++                                          regs.generic_scissor.bottom_right_x});
++            const s32 by = std::min<s32>({regs.screen_scissor.bottom_right_y,
++                                          regs.window_scissor.bottom_right_y,
++                                          regs.generic_scissor.bottom_right_y});
++            static std::atomic<u32> logged{0};
++            const bool log = logged.fetch_add(1, std::memory_order_relaxed) < 12;
++            if (log) {
++                std::printf("Empty pass: %ux%u, scissor bottom-right %dx%d, %s\n", state.width,
++                            state.height, bx, by, clamp_empty ? "clamped" : "kept");
++            }
++            if (clamp_empty && bx > 0 && by > 0) {
++                state.width = u16(std::min<s32>(state.width, bx));
++                state.height = u16(std::min<s32>(state.height, by));
++            }
++        }
++    }
++
+     if (state.num_layers == std::numeric_limits<u16>::max()) {
+         state.num_layers = 1;
+     }
+@@ -4283,10 +4847,49 @@ void Rasterizer::UpdateDynamicState(const GraphicsPipeline* pipeline, const bool
+     UpdateColorBlendingState(pipeline);
+ 
+     auto& dynamic_state = scheduler.GetDynamicState();
++    // bbport (lab) BB_REEMIT_STATE_ALL=1: every draw records all of its dynamic state again (the
++    // same values), as after Invalidate(). BB_REEMIT_MASK=<hex>: only the states of those dirty
++    // flag bits (bit order of DynamicState::dirty_state; with BB_REEMIT_STATE_ALL, or for the
++    // 3053fc03 test).
++    {
++        static const bool reemit_all = [] {
++            const char* env = std::getenv("BB_REEMIT_STATE_ALL");
++            const bool on = env && env[0] == '1';
++            if (on) {
++                std::printf("Isolation test: re-emit dynamic state before every draw "
++                            "(BB_REEMIT_STATE_ALL), mask %s, build %s %s\n",
++                            std::getenv("BB_REEMIT_MASK") ? std::getenv("BB_REEMIT_MASK") : "all",
++                            __DATE__, __TIME__);
++            }
++            return on;
++        }();
++        if (reemit_all) {
++            static const u32 mask = [] {
++                const char* env = std::getenv("BB_REEMIT_MASK");
++                return env ? u32(std::strtoul(env, nullptr, 16)) : 0xffffffffu;
++            }();
++            if (mask == 0xffffffffu) {
++                dynamic_state.Invalidate();
++            } else {
++                u32 flags = 0;
++                std::memcpy(&flags, &dynamic_state.dirty_state, sizeof(dynamic_state.dirty_state));
++                flags |= mask & 0x03ffffffu;
++                std::memcpy(&dynamic_state.dirty_state, &flags, sizeof(dynamic_state.dirty_state));
++            }
++        }
++    }
++    if (bb_dyn_dirty) {
++        static_assert(sizeof(dynamic_state.dirty_state) <= sizeof(u32));
++        *bb_dyn_dirty = 0;
++        std::memcpy(bb_dyn_dirty, &dynamic_state.dirty_state, sizeof(dynamic_state.dirty_state));
++    }
+     dynamic_state.CommitWith(instance.IsDepthBoundsSupported(),
+                              instance.IsDynamicColorWriteMaskSupported(),
+                              instance.IsAttachmentFeedbackLoopLayoutSupported(),
+-                             [&](auto&& command) { scheduler.Record(std::move(command)); });
++                             [&](auto&& command) {
++                                 ++bb_dyn_emitted;
++                                 scheduler.Record(std::move(command));
++                             });
+ }
+ 
+ void Rasterizer::UpdateViewportScissorState() const {
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.h b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.h
+index 5b89f86..cc54410 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.h
+@@ -62,6 +62,10 @@ public:
+         return texture_cache;
+     }
+ 
++    /// bbport (from BBA): a draw with no target, no pixel shader and no writes changes nothing; the
++    /// stock Adreno driver never finishes one (the GPU stops in its render pass): not recorded.
++    [[nodiscard]] static bool DrawHasNoEffect(const GraphicsPipeline* pipeline,
++                                              const RenderState& state);
+     void Draw(bool is_indexed, u32 index_offset = 0, const PreparedDraw* prepared = nullptr);
+ 
+     /// bbport: draw preparation workers (vk_draw_prep.h), fed and consumed by Liverpool.
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
+index c48c986..1ae00e3 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
+@@ -936,13 +936,21 @@ void Runtime::FlushBarriers() {
+     Breadcrumbs::Crumb crumb{.kind = Breadcrumbs::Kind::Barrier, .name = "barriers"};
+     crumb.size = image_barriers.size();
+     crumb.count[2] = dep_info.memoryBarrierCount;
++    crumb.masks[0] = u64(memory_barrier.srcStageMask);
++    crumb.masks[1] = u64(memory_barrier.srcAccessMask);
+     if (!image_barriers.empty()) {
++        crumb.masks[2] = u64(image_barriers[0].srcStageMask);
++        crumb.masks[3] = u64(image_barriers[0].srcAccessMask);
++        crumb.masks[4] = u64(image_barriers[0].dstStageMask);
++        crumb.masks[5] = u64(image_barriers[0].dstAccessMask);
+         crumb.count[0] = u32(image_barriers[0].oldLayout);
+         crumb.count[1] = u32(image_barriers[0].newLayout);
+     }
+     u64* const slots[4] = {&crumb.dst, &crumb.src, &crumb.hash[0], &crumb.hash[1]};
+     for (size_t i = 0; i < std::min<size_t>(image_barriers.size(), 4); ++i) {
+         *slots[i] = Breadcrumbs::HandleId(image_barriers[i].image);
++        crumb.layouts[2 * i] = u32(image_barriers[i].oldLayout);
++        crumb.layouts[2 * i + 1] = u32(image_barriers[i].newLayout);
+     }
+     scheduler.RecordCrumb(crumb, [memory = memory_barrier,
+                                   has_memory = dep_info.memoryBarrierCount != 0,
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h
+index 2341133..2540aec 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h
+@@ -102,6 +102,11 @@ public:
+                           bool check_read_access = false);
+ 
+     void FlushBarriers();
++    /// bbport (lab, BB_INSPECT_TEST=barrier): the next barrier waits for all earlier writes.
++    void ForceFullBarrier() {
++        memory_barrier.srcStageMask |= vk::PipelineStageFlagBits2::eAllCommands;
++        memory_barrier.srcAccessMask |= vk::AccessFlagBits2::eMemoryWrite;
++    }
+ 
+     /// bbport: runs before this thread changes image state (layouts, pending image
+     /// barriers): the rasterizer joins its texture binding helper there (BindHelper).
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+index 8129038..8823c33 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+@@ -181,6 +181,9 @@ Scheduler::~Scheduler() {
+ #endif
+ }
+ 
++// bbport (lab) BB_INSPECT_TEST=dontcare: the next render pass does not load its colour targets.
++bool bb_dontcare_next = false;
++
+ void Scheduler::BeginRendering(const RenderState& new_state) {
+     if (is_rendering && render_state == new_state) {
+         return;
+@@ -203,13 +206,15 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
+         color_attachments[i] = vk::RenderingAttachmentInfo{
+             .imageView = cb.image_view,
+             .imageLayout = cb.image_layout,
+-            .loadOp = cb.is_clear && !resume ? vk::AttachmentLoadOp::eClear
+-                                             : vk::AttachmentLoadOp::eLoad,
++            .loadOp = bb_dontcare_next              ? vk::AttachmentLoadOp::eDontCare
++                      : cb.is_clear && !resume ? vk::AttachmentLoadOp::eClear
++                                               : vk::AttachmentLoadOp::eLoad,
+             .storeOp = vk::AttachmentStoreOp::eStore,
+             .clearValue = vk::ClearValue{.color = vk::ClearColorValue{.uint32 = cb.clear_value}},
+         };
+     }
+ 
++    bb_dontcare_next = false;
+     const auto& db = render_state.depth_stencil_attachment;
+     const vk::RenderingAttachmentInfo depth_attachment = {
+         .imageView = db.image_view,
+@@ -260,7 +265,7 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
+         }
+         current_cmdbuf.beginRendering(rendering_info);
+         if (id) {
+-            Breadcrumbs::Mark(current_cmdbuf, crumb_stream, id, true);
++            Breadcrumbs::Mark(current_cmdbuf, crumb_stream, id, true, true);
+         }
+         CarryResume(true);
+         return;
+@@ -276,7 +281,7 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
+             info.pStencilAttachment = &stencil_attachment;
+         }
+         cmdbuf.beginRendering(info);
+-    });
++    }, true);
+     CarryResume(true);
+ }
+ 
+@@ -849,6 +854,128 @@ void Scheduler::Finish() {
+     Wait(presubmit_tick);
+ }
+ 
++// bbport (lab) BB_SLOW_ITEMS: the last submissions of every scheduler, with what each waited for,
++// printed when a frame takes long (DumpRecentSubmits).
++namespace {
++struct SubmitNote {
++    const void* scheduler;
++    u64 signal;
++    u32 num_waits;
++    std::array<u64, 4> wait_sema;
++    std::array<u64, 4> wait_value;
++    u32 cmdbufs;
++    std::chrono::steady_clock::time_point when;
++    u32 ts_base = ~0u; ///< segment timestamps: ts_base .. ts_base + cmdbufs (SegmentTimer)
++};
++std::mutex submit_notes_mutex;
++std::array<SubmitNote, 24> submit_notes{};
++u32 submit_notes_next = 0;
++vk::Device submit_notes_device{};
++
++/// A timestamp before, between and after the command buffers of a submission: tiny command
++/// buffers, recorded once, each resetting and writing one query.
++struct SegmentTimer {
++    static constexpr u32 Slots = 1024, PerSubmit = 16;
++    vk::Device device{};
++    vk::QueryPool pool{};
++    std::array<vk::CommandBuffer, Slots> cbs{};
++    double period_ns = 1.0;
++    u32 next = 0;
++    bool tried = false;
++
++    bool Init(const Instance& instance) {
++        if (tried) {
++            return bool(pool);
++        }
++        tried = true;
++        device = instance.GetDevice();
++        const auto [r1, p] = device.createQueryPool(
++            {.queryType = vk::QueryType::eTimestamp, .queryCount = Slots});
++        const auto [r2, cp] = device.createCommandPool(
++            {.queueFamilyIndex = instance.GetGraphicsQueueFamilyIndex()});
++        if (r1 != vk::Result::eSuccess || r2 != vk::Result::eSuccess) {
++            return false;
++        }
++        const auto [r3, v] = device.allocateCommandBuffers(
++            {.commandPool = cp, .level = vk::CommandBufferLevel::ePrimary, .commandBufferCount = Slots});
++        if (r3 != vk::Result::eSuccess) {
++            return false;
++        }
++        for (u32 i = 0; i < Slots; ++i) {
++            cbs[i] = v[i];
++            (void)cbs[i].begin(vk::CommandBufferBeginInfo{});
++            cbs[i].resetQueryPool(p, i, 1);
++            cbs[i].writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, p, i);
++            (void)cbs[i].end();
++        }
++        period_ns = instance.GetPhysicalDevice().getProperties().limits.timestampPeriod;
++        pool = p;
++        std::printf("Segment timer: on\n");
++        return true;
++    }
++} segment_timer;
++
++void NoteSubmit(const void* scheduler, vk::Device device, const vk::SubmitInfo& si,
++                const vk::TimelineSemaphoreSubmitInfo& ti, u32 ts_base = ~0u) {
++    std::scoped_lock lock{submit_notes_mutex};
++    submit_notes_device = device;
++    SubmitNote& n = submit_notes[submit_notes_next++ % submit_notes.size()];
++    n.scheduler = scheduler;
++    n.signal = ti.signalSemaphoreValueCount ? ti.pSignalSemaphoreValues[0] : 0;
++    n.num_waits = std::min(si.waitSemaphoreCount, 4u);
++    for (u32 i = 0; i < n.num_waits; ++i) {
++        n.wait_sema[i] = u64(VkSemaphore(si.pWaitSemaphores[i]));
++        n.wait_value[i] = i < ti.waitSemaphoreValueCount ? ti.pWaitSemaphoreValues[i] : 0;
++    }
++    n.cmdbufs = si.commandBufferCount;
++    n.when = std::chrono::steady_clock::now();
++    n.ts_base = ts_base;
++}
++} // namespace
++
++void DumpRecentSubmits() {
++    std::scoped_lock lock{submit_notes_mutex};
++    const auto now = std::chrono::steady_clock::now();
++    std::printf("Recent submissions (oldest first):\n");
++    for (u32 k = 0; k < submit_notes.size(); ++k) {
++        const SubmitNote& n = submit_notes[(submit_notes_next + k) % submit_notes.size()];
++        if (!n.scheduler) {
++            continue;
++        }
++        std::printf("  %.1f ms ago: scheduler %p signals %llu, %u command buffers, waits:",
++                    std::chrono::duration<double, std::milli>(now - n.when).count(), n.scheduler,
++                    (unsigned long long)n.signal, n.cmdbufs);
++        for (u32 i = 0; i < n.num_waits; ++i) {
++            u64 current = ~0ull;
++            if (n.wait_value[i]) {
++                const auto [r, v] = submit_notes_device.getSemaphoreCounterValue(
++                    vk::Semaphore(VkSemaphore(n.wait_sema[i])));
++                current = r == vk::Result::eSuccess ? v : ~0ull;
++            }
++            std::printf(" [sema %llx value %llu, now %lld]", (unsigned long long)n.wait_sema[i],
++                        (unsigned long long)n.wait_value[i],
++                        current == ~0ull ? -1ll : (long long)current);
++        }
++        if (n.ts_base != ~0u) {
++            std::array<u64, 2 * (SegmentTimer::PerSubmit + 1)> r{};
++            const u32 count = n.cmdbufs + 1;
++            (void)segment_timer.device.getQueryPoolResults(
++                segment_timer.pool, n.ts_base, count, count * 2 * sizeof(u64), r.data(),
++                2 * sizeof(u64), vk::QueryResultFlagBits::e64 | vk::QueryResultFlagBits::eWithAvailability);
++            std::printf("; command buffers on the GPU (ms):");
++            for (u32 i = 0; i + 1 < count; ++i) {
++                if (r[2 * i + 1] && r[2 * i + 3]) {
++                    std::printf(" %.2f", double(r[2 * i + 2] - r[2 * i]) * segment_timer.period_ns / 1e6);
++                } else {
++                    std::printf(" (not done)");
++                }
++            }
++        }
++        std::printf("\n");
++    }
++    std::fflush(stdout);
++}
++
+ void Scheduler::Wait(u64 tick) {
+     if (tick >= work_semaphore.CurrentTick()) {
+         // Make sure we are not waiting for the current tick without signalling
+@@ -1015,7 +1142,13 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
+         operation();
+     }
+     ImGui::Core::TextureManager::Submit();
++    NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si);
++    const auto submit_start0 = std::chrono::steady_clock::now();
+     auto submit_result = instance.GetGraphicsQueue().submit(submit_info, info.fence);
++    if (const double ms = std::chrono::duration<double, std::milli>(
++            std::chrono::steady_clock::now() - submit_start0).count(); ms > 20.0) { // bbport (lab)
++        std::printf("Slow submit (direct): vkQueueSubmit %.1f ms\n", ms);
++    }
+     if (submit_result == vk::Result::eErrorDeviceLost) {
+         Breadcrumbs::ReportDeviceLost("submit");
+     }
+@@ -1097,7 +1230,34 @@ void Scheduler::SubmitAsync(SubmitInfo& info) {
+             for (auto& operation : info.before_submit) {
+                 operation();
+             }
+-            const auto result = instance.GetGraphicsQueue().submit(submit_info, info.fence);
++            // bbport (lab) BB_SLOW_ITEMS: timestamps between the command buffers.
++            static const bool seg_on = [] {
++                const char* env = std::getenv("BB_SLOW_ITEMS");
++                return env && env[0] == '1';
++            }();
++            std::array<vk::CommandBuffer, 2 * SegmentTimer::PerSubmit + 1> timed;
++            vk::SubmitInfo timed_info = submit_info;
++            u32 ts_base = ~0u;
++            if (seg_on && num_cmdbufs < SegmentTimer::PerSubmit && segment_timer.Init(instance)) {
++                ts_base = (segment_timer.next++ * SegmentTimer::PerSubmit) % SegmentTimer::Slots;
++                u32 k = 0;
++                for (u32 i = 0; i < num_cmdbufs; ++i) {
++                    timed[k++] = segment_timer.cbs[ts_base + i];
++                    timed[k++] = cmdbufs[i];
++                }
++                timed[k++] = segment_timer.cbs[ts_base + num_cmdbufs];
++                timed_info.commandBufferCount = k;
++                timed_info.pCommandBuffers = timed.data();
++            }
++            NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si, ts_base);
++            const auto submit_start = std::chrono::steady_clock::now();
++            const auto result = instance.GetGraphicsQueue().submit(timed_info, info.fence);
++            const double submit_ms = std::chrono::duration<double, std::milli>(
++                                         std::chrono::steady_clock::now() - submit_start).count();
++            if (submit_ms > 20.0) { // bbport (lab)
++                std::printf("Slow submit: vkQueueSubmit %.1f ms (tick %llu, %u waits)\n", submit_ms,
++                            (unsigned long long)signal_value, submit_info.waitSemaphoreCount);
++            }
+             if (result == vk::Result::eErrorDeviceLost) {
+                 Breadcrumbs::ReportDeviceLost("submit");
+             }
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h
+index 51c4ee2..fee17f1 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h
+@@ -34,6 +34,7 @@ class VkCtxScope;
+ }
+ 
+ namespace Vulkan {
++void DumpRecentSubmits(); // bbport (lab)
+ 
+ class Instance;
+ 
+@@ -824,18 +825,20 @@ public:
+ 
+     /// bbport: Record() for a draw, dispatch or pass that runs shaders, between GPU breadcrumbs
+     /// (vk_breadcrumbs.h): on a GPU hang they say which one never finished.
++    /// `begins_pass`: `func` begins a render pass (is_rendering already says so).
+     template <typename Func>
+-    void RecordCrumb(const Breadcrumbs::Crumb& crumb, Func&& func) {
++    void RecordCrumb(const Breadcrumbs::Crumb& crumb, Func&& func, bool begins_pass = false) {
+         if (!Breadcrumbs::Enabled()) {
+             Record(std::forward<Func>(func));
+             return;
+         }
+         const u32 id = Breadcrumbs::Note(crumb_stream, crumb);
+-        Record([func = std::forward<Func>(func), stream = crumb_stream,
+-                id](vk::CommandBuffer cmdbuf) mutable {
+-            Breadcrumbs::Mark(cmdbuf, stream, id, false);
++        const bool in_pass_before = is_rendering && !begins_pass, in_pass_after = is_rendering;
++        Record([func = std::forward<Func>(func), stream = crumb_stream, id, in_pass_before,
++                in_pass_after](vk::CommandBuffer cmdbuf) mutable {
++            Breadcrumbs::Mark(cmdbuf, stream, id, false, in_pass_before);
+             func(cmdbuf);
+-            Breadcrumbs::Mark(cmdbuf, stream, id, true);
++            Breadcrumbs::Mark(cmdbuf, stream, id, true, in_pass_after);
+         });
+     }
+ 
+@@ -850,6 +853,11 @@ public:
+         }
+     }
+ 
++    /// bbport (lab): the last tick handed to the queue (BB_WAIT_BEFORE_3053 report).
++    [[nodiscard]] u64 BbSubmittedTick() const noexcept {
++        return submitted_tick.load(std::memory_order_acquire);
++    }
++
+     /// bbport: the breadcrumb stream of this scheduler, for passes recorded on CommandBuffer().
+     [[nodiscard]] u32 CrumbStream() const noexcept {
+         return crumb_stream;
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
+index 03bfb2e..25360a3 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
+@@ -346,7 +346,13 @@ void Swapchain::ImportAcquire(u32 index) {
+         return; // never shown, or released at once: nothing to wait for
+     }
+     buffer.release_fd = -1;
+-    if (sync_import_ok) {
++    // bbport (lab): BB_AHB_CPU_FENCE=1 waits for the app's release fences on the CPU (the time is
++    // logged when over 50 ms) instead of handing them to the GPU as semaphores.
++    static const bool cpu_fence = [] {
++        const char* env = std::getenv("BB_AHB_CPU_FENCE");
++        return env && env[0] == '1';
++    }();
++    if (sync_import_ok && !cpu_fence) {
+         const vk::ImportSemaphoreFdInfoKHR import_info{
+             .semaphore = image_acquired[index],
+             .flags = vk::SemaphoreImportFlagBits::eTemporary,
+@@ -364,9 +370,16 @@ void Swapchain::ImportAcquire(u32 index) {
+         sync_import_ok = false;
+     }
+     // CPU wait: the fence signals when the display is done with the buffer.
++    const auto fence_start = std::chrono::steady_clock::now();
+     while (!WaitSyncFile(fd, 1000)) {
+         LOG_WARNING(Render_Vulkan, "AHB swapchain: release fence of buffer {} still pending", index);
+     }
++    const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
++                            std::chrono::steady_clock::now() - fence_start).count();
++    if (waited > 50) {
++        std::printf("AHB swapchain: waited %lld ms for the release fence of buffer %u\n",
++                    (long long)waited, index);
++    }
+     close(fd);
+ }
+ 
+diff --git a/gpu/shadps4/video_core/texture_cache/image.cpp b/gpu/shadps4/video_core/texture_cache/image.cpp
+index cb8325c..597e354 100644
+--- a/gpu/shadps4/video_core/texture_cache/image.cpp
++++ b/gpu/shadps4/video_core/texture_cache/image.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+@@ -37,7 +38,19 @@ static vk::ImageUsageFlags ImageUsageFlags(const Vulkan::Instance& instance,
+             // Always create images with storage flag to avoid needing re-creation in case of e.g
+             // compute clears This sacrifices a bit of performance but is less work. ExtendedUsage
+             // flag is also used.
+-            usage |= vk::ImageUsageFlagBits::eStorage;
++            // bbport (lab) BB_RT_NO_STORAGE=1: colour images without it (Adreno: storage usage
++            // turns off UBWC compression); a compute write to such an image is then invalid.
++            static const bool no_storage = [] {
++                const char* env = std::getenv("BB_RT_NO_STORAGE");
++                const bool on = env && env[0] == '1';
++                if (on) {
++                    std::printf("Isolation test: colour images without storage usage\n");
++                }
++                return on;
++            }();
++            if (!no_storage) {
++                usage |= vk::ImageUsageFlagBits::eStorage;
++            }
+         }
+     } else {
+         // Similarly to above, we specify storage usage. This is typically not supported by
+@@ -173,6 +186,28 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
+                vk::to_string(vk::Result{result}));
+     image = vk::Image{unsafe_image};
+     size_bytes = alloc_info.size;
++    // bbport (lab) BB_LOG_BIG_IMAGES=<pixels>: the create info and memory of images of at least
++    // that many pixels per layer (off by default).
++    {
++        static const u64 big = [] {
++            const char* env = std::getenv("BB_LOG_BIG_IMAGES");
++            return env ? std::strtoull(env, nullptr, 10) : 0ull;
++        }();
++        if (big && u64(image_ci.extent.width) * image_ci.extent.height >= big) {
++            VkMemoryPropertyFlags mem_flags{};
++            vmaGetMemoryTypeProperties(allocator, alloc_info.memoryType, &mem_flags);
++            std::printf("Big image %p: %ux%ux%u format %u, %u mips, %u layers, %u samples, "
++                        "tiling %u, usage 0x%x, flags 0x%x, %llu bytes, memory type %u "
++                        "(props 0x%x), result %d\n",
++                        (void*)unsafe_image, image_ci.extent.width, image_ci.extent.height,
++                        image_ci.extent.depth, u32(image_ci.format), image_ci.mipLevels,
++                        image_ci.arrayLayers, u32(image_ci.samples), u32(image_ci.tiling),
++                        u32(VkImageUsageFlags(image_ci.usage)),
++                        u32(VkImageCreateFlags(image_ci.flags)),
++                        (unsigned long long)alloc_info.size, alloc_info.memoryType, mem_flags,
++                        int(result));
++        }
++    }
+     BbStats::vk_image_bytes.fetch_add(size_bytes, std::memory_order_relaxed);
+     Vulkan::Breadcrumbs::NoteImageCreated(Vulkan::Breadcrumbs::HandleId(image), image_ci.extent.width,
+                                           image_ci.extent.height, u32(image_ci.format), size_bytes);
+@@ -264,7 +299,48 @@ Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
+     backing = &backing_images.emplace_back();
+     backing->num_samples = info.num_samples;
+     backing->image = UniqueImage{instance.GetDevice(), instance.GetAllocator()};
+-    backing->image.Create(image_ci);
++    // bbport (lab) BB_NO_COMPRESS_ADDR=<hex guest address> (with BB_IMAGE_COMPRESSION=1): images
++    // at that address are created with VK_IMAGE_COMPRESSION_DISABLED_EXT; every other image is
++    // created as before. BB_COMPRESS_QUERY_ADDR=<hex>: the compression the driver reports for
++    // images at that address.
++    static const u64 bb_no_compress_addr = [] {
++        const char* env = std::getenv("BB_NO_COMPRESS_ADDR");
++        return env ? std::strtoull(env, nullptr, 16) : 0ull;
++    }();
++    static const u64 bb_query_addr = [] {
++        const char* env = std::getenv("BB_COMPRESS_QUERY_ADDR");
++        return env ? std::strtoull(env, nullptr, 16) : 0ull;
++    }();
++    static const vk::ImageCompressionControlEXT bb_no_compress{
++        .flags = vk::ImageCompressionFlagBitsEXT::eDisabled};
++    const bool bb_icc = instance.IsImageCompressionControlEnabled();
++    const bool bb_disable = bb_icc && bb_no_compress_addr != 0 &&
++                            info.guest_address == bb_no_compress_addr;
++    vk::ImageCreateInfo bb_image_ci = image_ci;
++    if (bb_disable) {
++        bb_image_ci.pNext = &bb_no_compress;
++    }
++    backing->image.Create(bb_image_ci);
++    if (bb_icc && ((bb_query_addr != 0 && info.guest_address == bb_query_addr) || bb_disable)) {
++        VkImageCompressionPropertiesEXT props{VK_STRUCTURE_TYPE_IMAGE_COMPRESSION_PROPERTIES_EXT};
++        VkSubresourceLayout2EXT layout{VK_STRUCTURE_TYPE_SUBRESOURCE_LAYOUT_2_EXT, &props};
++        VkImageSubresource2EXT sub{VK_STRUCTURE_TYPE_IMAGE_SUBRESOURCE_2_EXT, nullptr,
++                                   {VkImageAspectFlags(info.props.is_depth
++                                                           ? VK_IMAGE_ASPECT_DEPTH_BIT
++                                                           : VK_IMAGE_ASPECT_COLOR_BIT),
++                                    0, 0}};
++        VULKAN_HPP_DEFAULT_DISPATCHER.vkGetImageSubresourceLayout2EXT(
++            instance.GetDevice(), VkImage(GetImage()), &sub, &layout);
++        std::printf("Compression test: image guest %#llx %ux%u format %d usage %#x tiling %d, "
++                    "disable requested %d: driver reports compression flags %#x, fixed-rate "
++                    "flags %#x, size %llu\n",
++                    (unsigned long long)info.guest_address, image_ci.extent.width,
++                    image_ci.extent.height, int(image_ci.format), u32(image_ci.usage),
++                    int(image_ci.tiling), int(bb_disable), u32(props.imageCompressionFlags),
++                    u32(props.imageCompressionFixedRateFlags),
++                    (unsigned long long)layout.subresourceLayout.size);
++        std::fflush(stdout);
++    }
+ 
+     Vulkan::SetObjectName(instance.GetDevice(), GetImage(),
+                           "Image {}x{}x{} {} {} {:#x}:{:#x} L:{} M:{} S:{}", info.size.width,
+diff --git a/gpu/shim/common/assert.cpp b/gpu/shim/common/assert.cpp
+index cc28501..5b6d701 100644
+--- a/gpu/shim/common/assert.cpp
++++ b/gpu/shim/common/assert.cpp
+@@ -7,6 +7,7 @@
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+ #include <unistd.h>
++#include "bbport_backtrace.h"
+ 
+ // bb-probe (probe.c): set while the port restarts itself through run.sh. The device fd is closed
+ // before exec; Vulkan calls failing then are not errors: this thread waits for the exec instead.
+@@ -25,6 +26,10 @@ void assert_fail_impl() {
+     }
+     std::fflush(stdout);
+     std::fputs("STOP: GPU library assertion failed (see GPU log above)\n", stderr);
++    // Where it failed: the GPU log names the Vulkan result, not the call.
++    void* frames[24];
++    std::fputs("GPU assertion stack:\n", stderr);
++    bb_backtrace_symbols_fd(frames, bb_backtrace(frames, 24), 2);
+     std::_Exit(23);
+ }
+ 
+diff --git a/gpu/shim/core/emulator_settings.h b/gpu/shim/core/emulator_settings.h
+index 9649dd8..63d287d 100644
+--- a/gpu/shim/core/emulator_settings.h
++++ b/gpu/shim/core/emulator_settings.h
+@@ -59,7 +59,7 @@ public:
+     bool IsFsrEnabled() { static const auto value = Flag("BB_FSR1", false); return value; }
+     bool IsHdrAllowed() { static const auto value = Flag("BB_HDR", false); return value; }
+     bool IsNullGPU() { static const auto value = Flag("BB_NULL_GPU", false); return value; }
+-    bool IsPatchShaders() { return false; }
++    bool IsPatchShaders() { static const auto value = Flag("BB_PATCH_SHADERS", false); return value; } // bbport (lab)
+     bool IsPipelineCacheArchived() { return false; }
+     bool IsPipelineCacheEnabled() { static const auto value = Flag("BB_PIPELINE_CACHE", true); return value; }
+     bool IsRcasEnabled() { static const auto value = Flag("BB_RCAS", true); return value; }
+diff --git a/gpu/shim/bb_perf_hooks.h b/gpu/shim/bb_perf_hooks.h
+new file mode 100755
+index 0000000..fd62b4f
+--- /dev/null
++++ b/gpu/shim/bb_perf_hooks.h
+@@ -0,0 +1,273 @@
++// bbport: BB_PERF=1 — Vulkan command counters for the performance monitor (off unless set).
++// After VULKAN_HPP_DEFAULT_DISPATCHER.init(device), BbPerf::Install() swaps chosen device-level entry
++// points in the default dispatcher for thin wrappers: one relaxed atomic add each, then the driver's
++// own function. Results the wrappers see (VK_TIMEOUT, VK_ERROR_DEVICE_LOST, allocation failures) are
++// counted as they are returned, so these are measurements of what was called, not estimates.
++// A detached thread prints one "Perf| ..." line a second (counts in that second, totals for errors).
++// Calls made before Install() (instance level, device creation) and calls that do not go through the
++// default dispatcher (none known; VMA is given the dispatcher's pointers later) are not counted.
++// Included only by vk_instance.cpp.
++#pragma once
++#include <atomic>
++#include <chrono>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <thread>
++#include <time.h>
++
++namespace BbPerf {
++using u64 = std::uint64_t;
++inline std::atomic<u64> draws{0}, dispatches{0}, render_passes{0}, pipeline_binds{0}, image_copies{0},
++    blits{0}, buffer_copies{0}, buffer_image_copies{0}, resolves{0}, clears{0}, barriers{0},
++    layout_transitions{0}, submits{0}, presents{0}, cmd_begins{0}, waits{0}, wait_ns{0}, timeouts{0},
++    device_lost{0}, allocs{0}, alloc_bytes{0}, frees{0}, alloc_failures{0}, pipelines{0},
++    pipeline_ns{0}, descriptor_updates{0}, images{0}, big_images{0}, largest_image_px{0},
++    largest_image_w{0}, largest_image_h{0}, vk_errors{0};
++
++inline u64 NowNs() {
++    timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return u64(ts.tv_sec) * 1000000000ull + u64(ts.tv_nsec);
++}
++inline void Result(VkResult r) {
++    if (r == VK_ERROR_DEVICE_LOST) device_lost.fetch_add(1, std::memory_order_relaxed);
++    if (r < 0) vk_errors.fetch_add(1, std::memory_order_relaxed);
++}
++
++// A counting wrapper per (tag, function type): the tag keeps each entry point's original apart.
++template <int Tag, typename F> struct Count;
++template <int Tag, typename R, typename... A> struct Count<Tag, R(VKAPI_PTR*)(A...)> {
++    static inline R(VKAPI_PTR* orig)(A...) = nullptr;
++    static inline std::atomic<u64>* counter = nullptr;
++    static R VKAPI_PTR Call(A... a) {
++        counter->fetch_add(1, std::memory_order_relaxed);
++        return orig(a...);
++    }
++};
++template <int Tag, typename F> void Hook(F& slot, std::atomic<u64>& c) {
++    if (!slot) return;
++    using H = Count<Tag, F>;
++    H::orig = slot;
++    H::counter = &c;
++    slot = &H::Call;
++}
++
++// Wrappers that look at arguments or results.
++inline PFN_vkQueueSubmit o_submit;
++inline VkResult VKAPI_PTR Submit(VkQueue q, uint32_t n, const VkSubmitInfo* s, VkFence f) {
++    submits.fetch_add(1, std::memory_order_relaxed);
++    const VkResult r = o_submit(q, n, s, f);
++    Result(r);
++    return r;
++}
++inline PFN_vkQueueSubmit2 o_submit2, o_submit2khr;
++inline VkResult VKAPI_PTR Submit2(VkQueue q, uint32_t n, const VkSubmitInfo2* s, VkFence f) {
++    submits.fetch_add(1, std::memory_order_relaxed);
++    const VkResult r = o_submit2(q, n, s, f);
++    Result(r);
++    return r;
++}
++inline VkResult VKAPI_PTR Submit2Khr(VkQueue q, uint32_t n, const VkSubmitInfo2* s, VkFence f) {
++    submits.fetch_add(1, std::memory_order_relaxed);
++    const VkResult r = o_submit2khr(q, n, s, f);
++    Result(r);
++    return r;
++}
++inline PFN_vkQueuePresentKHR o_present;
++inline VkResult VKAPI_PTR Present(VkQueue q, const VkPresentInfoKHR* p) {
++    presents.fetch_add(1, std::memory_order_relaxed);
++    const VkResult r = o_present(q, p);
++    Result(r);
++    return r;
++}
++inline PFN_vkWaitForFences o_fences;
++inline VkResult VKAPI_PTR WaitFences(VkDevice d, uint32_t n, const VkFence* f, VkBool32 all, uint64_t t) {
++    const u64 from = NowNs();
++    const VkResult r = o_fences(d, n, f, all, t);
++    waits.fetch_add(1, std::memory_order_relaxed);
++    wait_ns.fetch_add(NowNs() - from, std::memory_order_relaxed);
++    if (r == VK_TIMEOUT && t != 0) timeouts.fetch_add(1, std::memory_order_relaxed);
++    Result(r);
++    return r;
++}
++inline PFN_vkWaitSemaphores o_sems, o_semskhr;
++inline VkResult WaitSemsWith(PFN_vkWaitSemaphores o, VkDevice d, const VkSemaphoreWaitInfo* w, uint64_t t) {
++    const u64 from = NowNs();
++    const VkResult r = o(d, w, t);
++    waits.fetch_add(1, std::memory_order_relaxed);
++    wait_ns.fetch_add(NowNs() - from, std::memory_order_relaxed);
++    if (r == VK_TIMEOUT && t != 0) timeouts.fetch_add(1, std::memory_order_relaxed);
++    Result(r);
++    return r;
++}
++inline VkResult VKAPI_PTR WaitSems(VkDevice d, const VkSemaphoreWaitInfo* w, uint64_t t) { return WaitSemsWith(o_sems, d, w, t); }
++inline VkResult VKAPI_PTR WaitSemsKhr(VkDevice d, const VkSemaphoreWaitInfo* w, uint64_t t) { return WaitSemsWith(o_semskhr, d, w, t); }
++inline PFN_vkAllocateMemory o_alloc;
++inline VkResult VKAPI_PTR Alloc(VkDevice d, const VkMemoryAllocateInfo* i, const VkAllocationCallbacks* a, VkDeviceMemory* m) {
++    const VkResult r = o_alloc(d, i, a, m);
++    if (r == VK_SUCCESS) {
++        allocs.fetch_add(1, std::memory_order_relaxed);
++        alloc_bytes.fetch_add(i->allocationSize, std::memory_order_relaxed);
++    } else {
++        alloc_failures.fetch_add(1, std::memory_order_relaxed);
++    }
++    Result(r);
++    return r;
++}
++inline PFN_vkCreateGraphicsPipelines o_gp;
++inline VkResult VKAPI_PTR Graphics(VkDevice d, VkPipelineCache c, uint32_t n, const VkGraphicsPipelineCreateInfo* i, const VkAllocationCallbacks* a, VkPipeline* p) {
++    const u64 from = NowNs();
++    const VkResult r = o_gp(d, c, n, i, a, p);
++    pipelines.fetch_add(n, std::memory_order_relaxed);
++    pipeline_ns.fetch_add(NowNs() - from, std::memory_order_relaxed);
++    Result(r);
++    return r;
++}
++inline PFN_vkCreateComputePipelines o_cp;
++inline VkResult VKAPI_PTR Compute(VkDevice d, VkPipelineCache c, uint32_t n, const VkComputePipelineCreateInfo* i, const VkAllocationCallbacks* a, VkPipeline* p) {
++    const u64 from = NowNs();
++    const VkResult r = o_cp(d, c, n, i, a, p);
++    pipelines.fetch_add(n, std::memory_order_relaxed);
++    pipeline_ns.fetch_add(NowNs() - from, std::memory_order_relaxed);
++    Result(r);
++    return r;
++}
++inline PFN_vkCreateImage o_image;
++inline VkResult VKAPI_PTR Image(VkDevice d, const VkImageCreateInfo* i, const VkAllocationCallbacks* a, VkImage* img) {
++    const VkResult r = o_image(d, i, a, img);
++    images.fetch_add(1, std::memory_order_relaxed);
++    const u64 px = u64(i->extent.width) * i->extent.height * i->extent.depth * i->arrayLayers;
++    if (px >= 4000000) big_images.fetch_add(1, std::memory_order_relaxed);
++    u64 old = largest_image_px.load(std::memory_order_relaxed);
++    while (px > old && !largest_image_px.compare_exchange_weak(old, px)) {
++    }
++    if (px > old) {
++        largest_image_w.store(i->extent.width);
++        largest_image_h.store(i->extent.height);
++    }
++    Result(r);
++    return r;
++}
++inline void CountTransitions(uint32_t n, const VkImageMemoryBarrier* b) {
++    u64 t = 0;
++    for (uint32_t k = 0; k < n; ++k) t += b[k].oldLayout != b[k].newLayout;
++    if (t) layout_transitions.fetch_add(t, std::memory_order_relaxed);
++}
++inline PFN_vkCmdPipelineBarrier o_barrier;
++inline void VKAPI_PTR Barrier(VkCommandBuffer c, VkPipelineStageFlags s, VkPipelineStageFlags d, VkDependencyFlags f, uint32_t nm, const VkMemoryBarrier* m, uint32_t nb, const VkBufferMemoryBarrier* b, uint32_t ni, const VkImageMemoryBarrier* i) {
++    barriers.fetch_add(1, std::memory_order_relaxed);
++    CountTransitions(ni, i);
++    o_barrier(c, s, d, f, nm, m, nb, b, ni, i);
++}
++inline PFN_vkCmdPipelineBarrier2 o_barrier2, o_barrier2khr;
++inline void Barrier2With(PFN_vkCmdPipelineBarrier2 o, VkCommandBuffer c, const VkDependencyInfo* di) {
++    barriers.fetch_add(1, std::memory_order_relaxed);
++    u64 t = 0;
++    for (uint32_t k = 0; k < di->imageMemoryBarrierCount; ++k)
++        t += di->pImageMemoryBarriers[k].oldLayout != di->pImageMemoryBarriers[k].newLayout;
++    if (t) layout_transitions.fetch_add(t, std::memory_order_relaxed);
++    o(c, di);
++}
++inline void VKAPI_PTR Barrier2(VkCommandBuffer c, const VkDependencyInfo* di) { Barrier2With(o_barrier2, c, di); }
++inline void VKAPI_PTR Barrier2Khr(VkCommandBuffer c, const VkDependencyInfo* di) { Barrier2With(o_barrier2khr, c, di); }
++
++template <typename D> void Install(D& d) {
++    Hook<__COUNTER__>(d.vkCmdDraw, draws);
++    Hook<__COUNTER__>(d.vkCmdDrawIndexed, draws);
++    Hook<__COUNTER__>(d.vkCmdDrawIndirect, draws);
++    Hook<__COUNTER__>(d.vkCmdDrawIndexedIndirect, draws);
++    Hook<__COUNTER__>(d.vkCmdDrawIndirectCount, draws);
++    Hook<__COUNTER__>(d.vkCmdDrawIndexedIndirectCount, draws);
++    Hook<__COUNTER__>(d.vkCmdDispatch, dispatches);
++    Hook<__COUNTER__>(d.vkCmdDispatchIndirect, dispatches);
++    Hook<__COUNTER__>(d.vkCmdBeginRendering, render_passes);
++    Hook<__COUNTER__>(d.vkCmdBeginRenderingKHR, render_passes);
++    Hook<__COUNTER__>(d.vkCmdBeginRenderPass, render_passes);
++    Hook<__COUNTER__>(d.vkCmdBeginRenderPass2, render_passes);
++    Hook<__COUNTER__>(d.vkCmdBindPipeline, pipeline_binds);
++    Hook<__COUNTER__>(d.vkCmdCopyImage, image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyImage2, image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyImage2KHR, image_copies);
++    Hook<__COUNTER__>(d.vkCmdBlitImage, blits);
++    Hook<__COUNTER__>(d.vkCmdBlitImage2, blits);
++    Hook<__COUNTER__>(d.vkCmdBlitImage2KHR, blits);
++    Hook<__COUNTER__>(d.vkCmdCopyBuffer, buffer_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyBuffer2, buffer_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyBuffer2KHR, buffer_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyBufferToImage, buffer_image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyBufferToImage2, buffer_image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyBufferToImage2KHR, buffer_image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyImageToBuffer, buffer_image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyImageToBuffer2, buffer_image_copies);
++    Hook<__COUNTER__>(d.vkCmdCopyImageToBuffer2KHR, buffer_image_copies);
++    Hook<__COUNTER__>(d.vkCmdResolveImage, resolves);
++    Hook<__COUNTER__>(d.vkCmdResolveImage2, resolves);
++    Hook<__COUNTER__>(d.vkCmdClearColorImage, clears);
++    Hook<__COUNTER__>(d.vkCmdClearDepthStencilImage, clears);
++    Hook<__COUNTER__>(d.vkCmdClearAttachments, clears);
++    Hook<__COUNTER__>(d.vkCmdFillBuffer, clears);
++    Hook<__COUNTER__>(d.vkBeginCommandBuffer, cmd_begins);
++    Hook<__COUNTER__>(d.vkUpdateDescriptorSets, descriptor_updates);
++    Hook<__COUNTER__>(d.vkCmdPushDescriptorSetKHR, descriptor_updates);
++    Hook<__COUNTER__>(d.vkFreeMemory, frees);
++#define BB_PERF_SWAP(slot, orig, fn) if (d.slot) { orig = d.slot; d.slot = fn; }
++    BB_PERF_SWAP(vkQueueSubmit, o_submit, Submit)
++    BB_PERF_SWAP(vkQueueSubmit2, o_submit2, Submit2)
++    BB_PERF_SWAP(vkQueueSubmit2KHR, o_submit2khr, Submit2Khr)
++    BB_PERF_SWAP(vkQueuePresentKHR, o_present, Present)
++    BB_PERF_SWAP(vkWaitForFences, o_fences, WaitFences)
++    BB_PERF_SWAP(vkWaitSemaphores, o_sems, WaitSems)
++    BB_PERF_SWAP(vkWaitSemaphoresKHR, o_semskhr, WaitSemsKhr)
++    BB_PERF_SWAP(vkAllocateMemory, o_alloc, Alloc)
++    BB_PERF_SWAP(vkCreateGraphicsPipelines, o_gp, Graphics)
++    BB_PERF_SWAP(vkCreateComputePipelines, o_cp, Compute)
++    BB_PERF_SWAP(vkCreateImage, o_image, Image)
++    BB_PERF_SWAP(vkCmdPipelineBarrier, o_barrier, Barrier)
++    BB_PERF_SWAP(vkCmdPipelineBarrier2, o_barrier2, Barrier2)
++    BB_PERF_SWAP(vkCmdPipelineBarrier2KHR, o_barrier2khr, Barrier2Khr)
++#undef BB_PERF_SWAP
++    std::printf("Perf| hooks installed (BB_PERF): per-second Vulkan counters follow\n");
++    std::fflush(stdout);
++    std::thread([] {
++        // Column order is fixed: the app's monitor reads "Perf| " lines as key=value pairs.
++        std::atomic<u64>* rate[] = {&draws, &dispatches, &render_passes, &pipeline_binds, &image_copies,
++                                    &blits, &buffer_copies, &buffer_image_copies, &resolves, &clears,
++                                    &barriers, &layout_transitions, &submits, &presents, &cmd_begins,
++                                    &waits, &wait_ns, &allocs, &alloc_bytes, &frees, &pipelines,
++                                    &pipeline_ns, &descriptor_updates, &images};
++        const char* names[] = {"draws", "dispatches", "render_passes", "pipeline_binds", "image_copies",
++                               "blits", "buffer_copies", "buffer_image_copies", "resolves", "clears",
++                               "barriers", "layout_transitions", "submits", "presents", "cmd_buffers",
++                               "waits", "wait_ns", "allocs", "alloc_bytes", "frees", "pipelines",
++                               "pipeline_ns", "descriptor_updates", "images"};
++        constexpr int n = sizeof(rate) / sizeof(rate[0]);
++        u64 last[n] = {};
++        const u64 start = NowNs();
++        for (;;) {
++            std::this_thread::sleep_for(std::chrono::seconds(1));
++            char line[1400];
++            int len = std::snprintf(line, sizeof(line), "Perf| t=%.3f frame=%u", (NowNs() - start) / 1e9,
++                                    BbStats::frame_number.load(std::memory_order_relaxed));
++            for (int k = 0; k < n; ++k) {
++                const u64 v = rate[k]->load(std::memory_order_relaxed);
++                len += std::snprintf(line + len, sizeof(line) - len, " %s=%llu", names[k],
++                                     static_cast<unsigned long long>(v - last[k]));
++                last[k] = v;
++            }
++            std::snprintf(line + len, sizeof(line) - len,
++                          " timeouts_total=%llu device_lost_total=%llu vk_errors_total=%llu "
++                          "alloc_failures_total=%llu big_images_total=%llu largest_image=%llux%llu\n",
++                          static_cast<unsigned long long>(timeouts.load()),
++                          static_cast<unsigned long long>(device_lost.load()),
++                          static_cast<unsigned long long>(vk_errors.load()),
++                          static_cast<unsigned long long>(alloc_failures.load()),
++                          static_cast<unsigned long long>(big_images.load()),
++                          static_cast<unsigned long long>(largest_image_w.load()),
++                          static_cast<unsigned long long>(largest_image_h.load()));
++            std::fputs(line, stdout);
++            std::fflush(stdout);
++        }
++    }).detach();
++}
++} // namespace BbPerf

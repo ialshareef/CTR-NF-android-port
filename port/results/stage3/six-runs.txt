@@ -1,0 +1,6 @@
+run 1: PASS  libbbgpu.so and its libraries load, every symbol found PASS  bbgpu_init: 0, 301 PS4 graphics functions registered exit=0 
+run 2: PASS  libbbgpu.so and its libraries load, every symbol found PASS  bbgpu_init: 0, 301 PS4 graphics functions registered exit=0 
+run 3: PASS  libbbgpu.so and its libraries load, every symbol found PASS  bbgpu_init: 0, 301 PS4 graphics functions registered exit=0 
+run 4: PASS  libbbgpu.so and its libraries load, every symbol found PASS  bbgpu_init: 0, 301 PS4 graphics functions registered exit=0 
+run 5: PASS  libbbgpu.so and its libraries load, every symbol found PASS  bbgpu_init: 0, 301 PS4 graphics functions registered exit=0 
+run 6: PASS  libbbgpu.so and its libraries load, every symbol found PASS  bbgpu_init: 0, 301 PS4 graphics functions registered exit=0 

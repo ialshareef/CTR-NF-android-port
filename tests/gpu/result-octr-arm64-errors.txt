@@ -1,0 +1,164 @@
+# OCTR 309417b, unchanged, compiled for ARM64 Android (diagnose-octr.sh, 2026-12-13). Errors per failed file.
+# own = in OCTR's own files (headers repeat per file); clang-headers = noise after x86intrin.h/immintrin.h; asm = x86 assembly lines.
+## shadps4/video_core/buffer_cache/buffer_cache.cpp.o: own=6 asm=0 clang-headers=3194
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   region_manager.h:30 no type named 'SpinLock' in namespace 'Common'
+   region_manager.h:221 unknown type name 'LockType'
+   memory_tracker.h:222 no matching member function for call to 'push_back'
+   buffer_cache.cpp:1135 use of undeclared identifier '__rdtsc'
+## shadps4/video_core/amdgpu/liverpool.cpp.o: own=19 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+   liverpool.cpp:181 use of undeclared identifier '__builtin_ia32_pause'
+## shadps4/video_core/page_manager.cpp.o: own=25 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+   page_manager.cpp:472 no type named 'SpinLock' in namespace 'Common'
+   page_manager.cpp:474 use of undeclared identifier 'LockType'
+   page_manager.cpp:667,676,682 no viable overloaded '='
+   page_manager.cpp:408,408 no matching member function for call to 'UpdatePageWatchers'
+## shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp.o: own=22 asm=0 clang-headers=3194
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+   vk_rasterizer.cpp:1203,1209,1355,1361 use of undeclared identifier '__rdtsc'
+## shadps4/video_core/renderer_vulkan/vk_presenter.cpp.o: own=18 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+## shadps4/video_core/renderer_vulkan/vk_scheduler.cpp.o: own=3 asm=0 clang-headers=0
+   vk_scheduler.cpp:69 use of undeclared identifier 'backtrace'
+   vk_scheduler.cpp:70 use of undeclared identifier 'backtrace_symbols_fd'
+   vk_scheduler.cpp:767 use of undeclared identifier '__builtin_ia32_pause'
+## shadps4/video_core/renderer_vulkan/vk_shader_hle.cpp.o: own=18 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+## shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp.o: own=1 asm=0 clang-headers=0
+   flatten_extended_userdata_pass.cpp:7 'xbyak/xbyak.h' file not found
+## shadps4/common/signal_context.cpp.o: own=2 asm=0 clang-headers=0
+   signal_context.cpp:30,68 "Unsupported architecture"
+## shim/bbport_clobber.cpp.o: own=2 asm=0 clang-headers=0
+   bbport_clobber.cpp:362 no member named 'gregs' in 'sigcontext'; did you mean 'regs'?
+   bbport_clobber.cpp:362 use of undeclared identifier 'REG_RIP'
+## shim/bbport_guest_hooks.cpp.o: own=20 asm=0 clang-headers=0
+   bbport_guest_hooks.cpp:79 no member named 'gregs' in 'sigcontext'; did you mean 'regs'?
+   bbport_guest_hooks.cpp:80,84,102,115..x6 use of undeclared identifier 'REG_RIP'
+   bbport_guest_hooks.cpp:82,109,114,119 use of undeclared identifier 'REG_RAX'
+   bbport_guest_hooks.cpp:88 use of undeclared identifier 'REG_RDI'
+   bbport_guest_hooks.cpp:100,101,127,139..x5 use of undeclared identifier 'REG_RSP'
+   bbport_guest_hooks.cpp:101,110 use of undeclared identifier 'REG_RBP'
+   bbport_guest_hooks.cpp:114 use of undeclared identifier 'REG_RBX'
+## shim/bbport_heap_sites.cpp.o: own=1 asm=0 clang-headers=0
+   bbport_heap_sites.cpp:71 use of undeclared identifier '__builtin_ia32_pause'
+## shim/bbport_free_check.cpp.o: own=29 asm=0 clang-headers=0
+   bbport_free_check.cpp:781,797,865,975..x6 no member named 'gregs' in 'sigcontext'; did you mean 'regs'?
+   bbport_free_check.cpp:781,977,1005,1064..x5 use of undeclared identifier 'REG_RIP'
+   bbport_free_check.cpp:797,865 use of undeclared identifier 'REG_EFL'
+   bbport_free_check.cpp:912,1004 use of undeclared identifier 'REG_RSP'
+   bbport_free_check.cpp:918 use of undeclared identifier 'REG_RBP'
+   bbport_free_check.cpp:976,1024,1078 use of undeclared identifier 'REG_RAX'
+   bbport_free_check.cpp:976,978,1077 use of undeclared identifier 'REG_RSI'
+   bbport_free_check.cpp:991,1034,1080 no matching function for call to 'AppendStack'
+   bbport_free_check.cpp:1004,1078 use of undeclared identifier 'REG_RCX'
+   +2 kinds
+## shim/bbgpu.cpp.o: own=1 asm=0 clang-headers=0
+   bbgpu.cpp:31 'SDL3/SDL.h' file not found
+## shim/bbport_native_memory.cpp.o: own=18 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+## shim/bbport_native_vk.cpp.o: own=25 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_native_vk.cpp:307,309,320,323..x7 use of undeclared identifier '__rdtsc'
+## shim/bbport_overlay.cpp.o: own=1 asm=0 clang-headers=0
+   bbport_overlay.cpp:22 'SDL3/SDL.h' file not found
+## shim/bbport_voice.cpp.o: own=1 asm=0 clang-headers=0
+   bbport_voice.cpp:28 'SDL3/SDL.h' file not found
+## shim/bbport_wait_trace.cpp.o: own=1 asm=0 clang-headers=0
+   bbport_wait_trace.cpp:73 use of undeclared identifier 'backtrace'
+## shim/bbport_write_log.cpp.o: own=21 asm=0 clang-headers=3194
+   bbport_write_log.cpp:66,93,135 use of undeclared identifier '__rdtsc'
+   bbport_write_log.cpp:119 no member named 'gregs' in 'sigcontext'
+   bbport_write_log.cpp:120 use of undeclared identifier 'REG_RAX'
+   bbport_write_log.cpp:120,120,121,121..x8 expected ']'
+   bbport_write_log.cpp:120 use of undeclared identifier 'REG_RBX'
+   bbport_write_log.cpp:121 use of undeclared identifier 'REG_RCX'
+   bbport_write_log.cpp:121 use of undeclared identifier 'REG_RDX'
+   bbport_write_log.cpp:122 use of undeclared identifier 'REG_RSI'
+   bbport_write_log.cpp:122 use of undeclared identifier 'REG_RDI'
+   +3 kinds
+## shim/bbport_native_vk_geometry.cpp.o: own=18 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+## shim/window.cpp.o: own=1 asm=0 clang-headers=0
+   window.cpp:6 'SDL3/SDL.h' file not found
+## shim/bbport_native_vk_texture.cpp.o: own=18 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+## shadps4/core/libraries/gnmdriver/gnmdriver.cpp.o: own=18 asm=0 clang-headers=3194
+   vk_bind_helper.h:73,77,109,111 use of undeclared identifier '__rdtsc'
+   vk_bind_helper.h:75,97 use of undeclared identifier '__builtin_ia32_pause'
+   bbport_sections.h:59,62 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:113,121,142,150..x6 use of undeclared identifier '__rdtsc'
+   vk_draw_pipe.h:116,145,193,221 use of undeclared identifier '__builtin_ia32_pause'
+TOTAL own 289
+=== loader (from the log's file names: one syntax pass per failed file)
+## src/probe.c total=69 clang-headers=5 asm=0
+src/probe.c:13 error: This prototype requires x86-64 GCC or Clang (including MinGW).
+src/probe.c:700 error: use of undeclared identifier 'REG_RAX'
+src/probe.c:700 error: use of undeclared identifier 'REG_RCX'
+src/probe.c:700 error: use of undeclared identifier 'REG_RDX'
+src/probe.c:700 error: use of undeclared identifier 'REG_RBX'
+src/probe.c:700 error: use of undeclared identifier 'REG_RSP'
+src/probe.c:700 error: use of undeclared identifier 'REG_RBP'
+src/probe.c:700 error: use of undeclared identifier 'REG_RSI'
+src/probe.c:700 error: use of undeclared identifier 'REG_RDI'
+src/probe.c:701 error: use of undeclared identifier 'REG_R8'
+src/probe.c:701 error: use of undeclared identifier 'REG_R9'
+src/probe.c:701 error: use of undeclared identifier 'REG_R10'
+## src/runtime_audio.c total=1 clang-headers=0 asm=0
+src/runtime_audio.c:24 fatal error: 'SDL3/SDL.h' file not found
+## src/runtime_kernel.c total=2728 clang-headers=2722 asm=0
+src/runtime_kernel.c:95 error: call to undeclared function '__rdtsc'; ISO C99 and later do not support implicit function declarations [-Wimplicit-func
+src/runtime_kernel.c:100 error: call to undeclared function '__rdtsc'; ISO C99 and later do not support implicit function declarations [-Wimplicit-fun
+src/runtime_kernel.c:563 error: no member named 'gregs' in 'struct sigcontext'; did you mean 'regs'?
+src/runtime_kernel.c:563 error: use of undeclared identifier 'REG_RIP'
+src/runtime_kernel.c:569 error: no member named 'gregs' in 'struct sigcontext'; did you mean 'regs'?
+src/runtime_kernel.c:569 error: use of undeclared identifier 'REG_RSP'
+## src/runtime_lzma.c total=1 clang-headers=0 asm=0
+src/runtime_lzma.c:16 fatal error: 'lzma.h' file not found
+## src/runtime_pad.c total=1 clang-headers=0 asm=0
+src/runtime_pad.c:30 fatal error: 'SDL3/SDL.h' file not found
+## src/runtime_replay.c total=1383 clang-headers=0 asm=1383
+## src/runtime_thread.c total=1 clang-headers=0 asm=0
+src/runtime_thread.c:23 fatal error: 'asm/prctl.h' file not found
+## src/cpu_check.c total=5 clang-headers=5 asm=0
+=== asm sites in loader
+      1 src/compat_win.c
+      1 src/probe.c
+      1 src/runtime_replay.c

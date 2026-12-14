@@ -1,0 +1,196 @@
+From 56557246059864c94b13e0b183bb570f7fdde218 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:32:13 +0300
+Subject: [PATCH] Tests: a stress run, and the test program on a phone
+
+---
+ tests/core/guest.c       | 66 ++++++++++++++++++++++++++++++++++++++--
+ tests/core/run-device.sh | 29 ++++++++++++++++++
+ tests/core/run.sh        | 33 ++++++++++++++------
+ 3 files changed, 116 insertions(+), 12 deletions(-)
+ create mode 100755 tests/core/run-device.sh
+
+diff --git a/tests/core/guest.c b/tests/core/guest.c
+index bfbfa21..0498a8a 100755
+--- a/tests/core/guest.c
++++ b/tests/core/guest.c
+@@ -1,7 +1,8 @@
+ /* A program for the loader that is not a game: it uses the system functions a game uses and checks the answers.
+  * Built for x86-64 without any library, turned into a boot file by mkboot.py. Every line it prints starts with
+  * "T| " and holds nothing that changes from run to run, so the outputs of two loaders can be compared.
+- * /app0/mode.txt picks the last step: exit, fault, unresolved, abort.
++ * /app0/mode.txt picks the last step: exit, fault, unresolved, abort; or stress: a long run of threads that share
++ * memory without locks and with the loader's own functions, a sound and a button (run.sh provides both ends).
+  * SPDX-License-Identifier: GPL-2.0-or-later */
+ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long u64;
+ typedef int i32; typedef long i64;
+@@ -224,6 +225,7 @@ static void test_threads(void) {
+     for (u64 i = 0; i < 1000; ++i) { void *t, *r = NULL; good &= !scePthreadCreate(&t, NULL, short_thread, (void *)i, "short") && !scePthreadJoin(t, &r) && r == (void *)i; }
+     check("1000 threads, one after another", good && counter == 499500);
+ }
++static i32 pad_handle;
+ static void test_devices(void) {
+     u64 a = sceKernelReadTsc(), hz = sceKernelGetTscFrequency(), t = sceKernelGetProcessTime(); sceKernelUsleep(20000);
+     u64 b = sceKernelReadTsc(), elapsed = sceKernelGetProcessTime() - t;
+@@ -232,16 +234,76 @@ static void test_devices(void) {
+     static float silence[256 * 8]; i32 port; sceAudioOutInit(); port = sceAudioOutOpen(255, 0, 0, 256, 48000, 5);
+     t = sceKernelGetProcessTime(); for (int i = 0; i < 20; ++i) sceAudioOutOutput(port, silence);
+     elapsed = sceKernelGetProcessTime() - t; check("audio keeps time without a device", port > 0 && elapsed > 80000 && elapsed < 1000000);
+-    static u8 pad[256]; scePadInit(); i32 handle = scePadOpen(1, 0, 0, NULL); sceKernelUsleep(100000);
++    static u8 pad[256]; scePadInit(); i32 handle = pad_handle = scePadOpen(1, 0, 0, NULL); sceKernelUsleep(100000);
+     i32 r = scePadReadState(handle, pad); check("pad state", handle > 0 && !r); say("pad buttons", *(i32 *)pad); say("pad left stick x", pad[4]);
+ }
+ 
++/* ---- stress ---- */
++/* x86 promises that another thread sees plain stores in the order they were made. A game relies on it. Here plain
++ * stores publish data that the program (even turns) or the loader's memcpy (odd turns) has just written. */
++enum { SLOTS = 64, SLOT_WORDS = 32, MESSAGES = 1000000 };
++static u64 slots[SLOTS][SLOT_WORDS] __attribute__((aligned(64)));
++static volatile u64 published __attribute__((aligned(64))), consumed __attribute__((aligned(64)));
++static u64 bad_messages;
++static void *producer(void *p) {
++    (void)p; u64 message[SLOT_WORDS];
++    for (u64 i = 1; i <= MESSAGES; ++i) {
++        while (i - consumed > SLOTS) scePthreadYield();
++        u64 *slot = slots[i % SLOTS];
++        if (i & 1) { for (int w = 0; w < SLOT_WORDS; ++w) message[w] = i + (u64)w; memcpy(slot, message, sizeof message); }
++        else for (int w = SLOT_WORDS - 1; w >= 0; --w) ((volatile u64 *)slot)[w] = i + (u64)w;
++        published = i;
++    }
++    return NULL;
++}
++static void *consumer(void *p) {
++    (void)p; u64 message[SLOT_WORDS], bad = 0;
++    for (u64 i = 1; i <= MESSAGES; ++i) {
++        while (published < i) scePthreadYield();
++        u64 *slot = slots[i % SLOTS];
++        if (i & 2) memcpy(message, slot, sizeof message); else for (int w = 0; w < SLOT_WORDS; ++w) message[w] = ((volatile u64 *)slot)[w];
++        for (int w = 0; w < SLOT_WORDS; ++w) bad += message[w] != i + (u64)w;
++        consumed = i;
++    }
++    bad_messages = bad; return NULL;
++}
++static void *locker(void *p) { /* every kind of lock, and a thread of its own now and then */
++    u64 id = (u64)p;
++    for (u64 i = 0; i < 20000; ++i) {
++        scePthreadMutexLock(&mutex); ++counter; if (i % 16 == 0) scePthreadCondBroadcast(&cond); scePthreadMutexUnlock(&mutex);
++        sceKernelSignalSema(sema, 1); sceKernelWaitSema(sema, 1, NULL);
++        if (i % 4 == 0) { scePthreadRwlockWrlock(&rwlock); shared[0] = id; shared[1] = id; scePthreadRwlockUnlock(&rwlock); }
++        else { scePthreadRwlockRdlock(&rwlock); if (shared[0] != shared[1]) xadd(&torn, 1); scePthreadRwlockUnlock(&rwlock); }
++        if (i % 200 == 0) { void *t; if (!scePthreadCreate(&t, NULL, short_thread, NULL, "short")) scePthreadJoin(t, NULL); else xadd(&torn, 1); }
++    }
++    return NULL;
++}
++static void test_stress(void) {
++    void *a, *b, *t[8];
++    for (int round = 0; round < 5; ++round) {
++        published = consumed = 0;
++        scePthreadCreate(&a, NULL, producer, NULL, "producer"); scePthreadCreate(&b, NULL, consumer, NULL, "consumer");
++        scePthreadJoin(a, NULL); scePthreadJoin(b, NULL);
++        check("a million messages without a lock arrive whole", !bad_messages); if (bad_messages) say("wrong words", (i64)bad_messages);
++    }
++    counter = 0; torn = 0; sceKernelCreateSema(&sema, "s", 1, 0, 1000, NULL);
++    for (u64 i = 0; i < 8; ++i) scePthreadCreate(&t[i], NULL, locker, (void *)(i + 1), "locker");
++    for (int i = 0; i < 8; ++i) scePthreadJoin(t[i], NULL);
++    check("eight threads on every lock, 800 threads made meanwhile", counter == 160000 && !torn);
++    /* one second of a constant level in the front pair: run.sh counts the samples that reach the other end */
++    static float level[256 * 8]; for (int f = 0; f < 256; ++f) level[f * 8] = level[f * 8 + 1] = 0.25f;
++    i32 port = sceAudioOutOpen(255, 0, 0, 256, 48000, 5); for (int i = 0; i < 188; ++i) sceAudioOutOutput(port, level);
++    sceKernelUsleep(2000000);
++    static u8 pad[256]; i32 r = scePadReadState(pad_handle, pad); check("pad state", !r);
++    say("pad buttons", *(i32 *)pad); say("pad left stick x", pad[4]);
++}
+ __attribute__((noinline)) static void fault_here(volatile u64 *p) { *p = 1; }
+ __attribute__((used, noinline)) static void start(const u64 *params, void (*exit_function)(void), u64 sp) {
+     say("entry", 1);
+     test_start(params, exit_function, sp); test_memory(); test_code(); test_files(); test_callbacks(); test_threads(); test_devices();
+     say("checks", (i64)checks); say("failures", (i64)failures);
+     char mode[16] = {0}; int f = sceKernelOpen("/app0/mode.txt", 0, 0); if (f >= 0) { sceKernelRead(f, mode, 15); sceKernelClose(f); }
++    if (mode[0] == 's') { test_stress(); say("checks", (i64)checks); say("failures", (i64)failures); }
+     if (mode[0] == 'f') { static volatile u64 *volatile bad = (volatile u64 *)0x10; fault_here(bad); };
+     if (mode[0] == 'u') testNotInTheLoader(0x77);
+     if (mode[0] == 'a') { void **allocator[1]; _ZN3sce4Json12MemAllocatorC2Ev(allocator); ((void (*)(void))allocator[0][2])(); }
+diff --git a/tests/core/run-device.sh b/tests/core/run-device.sh
+new file mode 100755
+index 0000000..5d7d868
+--- /dev/null
++++ b/tests/core/run-device.sh
+@@ -0,0 +1,29 @@
++#!/usr/bin/env bash
++# The test program on the connected phone (adb, USB debugging), compared with the results of the PC.
++#   tests/core/run-device.sh BUILD_DIR GUEST_DIR BBCPU_DIR PC_RESULT_DIR RESULT_DIR [RUNS]
++# BUILD_DIR: build.sh for Android; BBCPU_DIR: libbbcpu.so and libc++_shared.so. No app and no root: everything is in
++# /data/local/tmp/octr-core, the adb shell's scratch directory. ADB: the adb program.
++set -euo pipefail
++here=$(cd -- "$(dirname -- "$0")" && pwd)
++build=$1; guest=$2; cpu=$3; pc=$4; out=$5; runs=${6:-1}
++adb=${ADB:-adb}; remote=/data/local/tmp/octr-core
++export MSYS_NO_PATHCONV=1 # Git Bash: leave /data/... alone
++"$adb" get-state >/dev/null
++"$adb" shell "rm -rf $remote; mkdir -p $remote/home $remote/tmp"
++push() { (cd "$(dirname "$1")" && "$adb" push "$(basename "$1")" "$remote/" >/dev/null); }
++for file in "$build/bb-core-test" "$guest/boot.bin" "$guest/names.txt" "$cpu/libbbcpu.so" "$cpu/libc++_shared.so" "$here/run.sh"; do push "$file"; done
++mkdir -p "$out"; status=0
++for ((i = 1; i <= runs; ++i)); do
++    # The stress run only in the first one.
++    modes='exit fault unresolved abort'; ((i == 1)) && modes+=' stress'
++    "$adb" shell "cd $remote && chmod 755 bb-core-test && TMPDIR=$remote/tmp LD_LIBRARY_PATH=$remote \
++FEX_ENV='FEX_APP_CONFIG_LOCATION=$remote/home/ FEX_APP_DATA_LOCATION=$remote/home/ FEX_APP_CACHE_LOCATION=$remote/home/' \
++sh run.sh ./bb-core-test . result$i $modes" </dev/null | tr -d '\r' | sed "s/^/run $i: /"
++    mkdir -p "$out/$i"
++    for mode in $modes; do
++        for kind in txt log; do "$adb" exec-out "cat $remote/result$i/$mode.$kind" > "$out/$i/$mode.$kind" </dev/null; done
++        diff "$pc/$mode.txt" "$out/$i/$mode.txt" || status=1
++    done
++done
++((status == 0)) && echo "All $runs runs gave the PC's results"
++exit $status
+diff --git a/tests/core/run.sh b/tests/core/run.sh
+index d963fdd..9b44131 100755
+--- a/tests/core/run.sh
++++ b/tests/core/run.sh
+@@ -1,21 +1,34 @@
+ #!/usr/bin/env bash
+-# Runs the test program: tests/core/run.sh BB_CORE_TEST GUEST_DIR RESULT_DIR
+-# One run per ending (exit, fault, unresolved import, base virtual); RESULT_DIR/MODE.txt holds what the program
+-# and the loader said, without addresses. No network is used or needed.
+-set -euo pipefail
+-loader=$(realpath "$1"); guest=$(realpath "$2"); mkdir -p "$3"; result=$(realpath "$3")
++# Runs the test program: tests/core/run.sh BB_CORE_TEST GUEST_DIR RESULT_DIR [MODE...]
++# One run per ending (exit, fault, unresolved import, base virtual) and the stress run; RESULT_DIR/MODE.txt holds
++# what the program and the loader said, without addresses. No network is used or needed. Also runs in Android's
++# shell (run-device.sh).
++set -eu
++loader=$(realpath "$1"); guest=$(realpath "$2"); mkdir -p "$3"; result=$(realpath "$3"); shift 3
+ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+ mkdir -p "$work/app0"; printf 'hello guest' > "$work/app0/data.txt"
+ cd "$work"
+-isolate=(); unshare -rn true 2>/dev/null && isolate=(unshare -rn)
+-for mode in exit fault unresolved abort; do
++isolate=; unshare -rn true 2>/dev/null && isolate='unshare -rn'
++for mode in ${*:-exit fault unresolved abort stress}; do
+     printf '%s' "$mode" > app0/mode.txt
+-    code=0
+-    env -i PATH="$PATH" HOME="$work" BB_ONLINE=1 "${isolate[@]}" "$loader" "$guest/boot.bin" --cpu-only --app0 app0 --user user \
+-        --import-names "$guest/names.txt" --timeout 120 > "$result/$mode.log" 2>&1 || code=$?
++    code=0; pad=; fifo=; limit=120
++    if [ "$mode" = stress ]; then
++        limit=600; pad=pad.txt; printf 'cross lx=200' > pad.txt
++        fifo=sound; rm -f sound played; mkfifo sound
++        # The other end of the sound: a little slower than real time, until the loader ends.
++        (while [ ! -e ended ]; do dd bs=8192 count=1 2>/dev/null; sleep 0.02; done <sound >played) & reader=$!
++    fi
++    env -i PATH="$PATH" HOME="$work" BB_ONLINE=1 LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" BB_PAD_FILE="$pad" BB_AUDIO_FIFO="$fifo" \
++        ${FEX_ENV:-} $isolate "$loader" "$guest/boot.bin" --cpu-only --app0 app0 --user user \
++        --import-names "$guest/names.txt" --timeout $limit > "$result/$mode.log" 2>&1 || code=$?
+     { grep '^T| ' "$result/$mode.log" || true
+       grep -E '^(STOP|API|Caller|Guest fault|Host fault|Fault|Runtime: (guest (requested|threads)|static|_init_env|process)|Module|Native|Original)' "$result/$mode.log" |
+           sed -E 's/0x[0-9a-f]{9,}/ADDRESS/g' || true
++      if [ "$mode" = stress ]; then
++          touch ended; wait $reader || true; rm ended
++          # 0.25 of full scale is 0x1fff: one 0xff byte per sample, two per frame
++          echo "sound: $(($(tr -cd '\377' < played | wc -c) / 2)) frames arrived"
++      fi
+       echo "exit code $code"; } > "$result/$mode.txt"
+     echo "$mode: exit code $code, $(grep -c '^T| ok' "$result/$mode.txt") ok, $(grep -c '^T| FAIL' "$result/$mode.txt" || true) failed"
+ done

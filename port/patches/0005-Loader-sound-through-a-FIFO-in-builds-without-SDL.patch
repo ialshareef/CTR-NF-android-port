@@ -1,0 +1,182 @@
+From 4302fd7be23fda429efe511a9074c2963c6f9ef2 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:32:13 +0300
+Subject: [PATCH] Loader: sound through a FIFO in builds without SDL
+
+---
+ src/runtime_audio_fifo.c | 112 +++++++++++++++++++++++++++++++++++++++
+ src/sdl_none.h           |  25 +++++----
+ 2 files changed, 124 insertions(+), 13 deletions(-)
+ create mode 100644 src/runtime_audio_fifo.c
+
+diff --git a/src/runtime_audio_fifo.c b/src/runtime_audio_fifo.c
+new file mode 100644
+index 0000000..d4313ad
+--- /dev/null
++++ b/src/runtime_audio_fifo.c
+@@ -0,0 +1,112 @@
++/* The sound device of a build without SDL (BB_NO_SDL): the few stream functions runtime_audio.c calls (sdl_none.h).
++ * Each stream keeps its samples in a ring; one thread mixes the rings into signed 16-bit stereo at 48 kHz, 512 frames
++ * at a time, and writes them to the FIFO the app plays (BB_AUDIO_FIFO). The blocking write is the device's clock. The
++ * idea is BBA 1.2.0's (src/runtime_audio.c); runtime_audio.c folds 7.1 to stereo before the samples get here.
++ * SPDX-License-Identifier: GPL-2.0-or-later */
++#define _GNU_SOURCE
++#include "runtime.h"
++#ifdef BB_NO_SDL
++#include "sdl_none.h"
++#include <errno.h>
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <unistd.h>
++enum { MIX_FRAMES = 512, RING_FRAMES = 32768 };
++struct SDL_AudioStream {
++    int is_float, channels, running;
++    size_t head, count; /* in frames */
++    SDL_AudioStream *next;
++    float ring[RING_FRAMES][2];
++};
++static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
++static SDL_AudioStream *streams;
++static int fifo = -1;
++
++bool runtime_audio_fifo_open(void) {
++    const char *path = getenv("BB_AUDIO_FIFO");
++    if (!path || !*path) return false;
++    /* Read-write never blocks, whichever side opens first, and the app's leaving raises no SIGPIPE. */
++    if (fifo < 0) fifo = open(path, O_RDWR | O_CLOEXEC);
++    if (fifo < 0) fprintf(stderr, "Runtime: audio FIFO %s failed (%s)\n", path, strerror(errno));
++    return fifo >= 0;
++}
++const char *SDL_GetCurrentAudioDriver(void) { return "fifo (s16 stereo 48 kHz)"; }
++bool SDL_GetAudioDeviceFormat(uint32_t id, SDL_AudioSpec *spec, int *frames) {
++    (void)id;
++    if (frames) *frames = MIX_FRAMES;
++    *spec = (SDL_AudioSpec){SDL_AUDIO_S16, 2, 48000};
++    return true;
++}
++static void *mixer(void *unused) {
++    (void)unused;
++    for (;;) {
++        float sum[MIX_FRAMES][2] = {{0}};
++        int16_t out[MIX_FRAMES][2];
++        pthread_mutex_lock(&lock);
++        for (SDL_AudioStream *s = streams; s; s = s->next)
++            for (int f = 0; s->running && f < MIX_FRAMES && s->count; ++f, --s->count, s->head = (s->head + 1) % RING_FRAMES)
++                for (int c = 0; c < 2; ++c) sum[f][c] += s->ring[s->head][c];
++        pthread_mutex_unlock(&lock);
++        for (int f = 0; f < MIX_FRAMES; ++f)
++            for (int c = 0; c < 2; ++c) {
++                const float v = sum[f][c] * 32767.0f;
++                out[f][c] = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
++            }
++        const char *at = (const char *)out;
++        for (size_t left = sizeof out; left;) {
++            const ssize_t n = write(fifo, at, left);
++            if (n > 0) { at += n; left -= (size_t)n; }
++            else if (errno != EINTR) usleep(5000);
++        }
++    }
++    return NULL;
++}
++SDL_AudioStream *SDL_OpenAudioDeviceStream(uint32_t id, const SDL_AudioSpec *spec, void *callback, void *user) {
++    (void)id; (void)callback; (void)user;
++    if (spec->channels < 1 || spec->channels > 2 || spec->freq != 48000) return NULL;
++    SDL_AudioStream *s = calloc(1, sizeof *s);
++    if (!s) return NULL;
++    s->is_float = spec->format == SDL_AUDIO_F32; s->channels = spec->channels;
++    static int started;
++    pthread_mutex_lock(&lock);
++    if (!started) {
++        pthread_t thread;
++        started = !pthread_create(&thread, NULL, mixer, NULL);
++        if (started) pthread_detach(thread);
++    }
++    if (started) { s->next = streams; streams = s; }
++    pthread_mutex_unlock(&lock);
++    if (!started) { free(s); return NULL; }
++    return s;
++}
++bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *s) { pthread_mutex_lock(&lock); s->running = 1; pthread_mutex_unlock(&lock); return true; }
++void SDL_DestroyAudioStream(SDL_AudioStream *s) {
++    pthread_mutex_lock(&lock);
++    for (SDL_AudioStream **link = &streams; *link; link = &(*link)->next) if (*link == s) { *link = s->next; break; }
++    pthread_mutex_unlock(&lock);
++    free(s);
++}
++static size_t frame_bytes(const SDL_AudioStream *s) { return (size_t)s->channels * (s->is_float ? 4 : 2); }
++int SDL_GetAudioStreamQueued(SDL_AudioStream *s) {
++    pthread_mutex_lock(&lock);
++    const int bytes = (int)(s->count * frame_bytes(s));
++    pthread_mutex_unlock(&lock);
++    return bytes;
++}
++/* Samples past a full ring (0.7 s: nobody reads the FIFO) are dropped: the game never waits here. */
++bool SDL_PutAudioStreamData(SDL_AudioStream *s, const void *data, int size) {
++    const size_t bytes = frame_bytes(s), frames = (size_t)size / bytes;
++    pthread_mutex_lock(&lock);
++    for (size_t f = 0; f < frames && s->count < RING_FRAMES; ++f, ++s->count) {
++        float *to = s->ring[(s->head + s->count) % RING_FRAMES];
++        for (int c = 0; c < 2; ++c) {
++            const char *from = (const char *)data + f * bytes + (size_t)(s->channels == 2 ? c : 0) * (s->is_float ? 4 : 2);
++            if (s->is_float) memcpy(&to[c], from, 4);
++            else { int16_t v; memcpy(&v, from, 2); to[c] = (float)v / 32767.0f; }
++        }
++    }
++    pthread_mutex_unlock(&lock);
++    return true;
++}
++#endif
+diff --git a/src/sdl_none.h b/src/sdl_none.h
+index 2794e9b..a8fec33 100755
+--- a/src/sdl_none.h
++++ b/src/sdl_none.h
+@@ -1,6 +1,6 @@
+ /* BB_NO_SDL: the SDL3 names runtime_pad.c and runtime_audio.c use, on a system without SDL (Android: the app
+- * owns the controllers and the sound device). Every query answers "no device", so the pad is read from
+- * BB_PAD_FILE and an audio port keeps time without a device. Names and values only: no SDL code is here.
++ * owns the controllers and the sound device). Controllers answer "no device", so the pad is read from BB_PAD_FILE;
++ * sound goes to the app's FIFO (runtime_audio_fifo.c). Names and values only: no SDL code is here.
+  * SPDX-License-Identifier: GPL-2.0-or-later */
+ #ifndef BB_SDL_NONE_H
+ #define BB_SDL_NONE_H
+@@ -20,7 +20,8 @@
+ #define SDL_free free
+ #define SDL_strcasecmp strcasecmp
+ #define SDL_tolower tolower
+-static inline bool SDL_InitSubSystem(uint32_t flags) { (void)flags; return false; }
++bool runtime_audio_fifo_open(void);
++static inline bool SDL_InitSubSystem(uint32_t flags) { return flags == SDL_INIT_AUDIO && runtime_audio_fifo_open(); }
+ static inline void SDL_QuitSubSystem(uint32_t flags) { (void)flags; }
+ static inline uint32_t SDL_WasInit(uint32_t flags) { (void)flags; return 0; }
+ static inline bool SDL_SetHint(const char *name, const char *value) { (void)name; (void)value; return false; }
+@@ -35,21 +36,19 @@ static inline void SDL_DelayNS(uint64_t ns) {
+     nanosleep(&t, NULL);
+ }
+ 
+-/* Audio: no device. */
++/* Audio: streams mixed into the app's FIFO (runtime_audio_fifo.c); without BB_AUDIO_FIFO there is no device. */
+ typedef struct SDL_AudioStream SDL_AudioStream;
+ typedef struct { int format, channels, freq; } SDL_AudioSpec;
+ #define SDL_AUDIO_S16 0x8010
+ #define SDL_AUDIO_F32 0x8120
+ #define SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK 0xFFFFFFFFu
+-static inline const char *SDL_GetCurrentAudioDriver(void) { return NULL; }
+-static inline bool SDL_GetAudioDeviceFormat(uint32_t id, SDL_AudioSpec *spec, int *frames) { (void)id; (void)spec; (void)frames; return false; }
+-static inline SDL_AudioStream *SDL_OpenAudioDeviceStream(uint32_t id, const SDL_AudioSpec *spec, void *callback, void *user) {
+-    (void)id; (void)spec; (void)callback; (void)user; return NULL;
+-}
+-static inline bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *s) { (void)s; return false; }
+-static inline void SDL_DestroyAudioStream(SDL_AudioStream *s) { (void)s; }
+-static inline int SDL_GetAudioStreamQueued(SDL_AudioStream *s) { (void)s; return 0; }
+-static inline bool SDL_PutAudioStreamData(SDL_AudioStream *s, const void *data, int size) { (void)s; (void)data; (void)size; return false; }
++const char *SDL_GetCurrentAudioDriver(void);
++bool SDL_GetAudioDeviceFormat(uint32_t id, SDL_AudioSpec *spec, int *frames);
++SDL_AudioStream *SDL_OpenAudioDeviceStream(uint32_t id, const SDL_AudioSpec *spec, void *callback, void *user);
++bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *s);
++void SDL_DestroyAudioStream(SDL_AudioStream *s);
++int SDL_GetAudioStreamQueued(SDL_AudioStream *s);
++bool SDL_PutAudioStreamData(SDL_AudioStream *s, const void *data, int size);
+ 
+ /* Gamepads: none. */
+ typedef struct SDL_Gamepad SDL_Gamepad;

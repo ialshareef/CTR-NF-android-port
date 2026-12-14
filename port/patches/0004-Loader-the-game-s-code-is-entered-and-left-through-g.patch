@@ -1,0 +1,750 @@
+From 8da74dca65f195cf61823dd0227800e6281441aa Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 02:02:22 +0300
+Subject: [PATCH] Loader: the game's code is entered and left through
+ guest_cpu.h only
+
+---
+ src/guest_cpu.h           | 97 +++++++++++++++++++++++++++++++++++++++
+ src/probe.c               | 36 +++++++++------
+ src/runtime.c             | 14 +++---
+ src/runtime.h             |  5 +-
+ src/runtime_cpu.c         | 69 ++++++++++++++++++++++++++++
+ src/runtime_json2.c       | 15 ++++--
+ src/runtime_kernel.c      | 38 +++++----------
+ src/runtime_net.c         |  8 ++--
+ src/runtime_np_online.c   | 18 ++++----
+ src/runtime_services.c    |  7 ++-
+ src/runtime_thread.c      | 24 +++++++---
+ tests/core/build.sh       |  2 +-
+ tests/core/check-calls.sh | 12 +++++
+ 13 files changed, 266 insertions(+), 79 deletions(-)
+ create mode 100644 src/guest_cpu.h
+ create mode 100644 src/runtime_cpu.c
+ create mode 100755 tests/core/check-calls.sh
+
+diff --git a/src/guest_cpu.h b/src/guest_cpu.h
+new file mode 100644
+index 0000000..ca94795
+--- /dev/null
++++ b/src/guest_cpu.h
+@@ -0,0 +1,97 @@
++/* From BBA 1.2.0 (src/guest_cpu.h, GPL-2.0-or-later); the interface of libbbcpu.so must not change here.
++ *
++ * The CPU that runs the game's x86-64 code: the host CPU on x86-64 (src/runtime_cpu.c), FEXCore's
++ * JIT elsewhere (cpu/, libbbcpu.so). Guest and host share one address space either way; what
++ * differs is how control crosses between them, which goes through these calls:
++ *  - host functions handed to the guest (imports) are wrapped by guest_cpu_host_function;
++ *  - guest functions called by the host (thread entries, callbacks) go through guest_cpu_call;
++ *  - guest register state at a signal is read with guest_cpu_signal_regs. */
++#ifndef BB_GUEST_CPU_H
++#define BB_GUEST_CPU_H
++#include <stddef.h>
++#include <stdint.h>
++#include <signal.h>
++#if defined(__x86_64__)
++#define GUEST_CPU_NATIVE 1
++#endif
++#ifdef __cplusplus
++extern "C" {
++#endif
++#pragma GCC visibility push(default)
++
++/* An address in the game's code. Calling it as a C function works on x86-64 hosts only, so the type cannot be
++ * called: it goes through guest_cpu_call (GUEST_CALL). */
++typedef const struct GuestCode *GuestFn;
++
++/* Guest registers in x86 encoding order. */
++enum {
++    GUEST_RAX, GUEST_RCX, GUEST_RDX, GUEST_RBX, GUEST_RSP, GUEST_RBP, GUEST_RSI, GUEST_RDI,
++    GUEST_R8, GUEST_R9, GUEST_R10, GUEST_R11, GUEST_R12, GUEST_R13, GUEST_R14, GUEST_R15,
++    GUEST_GPRS
++};
++typedef struct { uint64_t gpr[GUEST_GPRS]; uint64_t rip; } GuestRegs;
++
++/* Once, before any other call. `map` allocates memory the guest may hold pointers to (below
++ * 1 TiB: the game packs pointers into 40 bits), as runtime_low_map. */
++void guest_cpu_init(void *(*map)(size_t size, int prot));
++/* Guest code lives in [base, base + size) (the image, import traps). */
++void guest_cpu_code(uintptr_t base, size_t size);
++/* The guest-callable address of host function `fn` (SysV ABI on the guest side, at most 14
++ * integer arguments and 8 vector arguments; no structures by value, no va_list). */
++uintptr_t guest_cpu_host_function(void *fn);
++/* Calls guest function `fn` with `count` integer arguments; returns RAX. On this thread's current
++ * guest stack when the host was called by guest code, else on the stack set by
++ * guest_cpu_thread_stack (or one allocated for the thread). */
++uint64_t guest_cpu_call(uintptr_t fn, unsigned count, const uint64_t *args);
++/* The guest stack of this host thread for calls not nested in guest code: [top - size, top). */
++void guest_cpu_thread_stack(void *top, size_t size);
++#ifndef _WIN32 /* Windows: GS is the TEB; runtime_thread.c keeps the TCB in a TEB slot */
++/* Guest GS base (the TCB) of this host thread. */
++void guest_cpu_set_gs(void *base);
++#endif
++/* This thread left guest code with longjmp (pthread_exit): nested calls are over. */
++void guest_cpu_abandon(void);
++/* This host thread is ending: its guest CPU state is released. */
++void guest_cpu_thread_end(void);
++/* The return address of the guest call that entered the current host function, for diagnostics.
++ * `native` is __builtin_return_address(0) of that function (the answer on x86-64 hosts). */
++uintptr_t guest_cpu_return_address(uintptr_t native);
++/* The guest stack pointer of the innermost guest call into the host on this thread, or 0. */
++uintptr_t guest_cpu_stack_pointer(void);
++/* The guest registers at a signal. GUEST_CPU_IN_GUEST: the signal interrupted guest code, `regs`
++ * as there (always the answer on x86-64 hosts, where host code is not told apart).
++ * GUEST_CPU_IN_HOST_CALL: host code called by the guest, `regs` as at that call (rip: the return
++ * address into the guest). 0: no guest code below; `regs` holds the host PC and stack pointer. */
++enum { GUEST_CPU_IN_GUEST=1, GUEST_CPU_IN_HOST_CALL=2 };
++#ifndef _WIN32
++int guest_cpu_signal_regs(const void *ucontext, GuestRegs *regs);
++/* The host program counter at a signal. */
++uintptr_t guest_cpu_host_pc(const void *ucontext);
++/* Faults raised by the guest CPU itself (JIT bookkeeping): handled and to be resumed when 1. */
++int guest_cpu_handle_fault(int sig, siginfo_t *info, void *ucontext);
++#endif
++/* Replaces the guest instruction at `address` (at least `size` >= 2 bytes) with a call of
++ * `hook`, which sees and edits the registers and must set rip. RCX and R11 hold garbage when the
++ * hook runs, so the original code must not read them there. Not available on x86-64 hosts
++ * (bbport_guest_hooks.cpp uses int3 there): returns 0. */
++typedef void (*GuestHook)(GuestRegs *regs);
++int guest_cpu_hook(uintptr_t address, size_t size, GuestHook hook);
++/* The host wrote guest code in [address, address + size) (a byte patch made while the game runs, a hook
++ * installed): what the guest CPU translated of it is dropped, on every thread, and translated again from
++ * the new bytes when next run. A no-op on x86-64 hosts. The JIT has no page tracking here, so every write
++ * of code that may already have run needs this call after it. */
++void guest_cpu_invalidate(uintptr_t address, size_t size);
++/* The guest's time stamp counter (RDTSC) and its frequency in Hz. */
++uint64_t guest_cpu_tsc(void);
++uint64_t guest_cpu_tsc_frequency(void);
++
++#pragma GCC visibility pop
++
++/* GUEST_CALL(function, argument, ...): one to six integer arguments; pointers as guest_ptr(p). */
++static inline uint64_t guest_ptr(const void *p) { return (uint64_t)(uintptr_t)p; }
++#define GUEST_CALL(fn, ...) \
++    guest_cpu_call((uintptr_t)(fn), (unsigned)(sizeof((uint64_t[]){__VA_ARGS__}) / sizeof(uint64_t)), (const uint64_t[]){__VA_ARGS__})
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/src/probe.c b/src/probe.c
+index 133819f..fc25e53 100644
+--- a/src/probe.c
++++ b/src/probe.c
+@@ -108,11 +108,11 @@ static void protect(void *p, size_t size, unsigned flags) {
+ }
+ static ABI __attribute__((noreturn)) void unresolved(uint32_t id, uintptr_t argument) {
+     if (id >= import_count) fail("bad import trap index");
++    const uintptr_t caller=guest_cpu_return_address((uintptr_t)__builtin_return_address(0))-(uintptr_t)image;
+     printf("STOP: first unsupported PS4 import: %s (index %u)\n", names[id], id);
+     printf("API: %s\n", runtime_import_name(names[id]));
+     printf("Caller return offset: 0x%" PRIxPTR "; first argument: 0x%" PRIxPTR "\n",
+-           (uintptr_t)__builtin_return_address(0) - (uintptr_t)image, argument);
+-    uintptr_t caller=(uintptr_t)__builtin_return_address(0)-(uintptr_t)image;
++           caller, argument);
+     for (uint64_t m=0;m<module_count;++m)
+         if (caller>=modules[m].base && caller-modules[m].base<modules[m].size)
+             printf("Caller in linked module %" PRIu64 " (%s): +0x%" PRIxPTR "\n",m,m==0 ? "libc.prx" : "system module",caller-modules[m].base);
+@@ -122,7 +122,7 @@ static ABI __attribute__((noreturn)) void unresolved(uint32_t id, uintptr_t argu
+     fflush(NULL);
+     _exit(20); /* no destructors: GPU, audio and guest threads are still running */
+ }
+-#ifndef _WIN32
++#if !defined(_WIN32) && defined(GUEST_CPU_NATIVE)
+ /* enter_on_stack(entry, arg0, arg1, stack_top): call entry(arg0,arg1) on a new stack. */
+ void enter_on_stack(void *entry, void *arg0, void *arg1, void *top);
+ __asm__(".text\n.globl enter_on_stack\nenter_on_stack:\n"
+@@ -1069,6 +1069,7 @@ int main(int argc, char **argv) {
+     mallopt(M_ARENA_MAX,1);
+     mallopt(M_MMAP_THRESHOLD,32*1024*1024);
+ #endif
++    guest_cpu_init(runtime_low_map);
+     if (argc == 2 && !strcmp(argv[1], "--vulkan-only")) return vulkan_smoke();
+     char missing[128];
+     if (argc == 2 && !strcmp(argv[1], "--cpu-features")) {
+@@ -1314,11 +1315,13 @@ int main(int argc, char **argv) {
+     unsigned char *traps = allocate(round_page((import_count + 1) * 32));
+     unsigned char *data_traps = allocate((import_count + 1) * page_size);
+     protect(data_traps, (import_count + 1) * page_size, 0);
++    guest_cpu_code((uintptr_t)image, round_page(size) + stub_area);
++    guest_cpu_code((uintptr_t)traps, round_page((import_count + 1) * 32));
++    const uintptr_t handler = guest_cpu_host_function((void *)unresolved);
+     for (uint64_t i = 0; i < import_count; ++i) {
+         unsigned char *t = traps + i * 32;
+         /* SysV: mov edi, index; movabs rax, handler; jmp rax. No fake return values. */
+         uint32_t index = (uint32_t)i;
+-        uintptr_t handler = (uintptr_t)unresolved;
+         t[0] = 0x48; t[1] = 0x89; t[2] = 0xfe; /* mov rsi,rdi: preserve arg0 */
+         t[3] = 0xbf; memcpy(t + 4, &index, 4);
+         t[8] = 0x48; t[9] = 0xb8; memcpy(t + 10, &handler, 8);
+@@ -1333,6 +1336,8 @@ int main(int argc, char **argv) {
+                         : (uintptr_t)image + relocs[i].value;
+         if (relocs[i].kind) {
+             uintptr_t resolved = runtime_resolve(names[relocs[i].value], relocs[i].kind == 2);
++            /* A function is called by the game: the guest CPU gives it an address it can call. */
++            if (resolved && relocs[i].kind == 1) resolved = guest_cpu_host_function((void *)resolved);
+             if (resolved) { value = resolved + relocs[i].addend; outcome[relocs[i].value] = 1; }
+             else if (native_libc && bindings[relocs[i].value]) {
+                 uint64_t address=bindings[relocs[i].value];
+@@ -1390,6 +1395,13 @@ int main(int argc, char **argv) {
+     }
+     if (!executable_entry) fail("entry is not executable");
+     printf("Mapped %" PRIu64 " bytes, %" PRIu64 " segments; applied %" PRIu64 " relocations\n", size, ns, nr);
++#ifndef _WIN32
++    /* The guest main thread runs on a stack below 1 TiB like PS4 stacks. */
++    enum { MAIN_STACK=8*1024*1024 };
++    unsigned char *stack=runtime_low_map(MAIN_STACK,PROT_READ|PROT_WRITE);
++    if (!stack) fail("cannot allocate guest main stack");
++    guest_cpu_thread_stack(stack+MAIN_STACK-64,MAIN_STACK-64);
++#endif
+     if (native_libc) {
+         for (uint64_t m=0;m<module_count;++m) {
+             int init_executable=0;
+@@ -1405,8 +1417,7 @@ int main(int argc, char **argv) {
+         /* Dependencies start in link order (libc first), as the PS4 dynamic linker does. */
+         for (uint64_t m=0;m<module_count;++m) {
+             printf("Starting linked module %" PRIu64 " at image offset 0x%" PRIx64 "; native bindings=%" PRIu64 "\n",m,modules[m].init,nb);
+-            typedef int (ABI *ModuleInit)(uint64_t,void *,void *);
+-            int result=((ModuleInit)(image+modules[m].init))(0,NULL,NULL);
++            int result=(int)GUEST_CALL(image+modules[m].init,0,0,0);
+             printf("Module %" PRIu64 " initializer returned %d\n",m,result);
+             if (result) fail("module initializer failed");
+         }
+@@ -1433,16 +1444,11 @@ int main(int argc, char **argv) {
+ #endif
+     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
+     entered_game=1;
+-    struct { uint64_t argc; const char *argv[2]; } params = {1, {"/app0/eboot.bin", NULL}};
+-#ifdef _WIN32
+-    typedef void (ABI *Entry)(void *, void (ABI *)(void));
+-    ((Entry)(image + entry))(&params, guest_exit);
+-#else
+-    /* The guest main thread runs on a stack below 1 TiB like PS4 stacks. */
+-    enum { MAIN_STACK=8*1024*1024 };
+-    unsigned char *stack=runtime_low_map(MAIN_STACK,PROT_READ|PROT_WRITE);
+-    if (!stack) fail("cannot allocate guest main stack");
++    static struct { uint64_t argc; const char *argv[2]; } params = {1, {"/app0/eboot.bin", NULL}};
++#if !defined(_WIN32) && defined(GUEST_CPU_NATIVE)
+     enter_on_stack(image+entry,&params,(void *)guest_exit,stack+MAIN_STACK-64);
++#else
++    GUEST_CALL(image+entry,guest_ptr(&params),guest_cpu_host_function((void *)guest_exit));
+ #endif
+     fail("entry unexpectedly returned");
+ }
+diff --git a/src/runtime.c b/src/runtime.c
+index e0a8c8f..87bf294 100644
+--- a/src/runtime.c
++++ b/src/runtime.c
+@@ -10,7 +10,7 @@
+ #include <pthread.h>
+ 
+ typedef struct {
+-    union { GuestCallback plain; void (ABI *with_arg)(void *); } callback;
++    GuestFn callback;
+     void *argument, *dso;
+     int with_arg, active;
+ } ExitHandler;
+@@ -124,15 +124,15 @@ static int register_handler(ExitHandler value) {
+     pthread_mutex_unlock(&handler_lock);
+     return 0;
+ }
+-static ABI int guest_atexit(GuestCallback callback) {
++static ABI int guest_atexit(GuestFn callback) {
+     if (!callback) return -1;
+     ++calls_atexit;
+-    return register_handler((ExitHandler){.callback.plain=callback});
++    return register_handler((ExitHandler){.callback=callback});
+ }
+-static ABI int guest_cxa_atexit(void (ABI *callback)(void *), void *argument, void *dso) {
++static ABI int guest_cxa_atexit(GuestFn callback, void *argument, void *dso) {
+     if (!callback) return -1;
+     ++calls_cxa;
+-    return register_handler((ExitHandler){.callback.with_arg=callback, .argument=argument, .dso=dso, .with_arg=1});
++    return register_handler((ExitHandler){.callback=callback, .argument=argument, .dso=dso, .with_arg=1});
+ }
+ void runtime_finalize(void *dso) {
+     /* Mark before invoking: repeated or recursive finalization cannot run twice.
+@@ -144,8 +144,8 @@ void runtime_finalize(void *dso) {
+         if (!i) { pthread_mutex_unlock(&handler_lock); return; }
+         ExitHandler handler = handlers[i-1]; handlers[i-1].active = 0;
+         pthread_mutex_unlock(&handler_lock);
+-        if (handler.with_arg) handler.callback.with_arg(handler.argument);
+-        else handler.callback.plain();
++        if (handler.with_arg) GUEST_CALL(handler.callback,guest_ptr(handler.argument));
++        else guest_cpu_call((uintptr_t)handler.callback,0,NULL);
+     }
+ }
+ static ABI void guest_finalize(void *dso) { runtime_finalize(dso); }
+diff --git a/src/runtime.h b/src/runtime.h
+index ff52419..74fcd70 100644
+--- a/src/runtime.h
++++ b/src/runtime.h
+@@ -18,7 +18,10 @@ extern __thread sigjmp_buf *runtime_fault_recover;
+ /* Restarts the game (in-game settings menu, render resolution change). */
+ void runtime_restart(void);
+ #define ABI __attribute__((sysv_abi))
+-typedef void (ABI *GuestCallback)(void);
++#include "guest_cpu.h"
++#ifndef OCTR_CORE_ONLY
++typedef void (ABI *GuestCallback)(void); /* called directly: x86-64 hosts only (GuestFn elsewhere) */
++#endif
+ void runtime_start(uint64_t capabilities);
+ uintptr_t runtime_resolve(const char *name, int is_data);
+ void runtime_report(void);
+diff --git a/src/runtime_cpu.c b/src/runtime_cpu.c
+new file mode 100644
+index 0000000..1b63459
+--- /dev/null
++++ b/src/runtime_cpu.c
+@@ -0,0 +1,69 @@
++/* From BBA 1.2.0 (src/runtime_cpu.c, GPL-2.0-or-later).
++ * guest_cpu.h on x86-64 hosts: the game's code runs on the host CPU, so crossings are plain calls. */
++#define _GNU_SOURCE
++#include "guest_cpu.h"
++#if defined(GUEST_CPU_NATIVE)
++#include "runtime.h"
++#include <stdio.h>
++#include <stdlib.h>
++#include <time.h>
++#include <x86intrin.h>
++#ifndef _WIN32
++#include <unistd.h>
++#include <ucontext.h>
++#include <sys/syscall.h>
++#include <asm/prctl.h>
++#endif
++
++void guest_cpu_init(void *(*map)(size_t size, int prot)) { (void)map; }
++void guest_cpu_code(uintptr_t base, size_t size) { (void)base; (void)size; }
++uintptr_t guest_cpu_host_function(void *fn) { return (uintptr_t)fn; }
++uint64_t guest_cpu_call(uintptr_t fn, unsigned count, const uint64_t *args) {
++    typedef uint64_t (ABI *Fn)(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t);
++    uint64_t a[6]={0};
++    if (count>6) { fputs("STOP: guest_cpu_call with more than 6 arguments\n",stderr); exit(21); }
++    for (unsigned i=0;i<count;++i) a[i]=args[i];
++    return ((Fn)fn)(a[0],a[1],a[2],a[3],a[4],a[5]);
++}
++void guest_cpu_thread_stack(void *top, size_t size) { (void)top; (void)size; }
++void guest_cpu_abandon(void) {}
++void guest_cpu_thread_end(void) {}
++uintptr_t guest_cpu_return_address(uintptr_t native) { return native; }
++uintptr_t guest_cpu_stack_pointer(void) { return (uintptr_t)__builtin_frame_address(0); }
++void guest_cpu_invalidate(uintptr_t address, size_t size) { (void)address; (void)size; }
++int guest_cpu_hook(uintptr_t address, size_t size, GuestHook hook) { (void)address; (void)size; (void)hook; return 0; }
++uint64_t guest_cpu_tsc(void) { return __rdtsc(); }
++#ifndef _WIN32
++void guest_cpu_set_gs(void *base) {
++    if (syscall(SYS_arch_prctl,ARCH_SET_GS,(unsigned long)base)) { perror("STOP: arch_prctl(ARCH_SET_GS)"); exit(21); }
++}
++int guest_cpu_signal_regs(const void *ucontext, GuestRegs *regs) {
++    static const int order[GUEST_GPRS]={REG_RAX,REG_RCX,REG_RDX,REG_RBX,REG_RSP,REG_RBP,REG_RSI,REG_RDI,
++                                        REG_R8,REG_R9,REG_R10,REG_R11,REG_R12,REG_R13,REG_R14,REG_R15};
++    const greg_t *g=((const ucontext_t *)ucontext)->uc_mcontext.gregs;
++    for (int i=0;i<GUEST_GPRS;++i) regs->gpr[i]=(uint64_t)g[order[i]];
++    regs->rip=(uint64_t)g[REG_RIP];
++    return GUEST_CPU_IN_GUEST;
++}
++uintptr_t guest_cpu_host_pc(const void *ucontext) { return (uintptr_t)((const ucontext_t *)ucontext)->uc_mcontext.gregs[REG_RIP]; }
++int guest_cpu_handle_fault(int sig, siginfo_t *info, void *ucontext) { (void)sig; (void)info; (void)ucontext; return 0; }
++#endif
++uint64_t guest_cpu_tsc_frequency(void) {
++    static uint64_t hz;
++    if (!hz) {
++        struct timespec a,b,nap={0,20000000};
++        clock_gettime(CLOCK_MONOTONIC,&a); uint64_t t0=__rdtsc();
++#ifdef _WIN32
++        (void)nap; compat_sleep_ns(20000000);
++#else
++        nanosleep(&nap,NULL);
++#endif
++        clock_gettime(CLOCK_MONOTONIC,&b); uint64_t t1=__rdtsc();
++        uint64_t ns=(uint64_t)(b.tv_sec-a.tv_sec)*1000000000+(uint64_t)(b.tv_nsec-a.tv_nsec);
++        hz=(t1-t0)*1000000000/(ns ? ns : 1);
++    }
++    return hz;
++}
++#else
++typedef int runtime_cpu_unused; /* guest_cpu.h is implemented by libbbcpu.so (cpu/) */
++#endif
+diff --git a/src/runtime_json2.c b/src/runtime_json2.c
+index 0120c2b..bc7fc3d 100644
+--- a/src/runtime_json2.c
++++ b/src/runtime_json2.c
+@@ -5,6 +5,7 @@
+  * whose entries must never run (the derived class overrides them); notifyError is the base
+  * class's default, which only reports. Itanium C++ ABI: `this` is the first argument. */
+ #include "runtime.h"
++#include <pthread.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -22,10 +23,16 @@ static ABI void notify_error(void *self,int32_t code,uint64_t size,void *user) {
+ }
+ /* Vtable: offset-to-top, typeinfo, then the virtual functions in declaration order:
+  * ~MemAllocator (complete and deleting), allocate, deallocate, notifyError. */
+-static void *const memallocator_vtable[]={
+-    0,0,(void *)base_dtor,(void *)base_dtor,(void *)pure_virtual,(void *)pure_virtual,(void *)notify_error,
+-};
+-static ABI void memallocator_ctor(void **self) { if (self) *self=(void *)&memallocator_vtable[2]; }
++static uintptr_t memallocator_vtable[7];
++static pthread_once_t vtable_once=PTHREAD_ONCE_INIT;
++static void make_vtable(void) { /* the game calls these through the table, not through an import */
++    void *const functions[5]={(void *)base_dtor,(void *)base_dtor,(void *)pure_virtual,(void *)pure_virtual,(void *)notify_error};
++    for (int i=0;i<5;++i) memallocator_vtable[2+i]=guest_cpu_host_function(functions[i]);
++}
++static ABI void memallocator_ctor(void **self) {
++    pthread_once(&vtable_once,make_vtable);
++    if (self) *self=(void *)&memallocator_vtable[2];
++}
+ static ABI void memallocator_dtor(void *self) { (void)self; }
+ 
+ /* Initializer: records the allocator the game hands in; the object itself holds nothing we use. */
+diff --git a/src/runtime_kernel.c b/src/runtime_kernel.c
+index 7af49f8..f1a2f8e 100644
+--- a/src/runtime_kernel.c
++++ b/src/runtime_kernel.c
+@@ -23,7 +23,6 @@
+ #include <sys/resource.h>
+ #endif
+ #include <sys/time.h>
+-#include <x86intrin.h>
+ #define ERR(n) ((int32_t)(UINT32_C(0x80020000)|(n)))
+ #define PAGE 16384
+ 
+@@ -92,23 +91,8 @@ static ABI uint64_t process_time_counter(void) {
+     return (uint64_t)(t.tv_sec-process_start.tv_sec)*1000000000+(uint64_t)(t.tv_nsec-process_start.tv_nsec);
+ }
+ static ABI uint64_t process_time_frequency(void) { return 1000000000; }
+-static ABI uint64_t read_tsc(void) { return __rdtsc(); }
+-static uint64_t tsc_hz;
+-static ABI uint64_t tsc_frequency(void) {
+-    if (!tsc_hz) {
+-        struct timespec a,b,nap={0,20000000};
+-        clock_gettime(CLOCK_MONOTONIC,&a); uint64_t t0=__rdtsc();
+-#ifdef _WIN32
+-        (void)nap; compat_sleep_ns(20000000);
+-#else
+-        nanosleep(&nap,NULL);
+-#endif
+-        clock_gettime(CLOCK_MONOTONIC,&b); uint64_t t1=__rdtsc();
+-        uint64_t ns=(uint64_t)(b.tv_sec-a.tv_sec)*1000000000+(uint64_t)(b.tv_nsec-a.tv_nsec);
+-        tsc_hz=(t1-t0)*1000000000/(ns ? ns : 1);
+-    }
+-    return tsc_hz;
+-}
++static ABI uint64_t read_tsc(void) { return guest_cpu_tsc(); }
++static ABI uint64_t tsc_frequency(void) { return guest_cpu_tsc_frequency(); }
+ /* Shared with the GPU library so flip/label timestamps use the guest's clock. */
+ uint64_t runtime_process_time_us(void) { return process_time(); }
+ uint64_t runtime_process_time_counter(void) { return process_time_counter(); }
+@@ -259,22 +243,22 @@ static ABI int32_t guest_sysctl(const int32_t *name,uint32_t namelen,void *old,u
+ }
+ 
+ /* ---- pthread_once and thread-specific data ---- */
+-static ABI int32_t thread_once(int32_t *once,void (ABI *routine)(void)) {
++static ABI int32_t thread_once(int32_t *once,GuestFn routine) {
+     if (!once || !routine) return ERR(22);
+     for (;;) {
+         int32_t state=__atomic_load_n(once,__ATOMIC_ACQUIRE);
+         if (state==1) return 0;
+         if (state==0 && __atomic_compare_exchange_n(once,&state,2,0,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) {
+-            routine();
++            guest_cpu_call((uintptr_t)routine,0,NULL);
+             __atomic_store_n(once,1,__ATOMIC_RELEASE);
+             return 0;
+         }
+         sched_yield();
+     }
+ }
+-static ABI int32_t posix_once(int32_t *once,void (ABI *routine)(void)) { return thread_once(once,routine) ? 22 : 0; }
++static ABI int32_t posix_once(int32_t *once,GuestFn routine) { return thread_once(once,routine) ? 22 : 0; }
+ #define KEYS 256
+-typedef void (ABI *KeyDestructor)(void *);
++typedef GuestFn KeyDestructor; /* void (void *value) */
+ static struct { int used; KeyDestructor destructor; } keys[KEYS];
+ static pthread_mutex_t key_lock=PTHREAD_MUTEX_INITIALIZER;
+ static _Thread_local void *key_values[KEYS];
+@@ -309,7 +293,7 @@ void runtime_thread_keys_cleanup(void) {
+             void *value=key_values[i];
+             if (!value || !keys[i].used || !keys[i].destructor) continue;
+             key_values[i]=NULL; any=1;
+-            keys[i].destructor(value);
++            GUEST_CALL(keys[i].destructor,guest_ptr(value));
+         }
+         if (!any) break;
+     }
+@@ -320,21 +304,21 @@ static ABI int32_t posix_key_set(uint32_t k,void *v) { int32_t r=key_set(k,v); r
+ 
+ /* SacredFire: what the SDK 6.00 libc.prx (and the game) ask libkernel for at start-up.
+  * Each entry states the contract it fakes; see docs/sacredfire/03-imports-log.md. */
+-typedef void (ABI *ThreadHook)(void);
++typedef GuestFn ThreadHook; /* void (void) */
+ static ThreadHook thread_dtors, thread_atexit_report;
+-static int32_t (ABI *thread_atexit_count)(void);
++static GuestFn thread_atexit_count; /* int32_t (void) */
+ static _Atomic size_t thread_dtor_runs;
+ /* libc registers the function that runs a thread's C++/TLS destructors; libkernel calls it when a
+  * thread ends, before its keys are destroyed. */
+ static ABI int32_t set_thread_dtors(ThreadHook f) { thread_dtors=f; return 0; }
+ /* libc's count of pending thread-atexit entries and its report function (process exit diagnostics). */
+-static ABI int32_t set_thread_atexit_count(int32_t (ABI *f)(void)) { thread_atexit_count=f; return 0; }
++static ABI int32_t set_thread_atexit_count(GuestFn f) { thread_atexit_count=f; return 0; }
+ static ABI int32_t set_thread_atexit_report(ThreadHook f) { thread_atexit_report=f; return 0; }
+ /* The rtld keeps per-module counters of threads inside atexit handlers: plain atomic increments. */
+ static ABI void rtld_atexit_increment(uint64_t *counter) { if (counter) __atomic_fetch_add(counter,1,__ATOMIC_SEQ_CST); }
+ static ABI void rtld_atexit_decrement(uint64_t *counter) { if (counter) __atomic_fetch_sub(counter,1,__ATOMIC_SEQ_CST); }
+ void runtime_kernel_thread_exit(void) {
+-    if (thread_dtors) { ++thread_dtor_runs; thread_dtors(); }
++    if (thread_dtors) { ++thread_dtor_runs; guest_cpu_call((uintptr_t)thread_dtors,0,NULL); }
+ }
+ /* __pthread_cxa_finalize(dso): run the __cxa_atexit handlers registered for a module (libc's
+  * module_stop). The runtime owns the handler list (runtime_finalize). */
+diff --git a/src/runtime_net.c b/src/runtime_net.c
+index cd2902b..6a4fbb3 100644
+--- a/src/runtime_net.c
++++ b/src/runtime_net.c
+@@ -1534,10 +1534,10 @@ int32_t runtime_net_resolver_abort(int rid, int flags) {
+ 
+ /* NetCtl implementation */
+ static int g_netctl_initialized = 0;
+-typedef ABI void (*NetCtlCallback)(int event, void *arg);
++/* void (int event, void *arg) */
+ 
+ static struct {
+-    NetCtlCallback cb;
++    GuestFn cb;
+     void *arg;
+     int active;
+     int notified;
+@@ -1635,7 +1635,7 @@ int32_t runtime_netctl_register(void *cb, void *arg, int32_t *cid) {
+     if (!cid) return NET_CTL_INVALID_ADDR;
+     for (int i = 0; i < 8; i++) {
+         if (!netctl_cbs[i].active) {
+-            netctl_cbs[i].cb = (NetCtlCallback)cb;
++            netctl_cbs[i].cb = (GuestFn)cb;
+             netctl_cbs[i].arg = arg;
+             netctl_cbs[i].active = 1;
+             netctl_cbs[i].notified = 0;
+@@ -1664,7 +1664,7 @@ int32_t runtime_netctl_check(void) {
+             if (netctl_cbs[i].active && !netctl_cbs[i].notified && netctl_cbs[i].cb) {
+                 netctl_cbs[i].notified = 1;
+                 runtime_net_trace("sceNetCtlCheckCallback -> notifying netctl cb slot %d: IPOBTAINED (3)", i);
+-                netctl_cbs[i].cb(3 /* IPOBTAINED */, netctl_cbs[i].arg);
++                GUEST_CALL(netctl_cbs[i].cb, 3 /* IPOBTAINED */, guest_ptr(netctl_cbs[i].arg));
+             }
+         }
+     }
+diff --git a/src/runtime_np_online.c b/src/runtime_np_online.c
+index f937579..85ccdd0 100644
+--- a/src/runtime_np_online.c
++++ b/src/runtime_np_online.c
+@@ -37,15 +37,13 @@ typedef struct {
+ } OrbisNpAuthCode;
+ #pragma pack(pop)
+ 
+-typedef ABI void (*NpStateCallbackLegacy)(int32_t user_id, int32_t state, const void *np_id, void *arg);
+-typedef ABI void (*NpStateCallbackToolkit)(int32_t user_id, int32_t state, void *arg);
+ 
+ static struct {
+-    NpStateCallbackLegacy legacy_cb;
++    GuestFn legacy_cb;  /* void (int32_t user_id, int32_t state, const void *np_id, void *arg) */
+     void *legacy_arg;
+     int legacy_pending;
+ 
+-    NpStateCallbackToolkit toolkit_cb;
++    GuestFn toolkit_cb; /* void (int32_t user_id, int32_t state, void *arg) */
+     void *toolkit_arg;
+     int toolkit_pending;
+ } g_np_state;
+@@ -412,7 +410,7 @@ int32_t runtime_np_auth_get_auth_code(int32_t req_id, const void *param, void *c
+ 
+ int32_t runtime_np_register_state_cb(void *cb, void *arg) {
+     if (!cb) return NP_INVALID_ARGUMENT;
+-    g_np_state.legacy_cb = (NpStateCallbackLegacy)cb;
++    g_np_state.legacy_cb = (GuestFn)cb;
+     g_np_state.legacy_arg = arg;
+     g_np_state.legacy_pending = runtime_net_is_online() ? 1 : 0;
+     runtime_net_trace("sceNpRegisterStateCallback -> legacy cb %p (pending=%d)", cb, g_np_state.legacy_pending);
+@@ -421,7 +419,7 @@ int32_t runtime_np_register_state_cb(void *cb, void *arg) {
+ 
+ int32_t runtime_np_register_state_cb_toolkit(void *cb, void *arg) {
+     if (!cb) return NP_INVALID_ARGUMENT;
+-    g_np_state.toolkit_cb = (NpStateCallbackToolkit)cb;
++    g_np_state.toolkit_cb = (GuestFn)cb;
+     g_np_state.toolkit_arg = arg;
+     g_np_state.toolkit_pending = runtime_net_is_online() ? 1 : 0;
+     runtime_net_trace("sceNpRegisterStateCallbackForToolkit -> toolkit cb %p (pending=%d)", cb, g_np_state.toolkit_pending);
+@@ -430,7 +428,7 @@ int32_t runtime_np_register_state_cb_toolkit(void *cb, void *arg) {
+ 
+ int32_t runtime_np_unregister_state_cb(void *cb, void *arg) {
+     (void)arg;
+-    if (g_np_state.legacy_cb == (NpStateCallbackLegacy)cb) {
++    if (g_np_state.legacy_cb == (GuestFn)cb) {
+         g_np_state.legacy_cb = NULL;
+         g_np_state.legacy_pending = 0;
+     }
+@@ -439,7 +437,7 @@ int32_t runtime_np_unregister_state_cb(void *cb, void *arg) {
+ 
+ int32_t runtime_np_unregister_state_cb_toolkit(void *cb, void *arg) {
+     (void)arg;
+-    if (g_np_state.toolkit_cb == (NpStateCallbackToolkit)cb) {
++    if (g_np_state.toolkit_cb == (GuestFn)cb) {
+         g_np_state.toolkit_cb = NULL;
+         g_np_state.toolkit_pending = 0;
+     }
+@@ -452,7 +450,7 @@ int32_t runtime_np_check_callback(void) {
+     if (g_np_state.toolkit_pending && g_np_state.toolkit_cb) {
+         g_np_state.toolkit_pending = 0;
+         runtime_net_trace("sceNpCheckCallback -> notifying Toolkit callback: SIGNED_IN");
+-        g_np_state.toolkit_cb(1, ORBIS_NP_STATE_SIGNED_IN, g_np_state.toolkit_arg);
++        GUEST_CALL(g_np_state.toolkit_cb, 1, ORBIS_NP_STATE_SIGNED_IN, guest_ptr(g_np_state.toolkit_arg));
+     }
+ 
+     if (g_np_state.legacy_pending && g_np_state.legacy_cb) {
+@@ -461,7 +459,7 @@ int32_t runtime_np_check_callback(void) {
+         memset(&id, 0, sizeof(id));
+         runtime_np_get_np_id(1, &id);
+         runtime_net_trace("sceNpCheckCallback -> notifying legacy callback: SIGNED_IN");
+-        g_np_state.legacy_cb(1, ORBIS_NP_STATE_SIGNED_IN, &id, g_np_state.legacy_arg);
++        GUEST_CALL(g_np_state.legacy_cb, 1, ORBIS_NP_STATE_SIGNED_IN, guest_ptr(&id), guest_ptr(g_np_state.legacy_arg));
+     }
+ 
+     return ORBIS_OK;
+diff --git a/src/runtime_services.c b/src/runtime_services.c
+index ae6d3ff..debfe55 100644
+--- a/src/runtime_services.c
++++ b/src/runtime_services.c
+@@ -1745,13 +1745,12 @@ typedef struct SceUserServiceEvent {
+     int32_t eventType; /* 0 = SCE_USER_SERVICE_EVENT_TYPE_LOGIN */
+     int32_t userId;    /* 1 */
+ } SceUserServiceEvent;
+-typedef void (ABI *SceUserServiceEventCallback)(const SceUserServiceEvent *event, void *userData);
+ 
+-static SceUserServiceEventCallback s_user_event_cb = NULL;
++static GuestFn s_user_event_cb = NULL; /* void (const SceUserServiceEvent *event, void *userData) */
+ static void *s_user_event_arg = NULL;
+ 
+ static ABI int32_t user_event_register(void *cb, void *arg) {
+-    s_user_event_cb = (SceUserServiceEventCallback)cb;
++    s_user_event_cb = (GuestFn)cb;
+     s_user_event_arg = arg;
+     runtime_net_trace("sceUserServiceRegisterEventCallback: registered cb=%p, arg=%p", cb, arg);
+     if (s_user_event_cb) {
+@@ -1759,7 +1758,7 @@ static ABI int32_t user_event_register(void *cb, void *arg) {
+         ev.eventType = 0; /* SCE_USER_SERVICE_EVENT_TYPE_LOGIN */
+         ev.userId = 1;
+         runtime_net_trace("sceUserServiceRegisterEventCallback -> dispatching initial LOGIN for user 1");
+-        s_user_event_cb(&ev, s_user_event_arg);
++        GUEST_CALL(s_user_event_cb, guest_ptr(&ev), guest_ptr(s_user_event_arg));
+     }
+     return 0;
+ }
+diff --git a/src/runtime_thread.c b/src/runtime_thread.c
+index bd4cf6d..755b350 100644
+--- a/src/runtime_thread.c
++++ b/src/runtime_thread.c
+@@ -20,7 +20,6 @@
+ #else
+ #include <sys/syscall.h>
+ #include <sys/mman.h>
+-#include <asm/prctl.h>
+ #endif
+ #define ERR(n) ((int32_t)(UINT32_C(0x80020000)|(n)))
+ #define ATTR_MAGIC UINT32_C(0x41545452)
+@@ -29,7 +28,7 @@
+ #define DEFAULT_STACK (1024*1024)
+ #define DEFAULT_PRIO 700
+ 
+-typedef void *(ABI *GuestEntry)(void *);
++typedef GuestFn GuestEntry; /* void *(void *argument) */
+ typedef struct ThreadAttr {
+     uint32_t magic;
+     int detached, policy, prio, inherit;
+@@ -47,6 +46,7 @@ typedef struct GuestThread {
+     ThreadAttr attr;
+     char name[32];
+     int detached, finished, joined, host_owned;
++    unsigned char *guest_stack; size_t guest_stack_size; /* where the guest CPU has a stack of its own, else NULL */
+ #ifdef _WIN32
+     bb_jmp_buf exit_jump; /* no SEH unwinding through guest frames */
+ #else
+@@ -84,9 +84,7 @@ static void set_gs(void *base) {
+ }
+ #define tls_block_alloc(size) _aligned_malloc(size,64)
+ #else
+-static void set_gs(void *base) {
+-    if (syscall(SYS_arch_prctl,ARCH_SET_GS,(unsigned long)base)) { perror("STOP: arch_prctl(ARCH_SET_GS)"); exit(21); }
+-}
++#define set_gs guest_cpu_set_gs
+ #define tls_block_alloc(size) aligned_alloc(64,size)
+ #endif
+ /* Build TCB/static TLS for the calling host thread and point GS at it. */
+@@ -188,6 +186,11 @@ static ABI int32_t attr_get(void *thread,ThreadAttr **out) {
+     *a=t->attr; a->magic=ATTR_MAGIC; a->next=next;
+     a->detached=t->detached;
+ #ifndef _WIN32
++    if (t->guest_stack) {
++        if (a->stack==0 || a->stack>t->guest_stack_size) a->stack=t->guest_stack_size;
++        a->stack_addr=t->guest_stack+t->guest_stack_size-a->stack;
++        return 0;
++    }
+     /* A running thread's stack: the top a->stack bytes of its host stack (the margin is below). */
+     pthread_attr_t host;
+     if (!pthread_getattr_np(t->host,&host)) {
+@@ -300,9 +303,12 @@ static void *host_start(void *p) {
+     attach(t);
+     set_host_name(t->name);
+     if (runtime_thread_started_hook) runtime_thread_started_hook(t->name);
+-    if (!exit_setjmp(t)) t->result=t->entry(t->argument);
++    if (t->guest_stack) guest_cpu_thread_stack(t->guest_stack+t->guest_stack_size,t->guest_stack_size);
++    if (!exit_setjmp(t)) t->result=(void *)(uintptr_t)GUEST_CALL(t->entry,guest_ptr(t->argument));
++    else guest_cpu_abandon(); /* scePthreadExit left the guest's frames */
+     runtime_kernel_thread_exit();
+     runtime_thread_keys_cleanup();
++    guest_cpu_thread_end();
+     pthread_mutex_lock(&lock); t->finished=1; ++exited; pthread_mutex_unlock(&lock);
+     return t->result;
+ }
+@@ -328,6 +334,12 @@ static int32_t create(GuestThread **out,ThreadAttr **attr_slot,GuestEntry entry,
+     void *stack_memory=runtime_low_map(stack_bytes,PROT_READ|PROT_WRITE);
+     if (stack_memory) pthread_attr_setstack(&host,stack_memory,stack_bytes);
+     else pthread_attr_setstacksize(&host,stack_bytes);
++#endif
++#ifndef GUEST_CPU_NATIVE
++    /* The stack above is the host code's; the guest CPU runs the game's frames on this one. */
++    t->guest_stack=runtime_low_map((size_t)stack,PROT_READ|PROT_WRITE);
++    if (!t->guest_stack) { fputs("STOP: cannot allocate a guest thread stack\n",stderr); exit(21); }
++    t->guest_stack_size=(size_t)stack;
+ #endif
+     publish(t);
+     /* Publish the handle before the thread can run and inspect itself. */
+diff --git a/tests/core/build.sh b/tests/core/build.sh
+index c0470b6..1dc7395 100755
+--- a/tests/core/build.sh
++++ b/tests/core/build.sh
+@@ -13,7 +13,7 @@ mkdir -p "$out/obj"
+ sources=(src/probe.c src/runtime.c)
+ for name in "${core[@]}"; do [[ -f src/runtime_$name.c ]] && sources+=("src/runtime_$name.c"); done
+ [[ -n ${CORE_EXTRA:-} ]] && sources+=($CORE_EXTRA)
+-flags=(-std=c11 -O2 -g -Wall -Wextra -Werror -Wno-format-truncation -Wno-stringop-truncation -pthread
++flags=(-std=c11 -O2 -g -Wall -Wextra -Werror -Wno-unknown-warning-option -Wno-format-truncation -Wno-stringop-truncation -pthread
+        -DOCTR_CORE_ONLY=1 -DBB_NO_SDL=1 -I. -Isrc -I"$atrac9/../..")
+ "$cc" "${flags[@]}" -mgeneral-regs-only -c src/isa_emulate.c -o "$out/obj/isa_emulate.o"
+ objects=("$out/obj/isa_emulate.o")
+diff --git a/tests/core/check-calls.sh b/tests/core/check-calls.sh
+new file mode 100755
+index 0000000..6716a36
+--- /dev/null
++++ b/tests/core/check-calls.sh
+@@ -0,0 +1,12 @@
++#!/usr/bin/env bash
++# The loader's files that also run where the guest CPU is not the host's must not call the game's code as C
++# functions: no pointer to an ABI function may be declared in them (src/guest_cpu.h: GuestFn, GUEST_CALL).
++set -euo pipefail
++cd -- "$(dirname -- "$0")/../.."
++core=$(sed -n '/^core=(/,/)/p' tests/core/build.sh | tr -d '\n' | sed 's/core=(//; s/).*//')
++files=(src/probe.c src/runtime.c)
++for name in $core; do [[ $name != cpu ]] && files+=("src/runtime_$name.c"); done
++if grep -nE '\(ABI *\*|\bABI +[a-z_0-9]+ *\**\(\*' "${files[@]}"; then
++    echo 'FAIL: the lines above declare a directly callable guest function' >&2; exit 1
++fi
++echo "ok: ${#files[@]} files declare no directly callable guest function"

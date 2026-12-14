@@ -1,0 +1,363 @@
+From 10a76e0c2cb285f85ccbe4d4aa63812942150bc5 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 04:17:53 +0300
+Subject: [PATCH] Tests: a program that shows a picture
+
+guest_gfx.c draws a moving square with the processor, or a turning triangle with PS4 command buffers
+and two shaders of ours (gfx_shaders.s, assembled by clang's AMDGPU target).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tests/core/build-guest.sh   |  10 +-
+ tests/core/build-shaders.sh |  33 +++++++
+ tests/core/gfx_shaders.inc  |  12 +++
+ tests/core/gfx_shaders.s    |  37 +++++++
+ tests/core/guest_gfx.c      | 190 ++++++++++++++++++++++++++++++++++++
+ tests/core/mkboot.py        |   5 +-
+ 6 files changed, 283 insertions(+), 4 deletions(-)
+ create mode 100755 tests/core/build-shaders.sh
+ create mode 100644 tests/core/gfx_shaders.inc
+ create mode 100644 tests/core/gfx_shaders.s
+ create mode 100644 tests/core/guest_gfx.c
+
+diff --git a/tests/core/build-guest.sh b/tests/core/build-guest.sh
+index b2e4406..f038597 100755
+--- a/tests/core/build-guest.sh
++++ b/tests/core/build-guest.sh
+@@ -1,11 +1,15 @@
+ #!/usr/bin/env bash
+-# The test program and its boot file: tests/core/build-guest.sh OUT_DIR   (an x86-64 compiler, GNU ld, python3)
++# The test programs (guest.c: boot.bin; guest_gfx.c: gfx.bin) and their boot files: tests/core/build-guest.sh OUT_DIR   (an x86-64 compiler, GNU ld, python3)
+ set -euo pipefail
+ cd -- "$(dirname -- "$0")/../.."
+ out=${1:?output directory}; mkdir -p "$out"
++build() { # source boot-file names-file
+ # Jaguar's instruction sets, as the game's compiler used; no stack protector of our own, no PLT.
+ "${GUEST_CC:-gcc}" -std=gnu11 -O2 -Wall -Wextra -Wno-builtin-declaration-mismatch -Wno-infinite-recursion -march=btver2 -ffreestanding -fPIC -fvisibility=hidden -fno-plt \
+     -fno-stack-protector -fno-asynchronous-unwind-tables -fcf-protection=none -fno-omit-frame-pointer \
+     -nostdlib -shared -Wl,-Bsymbolic,-z,now,-z,noexecstack,-z,max-page-size=0x4000,-z,separate-code,-z,norelro,--hash-style=sysv,-e,entry \
+-    tests/core/guest.c -o "$out/guest.so"
+-python3 tests/core/mkboot.py "$out/guest.so" src/import_names.inc "$out/boot.bin" "$out/names.txt"
++    "tests/core/$1" -o "$out/guest.so"
++python3 tests/core/mkboot.py "$out/guest.so" src/import_names.inc "$out/$2" "$out/$3"
++}
++build guest.c boot.bin names.txt
++build guest_gfx.c gfx.bin gfx-names.txt
+diff --git a/tests/core/build-shaders.sh b/tests/core/build-shaders.sh
+new file mode 100755
+index 0000000..0713209
+--- /dev/null
++++ b/tests/core/build-shaders.sh
+@@ -0,0 +1,33 @@
++#!/usr/bin/env bash
++# gfx_shaders.s -> gfx_shaders.inc. Needs a clang with the AMDGPU target (Ubuntu's has it) and python3.
++set -euo pipefail
++cd -- "$(dirname -- "$0")"
++object=$(mktemp); trap 'rm -f "$object"' EXIT
++"${GCN_CC:-clang}" --target=amdgcn -mcpu=bonaire -c gfx_shaders.s -o "$object"
++python3 - "$object" > gfx_shaders.inc <<'P'
++import struct, sys, zlib
++raw = open(sys.argv[1], 'rb').read()
++shoff, = struct.unpack_from('<Q', raw, 40)
++size, count, _ = struct.unpack_from('<3H', raw, 58)
++code = next(raw[s[4]:s[4] + s[5]] for s in (struct.unpack_from('<IIQQQQIIQQ', raw, shoff + i * size) for i in range(count))
++            if s[1] == 1 and s[2] & 4 and s[5])
++words = list(struct.unpack(f'<{len(code) // 4}I', code))
++start, marker, end = [], 0xbeeb0380, 0xbf810000  # s_mov_b32 vcc_hi, 0 (inline constant); s_endpgm
++print('/* Made from gfx_shaders.s by build-shaders.sh - do not edit. */')
++at = 0
++for number, name in enumerate(('vertex_shader', 'pixel_shader')):
++    assert words[at] == marker
++    stop = words.index(end, at) + 1
++    body = words[at + 1:stop]
++    at = stop
++    total = len(body) + 2
++    if total % 2: body, total = body + [0xbf800000], total + 1  # the header starts at an even word
++    program = [0xbeeb03ff, total // 2 - 1] + body
++    digest = zlib.crc32(struct.pack(f'<{total}I', *program))
++    # "OrbShdr", version 7; flags, kind (pixel 0, vertex 1) and length; resources; hash; checksum
++    header = [0x5362724f, 0x07726468, 3 | (1 - number) << 2 | 1 << 6 | total * 4 << 8, 0, digest, 0x43545200 + number, digest]
++    out = program + header
++    print(f'static const u32 {name}[] = {{')
++    for i in range(0, len(out), 8): print('    ' + ' '.join(f'0x{w:08x},' for w in out[i:i + 8]))
++    print('};')
++P
+diff --git a/tests/core/gfx_shaders.inc b/tests/core/gfx_shaders.inc
+new file mode 100644
+index 0000000..13c828b
+--- /dev/null
++++ b/tests/core/gfx_shaders.inc
+@@ -0,0 +1,12 @@
++/* Made from gfx_shaders.s by build-shaders.sh - do not edit. */
++static const u32 vertex_shader[] = {
++    0xbeeb03ff, 0x0000000b, 0xc0c20100, 0xc2860500, 0xe0342000, 0x80020100, 0xe0382010, 0x80020400,
++    0xbf8c0f70, 0x1006020c, 0xd2820003, 0x240e040d, 0x1010020d, 0x3e10040c, 0x1006060e, 0x1006060f,
++    0x1010100f, 0x7e120280, 0x7e1402f2, 0xf80008cf, 0x0a090803, 0xf800020f, 0x07060504, 0xbf810000,
++    0x5362724f, 0x07726468, 0x00006047, 0x00000000, 0x8445a29e, 0x43545200, 0x8445a29e,
++};
++static const u32 pixel_shader[] = {
++    0xbeeb03ff, 0x00000006, 0xbefc0300, 0xc8080000, 0xc8090001, 0xc80c0100, 0xc80d0101, 0xc8100200,
++    0xc8110201, 0x7e0a02f2, 0xf800180f, 0x05040302, 0xbf810000, 0xbf800000, 0x5362724f, 0x07726468,
++    0x00003843, 0x00000000, 0x12678f55, 0x43545201, 0x12678f55,
++};
+diff --git a/tests/core/gfx_shaders.s b/tests/core/gfx_shaders.s
+new file mode 100644
+index 0000000..857ebc9
+--- /dev/null
++++ b/tests/core/gfx_shaders.s
+@@ -0,0 +1,37 @@
++# The two shaders of guest_gfx.c, for the PS4's GPU (GCN 1.1). gfx_shaders.inc is made from this file by
++# build-shaders.sh; building the test program does not need it.   SPDX-License-Identifier: GPL-2.0-or-later
++.text
++# Vertex shader. v0: vertex number; s[0:1]: the address of a table of two buffer descriptors:
++# the rotation (cos, sin, height/width, scale) and the vertices (x, y, -, -, r, g, b, a).
++    s_mov_b32 vcc_hi, 0  // the marker before every PS4 shader; build-shaders.sh fills in where its header is
++    s_load_dwordx8 s[4:11], s[0:1], 0
++    s_buffer_load_dwordx4 s[12:15], s[4:7], 0
++    buffer_load_dwordx2 v[1:2], v0, s[8:11], 0 idxen
++    buffer_load_dwordx4 v[4:7], v0, s[8:11], 0 idxen offset:16
++    s_waitcnt vmcnt(0)
++    v_mul_f32 v3, s12, v1
++    v_mad_f32 v3, -s13, v2, v3  // x cos - y sin
++    v_mul_f32 v8, s13, v1
++    v_mac_f32 v8, s12, v2  // x sin + y cos
++    v_mul_f32 v3, s14, v3
++    v_mul_f32 v3, s15, v3
++    v_mul_f32 v8, s15, v8
++    v_mov_b32 v9, 0
++    v_mov_b32 v10, 1.0
++    exp pos0 v3, v8, v9, v10 done
++    exp param0 v4, v5, v6, v7
++    s_endpgm
++.globl pixel
++pixel:
++# Pixel shader. s0: the interpolation parameters' address (no user data); v[0:1]: the barycentric coordinates.
++    s_mov_b32 vcc_hi, 0
++    s_mov_b32 m0, s0
++    v_interp_p1_f32 v2, v0, attr0.x
++    v_interp_p2_f32 v2, v1, attr0.x
++    v_interp_p1_f32 v3, v0, attr0.y
++    v_interp_p2_f32 v3, v1, attr0.y
++    v_interp_p1_f32 v4, v0, attr0.z
++    v_interp_p2_f32 v4, v1, attr0.z
++    v_mov_b32 v5, 1.0
++    exp mrt0 v2, v3, v4, v5 done vm
++    s_endpgm
+diff --git a/tests/core/guest_gfx.c b/tests/core/guest_gfx.c
+new file mode 100644
+index 0000000..d8d56e8
+--- /dev/null
++++ b/tests/core/guest_gfx.c
+@@ -0,0 +1,190 @@
++/* A program for the loader that shows pictures the way a game does: it opens the video output and either draws a
++ * moving square with the processor (into the display buffers, /app0/mode.txt "square SECONDS") or a turning
++ * triangle with the GPU ("triangle SECONDS"): PS4 command buffers, shaders of ours (gfx_shaders.s), descriptors
++ * and vertices in direct memory. Like guest.c: x86-64, no library, made into a boot file by mkboot.py; lines start
++ * with "T| ". The Android port's tests/picture shows it in an app and checks the screen's colours.
++ * SPDX-License-Identifier: GPL-2.0-or-later */
++typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long u64;
++typedef int i32; typedef long i64;
++#define NULL ((void *)0)
++#define IMPORT extern
++#include "gfx_shaders.inc"
++IMPORT void *memcpy(void *, const void *, u64); IMPORT void exit(int) __attribute__((noreturn));
++IMPORT i64 sceKernelWrite(int, const void *, u64), sceKernelRead(int, void *, u64);
++IMPORT int sceKernelOpen(const char *, int, int), sceKernelClose(int);
++IMPORT u64 sceKernelGetProcessTime(void);
++IMPORT i32 sceKernelAllocateDirectMemory(i64, i64, u64, u64, int, i64 *), sceKernelMapDirectMemory(void **, u64, int, int, i64, u64);
++typedef struct { u64 ident; short filter; u16 flags; u32 fflags; i64 data; void *udata; } Event;
++IMPORT i32 sceKernelCreateEqueue(void **, const char *), sceKernelWaitEqueue(void *, Event *, int, int *, u32 *);
++typedef struct { u32 format, tiling, aspect, width, height, pitch, option, reserved0; u64 reserved1; } Attribute;
++typedef struct { u64 count, process_time, tsc; i64 flip_arg; u64 submit_tsc, reserved0; i32 gc_queue, pending, current; u32 reserved1; } FlipStatus;
++IMPORT i32 sceVideoOutOpen(i32, i32, i32, const void *), sceVideoOutRegisterBuffers(i32, i32, void *const *, i32, const Attribute *);
++IMPORT void sceVideoOutSetBufferAttribute(Attribute *, u32, u32, u32, u32, u32, u32);
++IMPORT i32 sceVideoOutSetFlipRate(i32, i32), sceVideoOutAddFlipEvent(void *, i32, void *), sceVideoOutSubmitFlip(i32, i32, i32, i64), sceVideoOutGetFlipStatus(i32, FlipStatus *);
++IMPORT u32 sceGnmDrawInitDefaultHardwareState350(u32 *, u32);
++IMPORT i32 sceGnmInsertWaitFlipDone(u32 *, u32, i32, u32), sceGnmSetVsShader(u32 *, u32, const u32 *, u32), sceGnmSetPsShader350(u32 *, u32, const u32 *);
++IMPORT i32 sceGnmDrawIndexAuto(u32 *, u32, u32, u32), sceGnmSubmitDone(void);
++IMPORT i32 sceGnmSubmitAndFlipCommandBuffers(u32, u32 **, u32 *, u32 **, u32 *, u32, u32, u32, i64);
++
++/* ---- what mkboot.py expects of a program (guest.c) ---- */
++__attribute__((section(".param"), used, aligned(16))) static u64 procparam[8] = {0x30, 0, 0x05050001, 0x06000000, 0, 0, 0, 0};
++__attribute__((section(".maintls"), used, aligned(16))) static u64 main_tls[2] = {1, 2};
++__attribute__((section(".modtls"), used, aligned(16))) static u64 module_tls[2] = {1, 2};
++int module_init(u64 size, void *args, void *param) { (void)size; (void)args; (void)param; return 0; }
++
++typedef struct { char text[200]; u64 n; } Line;
++static void put(Line *l, const char *s) { while (*s && l->n < sizeof l->text - 1) l->text[l->n++] = *s++; }
++static void put_n(Line *l, i64 v) {
++    char d[24]; int n = 0; u64 u = v < 0 ? (u64)-v : (u64)v;
++    if (v < 0) put(l, "-");
++    do d[n++] = (char)('0' + u % 10); while (u /= 10);
++    while (n && l->n < sizeof l->text - 1) l->text[l->n++] = d[--n];
++}
++static void say(const char *what, i64 value) {
++    Line l; l.n = 0; put(&l, "T| "); put(&l, what); put(&l, " "); put_n(&l, value); put(&l, "\n");
++    sceKernelWrite(1, l.text, l.n);
++}
++static int failures;
++static void check(const char *what, int good) {
++    Line l; l.n = 0; put(&l, good ? "T| ok   " : "T| FAIL "); put(&l, what); put(&l, "\n");
++    if (!good) ++failures;
++    sceKernelWrite(1, l.text, l.n);
++}
++
++/* ---- the display: three buffers, a flip event per shown frame ---- */
++enum { W = 1920, H = 1080, H_TILES = 1088, BUFFERS = 3, MEMORY = 64 << 20 };
++static i32 video; static void *events; static u8 *memory; static u32 *screen[BUFFERS];
++static void start_video(int tiled) {
++    i64 physical = -1; Attribute a;
++    check("direct memory", !sceKernelAllocateDirectMemory(0, 0x140000000, MEMORY, 0x200000, 3, &physical) &&
++          !sceKernelMapDirectMemory((void **)&memory, MEMORY, 0x33, 0, physical, 0x200000));
++    for (int i = 0; i < BUFFERS; ++i) screen[i] = (u32 *)(memory + (u64)i * 0x900000);
++    video = sceVideoOutOpen(255, 0, 0, NULL); check("video output opened", video > 0);
++    sceVideoOutSetBufferAttribute(&a, 0x80000000, !tiled, 0, W, H, W); /* A8R8G8B8 sRGB */
++    check("display buffers registered", sceVideoOutRegisterBuffers(video, 0, (void *const *)screen, BUFFERS, &a) >= 0);
++    check("flip events", !sceKernelCreateEqueue(&events, "flip") && !sceVideoOutAddFlipEvent(events, video, NULL));
++    sceVideoOutSetFlipRate(video, 0);
++}
++/* Until at most `most` of the frames submitted so far are still to be shown. */
++static i64 submitted; static int event_errors;
++static void wait_flips(int most) {
++    FlipStatus s;
++    for (;;) {
++        sceVideoOutGetFlipStatus(video, &s);
++        if (s.flip_arg >= submitted - most || submitted <= most) return;
++        Event e; int n = 0; u32 limit = 1000000;
++        if (sceKernelWaitEqueue(events, &e, 1, &n, &limit)) { if (++event_errors > 5) { say("no flip event, shown", s.flip_arg); say("submitted", submitted); exit(3); } }
++    }
++}
++static u64 begun, last_report; static i64 last_frames; static u32 seconds;
++static int running(void) {
++    const u64 now = sceKernelGetProcessTime();
++    if (!begun) begun = last_report = now;
++    if (now - last_report >= 10000000) {
++        Line l; l.n = 0; put(&l, "I| "); put_n(&l, (i64)((now - begun) / 1000000)); put(&l, " s, "); put_n(&l, submitted); put(&l, " frames, ");
++        put_n(&l, (submitted - last_frames) * 1000000 / (i64)(now - last_report)); put(&l, " per second\n"); sceKernelWrite(1, l.text, l.n);
++        last_report = now; last_frames = submitted;
++    }
++    return now - begun < (u64)seconds * 1000000;
++}
++
++/* ---- the square: the processor writes the picture ---- */
++static void fill(u32 *to, int x, int y, int w, int h, u32 color) {
++    for (int j = y; j < y + h; ++j) for (int i = x; i < x + w; ++i) to[j * W + i] = color;
++}
++static void square(void) {
++    static int at[BUFFERS]; static const u32 corner[4] = {0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffffff};
++    start_video(0);
++    for (int b = 0; b < BUFFERS; ++b) {
++        fill(screen[b], 0, 0, W, H, 0xff204080);
++        for (int i = 0; i < 4; ++i) fill(screen[b], 200 + i * 400, 100, 200, 200, corner[i]); /* red, green, blue, white */
++    }
++    while (running()) {
++        const int b = (int)(submitted % BUFFERS); wait_flips(BUFFERS - 2); /* buffer b has left the screen */
++        fill(screen[b], at[b], 600, 200, 200, 0xff204080);
++        const int step = (int)(submitted * 8 % (2 * (W - 200))); at[b] = step < W - 200 ? step : 2 * (W - 200) - step;
++        fill(screen[b], at[b], 600, 200, 200, 0xffff8000);
++        if (sceVideoOutSubmitFlip(video, b, 1, submitted + 1)) { check("flip", 0); break; }
++        ++submitted;
++    }
++}
++
++/* ---- the triangle: the GPU draws the picture ---- */
++typedef struct { float x, y, pad[2], r, g, b, a; } Vertex;
++static const Vertex background[6] = {
++#define CORNER(x, y) {x, y, {0, 0}, 0.0144f, 0.0513f, 0.2159f, 1} /* 0x204080 in sRGB */
++    CORNER(-1, -1), CORNER(1, -1), CORNER(-1, 1), CORNER(-1, 1), CORNER(1, -1), CORNER(1, 1)};
++static const Vertex triangle_vertices[3] = {{0, 0.8f, {0, 0}, 1, 0, 0, 1}, {-0.6928f, -0.4f, {0, 0}, 0, 1, 0, 1}, {0.6928f, -0.4f, {0, 0}, 0, 0, 1, 1}};
++static u32 *context(u32 *c, u32 reg, const u32 *values, u32 count) {
++    *c++ = 0xc0006900 | count << 16; *c++ = reg;
++    for (u32 i = 0; i < count; ++i) *c++ = values[i];
++    return c;
++}
++static u32 bits(float f) { union { float f; u32 u; } v = {f}; return v.u; }
++static void descriptor(u32 *d, const void *address, u32 stride, u32 records) {
++    const u64 a = (u64)address;
++    d[0] = (u32)a; d[1] = (u32)(a >> 32) | stride << 16; d[2] = records; d[3] = 0x00077fac; /* xyzw, 32_32_32_32 float */
++}
++/* One draw: its table of descriptors at `table`, which the vertex shader finds in s[0:1]. */
++static u32 *draw(u32 *c, u32 *table, const Vertex *vertices, u32 count, const float rotation[4]) {
++    memcpy(table + 8, rotation, 16); descriptor(table, table + 8, 16, 1); descriptor(table + 4, vertices, sizeof(Vertex), count);
++    *c++ = 0xc0027600; *c++ = 0x4c; *c++ = (u32)(u64)table; *c++ = (u32)((u64)table >> 32);
++    if (sceGnmDrawIndexAuto(c, 7, count, 0)) check("draw", 0);
++    return c + 7;
++}
++static void triangle(void) {
++    start_video(1);
++    u8 *data = memory + 3 * 0x900000; /* per frame 64 KiB: commands, then two tables; after them what never changes */
++    u8 *fixed = data + BUFFERS * 0x10000; u32 *vs = (u32 *)fixed, *ps = (u32 *)(fixed + 0x400);
++    Vertex *back = (Vertex *)(fixed + 0x800), *three = (Vertex *)(fixed + 0xa00);
++    memcpy(vs, vertex_shader, sizeof vertex_shader); memcpy(ps, pixel_shader, sizeof pixel_shader);
++    memcpy(back, background, sizeof background); memcpy(three, triangle_vertices, sizeof triangle_vertices);
++    const u32 vs_regs[7] = {(u32)((u64)vs >> 8), 0, 0x000c0082, 4, 0, 4, 0}; /* 12 vector, 24 scalar registers; 2 user words */
++    const u32 ps_regs[12] = {(u32)((u64)ps >> 8), 0, 0x000c0081, 0, 0, 9, 2, 2, 1, 0, 0x10, 0xf};
++    double cosine = 1, sine = 0; const double c1 = 0.99984769515639124, s1 = 0.01745240643728351; /* a degree a frame */
++    while (running()) {
++        const u32 b = (u32)(submitted % BUFFERS); wait_flips(BUFFERS - 1);
++        u32 *const commands = (u32 *)(data + b * 0x10000), *const table = (u32 *)(data + b * 0x10000 + 0x8000); u32 *c = commands;
++        c += sceGnmDrawInitDefaultHardwareState350(c, 0x100);
++        if (sceGnmInsertWaitFlipDone(c, 7, video, b)) check("wait for flip", 0);
++        c += 7;
++        const u32 target[11] = {(u32)((u64)screen[b] >> 8), W / 8 - 1, W * H_TILES / 64 - 1, 0, 10 << 2 | 6 << 8 | 1 << 11, 10};
++        c = context(c, 0x318, target, 11); *c++ = 0xc0001000; *c++ = W | H << 16; /* the size the driver library notes here */
++        c = context(c, 0x8e, (const u32[]){0xf}, 1);
++        c = context(c, 0x0c, (const u32[]){0, W | H << 16}, 2);
++        c = context(c, 0x90, (const u32[]){0x80000000, W | H << 16}, 2);
++        c = context(c, 0x94, (const u32[]){0x80000000, W | H << 16}, 2);
++        c = context(c, 0xb4, (const u32[]){0, bits(1)}, 2);
++        c = context(c, 0x10f, (const u32[]){bits(W / 2), bits(W / 2), bits(-H / 2), bits(H / 2), bits(1), 0}, 6);
++        c = context(c, 0x200, (const u32[]){0}, 1); c = context(c, 0x205, (const u32[]){0}, 1);
++        c = context(c, 0x1e0, (const u32[]){0}, 1); c = context(c, 0x191, (const u32[]){0}, 1);
++        if (sceGnmSetVsShader(c, 29, vs_regs, 0)) check("vertex shader set", 0);
++        c += 29;
++        if (sceGnmSetPsShader350(c, 40, ps_regs)) check("pixel shader set", 0);
++        c += 40;
++        *c++ = 0xc0017900; *c++ = 0x242; *c++ = 4; /* triangles */
++        *c++ = 0xc0002f00; *c++ = 1;
++        c = draw(c, table, back, 6, (const float[]){1, 0, 1, 1});
++        c = draw(c, table + 64, three, 3, (const float[]){(float)cosine, (float)sine, (float)H / W, 1});
++        *c = 0xc03e1000; c[1] = 0x68750777; c += 64; /* sceGnmSubmitAndFlipCommandBuffers puts the flip here */
++        u32 *buffers[1] = {commands}; u32 bytes[1] = {(u32)((u8 *)c - (u8 *)commands)};
++        const i32 r = sceGnmSubmitAndFlipCommandBuffers(1, buffers, bytes, NULL, NULL, (u32)video, b, 1, submitted + 1);
++        if (r) { say("submit returned", r); check("submit", 0); break; }
++        ++submitted; sceGnmSubmitDone();
++        const double next = cosine * c1 - sine * s1; sine = cosine * s1 + sine * c1; cosine = next;
++        const double fix = 1.5 - 0.5 * (cosine * cosine + sine * sine); cosine *= fix; sine *= fix;
++    }
++}
++
++__attribute__((used, noinline)) static void start(void) {
++    char mode[32] = {0}; int f = sceKernelOpen("/app0/mode.txt", 0, 0); if (f >= 0) { sceKernelRead(f, mode, 31); sceKernelClose(f); }
++    const char *p = mode; while (*p && (*p < '0' || *p > '9')) ++p;
++    while (*p >= '0' && *p <= '9') seconds = seconds * 10 + (u32)(*p++ - '0');
++    if (!seconds) seconds = 10;
++    if (mode[0] == 't') triangle(); else square();
++    wait_flips(0); FlipStatus s; sceVideoOutGetFlipStatus(video, &s);
++    check("every frame was shown", submitted && s.flip_arg == submitted); check("more than 20 frames a second", submitted > (i64)seconds * 20);
++    Line l; l.n = 0; put(&l, "I| "); put_n(&l, submitted); put(&l, " frames, "); put_n(&l, event_errors); put(&l, " late events\n"); sceKernelWrite(1, l.text, l.n);
++    say("failures", failures); exit(failures ? 1 : 7);
++}
++__asm__(".text\n.globl entry\n.type entry,@function\nentry:\n xor %ebp,%ebp\n and $-16,%rsp\n call start\n ud2\n");
+diff --git a/tests/core/mkboot.py b/tests/core/mkboot.py
+index 5139a51..4fb718a 100755
+--- a/tests/core/mkboot.py
++++ b/tests/core/mkboot.py
+@@ -8,13 +8,16 @@ import struct
+ import sys
+ 
+ PAGE = 0x4000
++# Functions of the graphics library that the loader's table does not name (gpu/shadps4, gnmdriver.cpp).
++GRAPHICS = {'sceGnmDrawInitDefaultHardwareState350': 'yb2cRhagD1I', 'sceGnmSetPsShader350': '5uFKckiJYRM',
++            'sceGnmDrawIndexAuto': 'GGsn7jMTxw4'}
+ LIBC = {'memcpy', 'memset', 'memmove', 'memcmp', 'strlen', 'atexit', '__cxa_atexit', 'exit', '__cxa_guard_acquire',
+         '__cxa_guard_release'}
+ 
+ 
+ def main(path, inc, out, names_path):
+     raw = open(path, 'rb').read()
+-    known = {}
++    known = dict(GRAPHICS)
+     for nid, name in re.findall(r'\{"([^"#]{11})[^"]*","([^"]+)"\}', open(inc, encoding='utf-8').read()):
+         known.setdefault(name, nid)
+     entry, phoff, shoff = struct.unpack_from('<3Q', raw, 24)

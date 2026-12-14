@@ -1,0 +1,244 @@
+From 619bf5aac81a1bf49bb5abee5b96ceba3e56def7 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 05:46:21 +0300
+Subject: [PATCH] Tests: a program to play with
+
+guest_gfx.c "play": the pad shown through the GPU path (a lamp per button, the sticks move the
+triangle and a dot), a tone per button over a hum on a sound thread, and OPTIONS with CIRCLE or
+TRIANGLE to end or crash it. A flip wait that times out while the process is stopped is not an error.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ tests/core/guest_gfx.c | 177 +++++++++++++++++++++++++++++++----------
+ 1 file changed, 135 insertions(+), 42 deletions(-)
+
+diff --git a/tests/core/guest_gfx.c b/tests/core/guest_gfx.c
+index d8d56e8..52926c6 100644
+--- a/tests/core/guest_gfx.c
++++ b/tests/core/guest_gfx.c
+@@ -1,7 +1,9 @@
+ /* A program for the loader that shows pictures the way a game does: it opens the video output and either draws a
+  * moving square with the processor (into the display buffers, /app0/mode.txt "square SECONDS") or a turning
+  * triangle with the GPU ("triangle SECONDS"): PS4 command buffers, shaders of ours (gfx_shaders.s), descriptors
+- * and vertices in direct memory. Like guest.c: x86-64, no library, made into a boot file by mkboot.py; lines start
++ * and vertices in direct memory. "play" is for a person: the same GPU path shows the pad (a lamp per button, the
++ * triangle follows the left stick, the dot the right one) and a thread plays a tone per button over a soft hum;
++ * OPTIONS with CIRCLE ends it, OPTIONS with TRIANGLE makes it crash. Like guest.c: x86-64, no library, made into a boot file by mkboot.py; lines start
+  * with "T| ". The Android port's tests/picture shows it in an app and checks the screen's colours.
+  * SPDX-License-Identifier: GPL-2.0-or-later */
+ typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32; typedef unsigned long u64;
+@@ -12,7 +14,9 @@ typedef int i32; typedef long i64;
+ IMPORT void *memcpy(void *, const void *, u64); IMPORT void exit(int) __attribute__((noreturn));
+ IMPORT i64 sceKernelWrite(int, const void *, u64), sceKernelRead(int, void *, u64);
+ IMPORT int sceKernelOpen(const char *, int, int), sceKernelClose(int);
+-IMPORT u64 sceKernelGetProcessTime(void);
++IMPORT u64 sceKernelGetProcessTime(void); IMPORT i32 scePthreadCreate(void **, void **, void *(*)(void *), void *, const char *);
++IMPORT i32 sceAudioOutInit(void), sceAudioOutOpen(i32, i32, i32, u32, u32, u32), sceAudioOutOutput(i32, const void *);
++IMPORT i32 scePadInit(void), scePadOpen(i32, i32, i32, const void *), scePadReadState(i32, void *);
+ IMPORT i32 sceKernelAllocateDirectMemory(i64, i64, u64, u64, int, i64 *), sceKernelMapDirectMemory(void **, u64, int, int, i64, u64);
+ typedef struct { u64 ident; short filter; u16 flags; u32 fflags; i64 data; void *udata; } Event;
+ IMPORT i32 sceKernelCreateEqueue(void **, const char *), sceKernelWaitEqueue(void *, Event *, int, int *, u32 *);
+@@ -65,15 +69,17 @@ static void start_video(int tiled) {
+     check("flip events", !sceKernelCreateEqueue(&events, "flip") && !sceVideoOutAddFlipEvent(events, video, NULL));
+     sceVideoOutSetFlipRate(video, 0);
+ }
+-/* Until at most `most` of the frames submitted so far are still to be shown. */
+-static i64 submitted; static int event_errors;
++/* Until at most `most` of the frames submitted so far are still to be shown. A wait whose second passes while the
++ * process is stopped (the app is away) ends without an event: only six such waits in a row end the program. */
++static i64 submitted; static int event_errors, late_in_a_row;
+ static void wait_flips(int most) {
+     FlipStatus s;
+     for (;;) {
+         sceVideoOutGetFlipStatus(video, &s);
+         if (s.flip_arg >= submitted - most || submitted <= most) return;
+         Event e; int n = 0; u32 limit = 1000000;
+-        if (sceKernelWaitEqueue(events, &e, 1, &n, &limit)) { if (++event_errors > 5) { say("no flip event, shown", s.flip_arg); say("submitted", submitted); exit(3); } }
++        if (!sceKernelWaitEqueue(events, &e, 1, &n, &limit)) late_in_a_row = 0;
++        else { ++event_errors; if (++late_in_a_row > 5) { say("no flip event, shown", s.flip_arg); say("submitted", submitted); exit(3); } }
+     }
+ }
+ static u64 begun, last_report; static i64 last_frames; static u32 seconds;
+@@ -132,58 +138,145 @@ static u32 *draw(u32 *c, u32 *table, const Vertex *vertices, u32 count, const fl
+     if (sceGnmDrawIndexAuto(c, 7, count, 0)) check("draw", 0);
+     return c + 7;
+ }
+-static void triangle(void) {
++static u8 *gpu_data; static u32 vs_regs[7], ps_regs[12]; static Vertex *back, *three;
++static void start_gpu(void) {
+     start_video(1);
+     u8 *data = memory + 3 * 0x900000; /* per frame 64 KiB: commands, then two tables; after them what never changes */
+     u8 *fixed = data + BUFFERS * 0x10000; u32 *vs = (u32 *)fixed, *ps = (u32 *)(fixed + 0x400);
+-    Vertex *back = (Vertex *)(fixed + 0x800), *three = (Vertex *)(fixed + 0xa00);
++    gpu_data = data; back = (Vertex *)(fixed + 0x800); three = (Vertex *)(fixed + 0xa00);
+     memcpy(vs, vertex_shader, sizeof vertex_shader); memcpy(ps, pixel_shader, sizeof pixel_shader);
+     memcpy(back, background, sizeof background); memcpy(three, triangle_vertices, sizeof triangle_vertices);
+-    const u32 vs_regs[7] = {(u32)((u64)vs >> 8), 0, 0x000c0082, 4, 0, 4, 0}; /* 12 vector, 24 scalar registers; 2 user words */
+-    const u32 ps_regs[12] = {(u32)((u64)ps >> 8), 0, 0x000c0081, 0, 0, 9, 2, 2, 1, 0, 0x10, 0xf};
+-    double cosine = 1, sine = 0; const double c1 = 0.99984769515639124, s1 = 0.01745240643728351; /* a degree a frame */
++    memcpy(vs_regs, (const u32[7]){(u32)((u64)vs >> 8), 0, 0x000c0082, 4, 0, 4, 0}, sizeof vs_regs); /* 12 vector, 24 scalar registers; 2 user words */
++    memcpy(ps_regs, (const u32[12]){(u32)((u64)ps >> 8), 0, 0x000c0081, 0, 0, 9, 2, 2, 1, 0, 0x10, 0xf}, sizeof ps_regs);
++}
++/* Waits for buffer b's turn, then the commands before the first draw into it; the frame's own memory is at `frame`. */
++static u32 *begin_frame(u32 b, u8 *frame) {
++    wait_flips(BUFFERS - 1);
++    u32 *c = (u32 *)frame;
++    c += sceGnmDrawInitDefaultHardwareState350(c, 0x100);
++    if (sceGnmInsertWaitFlipDone(c, 7, video, b)) check("wait for flip", 0);
++    c += 7;
++    const u32 target[11] = {(u32)((u64)screen[b] >> 8), W / 8 - 1, W * H_TILES / 64 - 1, 0, 10 << 2 | 6 << 8 | 1 << 11, 10};
++    c = context(c, 0x318, target, 11); *c++ = 0xc0001000; *c++ = W | H << 16; /* the size the driver library notes here */
++    c = context(c, 0x8e, (const u32[]){0xf}, 1);
++    c = context(c, 0x0c, (const u32[]){0, W | H << 16}, 2);
++    c = context(c, 0x90, (const u32[]){0x80000000, W | H << 16}, 2);
++    c = context(c, 0x94, (const u32[]){0x80000000, W | H << 16}, 2);
++    c = context(c, 0xb4, (const u32[]){0, bits(1)}, 2);
++    c = context(c, 0x10f, (const u32[]){bits(W / 2), bits(W / 2), bits(-H / 2), bits(H / 2), bits(1), 0}, 6);
++    c = context(c, 0x200, (const u32[]){0}, 1); c = context(c, 0x205, (const u32[]){0}, 1);
++    c = context(c, 0x1e0, (const u32[]){0}, 1); c = context(c, 0x191, (const u32[]){0}, 1);
++    if (sceGnmSetVsShader(c, 29, vs_regs, 0)) check("vertex shader set", 0);
++    c += 29;
++    if (sceGnmSetPsShader350(c, 40, ps_regs)) check("pixel shader set", 0);
++    c += 40;
++    *c++ = 0xc0017900; *c++ = 0x242; *c++ = 4; /* triangles */
++    *c++ = 0xc0002f00; *c++ = 1;
++    return c;
++}
++/* Submits the frame with its flip. */
++static int end_frame(u32 b, u32 *commands, u32 *c) {
++    *c = 0xc03e1000; c[1] = 0x68750777; c += 64; /* sceGnmSubmitAndFlipCommandBuffers puts the flip here */
++    u32 *buffers[1] = {commands}; u32 bytes[1] = {(u32)((u8 *)c - (u8 *)commands)};
++    const i32 r = sceGnmSubmitAndFlipCommandBuffers(1, buffers, bytes, NULL, NULL, (u32)video, b, 1, submitted + 1);
++    if (r) { say("submit returned", r); check("submit", 0); return 0; }
++    ++submitted; sceGnmSubmitDone();
++    return 1;
++}
++/* Turns (cos, sin) by `by`. */
++static void turn(double v[2], const double by[2]) {
++    const double c = v[0] * by[0] - v[1] * by[1], s = v[0] * by[1] + v[1] * by[0], fix = 1.5 - 0.5 * (c * c + s * s);
++    v[0] = c * fix; v[1] = s * fix;
++}
++static const double degree[2] = {0.99984769515639124, 0.01745240643728351};
++static void triangle(void) {
++    double angle[2] = {1, 0};
++    start_gpu();
+     while (running()) {
+-        const u32 b = (u32)(submitted % BUFFERS); wait_flips(BUFFERS - 1);
+-        u32 *const commands = (u32 *)(data + b * 0x10000), *const table = (u32 *)(data + b * 0x10000 + 0x8000); u32 *c = commands;
+-        c += sceGnmDrawInitDefaultHardwareState350(c, 0x100);
+-        if (sceGnmInsertWaitFlipDone(c, 7, video, b)) check("wait for flip", 0);
+-        c += 7;
+-        const u32 target[11] = {(u32)((u64)screen[b] >> 8), W / 8 - 1, W * H_TILES / 64 - 1, 0, 10 << 2 | 6 << 8 | 1 << 11, 10};
+-        c = context(c, 0x318, target, 11); *c++ = 0xc0001000; *c++ = W | H << 16; /* the size the driver library notes here */
+-        c = context(c, 0x8e, (const u32[]){0xf}, 1);
+-        c = context(c, 0x0c, (const u32[]){0, W | H << 16}, 2);
+-        c = context(c, 0x90, (const u32[]){0x80000000, W | H << 16}, 2);
+-        c = context(c, 0x94, (const u32[]){0x80000000, W | H << 16}, 2);
+-        c = context(c, 0xb4, (const u32[]){0, bits(1)}, 2);
+-        c = context(c, 0x10f, (const u32[]){bits(W / 2), bits(W / 2), bits(-H / 2), bits(H / 2), bits(1), 0}, 6);
+-        c = context(c, 0x200, (const u32[]){0}, 1); c = context(c, 0x205, (const u32[]){0}, 1);
+-        c = context(c, 0x1e0, (const u32[]){0}, 1); c = context(c, 0x191, (const u32[]){0}, 1);
+-        if (sceGnmSetVsShader(c, 29, vs_regs, 0)) check("vertex shader set", 0);
+-        c += 29;
+-        if (sceGnmSetPsShader350(c, 40, ps_regs)) check("pixel shader set", 0);
+-        c += 40;
+-        *c++ = 0xc0017900; *c++ = 0x242; *c++ = 4; /* triangles */
+-        *c++ = 0xc0002f00; *c++ = 1;
++        const u32 b = (u32)(submitted % BUFFERS); u8 *const frame = gpu_data + b * 0x10000; u32 *const table = (u32 *)(frame + 0x8000);
++        u32 *c = begin_frame(b, frame);
+         c = draw(c, table, back, 6, (const float[]){1, 0, 1, 1});
+-        c = draw(c, table + 64, three, 3, (const float[]){(float)cosine, (float)sine, (float)H / W, 1});
+-        *c = 0xc03e1000; c[1] = 0x68750777; c += 64; /* sceGnmSubmitAndFlipCommandBuffers puts the flip here */
+-        u32 *buffers[1] = {commands}; u32 bytes[1] = {(u32)((u8 *)c - (u8 *)commands)};
+-        const i32 r = sceGnmSubmitAndFlipCommandBuffers(1, buffers, bytes, NULL, NULL, (u32)video, b, 1, submitted + 1);
+-        if (r) { say("submit returned", r); check("submit", 0); break; }
+-        ++submitted; sceGnmSubmitDone();
+-        const double next = cosine * c1 - sine * s1; sine = cosine * s1 + sine * c1; cosine = next;
+-        const double fix = 1.5 - 0.5 * (cosine * cosine + sine * sine); cosine *= fix; sine *= fix;
++        c = draw(c, table + 64, three, 3, (const float[]){(float)angle[0], (float)angle[1], (float)H / W, 1});
++        if (!end_frame(b, (u32 *)frame, c)) break;
++        turn(angle, degree);
++    }
++}
++
++/* ---- the pad, shown and heard ---- */
++enum { CIRCLE = 0x2000, TRIANGLE = 0x1000, OPTIONS = 8 };
++static const u32 lamps[16] = {0x100, 0x400, 0x10, 0x40, 0x80, 0x20, 2, 0x100000, OPTIONS, 4, 0x8000, 0x4000, CIRCLE, TRIANGLE, 0x800, 0x200};
++static volatile u32 pad_buttons; static u64 sound_blocks;
++/* A parabola for half a period: close to a sine. phase: a full turn is 2^32. */
++static i32 wave(u32 phase, i32 loud) {
++    const i64 x = (i32)phase >> 16; /* -32768..32767 */
++    return (i32)((x * (32768 - (x < 0 ? -x : x)) >> 13) * loud >> 15);
++}
++static void *sound(void *unused) {
++    static short block[256][2]; static u32 phase[17]; static i32 loud[17];
++    const i32 port = sceAudioOutOpen(255, 0, 0, 256, 48000, 1); check("sound port", port > 0);
++    for (;;) {
++        const u32 held = pad_buttons;
++        for (int f = 0; f < 256; ++f) {
++            i32 sum = 0;
++            for (int i = 0; i < 17; ++i) { /* tone 16 is the hum, 220 Hz; button i plays 330 + 55 i Hz; 5 ms from silent to full */
++                const i32 want = i == 16 ? 1500 : held & lamps[i] ? 6000 : 0; loud[i] += loud[i] < want ? 25 : loud[i] > want ? -25 : 0;
++                phase[i] += (u32)((i == 16 ? 220UL : 330UL + 55UL * (u64)i) * 4294967296UL / 48000); sum += loud[i] ? wave(phase[i], loud[i]) : 0;
++            }
++            block[f][0] = block[f][1] = (short)(sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum);
++        }
++        if (sceAudioOutOutput(port, block) < 0) { check("sound output", 0); return unused; }
++        ++sound_blocks;
++    }
++}
++static u32 box(Vertex *v, u32 n, float x, float y, float w, float h, float r, float g, float b) { /* in pixels from the top left */
++    const float l = x / (W / 2) - 1, t = 1 - y / (H / 2), e = (x + w) / (W / 2) - 1, d = 1 - (y + h) / (H / 2);
++    const float at[6][2] = {{l, d}, {e, d}, {l, t}, {l, t}, {e, d}, {e, t}};
++    for (int i = 0; i < 6; ++i) v[n + (u32)i] = (Vertex){at[i][0], at[i][1], {0, 0}, r, g, b, 1};
++    return n + 6;
++}
++static void play(void) {
++    double angle[2] = {1, 0}; u8 pad[256] = {0}, told[4] = {128, 128, 128, 128}; u32 told_buttons = 0; void *thread; u64 last = 0;
++    start_gpu(); sceAudioOutInit(); scePadInit();
++    const i32 handle = scePadOpen(1, 0, 0, NULL); check("pad opened", handle > 0);
++    check("sound thread", !scePthreadCreate(&thread, NULL, sound, NULL, "sound"));
++    while (running()) {
++        const u32 b = (u32)(submitted % BUFFERS); u8 *const frame = gpu_data + b * 0x10000; u32 *const table = (u32 *)(frame + 0x8000);
++        u32 *c = begin_frame(b, frame); const u64 now = sceKernelGetProcessTime();
++        if (last && now - last > 500000) say("no frame for ms", (i64)((now - last) / 1000));
++        last = now;
++        if (scePadReadState(handle, pad)) check("pad state", 0);
++        const u32 held = *(u32 *)pad; pad_buttons = held; int moved = held != told_buttons;
++        for (int i = 0; i < 4; ++i) { const int d = pad[4 + i] - told[i]; moved |= d > 15 || d < -15 || (d && pad[4 + i] == 128); }
++        if (moved) {
++            Line l; l.n = 0; put(&l, "P| "); put_n(&l, held);
++            for (int i = 0; i < 6; ++i) { put(&l, " "); put_n(&l, pad[4 + i]); }
++            put(&l, "\n"); sceKernelWrite(1, l.text, l.n); memcpy(told, pad + 4, 4); told_buttons = held;
++        }
++        if ((held & (OPTIONS | CIRCLE)) == (OPTIONS | CIRCLE)) break;
++        if ((held & (OPTIONS | TRIANGLE)) == (OPTIONS | TRIANGLE)) { say("crashing on purpose after frames", submitted); static int *volatile nowhere; *nowhere = 1; }
++        Vertex *const v = (Vertex *)(frame + 0x9000); u32 n = 6; memcpy(v, back, 6 * sizeof *v);
++        for (int i = 0; i < 16; ++i) { const float on = held & lamps[i] ? 1 : 0.02f; n = box(v, n, 240 + (float)i * 92, 40, 60, 60, on, on, on); }
++        const float x = (float)(pad[4] - 128) / 128, y = (float)(pad[5] - 128) / 128;
++        n = box(v, n, 950 + (float)(pad[6] - 128) * 2, 200 + (float)(pad[7] - 128) / 2, 20, 20, 1, 0.2158f, 0);
++        for (int i = 0; i < 3; ++i) { /* half size, turning, moved by the left stick */
++            Vertex p = three[i]; const float s = (float)H / W, px = p.x * 0.5f, py = p.y * 0.5f;
++            p.x = ((float)angle[0] * px - (float)angle[1] * py) * s + x * 0.5f; p.y = (float)angle[1] * px + (float)angle[0] * py - y * 0.4f; v[n++] = p;
++        }
++        c = draw(c, table, v, n, (const float[]){1, 0, 1, 1});
++        if (!end_frame(b, (u32 *)frame, c)) break;
++        turn(angle, degree);
+     }
++    say("sound blocks", (i64)sound_blocks); check("sound kept going", sound_blocks > 0);
+ }
+ 
+ __attribute__((used, noinline)) static void start(void) {
+     char mode[32] = {0}; int f = sceKernelOpen("/app0/mode.txt", 0, 0); if (f >= 0) { sceKernelRead(f, mode, 31); sceKernelClose(f); }
+     const char *p = mode; while (*p && (*p < '0' || *p > '9')) ++p;
+     while (*p >= '0' && *p <= '9') seconds = seconds * 10 + (u32)(*p++ - '0');
+-    if (!seconds) seconds = 10;
+-    if (mode[0] == 't') triangle(); else square();
++    const int playing = mode[0] == 'p'; if (!seconds) seconds = playing ? 1000000 : 10;
++    if (playing) play(); else if (mode[0] == 't') triangle(); else square();
+     wait_flips(0); FlipStatus s; sceVideoOutGetFlipStatus(video, &s);
+-    check("every frame was shown", submitted && s.flip_arg == submitted); check("more than 20 frames a second", submitted > (i64)seconds * 20);
++    check("every frame was shown", submitted && s.flip_arg == submitted); if (!playing) check("more than 20 frames a second", submitted > (i64)seconds * 20);
+     Line l; l.n = 0; put(&l, "I| "); put_n(&l, submitted); put(&l, " frames, "); put_n(&l, event_errors); put(&l, " late events\n"); sceKernelWrite(1, l.text, l.n);
+     say("failures", failures); exit(failures ? 1 : 7);
+ }

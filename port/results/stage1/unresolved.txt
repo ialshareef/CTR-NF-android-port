@@ -1,0 +1,68 @@
+T| module init 1
+T| entry 1
+T| ok   module init ran once, with (0, NULL, NULL)
+T| ok   stack aligned in module init
+T| ok   entry argc and argv
+T| ok   entry got an exit function
+T| ok   main stack below 1 TiB
+T| ok   relocated function table
+T| ok   import called through a data pointer
+T| ok   stack guard value
+T| ok   main thread TCB and TLS
+T| ok   linked module TLS
+T| ok   memset, memcpy, memmove, memcmp, strlen
+T| ok   map flexible memory
+T| ok   flexible memory is zero and writable
+T| ok   mprotect to read only
+T| ok   unmap
+T| ok   allocate direct memory
+T| ok   map it twice
+T| ok   both views show one memory
+T| ok   code written at run time
+T| ok   read a game file
+T| ok   missing file is ENOENT
+T| ok   write, seek, read back
+T| ok   unlink
+T| ok   scePthreadOnce
+T| ok   pthread_once
+T| ok   key create
+T| ok   static guard
+T| ok   user event callback
+T| ok   network callback
+T| account state given to the callback 2
+T| ok   account callback, four arguments
+T| ok   account callback, three arguments
+T| ok   virtual function of the loader called through its table
+T| ok   eight threads created and joined
+T| sum of results 280
+T| mutex counter 16000
+T| ok   thread TCB and TLS template
+T| ok   thread stacks below 1 TiB
+T| ok   thread stacks aligned
+T| ok   errno per thread
+T| ok   TLS per thread
+T| ok   keys per thread
+T| ok   no torn read under the rwlock
+T| floating point sum, millionths 65426944
+T| key destructors, sum 136
+T| thread destructors 8
+T| ok   semaphore and event flag, 500 turns
+T| ok   1000 threads, one after another
+T| ok   time stamp counter runs at its frequency
+T| ok   sleep
+T| ok   audio keeps time without a device
+T| ok   pad state
+T| pad buttons 0
+T| pad left stick x 128
+T| checks 46
+T| failures 0
+Module 0 initializer returned 0
+STOP: first unsupported PS4 import: TESTmissing#libkernel (index 9)
+API: name not resolved; see out/import_names.txt and analysis.json import_name_hints
+Caller return offset: 0x5815; first argument: 0x77
+Caller in linked module 0 (libc.prx): +0x5815
+Runtime: _init_env=0, atexit=0, __cxa_atexit=0, registered handlers=0
+Runtime: static guards acquired=1, released=1
+Runtime: guest threads created=1009, exited=1009, joined=1009
+Original guest entry instructions executed; game initialization is incomplete.
+exit code 20

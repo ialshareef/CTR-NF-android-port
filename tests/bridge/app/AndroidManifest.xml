@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T8: runs the bridge tests as a child process of an ordinary app. No permissions, not debuggable. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.ctrnf.bridgetest" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <!-- extractNativeLibs: the program must be a file in nativeLibraryDir, the only place a modern app may execute from. -->
+    <application android:label="CTR Bridge Test" android:allowBackup="false" android:extractNativeLibs="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

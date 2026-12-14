@@ -1,0 +1,11 @@
+shot-01.raw: picture 1984x1116 at 248,0; x 592: ok
+shot-02.raw: picture 1984x1116 at 248,0; x 1248: ok
+shot-03.raw: picture 1984x1116 at 248,0; x 200: ok
+shot-04.raw: picture 1984x1116 at 248,0; x 864: ok
+shot-05.raw: picture 1984x1116 at 248,0; x 1040: ok
+shot-06.raw: picture 1984x1116 at 248,0; x 97: ok
+shot-07.raw: picture 1984x1116 at 248,0; x 1689: ok
+shot-08.raw: picture 1984x1116 at 248,0; x 688: ok
+shot-09.raw: picture 1984x1116 at 248,0; x 416: ok
+shot-10.raw: picture 1984x1116 at 248,0; x 1368: ok
+#### colours PASSED (10 screenshots)

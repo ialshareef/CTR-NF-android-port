@@ -17,3 +17,8 @@ local.properties
 /apk app/
 /analysis/reference_apks/v0.4.0/
 /analysis/reference_apks/v0.5.14/
+# Local Claude Code settings (per machine, not part of the project)
+.claude/
+# Signing keys are generated locally at build time and never committed
+*.keystore
+*.jks

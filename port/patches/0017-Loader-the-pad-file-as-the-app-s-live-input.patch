@@ -1,0 +1,90 @@
+From b9989a7d3bd767407d748b382c4849f7a91dab50 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 05:46:21 +0300
+Subject: [PATCH] Loader: the pad file as the app's live input
+
+Without SDL the app's touch pad replaces the file for every change. It is looked at for every read
+of the pad no more than once a millisecond (20 ms with SDL, as before), a new file is also told by
+its inode, analog triggers (l2= r2=) are read, and BB_PAD_QUIET leaves the changes out of the log.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/runtime_pad.c | 28 +++++++++++++++++++++-------
+ 1 file changed, 21 insertions(+), 7 deletions(-)
+
+diff --git a/src/runtime_pad.c b/src/runtime_pad.c
+index 4ad686e..e3d2d6b 100644
+--- a/src/runtime_pad.c
++++ b/src/runtime_pad.c
+@@ -946,9 +946,17 @@ static void sample_port(PadData *d, int p) { sample_host_from(d,p); }
+ /* BB_PAD_FILE=<file>: scripted input for automated runs. The file holds whitespace-separated
+  * tokens, re-read when it changes: button names (cross circle square triangle l1 r1 l2 r2 l3 r3
+  * options touchpad touchpad_left touchpad_right up down left right) are held while listed;
+- * touchpad defaults to a left-side click; lx= ly= rx= ry= (0..255) override
+- * the sticks. An empty file releases everything. */
+-static struct { uint32_t buttons; int stick[4]; int touch_side; } injected={0,{-1,-1,-1,-1},-1};
++ * touchpad defaults to a left-side click; lx= ly= rx= ry= l2= r2= (0..255) override
++ * the sticks and triggers. An empty file releases everything. Without SDL it is the player's own
++ * input, replaced (rename) by the app for every change: looked at for every read of the pad, a new
++ * file is also told by its number (two within one clock tick have the same time), and changes are
++ * not printed when BB_PAD_QUIET is set. */
++static struct { uint32_t buttons; int stick[4]; int touch_side; int triggers[2]; } injected={0,{-1,-1,-1,-1},-1,{-1,-1}};
++#ifdef BB_NO_SDL
++enum { PAD_FILE_US=1000 };
++#else
++enum { PAD_FILE_US=20000 };
++#endif
+ static int replay_armed;      /* 1 while a BB_PAD_REPLAY recording plays, 2 once it ended */
+ static uint64_t replay_start; /* 0: (re)start at the next sample */
+ static void read_inject(void) {
+@@ -956,7 +964,7 @@ static void read_inject(void) {
+     if (!checked) { path=getenv("BB_PAD_FILE"); checked=1; }
+     if (!path || !*path) return;
+     uint64_t now=now_us();
+-    if (now-last_check<20000) return;
++    if (now-last_check<PAD_FILE_US) return;
+     last_check=now;
+     struct stat st;
+     if (stat(path,&st)!=0) return;
+@@ -965,8 +973,9 @@ static void read_inject(void) {
+     if (st.st_mtime==mtime.tv_sec && st.st_size==mtime.tv_nsec) return;
+     mtime=(struct timespec){st.st_mtime,(long)st.st_size};
+ #else
+-    if (st.st_mtim.tv_sec==mtime.tv_sec && st.st_mtim.tv_nsec==mtime.tv_nsec) return;
+-    mtime=st.st_mtim;
++    static ino_t number;
++    if (st.st_mtim.tv_sec==mtime.tv_sec && st.st_mtim.tv_nsec==mtime.tv_nsec && st.st_ino==number) return;
++    mtime=st.st_mtim; number=st.st_ino;
+ #endif
+     FILE *f=fopen(path,"r");
+     if (!f) return;
+@@ -980,6 +989,7 @@ static void read_inject(void) {
+     injected.buttons=0;
+     injected.touch_side=-1;
+     for (int i=0;i<4;++i) injected.stick[i]=-1;
++    injected.triggers[0]=injected.triggers[1]=-1;
+     char token[64];
+     while (fscanf(f,"%63s",token)==1) {
+         if (!strcmp(token,"replay") && replay_armed!=1) { replay_armed=1; replay_start=0; } /* BB_PAD_REPLAY */
+@@ -989,9 +999,11 @@ static void read_inject(void) {
+         }
+         for (size_t i=0;i<sizeof(names)/sizeof(*names);++i) if (!strcmp(token,names[i].name)) injected.buttons|=names[i].ps;
+         for (int i=0;i<4;++i) if (!strncmp(token,sticks[i],3)) { int v=atoi(token+3); injected.stick[i]=v<0 ? 0 : v>255 ? 255 : v; }
++        for (int i=0;i<2;++i) if (!strncmp(token,i ? "r2=" : "l2=",3)) { int v=atoi(token+3); injected.triggers[i]=v<0 ? 0 : v>255 ? 255 : v; }
+     }
+     fclose(f);
+-    printf("Runtime: pad file: buttons 0x%x sticks %d %d %d %d\n",injected.buttons,
++    static int quiet=-1; if (quiet<0) quiet=getenv("BB_PAD_QUIET")!=NULL;
++    if (!quiet) printf("Runtime: pad file: buttons 0x%x sticks %d %d %d %d\n",injected.buttons,
+            injected.stick[0],injected.stick[1],injected.stick[2],injected.stick[3]);
+ }
+ /* BB_PAD_RECORD=<file>: F9 starts and stops recording the pad state (gamepad or keyboard) with
+@@ -1088,6 +1100,8 @@ static void sample(PadData *d) {
+     else if ((d->buttons & BTN_TOUCHPAD) && !d->touch_count) touch_click(d,0);
+     if (injected.buttons & BTN_L2) d->l2=255;
+     if (injected.buttons & BTN_R2) d->r2=255;
++    if (injected.triggers[0]>=0) d->l2=(uint8_t)injected.triggers[0];
++    if (injected.triggers[1]>=0) d->r2=(uint8_t)injected.triggers[1];
+     uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
+     for (int i=0;i<4;++i) if (injected.stick[i]>=0) *axes[i]=(uint8_t)injected.stick[i];
+     touch_ids(d);

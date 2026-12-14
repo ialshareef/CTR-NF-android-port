@@ -1,0 +1,165 @@
+From a059d7304b3d661cc468a9c4194238df6a13e5db Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Sun, 13 Dec 2026 01:55:58 +0300
+Subject: [PATCH] Loader: build without SDL (BB_NO_SDL)
+
+---
+ src/runtime_audio.c |   4 ++
+ src/runtime_pad.c   |   4 ++
+ src/sdl_none.h      | 115 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 123 insertions(+)
+ create mode 100755 src/sdl_none.h
+
+diff --git a/src/runtime_audio.c b/src/runtime_audio.c
+index fd22a37..e4d2bc0 100644
+--- a/src/runtime_audio.c
++++ b/src/runtime_audio.c
+@@ -21,7 +21,11 @@
+ #include <string.h>
+ #include <pthread.h>
+ #include <time.h>
++#ifdef BB_NO_SDL
++#include "sdl_none.h"
++#else
+ #include <SDL3/SDL.h>
++#endif
+ 
+ #define PORTS 25
+ #define ERR_NOT_OPENED ((int32_t)0x80260001)
+diff --git a/src/runtime_pad.c b/src/runtime_pad.c
+index e54e54d..4ad686e 100644
+--- a/src/runtime_pad.c
++++ b/src/runtime_pad.c
+@@ -27,7 +27,11 @@
+ #include <string.h>
+ #include <pthread.h>
+ #include <time.h>
++#ifdef BB_NO_SDL
++#include "sdl_none.h"
++#else
+ #include <SDL3/SDL.h>
++#endif
+ #include <sys/stat.h>
+ #ifdef _WIN32
+ #define strcasestr SDL_strcasestr /* not in the MinGW C library */
+diff --git a/src/sdl_none.h b/src/sdl_none.h
+new file mode 100755
+index 0000000..2794e9b
+--- /dev/null
++++ b/src/sdl_none.h
+@@ -0,0 +1,115 @@
++/* BB_NO_SDL: the SDL3 names runtime_pad.c and runtime_audio.c use, on a system without SDL (Android: the app
++ * owns the controllers and the sound device). Every query answers "no device", so the pad is read from
++ * BB_PAD_FILE and an audio port keeps time without a device. Names and values only: no SDL code is here.
++ * SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef BB_SDL_NONE_H
++#define BB_SDL_NONE_H
++#include <ctype.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <strings.h>
++#include <time.h>
++
++#define SDLCALL
++#define SDL_INIT_AUDIO 0x10u
++#define SDL_INIT_VIDEO 0x20u
++#define SDL_INIT_GAMEPAD 0x2000u
++#define SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS ""
++#define SDL_free free
++#define SDL_strcasecmp strcasecmp
++#define SDL_tolower tolower
++static inline bool SDL_InitSubSystem(uint32_t flags) { (void)flags; return false; }
++static inline void SDL_QuitSubSystem(uint32_t flags) { (void)flags; }
++static inline uint32_t SDL_WasInit(uint32_t flags) { (void)flags; return 0; }
++static inline bool SDL_SetHint(const char *name, const char *value) { (void)name; (void)value; return false; }
++static inline const char *SDL_GetError(void) { return "built without SDL"; }
++static inline uint64_t SDL_GetTicks(void) {
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return (uint64_t)t.tv_sec * 1000u + (uint64_t)t.tv_nsec / 1000000u;
++}
++static inline void SDL_DelayNS(uint64_t ns) {
++    struct timespec t = {(time_t)(ns / 1000000000u), (long)(ns % 1000000000u)};
++    nanosleep(&t, NULL);
++}
++
++/* Audio: no device. */
++typedef struct SDL_AudioStream SDL_AudioStream;
++typedef struct { int format, channels, freq; } SDL_AudioSpec;
++#define SDL_AUDIO_S16 0x8010
++#define SDL_AUDIO_F32 0x8120
++#define SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK 0xFFFFFFFFu
++static inline const char *SDL_GetCurrentAudioDriver(void) { return NULL; }
++static inline bool SDL_GetAudioDeviceFormat(uint32_t id, SDL_AudioSpec *spec, int *frames) { (void)id; (void)spec; (void)frames; return false; }
++static inline SDL_AudioStream *SDL_OpenAudioDeviceStream(uint32_t id, const SDL_AudioSpec *spec, void *callback, void *user) {
++    (void)id; (void)spec; (void)callback; (void)user; return NULL;
++}
++static inline bool SDL_ResumeAudioStreamDevice(SDL_AudioStream *s) { (void)s; return false; }
++static inline void SDL_DestroyAudioStream(SDL_AudioStream *s) { (void)s; }
++static inline int SDL_GetAudioStreamQueued(SDL_AudioStream *s) { (void)s; return 0; }
++static inline bool SDL_PutAudioStreamData(SDL_AudioStream *s, const void *data, int size) { (void)s; (void)data; (void)size; return false; }
++
++/* Gamepads: none. */
++typedef struct SDL_Gamepad SDL_Gamepad;
++typedef uint32_t SDL_JoystickID;
++typedef struct { uint8_t data[16]; } SDL_GUID;
++typedef enum {
++    SDL_GAMEPAD_BUTTON_INVALID = -1, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST,
++    SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_GUIDE, SDL_GAMEPAD_BUTTON_START,
++    SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
++    SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
++    SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, SDL_GAMEPAD_BUTTON_TOUCHPAD, SDL_GAMEPAD_BUTTON_COUNT
++} SDL_GamepadButton;
++typedef enum {
++    SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY,
++    SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
++} SDL_GamepadAxis;
++static inline SDL_JoystickID *SDL_GetGamepads(int *count) { if (count) *count = 0; return NULL; }
++static inline SDL_Gamepad *SDL_OpenGamepad(SDL_JoystickID id) { (void)id; return NULL; }
++static inline void SDL_CloseGamepad(SDL_Gamepad *g) { (void)g; }
++static inline bool SDL_GamepadConnected(SDL_Gamepad *g) { (void)g; return false; }
++static inline SDL_JoystickID SDL_GetGamepadID(SDL_Gamepad *g) { (void)g; return 0; }
++static inline const char *SDL_GetGamepadName(SDL_Gamepad *g) { (void)g; return "none"; }
++static inline const char *SDL_GetGamepadNameForID(SDL_JoystickID id) { (void)id; return NULL; }
++static inline uint16_t SDL_GetGamepadVendorForID(SDL_JoystickID id) { (void)id; return 0; }
++static inline uint16_t SDL_GetGamepadProductForID(SDL_JoystickID id) { (void)id; return 0; }
++static inline SDL_GUID SDL_GetGamepadGUIDForID(SDL_JoystickID id) { (void)id; return (SDL_GUID){{0}}; }
++static inline void SDL_GUIDToString(SDL_GUID guid, char *out, int size) { (void)guid; if (size > 0) *out = 0; }
++static inline bool SDL_GetGamepadButton(SDL_Gamepad *g, SDL_GamepadButton b) { (void)g; (void)b; return false; }
++static inline SDL_GamepadButton SDL_GetGamepadButtonFromString(const char *name) { (void)name; return SDL_GAMEPAD_BUTTON_INVALID; }
++static inline int16_t SDL_GetGamepadAxis(SDL_Gamepad *g, SDL_GamepadAxis a) { (void)g; (void)a; return 0; }
++static inline int SDL_GetNumGamepadTouchpads(SDL_Gamepad *g) { (void)g; return 0; }
++static inline int SDL_GetNumGamepadTouchpadFingers(SDL_Gamepad *g, int pad) { (void)g; (void)pad; return 0; }
++static inline bool SDL_GetGamepadTouchpadFinger(SDL_Gamepad *g, int pad, int finger, bool *down, float *x, float *y, float *p) {
++    (void)g; (void)pad; (void)finger; (void)x; (void)y; (void)p;
++    if (down) *down = false;
++    return false;
++}
++static inline bool SDL_RumbleGamepad(SDL_Gamepad *g, uint16_t low, uint16_t high, uint32_t ms) { (void)g; (void)low; (void)high; (void)ms; return false; }
++static inline void SDL_UpdateJoysticks(void) {}
++
++/* Keyboard and mouse: none. The scancodes only index the binding tables. */
++typedef enum {
++    SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_A = 4, SDL_SCANCODE_B, SDL_SCANCODE_C, SDL_SCANCODE_D, SDL_SCANCODE_E,
++    SDL_SCANCODE_F, SDL_SCANCODE_G, SDL_SCANCODE_H, SDL_SCANCODE_I, SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L,
++    SDL_SCANCODE_M, SDL_SCANCODE_N, SDL_SCANCODE_O, SDL_SCANCODE_P, SDL_SCANCODE_Q, SDL_SCANCODE_R, SDL_SCANCODE_S,
++    SDL_SCANCODE_T, SDL_SCANCODE_U, SDL_SCANCODE_V, SDL_SCANCODE_W, SDL_SCANCODE_X, SDL_SCANCODE_Y, SDL_SCANCODE_Z,
++    SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4, SDL_SCANCODE_5, SDL_SCANCODE_6, SDL_SCANCODE_7,
++    SDL_SCANCODE_8, SDL_SCANCODE_9, SDL_SCANCODE_0, SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_BACKSPACE,
++    SDL_SCANCODE_TAB, SDL_SCANCODE_SPACE, SDL_SCANCODE_F9 = 66, SDL_SCANCODE_RIGHT = 79, SDL_SCANCODE_LEFT,
++    SDL_SCANCODE_DOWN, SDL_SCANCODE_UP, SDL_SCANCODE_LCTRL = 224, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_LALT,
++    SDL_SCANCODE_COUNT = 512
++} SDL_Scancode;
++typedef uint32_t SDL_MouseButtonFlags;
++#define SDL_BUTTON_MASK(x) (1u << ((x) - 1))
++#define SDL_EVENT_MOUSE_WHEEL 0x403
++#define SDL_MOUSEWHEEL_FLIPPED 1
++typedef struct { uint32_t type; struct { float y; int direction; } wheel; } SDL_Event;
++static inline const bool *SDL_GetKeyboardState(int *count) { if (count) *count = 0; return NULL; }
++static inline void *SDL_GetKeyboardFocus(void) { return NULL; }
++static inline SDL_Scancode SDL_GetScancodeFromName(const char *name) { (void)name; return SDL_SCANCODE_UNKNOWN; }
++static inline SDL_MouseButtonFlags SDL_GetMouseState(float *x, float *y) { (void)x; (void)y; return 0; }
++static inline bool SDL_AddEventWatch(bool (*watch)(void *, SDL_Event *), void *user) { (void)watch; (void)user; return false; }
++#endif

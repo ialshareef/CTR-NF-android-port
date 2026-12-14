@@ -1,0 +1,422 @@
+A| started, process 12821, mode play
+A| paused
+A| bridge running: bionic present on /data/user/0/dev.ctrnf.testapp/files/p.sock
+A| continued
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+Import names: 0 symbols from /data/user/0/dev.ctrnf.testapp/files/gfx-names.txt
+Output size 1920x1080 (default, BB_SCREEN_W/BB_SCREEN_H unset)
+Vulkan: system loader libvulkan.so
+Vulkan: starting (loader 1.4.0); layers installed: none
+GPU [Render.Vulkan] <Error> vk_platform.cpp:240 GetInstanceLayers: Failed to query layer properties: Success
+Vulkan: instance created (Success)
+Vulkan: 1 GPU(s): Adreno (TM) 750
+GPU: Adreno (TM) 750 (integrated), 15347 MiB VRAM; Qualcomm Technologies Inc. Adreno Vulkan Driver 512.762.44 (Driver Build: dd5c2581a8, Id6ca08dc93, 1766412136
+Date: 12/22/25
+Compiler Version: E031.45.02.26
+Driver Branch: 
+), Vulkan 1.3.128
+Vulkan: opening Adreno (TM) 750
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_KHR_maintenance5 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_KHR_maintenance8 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_AMD_buffer_marker unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_attachment_feedback_loop_layout unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_depth_range_unrestricted unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_extended_dynamic_state3 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_AMD_shader_explicit_vertex_parameter unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_KHR_fragment_shader_barycentric unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_AMD_shader_image_load_store_lod unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_AMD_gcn_shader unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_AMD_shader_trinary_minmax unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_NV_framebuffer_mixed_samples unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_AMD_mixed_attachment_samples unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_shader_atomic_float2 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_memory_budget unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_external_memory_dma_buf unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_EXT_external_memory_host unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:332 operator(): Extension VK_KHR_compute_shader_derivatives unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=9, number_format=1 is not fully supported (vk_format=A2B10G10R10SnormPack32, missing features={ SampledImage | StorageImage | ColorAttachment | TransferSrc | TransferDst | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=9, number_format=5 is not fully supported (vk_format=A2B10G10R10SintPack32, missing features={ SampledImage | StorageImage | ColorAttachment | TransferSrc | TransferDst | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=13, number_format=4 is not fully supported (vk_format=R32G32B32Uint, missing features={ SampledImage | TransferSrc | TransferDst })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=13, number_format=5 is not fully supported (vk_format=R32G32B32Sint, missing features={ SampledImage | TransferSrc | TransferDst })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=13, number_format=7 is not fully supported (vk_format=R32G32B32Sfloat, missing features={ SampledImage | TransferSrc | TransferDst })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=16, number_format=0 is not fully supported (vk_format=R5G6B5UnormPack16, missing features={ StorageImage | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=17, number_format=0 is not fully supported (vk_format=A1R5G5B5UnormPack16, missing features={ StorageImage | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=18, number_format=0 is not fully supported (vk_format=R5G5B5A1UnormPack16, missing features={ StorageImage | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1052 CollectImageFormatInfo: Surface format data_format=19, number_format=0 is not fully supported (vk_format=B4G4R4A4UnormPack16, missing features={ StorageImage | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1062 CollectImageFormatInfo: Depth format z_format=1, stencil_format=1 is not fully supported (vk_format=D16UnormS8Uint, missing features={ DepthStencilAttachment })
+GPU fault info: VK_EXT_device_fault on, a device loss reports its cause
+GPU breadcrumbs: VK_AMD_buffer_marker unavailable, GPU hangs will not be located
+GPU: 2 Vulkan recording threads, segments of 64 KiB
+GPU: submissions go out from the recording threads (BB_ASYNC_SUBMIT)
+Present: connected to the app (protocol 3), 3 buffers 1920x1080, VSync off (newest frame shown)
+Shaders: 1 pipelines loaded from the cache in 0.0 s
+GPU: draw preparation workers: 4 (+1 scanner, 8 hardware threads)
+Object motion: off (enable in menu or BB_OBJECT_MOTION=1)
+Upscaler: FSR 3.1 available (off) on scene color before compute shader 000000009a9cf8a9
+GPU: window and Vulkan presenter ready; SDK 0x05050001, 301 HLE symbols
+VideoOut: vblank 60 Hz, frame limit 60 FPS
+Graphics: shadPS4 live controls unavailable
+Mapped 65536 bytes, 4 segments; applied 32 relocations
+Starting linked module 0 at image offset 0x4f90; native bindings=0
+Module 0 initializer returned 0
+Entering original x86-64 code at guest offset 0x4000
+Runtime: direct allocation offset=0x0, size=67108864 bytes, type=3
+Runtime: mapped direct memory 0x1000000000, size=67108864, prot=0x33
+T| ok   direct memory
+T| ok   video output opened
+T| ok   display buffers registered
+T| ok   flip events
+Runtime: pad opened for user 1 (SDL gamepad or keyboard)
+T| ok   pad opened
+Runtime: guest thread 'sound' created (stack=1048576, prio=700)
+T| ok   sound thread
+Output resolution: 1920x1080 (live)
+Runtime: audio backend fifo (s16 stereo 48 kHz)
+Runtime: audio port 0 opened (type 0, 2 ch, s16, 256 frames)
+T| ok   sound port
+Runtime: controllers for players 2-4 assigned automatically
+S| 5 s written, 4 s played; last 5 s: loudest 1500, 213 Hz, 7778 silent samples, 2 underruns
+Frame stats: 60.2 FPS, worst frame 24.5 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 1150.21 us/draw, 1 draws/frame, idle 11.5%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.4%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 537 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 2 images freed, 2 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 14.94 ms 1.0 events
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 1.17 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.66 ms, stddev 1.27 ms, p99 18.71 ms, 0 frames over 1.5x median
+A| paused
+A| continued
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+S| 10 s written, 9 s played; last 5 s: loudest 7496, 538 Hz, 51 silent samples, 0 underruns
+P| 0 128 128 128 128 0 0
+I| 10 s, 602 frames, 60 per second
+P| 16384 128 128 128 128 0 0
+Frame stats: 60.0 FPS, worst frame 18.8 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 1165.04 us/draw, 1 draws/frame, idle 4.0%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.3%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 535 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 14.84 ms 1.0 events
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 1.11 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.67 ms, stddev 0.61 ms, p99 18.37 ms, 0 frames over 1.5x median
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+P| 16384 128 128 128 128 0 0
+P| 0 128 128 128 128 0 0
+A| button to program and back: median 10.0 ms, longest 20.9 ms, lost 0 of 200
+S| 15 s written, 14 s played; last 5 s: loudest 7496, 496 Hz, 3 silent samples, 0 underruns
+Frame stats: 60.0 FPS, worst frame 20.0 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 1158.11 us/draw, 1 draws/frame, idle 4.0%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.3%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 537 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 14.96 ms 1.0 events
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 1.01 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.66 ms, stddev 0.48 ms, p99 18.24 ms, 0 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 1024 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+A| paused
+A| continued
+Guest event wait timed out: queue flip, 1 events asked, timeout 1000000 us (waited 2299.17 ms); 1 so far
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+Stall: 2300.9 ms frame; GPU thread on CPU 0.4 ms; 0 images registered, 0.0 MB image uploads, 0.0 MB buffer uploads
+       1 draws, 0 dispatches, 2 submissions; GPU thread user 0.1 ms, kernel 0.2 ms, 0 preempted, 2 waits
+       ms in: resident 0.0, protect 0.0, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 1 (process 3), protection faults 0; protect calls 0 (0 pages), of which write-revoking 0 (0 pages)
+Frame stats: 33.5 FPS, worst frame 2300.9 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 1084.36 us/draw, 1 draws/frame, idle 2.6%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.2%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 537 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 28.21 ms 1.0 events (1 timed out, longest timeout 1000000 us)
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 1.09 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.66 ms, stddev 173.17 ms, p99 21.65 ms, 1 frames over 1.5x median
+T| no frame for ms 2301
+I| 20 s, 1078 frames, 46 per second
+S| 20 s written, 19 s played; last 5 s: loudest 1500, 218 Hz, 1280 silent samples, 0 underruns
+A| paused
+A| continued
+Guest event wait timed out: queue flip, 1 events asked, timeout 1000000 us (waited 2259.33 ms); 2 so far
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+Stall: 2260.1 ms frame; GPU thread on CPU 0.2 ms; 0 images registered, 0.0 MB image uploads, 0.0 MB buffer uploads
+       1 draws, 0 dispatches, 2 submissions; GPU thread user 0.0 ms, kernel 0.1 ms, 1 preempted, 2 waits
+       ms in: resident 0.0, protect 0.0, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 1 (process 1), protection faults 0; protect calls 0 (0 pages), of which write-revoking 0 (0 pages)
+T| no frame for ms 2260
+Frame stats: 33.1 FPS, worst frame 2260.1 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 830.27 us/draw, 1 draws/frame, idle 1.7%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.1%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 538 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 28.74 ms 1.0 events (1 timed out, longest timeout 1000000 us)
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 1.0x 0.93 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.67 ms, stddev 173.60 ms, p99 21.90 ms, 1 frames over 1.5x median
+A| paused
+A| continued
+Guest event wait timed out: queue flip, 1 events asked, timeout 1000000 us (waited 2290.41 ms); 3 so far
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+Stall: 2292.1 ms frame; GPU thread on CPU 0.4 ms; 0 images registered, 0.0 MB image uploads, 0.0 MB buffer uploads
+       1 draws, 0 dispatches, 2 submissions; GPU thread user 0.4 ms, kernel 0.0 ms, 0 preempted, 2 waits
+       ms in: resident 0.0, protect 0.0, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 1 (process 1), protection faults 0; protect calls 0 (0 pages), of which write-revoking 0 (0 pages)
+T| no frame for ms 2292
+Draw pipe: 172 draws/s pipelined, 56 drains/s that waited, stage A waited 4.8%, stage B busy 3.0%
+  drains by reason/s: rasterizer=56 (4.8%)
+  stage A waits over 0.5%: OnSubmit:2153 4.8%
+I| 30 s, 1407 frames, 32 per second
+Frame stats: 32.7 FPS, worst frame 2292.1 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 894.57 us/draw, 1 draws/frame, idle 1.5%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.1%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 539 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 29.18 ms 1.0 events (1 timed out, longest timeout 1000000 us)
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 0.92 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.66 ms, stddev 177.14 ms, p99 19.77 ms, 1 frames over 1.5x median
+A| paused
+A| continued
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+Stall: 2270.8 ms frame; GPU thread on CPU 0.1 ms; 0 images registered, 0.0 MB image uploads, 0.0 MB buffer uploads
+       1 draws, 0 dispatches, 2 submissions; GPU thread user 0.0 ms, kernel 0.1 ms, 1 preempted, 2 waits
+       ms in: resident 0.0, protect 0.0, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 1 (process 3), protection faults 0; protect calls 0 (0 pages), of which write-revoking 0 (0 pages)
+Guest event wait timed out: queue flip, 1 events asked, timeout 1000000 us (waited 2270.07 ms); 4 so far
+T| no frame for ms 2271
+S| 25 s written, 24 s played; last 5 s: loudest 1500, 218 Hz, 2304 silent samples, 0 underruns
+Frame stats: 33.0 FPS, worst frame 2270.8 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 864.22 us/draw, 1 draws/frame, idle 1.4%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.1%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 539 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 29.07 ms 1.0 events (1 timed out, longest timeout 1000000 us)
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 0.84 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.66 ms, stddev 174.95 ms, p99 23.45 ms, 1 frames over 1.5x median
+A| paused
+A| continued
+Guest event wait timed out: queue flip, 1 events asked, timeout 1000000 us (waited 2284.08 ms); 5 so far
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+Stall: 2285.0 ms frame; GPU thread on CPU 0.3 ms; 0 images registered, 0.0 MB image uploads, 0.0 MB buffer uploads
+       1 draws, 0 dispatches, 2 submissions; GPU thread user 0.0 ms, kernel 0.2 ms, 1 preempted, 4 waits
+       ms in: resident 0.0, protect 0.0, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 1 (process 3), protection faults 0; protect calls 0 (0 pages), of which write-revoking 0 (0 pages)
+T| no frame for ms 2285
+I| 40 s, 1736 frames, 32 per second
+Frame stats: 32.8 FPS, worst frame 2285.0 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 0 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 890.24 us/draw, 1 draws/frame, idle 1.6%; blocked: recorder 0.0%, host copies 0.0% (0/frame, 1/frame not needed), copy threads 0.0%, GPU ticks 0.2%; reduced-size draws 0/frame of 0 in the scene
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 540 MiB; Vulkan memory 490 MiB allocated (VMA blocks 490 MiB, 482 MiB of them used); Vulkan images 24 MiB; cached images 23 MiB in 3; guest blocks in VRAM 0 MiB allocated, 0 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 0 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 23 MiB, starts at 0 MiB, 0 images freed, 0 GPU-written kept
+Guest event waits per frame: flip 1.0 waits 29.14 ms 1.0 events (1 timed out, longest timeout 1000000 us)
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.9x 0.91 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 0 decoded, 0 labels written, 0 pending
+Recording: 2.0 submissions/frame, 1.00 command buffers each
+Frame pacing: median 16.67 ms, stddev 176.59 ms, p99 17.94 ms, 1 frames over 1.5x median
+S| 30 s written, 30 s played; last 5 s: loudest 1500, 219 Hz, 512 silent samples, 0 underruns
+A| paused
+A| continued
+P| 8200 128 128 128 128 0 0
+T| sound blocks 6118
+T| ok   sound kept going
+T| ok   every frame was shown
+I| 1961 frames, 5 late events
+T| failures 0
+Runtime: guest requested exit(7)
+Runtime: _init_env=0, atexit=0, __cxa_atexit=0, registered handlers=0
+Runtime: static guards acquired=0, released=0
+Runtime: guest threads created=1, exited=0, joined=0
+Runtime: mutexes created=0, locks=0, unlocks=0
+Runtime: condition variables created=0, waits=0, wakeups=0
+Runtime: rwlocks created=0, reads=0, writes=0, unlocks=0
+Runtime: semaphores created=0, deleted=0, acquired=0, signals=0, timeouts=0
+Runtime: event flags created=0, deleted=0, waits=0, sets=0, timeouts=0
+Runtime: AppContent references=0, initialized=0, parameter queries=0, list queries=0
+Runtime: direct memory allocations=1, maps=1, live=67108864, budget=5301600256
+Runtime: flexible maps=0, in use=0, protects=0, queries=0, regions=1
+Runtime: Ajm batches=0, jobs=0, ATRAC9 frames decoded=0
+Runtime: audio ports opened=1, buffers output=6124
+Runtime: pad reads=1962, gamepad=none, rumble 0 requests, 0 sent
+Runtime: save data mounts=0, memory writes=0
+Runtime: files opened=1, reads=1 (4 bytes), writes=222, not found=0
+Runtime: memory operations=4129
+A| ended with code 7

@@ -1,0 +1,11 @@
+shot-01.raw: picture 1984x1116 at 248,0; angle 287.0: ok
+shot-02.raw: picture 1984x1116 at 248,0; angle 263.0: ok
+shot-03.raw: picture 1984x1116 at 248,0; angle 264.0: ok
+shot-04.raw: picture 1984x1116 at 248,0; angle 272.0: ok
+shot-05.raw: picture 1984x1116 at 248,0; angle 248.0: ok
+shot-06.raw: picture 1984x1116 at 248,0; angle 292.0: ok
+shot-07.raw: picture 1984x1116 at 248,0; angle 266.0: ok
+shot-08.raw: picture 1984x1116 at 248,0; angle 242.0: ok
+shot-09.raw: picture 1984x1116 at 248,0; angle 288.0: ok
+shot-10.raw: picture 1984x1116 at 248,0; angle 261.0: ok
+#### colours PASSED (10 screenshots)
