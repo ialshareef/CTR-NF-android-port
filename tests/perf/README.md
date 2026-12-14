@@ -20,7 +20,8 @@ Top centre, semi-transparent, drawn by the app's UI thread once a second (no Vul
 - Drag: move. Tap: short / detailed. Double tap: hide to a "perf" tag (tap to show). Long press: text size.
 - By adb (monitored sessions; a broadcast does not pause the game, unlike `am start`):
   `adb shell am broadcast -a dev.ctrnf.testapp.COMMAND --es command "overlay detail"` (`on`, `off`, `short`, `detail`),
-  `--es command "shot"` (screenshot now), `--es command "press cross"` (buttons; `press ms=120 down` for a short press).
+  `--es command "shot"` (screenshot now), `--es command "press cross"` (buttons; `press ms=120 down` for a short press),
+  `--es command "'pad cross lx=0'"` (held pad state with the analog sticks: see `drive.sh`).
 
 ## Session files
 `/sdcard/Android/data/dev.ctrnf.testapp/files/perf/<yyyyMMdd-HHmmss>-<name>/`
@@ -65,4 +66,8 @@ files already set up in the app (none are in this repository).
   HAL skin sensor is under `COOL_SKIN` C), stops early at status 2 or more or skin `SKIN_STOP` C (default 55, under
   the HAL's own 56.5 C threshold on the test phone). With `BB_PERF=1` in the words, `adb-monitor.sh` runs alongside.
 - `overhead.sh`: three baseline / monitored pairs of 120 s races, for the cost of the monitor.
+- `drive.sh NAME [WORDS...]`: start a race as `race.sh` does, then drive with held pad states (`pad` command, by
+  broadcast): steps "SECONDS WORDS" from `DRIVE_STEPS` or the default (accelerate, full left, full right, brake),
+  a screenshot inside each step. Same thermal gates; stops if the phone is locked or the app is not in front.
+  Verified on the phone: cross accelerates, square brakes, `lx=0` / `lx=255` steer left / right.
 - `thermal.sh`: tests B (5 min), C (10 min), D (20 min), monitored, each from skin under 40 C.

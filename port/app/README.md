@@ -11,5 +11,8 @@ last lines, with "copy log", "restart" and "close". It runs our test program (`g
 
 For tests through adb (`am start -n dev.ctrnf.testapp/.MainActivity --es command ...`): `measure` (button to program
 and back, 200 times), `kill`, `"'press options triangle'"` (two fingers on those buttons; OPTIONS with TRIANGLE makes
-the program crash, with CIRCLE it ends). The log is `/sdcard/Android/data/dev.ctrnf.testapp/files/game.log`.
+the program crash, with CIRCLE it ends). With `BB_PERF=1` in the mode, by broadcast (no pause):
+`adb shell am broadcast -a dev.ctrnf.testapp.COMMAND --es command "'pad cross lx=0'"` holds a pad state in the pad
+file's words (buttons, `lx= ly= rx= ry= l2= r2=` 0..255, 128 centred) until the next `pad`; `pad ms=N ...` lets go
+after N ms, `pad` alone lets go (see `tests/perf/drive.sh`, `analysis/CTR_RACE_CONTROL_TEST.md`). The log is `/sdcard/Android/data/dev.ctrnf.testapp/files/game.log`.
 Results: [port/README.md](../README.md).

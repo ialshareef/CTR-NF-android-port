@@ -23,7 +23,7 @@ import ro.cobrabm.fexdroid.BbPresent;
 /** The loader's picture with the touch pad over it. Away from the screen (home, screen off, a call) the program is
  *  stopped: it runs only while the app is resumed and its window has the focus (not behind the lock screen, the
  *  notification shade or a dialog). When it ends for any reason, its last lines are shown instead.
- *  For tests by adb: the extra "mode" is what the program reads, "command" is "kill", "measure" or "press BUTTON BUTTON...". */
+ *  For tests by adb: the extra "mode" is what the program reads, "command" is "kill", "measure", "press BUTTON BUTTON..." or "pad [ms=N] WORDS..." (held pad state, see Controls.hold). */
 public final class MainActivity extends Activity {
     private Controls controls;
     private FrameLayout root;
@@ -99,6 +99,7 @@ public final class MainActivity extends Activity {
         if (game == null || command == null) return;
         if (command.equals("kill")) game.kill();
         else if (command.startsWith("press ")) controls.press(command.substring(6).split(" "));
+        else if (command.equals("pad") || command.startsWith("pad ")) controls.hold(command.substring(3));
         else if (command.equals("measure")) new Thread(() -> game.measure(controls), "measure").start();
         else if (command.startsWith("overlay ") && overlay != null) overlay.command(command.substring(8).trim());
         else if (command.equals("shot") && game.monitor != null) game.monitor.shot("adb");

@@ -47,7 +47,26 @@ final class Controls extends View {
     void release() {
         held.clear();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
+        hold("");
+    }
+
+    /** For tests by adb ("pad ..."): a held state besides the touches, in the pad file's own words (button names,
+     *  lx= ly= rx= ry= l2= r2= from 0 to 255, 128 centred), until the next "pad" command; "ms=N" first lets go after
+     *  N ms; "pad" alone lets go. The sticks written here win over the drawn sticks. Off unless a command asks. */
+    private String script = "";
+    private final Runnable letGo = () -> hold("");
+    void hold(String tokens) {
+        removeCallbacks(letGo);
+        long ms = 0;
+        tokens = tokens.trim();
+        if (tokens.startsWith("ms=")) {
+            int space = tokens.indexOf(' ');
+            ms = Long.parseLong(space < 0 ? tokens.substring(3) : tokens.substring(3, space));
+            tokens = space < 0 ? "" : tokens.substring(space + 1).trim();
+        }
+        script = tokens;
         publish();
+        if (ms > 0 && !tokens.isEmpty()) postDelayed(letGo, ms);
     }
 
     private float px(float x) { return x < 0 ? getWidth() + x * getHeight() : x * getHeight(); }
@@ -136,7 +155,9 @@ final class Controls extends View {
     private void publish() {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < BUTTONS.length; ++i) if (down(i)) text.append(BUTTONS[i].name).append(' ');
-        text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]).append('\n');
+        text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]);
+        if (!script.isEmpty()) text.append(' ').append(script); // later words win in the loader
+        text.append('\n');
         put(text.toString());
         invalidate();
     }
