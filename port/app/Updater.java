@@ -228,12 +228,22 @@ final class Updater {
         checkedSha = sha == null ? null : got.toString();
         return apk;
     }
-    /** At start: a downloaded update left from an earlier run is removed (once installed it is useless, and a new
-     *  install always downloads and checks the file again). */
+    /** At start: a downloaded update is removed only once it is no longer needed, that is when the installed app is
+     *  already that version or newer (the install succeeded, or a newer one came in another way). An update that was
+     *  downloaded but not installed (cancelled at Android's confirmation) is kept, so it can still be installed later.
+     *  Unfinished downloads (.part) and files that are not a readable package of this app are removed. */
     static void cleanup(Context c) {
         File dir = new File(c.getExternalCacheDir() != null ? c.getExternalCacheDir() : c.getCacheDir(), "update");
         File[] old = dir.listFiles();
-        if (old != null) for (File f : old) f.delete();
+        if (old == null) return;
+        PackageManager pm = c.getPackageManager();
+        long installed;
+        try { installed = pm.getPackageInfo(c.getPackageName(), 0).getLongVersionCode(); } catch (Exception e) { return; }
+        for (File f : old) {
+            if (!f.getName().endsWith(".apk")) { f.delete(); continue; }
+            android.content.pm.PackageInfo a = pm.getPackageArchiveInfo(f.getPath(), 0);
+            if (a == null || !c.getPackageName().equals(a.packageName) || a.getLongVersionCode() <= installed) f.delete();
+        }
     }
     /** The SHA-256 the last download was checked against (null: the release published none). */
     static volatile String checkedSha;
@@ -274,6 +284,9 @@ final class Updater {
         PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         sp.setAppPackageName(c.getPackageName());
         sp.setSize(apk.length());
+        // Android shows its own confirmation for every update, also now that this app installed the current version
+        // (without this, Android 12+ may let the installer of record update without asking).
+        if (android.os.Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
         int id = pi.createSession(sp);
         try (PackageInstaller.Session s = pi.openSession(id)) {
             try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("app.apk", 0, apk.length())) {
