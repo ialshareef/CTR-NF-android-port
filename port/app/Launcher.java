@@ -400,8 +400,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     /** At start: a quiet check in the background (a few seconds at most); a dialog only when a newer version exists. */
     private void autoCheck() {
-        if (checkedThisRun || !autoOn(this)) return;
+        if (checkedThisRun) return;
         checkedThisRun = true;
+        new Thread(() -> Updater.cleanup(getApplicationContext()), "update-cleanup").start();
+        if (!autoOn(this)) return;
         new Thread(() -> {
             Updater.Result r = Updater.check(getApplicationContext());
             ui.post(() -> {
@@ -413,12 +415,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     private void offer(Updater.Release rel) {
-        new AlertDialog.Builder(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channel() + ")"))
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channel() + ")"))
             .setMessage(L.t("المثبت الآن: ", "Installed: ") + L.ltr(Updater.installedName(this)) + "\n" + L.t("المتاح: ", "Available: ") + L.ltr(rel.versionName
                 + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "")) + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
             .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "about"; build(); startDownload(rel); })
             .setNegativeButton(L.t("لاحقًا", "Later"), null)
-            .setNeutralButton(L.t("ملاحظات الإصدار", "Release Notes"), (d, w) -> notes(rel)).show();
+            .setNeutralButton(L.t("ملاحظات الإصدار", "Release Notes"), (d, w) -> notes(rel)).create();
+        dialog.setCanceledOnTouchOutside(false); // a stray touch beside it is not an answer; Later and Back are
+        dialog.show();
     }
     private static String firstLines(String s, int n) {
         String[] l = s.split("\n");

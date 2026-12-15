@@ -228,6 +228,13 @@ final class Updater {
         checkedSha = sha == null ? null : got.toString();
         return apk;
     }
+    /** At start: a downloaded update left from an earlier run is removed (once installed it is useless, and a new
+     *  install always downloads and checks the file again). */
+    static void cleanup(Context c) {
+        File dir = new File(c.getExternalCacheDir() != null ? c.getExternalCacheDir() : c.getCacheDir(), "update");
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) f.delete();
+    }
     /** The SHA-256 the last download was checked against (null: the release published none). */
     static volatile String checkedSha;
 
