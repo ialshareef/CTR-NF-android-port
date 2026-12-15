@@ -10,7 +10,7 @@ and Mesa Turnip on Vulkan.
 > update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
 > Beenox or Sony.
 
-## Status (0.7-beta, 2026-12-15)
+## Status (0.8-beta, 2026-12-15)
 
 | | |
 |---|---|
@@ -18,7 +18,8 @@ and Mesa Turnip on Vulkan.
 | Tested on | REDMAGIC 9 Pro (Snapdragon 8 Gen 3, Adreno 750, Android 16) only. Other phones are not tested yet: [tell us](docs/en/BETA_TESTING.md) |
 | Game version | USA CUSA13795 v1.21: **supported**. Europe CUSA14876: detected, but **experimental and untested** ([details](docs/en/SUPPORTED_VERSIONS.md)) |
 | Controls | Touch (editable layouts) and Bluetooth/USB gamepads |
-| Online | Not available on Android |
+| Online | Not available on Android (the app uses the internet only to check for app updates) |
+| Languages | English and Arabic (right to left), chosen in the app |
 
 ## Documentation
 
@@ -27,6 +28,10 @@ and Mesa Turnip on Vulkan.
 | [Installation](docs/en/INSTALLATION.md) | Requirements, preparing your game files, first start |
 | [User guide](docs/en/USER_GUIDE.md) | The launcher, settings, gamepad, mods, saves, tools |
 | [Supported versions](docs/en/SUPPORTED_VERSIONS.md) | USA and Europe editions, what works where |
+| [Graphics settings](docs/en/GRAPHICS_SETTINGS.md) | Resolution presets, display modes, the device indicators |
+| [Touch controls](docs/en/TOUCH_CONTROLS.md) | Hiding the controls, layouts, the editor |
+| [GPU driver installation](docs/en/DRIVER_INSTALLATION.md) | Importing a Turnip build, fallback, going back |
+| [Mods guide](docs/en/MODS_GUIDE.md) | What mods are, turning them on, regions and saves |
 | [Troubleshooting](docs/en/TROUBLESHOOTING.md) | Black screen, heat, crashes, logs |
 | [Beta testing](docs/en/BETA_TESTING.md) | How to test and send feedback |
 | [Changelog](docs/en/CHANGELOG.md) | What changed in each version |
@@ -36,7 +41,8 @@ and Mesa Turnip on Vulkan.
 ## Download
 
 Get the APK from [Releases](https://github.com/ialshareef/CTR-NF-android-port/releases) and check it against
-`SHA256SUMS.txt`. To update, install over your current version. **Don't uninstall first:** uninstalling deletes the
+`SHA256SUMS.txt`. From 0.8-beta the app can check for updates itself (**About → Check for Updates**): it downloads only
+from this repository's releases, checks the SHA-256 and the signature, and asks before installing. To update by hand, install over your current version. **Don't uninstall first:** uninstalling deletes the
 game files and saves inside the app's folder.
 
 ## Licence and source

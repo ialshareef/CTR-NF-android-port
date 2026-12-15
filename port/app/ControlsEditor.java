@@ -33,6 +33,7 @@ public final class ControlsEditor extends Activity {
     private float[][] spaceBase; // the group's places when the spacing slider was taken
 
     @Override protected void onCreate(Bundle state) {
+        L.init(this);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
@@ -55,24 +56,24 @@ public final class ControlsEditor extends Activity {
             Button b = small(Controls.LAYOUT_NAMES[i] + (Controls.LAYOUTS[i].equals(id) ? " ●" : ""), v -> switchTo(Controls.LAYOUTS[k]));
             row1.addView(b);
         }
-        row1.addView(small("Save", v -> save()));
-        row1.addView(small("Reset", v -> reset()));
-        row1.addView(small("Cancel", v -> finish()));
+        row1.addView(small(L.t("حفظ", "Save"), v -> save()));
+        row1.addView(small(L.t("استعادة", "Reset"), v -> reset()));
+        row1.addView(small(L.t("إلغاء", "Cancel"), v -> finish()));
         row1.addView(small("⇅", v -> flip()));
         name = new TextView(this);
         name.setTextColor(Color.WHITE);
         name.setMinWidth(220);
         row2.addView(name);
-        size = slider(row2, "Size", 50, 200, v -> { pad.layout.size[pad.selected] = v / 100f; keepOnScreen(); });
-        alpha = slider(row2, "Opacity", 10, 100, v -> pad.layout.alpha[pad.selected] = v / 100f);
-        spacing = slider(row2, "Spacing", 70, 150, this::space);
-        hide = small("Hide", v -> {
+        size = slider(row2, L.t("الحجم", "Size"), 50, 200, v -> { pad.layout.size[pad.selected] = v / 100f; keepOnScreen(); });
+        alpha = slider(row2, L.t("الشفافية", "Opacity"), 10, 100, v -> pad.layout.alpha[pad.selected] = v / 100f);
+        spacing = slider(row2, L.t("التباعد", "Spacing"), 70, 150, this::space);
+        hide = small(L.t("إخفاء", "Hide"), v -> {
             if (pad.selected < 0 || pad.selected == Controls.MENU) return;
             pad.layout.hidden[pad.selected] = !pad.layout.hidden[pad.selected];
             selected();
         });
         row2.addView(hide);
-        row2.addView(small("Show all", v -> { java.util.Arrays.fill(pad.layout.hidden, false); selected(); }));
+        row2.addView(small(L.t("إظهار الكل", "Show all"), v -> { java.util.Arrays.fill(pad.layout.hidden, false); selected(); }));
         bar.addView(scroll(row1));
         bar.addView(scroll(row2));
         barPlace = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -147,7 +148,7 @@ public final class ControlsEditor extends Activity {
     private void selected() {
         int i = pad.selected;
         boolean any = i >= 0;
-        name.setText(any ? "  " + Controls.CONTROLS[i].name + (pad.layout.hidden[i] ? " (hidden)" : "") : "  Touch a control");
+        name.setText(any ? "  " + Controls.CONTROLS[i].name + (pad.layout.hidden[i] ? L.t(" (مخفي)", " (hidden)") : "") + "  " : L.t("  المس زرًا لاختياره  ", "  Touch a control  "));
         size.setEnabled(any); alpha.setEnabled(any);
         spacing.setEnabled(any && group(i) != null);
         hide.setEnabled(any && i != Controls.MENU);
@@ -155,7 +156,7 @@ public final class ControlsEditor extends Activity {
             size.setProgress(Math.round(pad.layout.size[i] * 100));
             alpha.setProgress(Math.round(pad.layout.alpha[i] * 100));
             spacing.setProgress(100);
-            hide.setText(pad.layout.hidden[i] ? "Show" : "Hide");
+            hide.setText(pad.layout.hidden[i] ? L.t("إظهار", "Show") : L.t("إخفاء", "Hide"));
         }
         spaceBase = null;
         pad.invalidate();
@@ -185,15 +186,15 @@ public final class ControlsEditor extends Activity {
         if (!hits.isEmpty()) {
             StringBuilder s = new StringBuilder();
             for (int[] p : hits) s.append(Controls.CONTROLS[p[0]].name).append(" / ").append(Controls.CONTROLS[p[1]].name).append('\n');
-            new AlertDialog.Builder(this).setTitle("Controls overlap (red)")
-                .setMessage("Move them apart or make them smaller before saving:\n" + s).setPositiveButton("OK", null).show();
+            new AlertDialog.Builder(this).setTitle(L.t("أزرار متداخلة (بالأحمر)", "Controls overlap (red)"))
+                .setMessage(L.t("أبعدها عن بعض أو صغّرها قبل الحفظ:\n", "Move them apart or make them smaller before saving:\n") + s).setPositiveButton(L.t("حسنًا", "OK"), null).show();
             return;
         }
         try {
             Controls.save(this, id, pad.layout);
             Controls.setActive(this, id);
         } catch (Exception e) {
-            new AlertDialog.Builder(this).setTitle("Not saved").setMessage(String.valueOf(e)).setPositiveButton("OK", null).show();
+            new AlertDialog.Builder(this).setTitle(L.t("لم يُحفظ", "Not saved")).setMessage(String.valueOf(e)).setPositiveButton(L.t("حسنًا", "OK"), null).show();
             return;
         }
         finish();

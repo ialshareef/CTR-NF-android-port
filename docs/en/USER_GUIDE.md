@@ -3,8 +3,12 @@
 **English** · [العربية](../ar/USER_GUIDE.md)
 
 The launcher is the app's start screen. Its side navigation is a rail on wide screens (landscape, tablets) and a
-drawer (☰) on narrow ones. The interface is in Arabic, right to left. An English option is planned for the next
-version.
+drawer (☰) on narrow ones. The interface is in **English or Arabic**:
+- the button at the top right (**عربي** / **EN**) switches it;
+- Arabic is laid out right to left, English left to right;
+- the choice is saved.
+
+On first start the app follows the phone's language.
 
 ## Play
 
@@ -14,7 +18,7 @@ A card shows what the game needs and what is set:
 |---|---|
 | Game files | ready, or what is missing |
 | Version | `01.21 (CUSA13795)`, read from your game's `param.sfo` |
-| Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` (not from a folder name) |
+| Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name). **Change region…** sets it by hand; it is used only when the files do not say which edition they are |
 | Boot files | 3 of 3: `boot-linked.bin`, `import_names.txt`, `content.bin` |
 | GPU driver | bundled Turnip (Mesa 26.3.2) or the driver you imported |
 | Graphics, Display, Mods, Controls, Frame pacing | the current choices |
@@ -26,6 +30,11 @@ In the game, **☰** (top left), the Back button or a gamepad's **Home/Mode** bu
 Touch Controls, **Exit Game**. Exit Game asks for confirmation, waits for any save to finish, then returns to the
 launcher.
 
+At the top centre of the game screen:
+- **👆 Hide controls** hides the touch controls (a gamepad keeps working; ☰ stays);
+- below it, the **device indicators**. See [Graphics settings](GRAPHICS_SETTINGS.md#reading-the-device-indicators) and
+  [Touch controls](TOUCH_CONTROLS.md).
+
 ## Settings
 
 | Tab | What it changes |
@@ -34,7 +43,7 @@ launcher.
 | Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
 | GPU driver | Bundled Turnip (default). Import a newer Turnip (`.so` or an adrenotools `.zip`); if it fails at start, the app falls back to the bundled one by itself. |
 | Touch | Layouts: Default, Compact, Custom 1, Custom 2. The editor moves, resizes, hides and changes the opacity of each control. |
-| Performance | Frame pacing (on by default, recommended) and the performance panel. |
+| Performance | Device indicators while playing (on by default), frame pacing (on by default, recommended) and the detailed measurement panel. |
 | Defaults | Resets graphics, display, touch layouts, gamepad buttons, driver and performance, and turns mods off. It never touches saves or game files. |
 
 ## Gamepad
@@ -79,7 +88,29 @@ while you play. All 48 trophies are listed with their grade, and unlocked ones s
 ## Online
 
 Not available. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are
-not ported to Android, and the app does not request internet access. All offline modes work.
+not ported to Android. All offline modes work. The app uses the internet only to check for and download app updates.
+
+## About and updates
+
+**About** shows:
+- the **installed version**;
+- the **latest version** on the project's GitHub Releases, marked Beta or Stable as published;
+- the **update status**.
+
+**Check for Updates** asks again. When a newer version exists, the update dialog offers **Update Now**, **Later** and
+**Release Notes**.
+
+Updating:
+1. downloads the APK, only from `github.com/ialshareef/CTR-NF-android-port/releases`, with progress and Cancel;
+2. checks its size and SHA-256 against the published `SHA256SUMS.txt` / `update.json`;
+3. checks that it is the same app, a newer version and signed with the same key;
+4. hands it to Android's installer, which asks you to confirm.
+
+On first use, Android asks you to allow this app to install apps.
+
+Nothing is downloaded or installed without your yes. An older version is never offered. Settings, saves, mods and
+drivers are kept. If the phone is offline or GitHub can't be reached, the launcher opens normally and says the check is
+unavailable. The automatic check at start can be turned off on the About page.
 
 ## Tools
 

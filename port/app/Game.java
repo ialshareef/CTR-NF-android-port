@@ -34,6 +34,9 @@ final class Game {
     private boolean stopped, ended;
     private Runnable onEnd;
     private volatile String lastPad = "";
+    /** The game's frame rate from its own "Frame stats" line (-1 before the first one): the indicators show it. */
+    volatile float fps = -1;
+    int pid() { return pid; }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
     int code = -1;
@@ -161,6 +164,10 @@ final class Game {
     /** A line for the log, from the loader or from the app itself ("A| ", "S| "). */
     void line(String s) {
         if (s.startsWith("P| ")) lastPad = s;
+        if (s.startsWith("Frame stats: ")) { // "Frame stats: 30.0 FPS, ..."
+            int e = s.indexOf(" FPS");
+            if (e > 13) try { fps = Float.parseFloat(s.substring(13, e)); } catch (NumberFormatException ignored) { }
+        }
         if (s.startsWith("GPU: ") && s.contains("Vulkan 1.") && gpuLine == null) gpuLine = s.substring(5); // the device line
         if (s.startsWith("STOP: ") || s.startsWith("Vulkan: ") && (s.contains("cannot") || s.contains("rejected") || s.contains("exports none") || s.contains("no ")))
             vulkanLine = s;
@@ -214,7 +221,7 @@ final class Game {
         driverChecked = true;
         Drivers.mark(context, driver.id, "failed", why, gpuLine);
         try { Drivers.setActive(context, Drivers.BUNDLED); } catch (Exception ignored) { }
-        driverNote = "التعريف \"" + driver.name + "\" لم يعمل (" + why + "). عاد التطبيق إلى التعريف المدمج للتشغيل التالي.";
+        driverNote = L.t("التعريف \"", "Driver \"") + driver.name + L.t("\" لم يعمل (", "\" did not work (") + why + L.t("). عاد التطبيق إلى التعريف المدمج للتشغيل التالي.", "). The app went back to the bundled driver for the next start.");
         line("A| GPU driver \"" + driver.name + "\" failed: " + why + "; the next start uses the bundled driver");
     }
 
@@ -247,11 +254,11 @@ final class Game {
 
     String meaning() {
         switch (code) {
-            case 7: return "انتهى البرنامج بشكل طبيعي";
-            case 137: return "أُنهيت العملية من الخارج";
-            case 139: return "توقف البرنامج بسبب خطأ ذاكرة";
-            case 134: return "أوقف البرنامج نفسه بسبب خطأ";
-            default: return "توقف البرنامج";
+            case 7: return L.t("انتهى البرنامج بشكل طبيعي", "The program ended normally");
+            case 137: return L.t("أُنهيت العملية من الخارج", "The process was ended from outside");
+            case 139: return L.t("توقف البرنامج بسبب خطأ ذاكرة", "The program stopped on a memory error");
+            case 134: return L.t("أوقف البرنامج نفسه بسبب خطأ", "The program stopped itself on an error");
+            default: return L.t("توقف البرنامج", "The program stopped");
         }
     }
     String shownLog() { synchronized (tail) { return String.join("\n", tail); } }

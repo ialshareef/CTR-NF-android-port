@@ -131,14 +131,14 @@ final class Drivers {
             }
             String wanted = meta != null ? meta.optString("libraryName", "") : "";
             if (wanted.isEmpty() && sos.size() == 1) wanted = sos.get(0);
-            if (!files.containsKey(wanted)) throw new Exception("the zip has no driver library" + (wanted.isEmpty() ? " (no meta.json and not exactly one .so)" : " named " + wanted));
+            if (!files.containsKey(wanted)) throw new Exception(L.t("لا مكتبة تعريف في ملف zip", "the zip has no driver library") + (wanted.isEmpty() ? " (no meta.json and not exactly one .so)" : " named " + wanted));
             lib = files.get(wanted);
             library = wanted;
             if (meta != null) {
                 if (!meta.optString("name").isEmpty()) name = meta.optString("name");
                 if (!meta.optString("driverVersion").isEmpty()) version = meta.optString("driverVersion");
                 int minApi = meta.optInt("minApi", 0);
-                if (minApi > Build.VERSION.SDK_INT) throw new Exception("needs Android API " + minApi + ", this phone has " + Build.VERSION.SDK_INT);
+                if (minApi > Build.VERSION.SDK_INT) throw new Exception(L.t("يحتاج Android API ", "needs Android API ") + minApi + L.t("، وهذا الهاتف ", ", this phone has ") + Build.VERSION.SDK_INT);
             }
         } else if (sourceName.endsWith(".so")) {
             library = sourceName.substring(sourceName.lastIndexOf('/') + 1);
@@ -148,7 +148,7 @@ final class Drivers {
         String mesa = mesaVersion(lib);
         if (version == null) version = mesa != null ? mesa : "unknown";
         String sha = hex(MessageDigest.getInstance("SHA-256").digest(lib));
-        for (Driver d : list(c)) if (d.sha.equals(sha)) throw new Exception("already added as \"" + d.name + "\"");
+        for (Driver d : list(c)) if (d.sha.equals(sha)) throw new Exception(L.t("مضاف من قبل باسم \"", "already added as \"") + d.name + "\"");
         String id = (name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "") + "-" + sha.substring(0, 8));
         if (id.length() > 60) id = id.substring(id.length() - 60);
         File d = new File(dir(c), id);
@@ -177,13 +177,13 @@ final class Drivers {
     static List<String> importFolder(Context c) {
         List<String> out = new ArrayList<>();
         File[] fs = dropFolder(c).listFiles();
-        if (fs == null || fs.length == 0) { out.add("no .zip or .so in " + dropFolder(c)); return out; }
+        if (fs == null || fs.length == 0) { out.add(L.t("لا يوجد ملف .zip أو .so في ", "no .zip or .so in ") + dropFolder(c)); return out; }
         for (File f : fs) {
             if (!f.getName().endsWith(".zip") && !f.getName().endsWith(".so")) continue;
             try (InputStream in = new java.io.FileInputStream(f)) {
                 Driver d = add(c, f.getName(), in);
-                out.add(f.getName() + ": added \"" + d.name + "\" " + d.version);
-            } catch (Exception e) { out.add(f.getName() + ": not added, " + e.getMessage()); }
+                out.add(f.getName() + L.t(": أُضيف «", ": added \"") + d.name + L.t("» ", "\" ") + d.version);
+            } catch (Exception e) { out.add(f.getName() + L.t(": لم يُضف، ", ": not added, ") + e.getMessage()); }
         }
         return out;
     }
@@ -194,11 +194,11 @@ final class Drivers {
     /** A 64-bit little-endian ARM shared library that exports one of the entry points the GPU library looks for
      *  (in its order); returns that entry point. */
     static String checkElf(byte[] f) throws Exception {
-        if (f.length < 64 || f[0] != 0x7f || f[1] != 'E' || f[2] != 'L' || f[3] != 'F') throw new Exception("not a library (no ELF header)");
+        if (f.length < 64 || f[0] != 0x7f || f[1] != 'E' || f[2] != 'L' || f[3] != 'F') throw new Exception(L.t("ليس مكتبة (لا ترويسة ELF)", "not a library (no ELF header)"));
         ByteBuffer b = ByteBuffer.wrap(f).order(ByteOrder.LITTLE_ENDIAN);
-        if (f[4] != 2 || f[5] != 1) throw new Exception("not a 64-bit little-endian library");
-        if (b.getShort(16) != 3) throw new Exception("not a shared library");
-        if ((b.getShort(18) & 0xffff) != 183) throw new Exception("not for 64-bit ARM (machine " + (b.getShort(18) & 0xffff) + ")");
+        if (f[4] != 2 || f[5] != 1) throw new Exception(L.t("ليست مكتبة 64-بت little-endian", "not a 64-bit little-endian library"));
+        if (b.getShort(16) != 3) throw new Exception(L.t("ليست مكتبة مشتركة", "not a shared library"));
+        if ((b.getShort(18) & 0xffff) != 183) throw new Exception(L.t("ليست لمعالج ARM 64-بت (machine ", "not for 64-bit ARM (machine ") + (b.getShort(18) & 0xffff) + ")");
         long shoff = b.getLong(0x28);
         int shentsize = b.getShort(0x3a) & 0xffff, shnum = b.getShort(0x3c) & 0xffff;
         if (shoff <= 0 || shnum == 0 || shoff + (long) shentsize * shnum > f.length) throw new Exception("its symbol table cannot be read (no section headers)");
@@ -210,7 +210,7 @@ final class Drivers {
             int link = b.getInt(sh + 0x28);
             int str = (int) (shoff + (long) link * shentsize);
             long stroff = b.getLong(str + 0x18), strsize = b.getLong(str + 0x20);
-            if (off + size > f.length || stroff + strsize > f.length) throw new Exception("damaged symbol table");
+            if (off + size > f.length || stroff + strsize > f.length) throw new Exception(L.t("جدول الرموز تالف", "damaged symbol table"));
             for (long s = off; s + 24 <= off + size; s += 24) {
                 int nameOff = b.getInt((int) s), shndx = b.getShort((int) s + 6) & 0xffff;
                 if (shndx == 0 || nameOff <= 0 || nameOff >= strsize) continue; // undefined: imported, not exported
@@ -221,7 +221,7 @@ final class Drivers {
             }
         }
         for (String e : new String[] {"vk_icdGetInstanceProcAddr", "vkGetInstanceProcAddr", "HMI"}) if (found.contains(e)) return e;
-        throw new Exception("not a Vulkan driver: exports none of vk_icdGetInstanceProcAddr, vkGetInstanceProcAddr, HMI");
+        throw new Exception(L.t("ليس تعريف Vulkan: لا يصدّر vk_icdGetInstanceProcAddr ولا vkGetInstanceProcAddr ولا HMI", "not a Vulkan driver: exports none of vk_icdGetInstanceProcAddr, vkGetInstanceProcAddr, HMI"));
     }
 
     private static final Pattern MESA = Pattern.compile("Mesa (\\d+\\.\\d+(?:\\.\\d+)?(?:-devel)?)");
@@ -238,7 +238,7 @@ final class Drivers {
         byte[] buf = new byte[1 << 16];
         for (int n; (n = in.read(buf)) > 0; ) {
             out.write(buf, 0, n);
-            if (out.size() > limit) throw new Exception("too large");
+            if (out.size() > limit) throw new Exception(L.t("كبير جدًا", "too large"));
         }
         return out.toByteArray();
     }

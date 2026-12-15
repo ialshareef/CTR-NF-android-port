@@ -168,6 +168,7 @@ final class Controls extends View {
     }
 
     private int find(float x, float y) {
+        if (touchHidden && !editing) return !layout.hidden[MENU] && Math.hypot(x - px(MENU), y - py(MENU)) < pr(MENU) * 1.25 ? MENU : NONE;
         for (int s = 0; s < 2; ++s) {
             int i = LSTICK + s;
             if (!layout.hidden[i] && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
@@ -187,6 +188,16 @@ final class Controls extends View {
     /** A controller's words (Gamepad.java), after the touches'; while one is in use only the menu button is drawn. */
     private String pad = "";
     private boolean padMode;
+    /** Hidden by the button at the top (the player's choice): nothing is drawn and the screen presses nothing but ☰.
+     *  A controller goes on working, since its words are written apart from the touches. */
+    private boolean touchHidden;
+    boolean touchHidden() { return touchHidden; }
+    void setTouchHidden(boolean hide) {
+        touchHidden = hide;
+        held.clear();
+        axes[0] = axes[1] = axes[2] = axes[3] = 128;
+        publish();
+    }
     void gamepad(String words) {
         if (!padMode) { padMode = true; invalidate(); }
         if (words.equals(pad)) return;
@@ -330,7 +341,7 @@ final class Controls extends View {
         for (int i = 0; i < CONTROLS.length; ++i) {
             boolean hidden = layout.hidden[i];
             if (hidden && !editing) continue;
-            if (padMode && !editing && i != MENU) continue;
+            if ((padMode || touchHidden) && !editing && i != MENU) continue;
             float x = px(i), y = py(i), r = pr(i), a = hidden ? .35f : layout.alpha[i];
             int ring = !editing ? 0xffffffff : i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0xffffffff;
             if (CONTROLS[i].stick) {

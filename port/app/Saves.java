@@ -42,10 +42,10 @@ final class Saves {
     /** The folders saves live in. A test start (Launcher's "progress" extra) shows only its own folder. */
     static List<Profile> profiles(Context c, String testDir) {
         List<Profile> out = new ArrayList<>();
-        if (testDir != null) { out.add(new Profile("test", "مجلد الاختبار", new File(testDir))); return out; }
-        out.add(new Profile("main", "الحفظ الأساسي", new File(c.getFilesDir(), "user")));
+        if (testDir != null) { out.add(new Profile("test", L.t("مجلد الاختبار", "Test folder"), new File(testDir))); return out; }
+        out.add(new Profile("main", L.t("الحفظ الأساسي", "Main save"), new File(c.getFilesDir(), "user")));
         File[] mods = new File(c.getExternalFilesDir(null), "saves").listFiles(File::isDirectory);
-        if (mods != null) { Arrays.sort(mods); for (File m : mods) out.add(new Profile(m.getName(), "حفظ المود " + m.getName().replaceFirst("^mods-", ""), m)); }
+        if (mods != null) { Arrays.sort(mods); for (File m : mods) out.add(new Profile(m.getName(), L.t("حفظ المود ", "Mod save ") + m.getName().replaceFirst("^mods-", ""), m)); }
         return out;
     }
 
@@ -70,8 +70,8 @@ final class Saves {
     /** The runtime's copies and the manual ones of one slot, newest first. */
     static List<Backup> backups(Context c, Profile p, Slot s) {
         List<Backup> out = new ArrayList<>();
-        add(out, new File(p.root, "savedata_backups/1/" + s.title), s, "تلقائية");
-        add(out, manualDir(c, p, s.title), s, "يدوية");
+        add(out, new File(p.root, "savedata_backups/1/" + s.title), s, L.t("تلقائية", "automatic"));
+        add(out, manualDir(c, p, s.title), s, L.t("يدوية", "manual"));
         out.sort((a, b) -> b.name.substring(s.name.length()).compareTo(a.name.substring(s.name.length())));
         return out;
     }
@@ -92,10 +92,10 @@ final class Saves {
     /** Puts a backup of the same title and slot back, after a manual backup of what is there now. Never while the game
      *  runs (it may be writing). */
     static File restore(Context c, Profile p, Slot s, Backup b) throws IOException {
-        if (!b.title.equals(s.title) || !b.slot.equals(s.name)) throw new IOException("النسخة لحفظ آخر (" + b.title + "/" + b.slot + ")");
-        if (Game.current != null && Game.current.running()) throw new IOException("أغلق اللعبة أولًا (Exit Game)");
+        if (!b.title.equals(s.title) || !b.slot.equals(s.name)) throw new IOException(L.t("النسخة لحفظ آخر (", "The backup is for another save (") + b.title + "/" + b.slot + ")");
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
         File data = new File(b.dir, "data");
-        if (!data.isDirectory() || size(data) == 0) throw new IOException("النسخة فارغة");
+        if (!data.isDirectory() || size(data) == 0) throw new IOException(L.t("النسخة فارغة", "The backup is empty"));
         File safety = backup(c, p, s);
         replaceTree(data, s.data);
         File meta = new File(b.dir, "meta");
@@ -113,7 +113,7 @@ final class Saves {
     }
     static void copyTree(File from, File to) throws IOException {
         if (from.isDirectory()) {
-            if (!to.isDirectory() && !to.mkdirs()) throw new IOException("لا يمكن إنشاء " + to);
+            if (!to.isDirectory() && !to.mkdirs()) throw new IOException(L.t("لا يمكن إنشاء ", "Cannot create ") + to);
             File[] k = from.listFiles();
             if (k != null) for (File x : k) copyTree(x, new File(to, x.getName()));
         } else Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
@@ -129,8 +129,8 @@ final class Saves {
         deleteTree(fresh);
         deleteTree(old);
         copyTree(from, fresh);
-        if (to.exists() && !to.renameTo(old)) throw new IOException("لا يمكن استبدال " + to.getName());
-        if (!fresh.renameTo(to)) { old.renameTo(to); throw new IOException("لا يمكن وضع النسخة مكان " + to.getName()); }
+        if (to.exists() && !to.renameTo(old)) throw new IOException(L.t("لا يمكن استبدال ", "Cannot replace ") + to.getName());
+        if (!fresh.renameTo(to)) { old.renameTo(to); throw new IOException(L.t("لا يمكن وضع النسخة مكان ", "Cannot put the backup in place of ") + to.getName()); }
         deleteTree(old);
     }
     static String human(long n) {

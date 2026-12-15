@@ -115,24 +115,24 @@ final class Mods {
     /** Why a render resolution cannot be used now, or null. */
     static String resolutionProblem(Context c, String res) {
         if (res.equals("1080")) return null;
-        if (!GameInfo.read(c).usa()) return "رقع الدقة مكتوبة لعناوين النسخة الأمريكية (CUSA13795) فقط";
+        if (!GameInfo.read(c).usa()) return L.t("رقع الدقة مكتوبة لعناوين النسخة الأمريكية (CUSA13795) فقط", "The resolution patches are written for the USA edition's addresses (CUSA13795) only");
         // Tested on the REDMAGIC 9 Pro (2026-12-14): the game faults at boot (guest thread LegalScreen, signal 11 at
         // its stack's end) with 2160p's larger GPU heap and BB_DMEM_MB=7168. Kept out until that is understood.
-        if (res.equals("2160")) return "يتعطل عند التشغيل على هذا الهاتف (خطأ ذاكرة في خيط LegalScreen)";
+        if (res.equals("2160")) return L.t("يتعطل عند التشغيل على هذا الهاتف (خطأ ذاكرة في خيط LegalScreen)", "Crashes at start on this phone (memory error in the LegalScreen thread)");
         File dir = new File(root(c), "graphics");
         try {
             JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "graphics.json").toPath()), StandardCharsets.UTF_8));
             String want = j.optString("eboot_sha256");
-            if (j.optInt("format") != FORMAT) return "graphics.json: صيغة غير مدعومة";
-            if (!want.equalsIgnoreCase(gameSha(c))) return "ملفات الدقة صُنعت لملف تشغيل آخر";
+            if (j.optInt("format") != FORMAT) return L.t("graphics.json: صيغة غير مدعومة", "graphics.json: unsupported format");
+            if (!want.equalsIgnoreCase(gameSha(c))) return L.t("ملفات الدقة صُنعت لملف تشغيل آخر", "The resolution files were made for another executable");
             File blob = new File(dir, "render-" + (res.equals("900") ? "720" : res) + ".bin");
-            if (!blob.isFile()) return "لا يوجد " + blob.getName();
+            if (!blob.isFile()) return L.t("لا يوجد ", "No ") + blob.getName();
             renderPatch(c, res);
             return null;
         } catch (java.io.FileNotFoundException | java.nio.file.NoSuchFileException e) {
-            return "لم تُجهَّز ملفات الدقة بعد (tools/mods/make_packages.py)";
+            return L.t("لم تُجهَّز ملفات الدقة بعد (tools/mods/make_packages.py)", "The resolution files are not prepared yet (tools/mods/make_packages.py)");
         } catch (Exception e) {
-            return "ملفات الدقة تالفة: " + e.getMessage();
+            return L.t("ملفات الدقة تالفة: ", "The resolution files are damaged: ") + e.getMessage();
         }
     }
 
@@ -242,34 +242,34 @@ final class Mods {
                 m.version = j.optString("version");
                 m.author = j.optString("author");
                 m.save = j.optString("save", "none");
-                if (j.optInt("format") != FORMAT) throw new Exception("صيغة المود " + j.optInt("format") + " غير مدعومة (المدعومة " + FORMAT + ")");
-                if (!m.id.matches("[a-z0-9][a-z0-9_-]{0,39}") || !m.id.equals(j.optString("id"))) throw new Exception("اسم المجلد لا يطابق id");
+                if (j.optInt("format") != FORMAT) throw new Exception(L.t("صيغة المود ", "Mod format ") + j.optInt("format") + L.t(" غير مدعومة (المدعومة ", " is not supported (supported: ") + FORMAT + ")");
+                if (!m.id.matches("[a-z0-9][a-z0-9_-]{0,39}") || !m.id.equals(j.optString("id"))) throw new Exception(L.t("اسم المجلد لا يطابق id", "The folder name does not match id"));
                 JSONObject game = j.optJSONObject("game");
                 if (game == null || !TITLE.equals(game.optString("title")) || !APP_VERSION.equals(game.optString("version")))
-                    throw new Exception("للعبة أو إصدار آخر");
+                    throw new Exception(L.t("للعبة أو إصدار آخر", "For another game or version"));
                 if (!TITLE.equals(gameTitle)) // a mod names the USA edition; never applied to another one's executable
-                    throw new Exception("للنسخة الأمريكية (CUSA13795) فقط، ولعبتك " + GameInfo.regionName(gameTitle) + " (" + gameTitle + ")");
-                if (!m.save.equals("none") && !m.save.equals("separate")) throw new Exception("save: none أو separate");
+                    throw new Exception(L.t("للنسخة الأمريكية (CUSA13795) فقط، ولعبتك ", "For the USA edition (CUSA13795) only; your game is ") + GameInfo.regionName(gameTitle) + " (" + gameTitle + ")");
+                if (!m.save.equals("none") && !m.save.equals("separate")) throw new Exception(L.t("save: none أو separate", "save: none or separate"));
                 JSONObject s = j.optJSONObject("settings");
                 if (s != null) for (String k : iterable(s.keys())) {
-                    if (!SETTING_KEYS.contains(k)) throw new Exception("إعداد غير مسموح: " + k);
+                    if (!SETTING_KEYS.contains(k)) throw new Exception(L.t("إعداد غير مسموح: ", "Setting not allowed: ") + k);
                     m.settings.put(k, s.getString(k));
                 }
                 JSONObject e = j.optJSONObject("env");
                 if (e != null) for (String k : iterable(e.keys())) {
-                    if (!ENV_KEYS.contains(k)) throw new Exception("متغير غير مسموح: " + k);
+                    if (!ENV_KEYS.contains(k)) throw new Exception(L.t("متغير غير مسموح: ", "Variable not allowed: ") + k);
                     m.env.put(k, e.getString(k));
                 }
                 JSONArray cs = j.optJSONArray("conflicts");
                 if (cs != null) for (int i = 0; i < cs.length(); ++i) m.conflicts.add(cs.getString(i));
                 String patch = j.optString("patch");
                 if (!patch.isEmpty()) {
-                    if (!patch.equals("patches.bin")) throw new Exception("patch: patches.bin فقط");
+                    if (!patch.equals("patches.bin")) throw new Exception(L.t("patch: patches.bin فقط", "patch: patches.bin only"));
                     m.patch = new File(dir, patch);
-                    if (!game.optString("eboot_sha256").equalsIgnoreCase(sha)) throw new Exception("صُنع لملف تشغيل آخر غير ملف لعبتك");
+                    if (!game.optString("eboot_sha256").equalsIgnoreCase(sha)) throw new Exception(L.t("صُنع لملف تشغيل آخر غير ملف لعبتك", "Made for another executable than your game's"));
                     readPatch(m.patch);
                 }
-                if (m.patch == null && m.settings.isEmpty() && m.env.isEmpty()) throw new Exception("لا يغيّر شيئًا");
+                if (m.patch == null && m.settings.isEmpty() && m.env.isEmpty()) throw new Exception(L.t("لا يغيّر شيئًا", "Changes nothing"));
             } catch (Exception ex) {
                 m.problem = ex.getMessage() == null ? ex.toString() : ex.getMessage();
             }

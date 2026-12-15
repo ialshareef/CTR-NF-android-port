@@ -51,6 +51,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Launcher.keepCrashes(this);
+        L.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         root = new FrameLayout(this);
@@ -60,6 +61,7 @@ public final class MainActivity extends Activity {
         controls.onMenu(this::showMenu);
         root.addView(view);
         root.addView(controls);
+        addTop();
         setContentView(root);
         // The presenter (present/bbpresent-pacing.patch) reads the app's environment: frame pacing (on unless the
         // mode words say BB_PRESENT_PACING=0; read once, when it first starts) and the display mode (Display.java;
@@ -84,10 +86,64 @@ public final class MainActivity extends Activity {
         attachMonitor();
     }
 
+    // ---- the top of the screen: the touch controls button and the device indicators ----
+    private LinearLayout top;
+    private TextView touchButton;
+    private Indicators indicators;
+    private Indicators.Bar bar;
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** Centred at the top: a small button that hides or shows the touch controls (kept in settings), and under it the
+     *  device indicators unless they are turned off (Settings → Performance). */
+    private void addTop() {
+        java.util.Properties app = Mods.load(Launcher.appState(this));
+        top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setGravity(Gravity.CENTER_HORIZONTAL);
+        touchButton = new TextView(this);
+        touchButton.setTextSize(11);
+        touchButton.setTextColor(0xffffffff);
+        touchButton.setTypeface(Typeface.DEFAULT_BOLD);
+        touchButton.setPadding(dp(10), dp(3), dp(10), dp(4));
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+        pill.setColor(0x73000000);
+        pill.setStroke(Math.max(1, dp(1)), 0x66ffffff);
+        pill.setCornerRadius(dp(14));
+        touchButton.setBackground(pill);
+        touchButton.setOnClickListener(v -> {
+            controls.setTouchHidden(!controls.touchHidden());
+            showTouchButton();
+            java.util.Properties a = Mods.load(Launcher.appState(this));
+            a.setProperty("touch_hidden", controls.touchHidden() ? "1" : "0");
+            try { Mods.store(Launcher.appState(this), a); } catch (Exception ignored) { }
+        });
+        controls.setTouchHidden(app.getProperty("touch_hidden", "0").equals("1"));
+        showTouchButton();
+        top.addView(touchButton, new LinearLayout.LayoutParams(-2, -2));
+        if (!app.getProperty("stats", "1").equals("0")) {
+            indicators = new Indicators(this);
+            bar = new Indicators.Bar(this, indicators);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+            blp.topMargin = dp(4);
+            top.addView(bar, blp);
+            indicators.start(() -> { if (bar != null) bar.refresh(); });
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(4);
+        root.addView(top, lp);
+    }
+    private void showTouchButton() {
+        boolean hidden = controls.touchHidden();
+        touchButton.setText(hidden ? L.t("👆 إظهار الأزرار", "👆 Show controls") : L.t("👆 إخفاء الأزرار", "👆 Hide controls"));
+        touchButton.setAlpha(hidden ? 1f : .8f);
+        touchButton.setContentDescription(touchButton.getText());
+    }
+
     private void start(String mode) {
         if (ending != null) { root.removeView(ending); ending = null; }
         controls.release();
         controls.setVisibility(View.VISIBLE);
+        if (top != null) top.setVisibility(View.VISIBLE);
         try {
             Game.current = new Game(this, mode == null ? "play" : mode);
             Game.current.whenEnded(this::showEnd);
@@ -95,7 +151,7 @@ public final class MainActivity extends Activity {
             attachMonitor();
         } catch (Exception e) {
             Game.current = null;
-            showEnd("تعذّر تشغيل البرنامج", String.valueOf(e));
+            showEnd(L.t("تعذّر تشغيل البرنامج", "Could not start the program"), String.valueOf(e));
         }
     }
 
@@ -172,9 +228,9 @@ public final class MainActivity extends Activity {
         if (menu || exiting) return;
         menu = true;
         apply();
-        String[] items = {"متابعة", "Edit Touch Controls", "Exit Game"};
+        String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), "Exit Game"};
         final int[] chosen = {0};
-        new AlertDialog.Builder(this).setTitle("إيقاف مؤقت").setItems(items, (d, which) -> chosen[0] = which)
+        new AlertDialog.Builder(this).setTitle(L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
             .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
                 if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
                 if (chosen[0] == 2) { confirmExit(); return; }
@@ -187,8 +243,8 @@ public final class MainActivity extends Activity {
     private void confirmExit() {
         menu = true;
         apply();
-        new AlertDialog.Builder(this).setTitle("Exit Game").setMessage("Are you sure you want to exit the game?")
-            .setPositiveButton("Yes", (d, w) -> exitGame()).setNegativeButton("No", null)
+        new AlertDialog.Builder(this).setTitle("Exit Game").setMessage(L.t("هل تريد الخروج من اللعبة؟ يُنتظر انتهاء أي حفظ قبل الإغلاق.", "Are you sure you want to exit the game? Any save in progress is finished first."))
+            .setPositiveButton(L.t("نعم", "Yes"), (d, w) -> exitGame()).setNegativeButton(L.t("لا", "No"), null)
             .setOnDismissListener(d -> { menu = false; if (!exiting) apply(); }).show();
     }
 
@@ -207,9 +263,10 @@ public final class MainActivity extends Activity {
         exiting = true;
         controls.release();
         controls.setVisibility(View.GONE);
+        if (top != null) top.setVisibility(View.GONE);
         game.pause(false);
         TextView note = new TextView(this);
-        note.setText("جارٍ الخروج… ينتظر انتهاء أي حفظ");
+        note.setText(L.t("جارٍ الخروج… ينتظر انتهاء أي حفظ", "Exiting… waiting for any save to finish"));
         note.setTextSize(18);
         note.setGravity(Gravity.CENTER);
         note.setBackgroundColor(0xc0101418);
@@ -234,6 +291,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         super.onDestroy();
         if (receiver != null) { unregisterReceiver(receiver); receiver = null; }
+        if (indicators != null) { indicators.stop(); indicators = null; }
         Game game = Game.current;
         if (game != null) game.whenEnded(null);
         if (isFinishing() && game != null) { game.kill(); Game.current = null; }
@@ -245,6 +303,7 @@ public final class MainActivity extends Activity {
     }
     private void showEnd(String title, String log) {
         controls.setVisibility(View.GONE);
+        if (top != null) top.setVisibility(View.GONE);
         if (ending != null) root.removeView(ending);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -257,9 +316,9 @@ public final class MainActivity extends Activity {
         head.setText(title);
         head.setTextSize(20);
         bar.addView(head, new LinearLayout.LayoutParams(0, -2, 1));
-        bar.addView(button("نسخ السجل", v -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("game.log", log))));
-        bar.addView(button("إعادة التشغيل", v -> start(getIntent().getStringExtra("mode")))); // the same start again (was the test program)
-        bar.addView(button("إغلاق", v -> finish()));
+        bar.addView(button(L.t("نسخ السجل", "Copy log"), v -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("game.log", log))));
+        bar.addView(button(L.t("إعادة التشغيل", "Restart"), v -> start(getIntent().getStringExtra("mode")))); // the same start again (was the test program)
+        bar.addView(button(L.t("إغلاق", "Close"), v -> finish()));
         panel.addView(bar);
         TextView text = new TextView(this);
         text.setText(log);

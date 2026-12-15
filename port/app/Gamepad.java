@@ -78,7 +78,7 @@ final class Gamepad {
     }
     static String describe(InputDevice d) {
         return d.getName() + String.format(java.util.Locale.ROOT, " (%04x:%04x)", d.getVendorId(), d.getProductId())
-            + (d.isExternal() ? "، خارجي" : "") + (d.getMotionRange(MotionEvent.AXIS_X) != null ? "، عصا تناظرية" : "");
+            + (d.isExternal() ? L.t("، خارجي", ", external") : "") + (d.getMotionRange(MotionEvent.AXIS_X) != null ? L.t("، عصا تناظرية", ", analog stick") : "");
     }
 
     // ---- live state: one per screen ----

@@ -1,0 +1,51 @@
+# Mods guide
+
+**English** · [العربية](../ar/MODS_GUIDE.md)
+
+Mods are optional. With every mod off, the game starts exactly as the PS4 game does: no patch and no settings file.
+
+## What a mod is
+
+A mod is a folder `mods/<ID>/` in the app's files folder (`Android/data/dev.ctrnf.testapp/files/`) with:
+
+| File | Contents |
+|---|---|
+| `mod.json` | name, version, author, description, the game it is for (title ID, version, the SHA-256 of the executable), its settings, conflicts and how it treats saves |
+| `patches.bin` | optional: byte changes, each checked against your own executable before it is applied |
+
+Mods cannot run code. A mod can hold only byte writes checked against your own `eboot.bin`, plus a few settings from a
+short allowed list (`patch_60fps`, `patch_no_motion_blur`, `fps_limit`, `BB_VBLANK_HZ`).
+
+Packages are made on a PC with `tools/mods/make_packages.py` from your own game files. The project ships no game
+code or data.
+
+## Turning mods on and off
+
+**Mods** page:
+
+1. Each mod shows its status: on, off, or refused with the reason.
+2. Tap the switch to turn it on or off. The change applies at the next **PLAY**.
+3. A mod is refused, never half-applied, when:
+   - it was made for another executable, another version or another region;
+   - its file is damaged;
+   - it conflicts with a mod that is already on.
+
+   Refused mods are left out of that start with a line in `game.log`, and the game still starts.
+
+## Regions
+
+The current mods are written for the **USA edition 1.21 (CUSA13795)**. On the European edition (CUSA14876, accepted as
+experimental), mods are never applied, and neither are the resolution and motion-blur patches: its addresses are
+different. The Mods page says so when your game is not the USA 1.21 edition.
+
+## Saves
+
+A mod that changes progress, for example *unlock everything*, plays on its own save folder
+(`saves/mods-<IDs>/`). Your normal save is never mixed with it. Turn the mod off to go back to your own progress.
+
+## Troubleshooting
+
+- *Refused: made for another executable*: your `eboot.bin` is not the one the mod was made for. Rebuild the package
+  from your own files.
+- The game starts but a mod has no effect: open the run log on the Play page and look for `mods:` lines.
+- **Settings → Defaults** turns every mod off and never touches saves or game files.

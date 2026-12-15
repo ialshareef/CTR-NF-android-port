@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The OCTR loader (a child process) with picture, sound and touch buttons. No permissions, not debuggable. -->
+<!-- The OCTR loader (a child process) with picture, sound and touch buttons. Not debuggable.
+     Internet: only for app updates from the project's GitHub Releases (Updater.java); no online play.
+     REQUEST_INSTALL_PACKAGES: to hand a checked update to Android's installer, which asks the user. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ctrnf.testapp" android:versionCode="3" android:versionName="0.7-beta">
+    package="dev.ctrnf.testapp" android:versionCode="5" android:versionName="0.8-beta">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- extractNativeLibs: the program must be a file in nativeLibraryDir, the only place a modern app may execute from. -->
     <application android:label="CTR Test" android:allowBackup="false" android:extractNativeLibs="true" android:supportsRtl="true"
