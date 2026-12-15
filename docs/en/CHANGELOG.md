@@ -2,6 +2,16 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 0.8.2-beta (2026-12-15), public beta
+
+Fixes to the app updates:
+- A downloaded update is now removed only after it is installed (when the installed app is that version or newer).
+  If you cancel at Android's confirmation, the file is kept and **About → Install the downloaded file** still works
+  after the app restarts. (0.8.1-beta removed it at every start.) Unfinished downloads are removed.
+- Android always asks you to confirm an update, also when this app installed the current version.
+
+Nothing else changed: the game, settings, saves, mods and drivers are as in 0.8.1-beta.
+
 ## 0.8.1-beta (2026-12-15), public beta
 
 Fixes to the app updates of 0.8-beta:
