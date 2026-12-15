@@ -1,11 +1,25 @@
 # حالة المشروع: منفذ CTR Nitro-Fueled إلى Android (العمل المستقل)
 
-**آخر تحديث:** 2026-12-15 (0.8-beta)
+**آخر تحديث:** 2026-12-15 (0.8.1-beta)
 **الجهاز:** REDMAGIC 9 Pro (‏Adreno 750، ‏Android 16)
 **نسخة العمل:** `~/Projects/octr-android`، فرع `android`، دون commit.
-**على GitHub:** https://github.com/ialshareef/CTR-NF-android-port (عام)، الفرع `main`، آخر التزام للكود `d2841d8`. الإصدار العام: https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.8-beta
+**على GitHub:** https://github.com/ialshareef/CTR-NF-android-port (عام)، الفرع `main`، آخر التزام للكود `65636d3`. الإصدار العام: https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.8.1-beta
 
 ## المرحلة الحالية
+**الإصدار 0.8.1-beta (‏2026-12-15، منشور).** التفاصيل في `CTR_ANDROID_0.8.1_STATUS_REPORT.md`.
+
+**الحالة:**
+- الوسم `v0.8.1-beta` وملفاته مبنية من `7beef57`.
+- الهاتف يعمل بالإصدار 0.8.1-beta.
+- تأكيد Android للتثبيت مثبت على الهاتف.
+
+**ما لم يُنشر بعد:**
+- `65636d3`: حذف ملف التحديث فقط بعد نجاح التثبيت، وطلب التأكيد صراحة. ينتظر الإصدار 0.8.2-beta.
+
+**ما لم يُختبر:**
+- النسخة الأوروبية، وتحتاج نسخة يملكها المستخدم.
+
+## المرحلة 0.8-beta
 **المرحلة الإضافية والإصدار 0.8-beta (‏2026-12-15، منشور).** التفاصيل في `CTR_ANDROID_0.8_EXTRA_PHASE_REPORT.md`.
 
 **ما أُضيف:**
