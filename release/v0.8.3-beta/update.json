@@ -1,0 +1,10 @@
+{
+  "versionCode": 8,
+  "versionName": "0.8.3-beta",
+  "channel": "beta",
+  "apk": "CTR-NF-Android-0.8.3-beta.apk",
+  "sha256": "5d7b0c93e1e4f520d1018207cdbca6868f656d893c3f048d0ec0db03463940cf",
+  "size": 7754186,
+  "minSdk": 30,
+  "notes": "https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.8.3-beta"
+}

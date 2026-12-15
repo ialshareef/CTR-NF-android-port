@@ -24,7 +24,8 @@ code or data.
 **Mods** page:
 
 1. Each mod shows its status: on, off, or refused with the reason.
-2. Tap the switch to turn it on or off. The change applies at the next **PLAY**.
+2. Tap the switch to turn it on or off. Turning a mod **on** asks you to confirm (**Turn on** / **Cancel**); turning
+   it off does not. The change applies at the next **PLAY**.
 3. A mod is refused, never half-applied, when:
    - it was made for another executable, another version or another region;
    - its file is damaged;

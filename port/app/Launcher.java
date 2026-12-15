@@ -241,9 +241,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         setContentView(root);
         Integer y = scrollAt.get(shown);
-        if (y != null) scroll.post(() -> scroll.scrollTo(0, y));
+        if (y != null) scroll.post(() -> { scroll.scrollTo(0, y); settle(); });
+        scroll.setOnScrollChangeListener((v, x1, y1, x0, y0) -> settle());
+        settle();
         padTest = current.equals("gamepad") ? new Gamepad(this) : null;
     }
+    /** Taps that come while the page is being rebuilt or scrolled are not acted on: what is under the finger then is
+     *  not what the person saw when they aimed (a list that moved, a page that replaced another). */
+    private static final long SETTLE_MS = 450;
+    private long quietUntil;
+    private int navY; // scroll position of the menu, kept across rebuilds
+    private void settle() { quietUntil = android.os.SystemClock.uptimeMillis() + SETTLE_MS; }
+    private boolean steady() { return android.os.SystemClock.uptimeMillis() >= quietUntil; }
+
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
     private View nav(boolean labels) {
@@ -253,6 +263,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         l.setPadding(dp(8), dp(12), dp(8), dp(12));
         s.addView(l);
         s.setBackgroundColor(rail);
+        // The menu keeps its scroll position when the page is rebuilt: if it went back to the top, the items would move
+        // under the finger right after a choice, and the next tap would land on another item.
+        s.setOnScrollChangeListener((v, x1, y1, x0, y0) -> { navY = y1; settle(); });
+        final int keep = navY;
+        s.post(() -> s.scrollTo(0, keep));
         TextView head = new TextView(this);
         head.setText(labels ? "CTR Nitro-Fueled\nAndroid" : "CTR");
         head.setTextColor(accent);
@@ -271,7 +286,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             t.setPadding(dp(10), dp(8), dp(10), dp(8));
             t.setBackground(p.equals(current) ? round(accent, dp(10)) : null);
             t.setContentDescription(PAGE_NAMES[i]);
-            t.setOnClickListener(v -> { current = p; if (!wide()) navChoice = false; build(); });
+            t.setOnClickListener(v -> { if (!steady()) return; current = p; if (!wide()) navChoice = false; build(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = dp(4);
             l.addView(t, lp);
@@ -660,6 +675,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         p.setBackground(round(g.ready() ? accent : Color.rgb(60, 64, 72), dp(16)));
         p.setEnabled(g.ready());
         p.setOnClickListener(v -> {
+            if (!steady()) return; // a tap that landed while the page moved does not start the game
+            settle();               // nor does a second tap right after the first
             StringBuilder mode = new StringBuilder("game");
             if (app.getProperty("pacing", "1").equals("0")) mode.append(" BB_PRESENT_PACING=0");
             if (app.getProperty("perf", "0").equals("1")) mode.append(" BB_PERF=1");
@@ -1248,7 +1265,18 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             s.setTextSize(17);
             s.setChecked(m.enabled && m.problem == null);
             s.setEnabled(m.problem == null);
-            s.setOnCheckedChangeListener((v, on) -> act(io(() -> { Mods.setEnabled(this, m.id, on); build(); })));
+            s.setOnCheckedChangeListener((v, on) -> {
+                if (!steady()) { build(); return; }                                  // moved under the finger: put the switch back
+                if (!on) { act(io(() -> { Mods.setEnabled(this, m.id, false); build(); })); return; } // turning off needs no question
+                AlertDialog ask = new AlertDialog.Builder(this).setTitle(L.t("تفعيل «", "Turn on \u201c") + m.name + L.t("»؟", "\u201d?"))
+                    .setMessage(L.t("يغيّر هذا المود اللعبة أثناء التشغيل، ويبقى مفعّلًا حتى توقفه.", "This mod changes the game while it runs, and stays on until you turn it off.")
+                        + (m.save.equals("separate") ? L.t("\nيستعمل ملف حفظ منفصلًا ولا يمس حفظك.", "\nIt uses a separate save file and does not touch your save.") : ""))
+                    .setPositiveButton(L.t("تفعيل", "Turn on"), (d, w) -> act(io(() -> { Mods.setEnabled(this, m.id, true); build(); })))
+                    .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> build()).create();
+                ask.setOnCancelListener(d -> build());
+                ask.setCanceledOnTouchOutside(false);
+                ask.show();
+            });
             page.addView(s);
             StringBuilder d = new StringBuilder(m.description);
             if (!m.author.isEmpty()) d.append(L.t("\nالمؤلف: ", "\nAuthor: ")).append(m.author);

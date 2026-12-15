@@ -2,6 +2,18 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 0.8.3-beta (2026-12-15), public beta
+
+Launcher touch fixes:
+- The side menu keeps its scroll position when you pick a page. It used to jump back to the top, so the items moved
+  under your finger and the next tap could land on another item.
+- Taps that come while a page is being rebuilt or scrolled are ignored (less than half a second). This covers
+  **PLAY**, the side menu and the mod switches, so a tap meant for something else no longer starts the game or
+  changes a mod.
+- Turning a mod **on** asks you to confirm (**Turn on** / **Cancel**). Turning it off is still one tap.
+
+Nothing else changed: the game, settings, saves, mods and drivers are as in 0.8.2-beta.
+
 ## 0.8.2-beta (2026-12-15), public beta
 
 Fixes to the app updates:
