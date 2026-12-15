@@ -181,19 +181,38 @@
 
 ## 13) حالة APK
 
-APK_STATUS
+- **الملف:** `CTR-NF-Android-0.7-beta.apk` (‏7,721,418 بايت). الحزمة `dev.ctrnf.testapp`، و`versionName 0.7-beta`
+  و`versionCode 3`، وminSdk 30 (Android 11).
+- **التوقيع:** v3 مع سلسلة تدوير: `CN=Android Debug` ← `CN=CTR NF Android Port`.
+  - بصمة شهادة الإصدار: `525fc201…8529b`.
+  - ‏`apksigner verify`: ناجح.
+- **الفحص:** كل ملف داخل APK فُكّ وفُحص، ولا اسم مستخدم ولا مسار منزلي. 36 ملف ترخيص وإشعار في `assets/licenses/`.
+- **على الهاتف:** ثُبّت فوق النسخة السابقة («Success»)، و`firstInstallTime` بقي 2026-12-13. الواجهة تعمل، واللعبة تعمل
+  من PLAY، وExit Game يعيد إلى الواجهة.
 
 ## 14) الالتزام
 
-COMMIT_INFO
+- **الكود:** `b9b2b1f`، «Android 0.7-beta: new launcher, gamepad, saves, region detection, licences» (82 ملفًا)، مرفوع
+  إلى `main` دون force.
+- **التقرير وملف البصمات وحالة المشروع:** في التزام تالٍ.
+- **قبل الرفع:** فُحص الفرق كاملًا، ولا أسماء مستخدم ولا مسارات ولا مفاتيح ولا ملفات لعبة أو APK.
+- **خارج Git:** المفتاح وكلمة مروره والسلسلة.
 
 ## 15) رابط الإصدار
 
-RELEASE_LINK
+https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.7-beta
+
+- **النوع:** إصدار تجريبي (pre-release)، والوصف بالإنجليزية ثم العربية.
+- **المرفقات:** APK، والمصدر المطابق، و`SHA256SUMS.txt`، و`CHANGELOG.md`، و`INSTALL.md`.
+- **التحقق:** نُزّلت المرفقات دون تسجيل دخول (HTTP 200)، و`sha256sum -c` ناجح.
 
 ## 16) البصمات SHA-256
 
-SHA_TABLE
+```
+d60232b5e30de833ced2f4257d61fed77728051e73ef39ab5a10eaa4d216bacb  CTR-NF-Android-0.7-beta.apk
+e1e171ec71319b6a3ddadc2dffefd7fd93991f53aa45e727cd8d5ad2f0285749  CTR-NF-Android-0.7-beta-source.tar.xz
+```
+وهي أيضًا في `release/v0.7-beta/SHA256SUMS.txt`. المصدر: 15277 ملفًا، 641 MB قبل الضغط، و24.2 MB مضغوطًا، وفُحص بعد فكه.
 
 ## 17) الترخيص (GPL-2.0)
 
