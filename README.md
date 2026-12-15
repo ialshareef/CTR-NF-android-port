@@ -10,7 +10,7 @@ and Mesa Turnip on Vulkan.
 > update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
 > Beenox or Sony.
 
-## Status (0.8-beta, 2026-12-15)
+## Status (0.8.1-beta, 2026-12-15)
 
 | | |
 |---|---|

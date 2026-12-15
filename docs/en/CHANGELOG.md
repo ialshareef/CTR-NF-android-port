@@ -2,6 +2,15 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 0.8.1-beta (2026-12-15), public beta
+
+Fixes to the app updates of 0.8-beta:
+- A downloaded update is no longer left behind in the app's cache (7.4 MB) after it is installed: it is removed the
+  next time the app starts. A new install always downloads and checks the file again.
+- The update window no longer closes when you touch beside it. Close it with **Later** or Back.
+
+Nothing else changed: the game, settings, saves, mods and drivers are as in 0.8-beta.
+
 ## 0.8-beta (2026-12-15), public beta
 
 **Language**
