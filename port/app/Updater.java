@@ -283,8 +283,10 @@ final class Updater {
 
     /** The release notes as plain text: Markdown marks taken out, the language of the app first when both are there. */
     static String plainNotes(String md) {
-        String t = md.replaceAll("(?s)<[^>]+>", "").replaceAll("\\*\\*|`", "").replaceAll("(?m)^#+\\s*", "")
-            .replaceAll("\\[([^\\]]+)\\]\\([^)]+\\)", "$1").replaceAll("\r", "");
+        int rtl = md.indexOf("<div dir=\"rtl\">"); // release notes: English first, then Arabic in an RTL block
+        if (rtl > 0) md = L.en() ? md.substring(0, rtl) : md.substring(rtl);
+        String t = md.replaceAll("(?m)^>\\s?.*$", "").replaceAll("(?m)^\\|.*$", "").replaceAll("(?m)^---+\\s*$", "").replaceAll("(?s)<[^>]+>", "").replaceAll("\\*\\*|`", "").replaceAll("(?m)^#+\\s*", "")
+            .replaceAll("\\[([^\\]]+)\\]\\([^)]+\\)", "$1").replaceAll("\r", "").replaceAll("\n{3,}", "\n\n");
         return t.length() > 4000 ? t.substring(0, 4000) + "…" : t.trim();
     }
 }

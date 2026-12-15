@@ -413,9 +413,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     private void offer(Updater.Release rel) {
-        new AlertDialog.Builder(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + rel.versionName + " (" + rel.channel() + ")")
-            .setMessage(L.t("المثبت الآن: ", "Installed: ") + Updater.installedName(this) + "\n" + L.t("المتاح: ", "Available: ") + rel.versionName
-                + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "") + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
+        new AlertDialog.Builder(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channel() + ")"))
+            .setMessage(L.t("المثبت الآن: ", "Installed: ") + L.ltr(Updater.installedName(this)) + "\n" + L.t("المتاح: ", "Available: ") + L.ltr(rel.versionName
+                + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "")) + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
             .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "about"; build(); startDownload(rel); })
             .setNegativeButton(L.t("لاحقًا", "Later"), null)
             .setNeutralButton(L.t("ملاحظات الإصدار", "Release Notes"), (d, w) -> notes(rel)).show();
@@ -456,7 +456,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (r != null && r.newer && r.latest != null) {
                 final Updater.Release rel = r.latest;
                 Button d = button(readyApk != null ? L.t("تثبيت الملف المنزَّل", "Install the downloaded file")
-                    : L.t("تنزيل وتثبيت ", "Download and install ") + rel.versionName + (rel.apkSize > 0 ? " (" + Saves.human(rel.apkSize) + ")" : ""),
+                    : L.t("تنزيل وتثبيت ", "Download and install ") + L.ltr(rel.versionName + (rel.apkSize > 0 ? " (" + Saves.human(rel.apkSize) + ")" : "")),
                     v -> { if (readyApk != null) installNow(readyApk); else startDownload(rel); });
                 d.setEnabled(downloading == null);
                 button(L.t("ملاحظات الإصدار", "Release Notes"), v -> notes(rel));
