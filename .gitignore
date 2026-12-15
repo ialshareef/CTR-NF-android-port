@@ -22,3 +22,9 @@ local.properties
 # Signing keys are generated locally at build time and never committed
 *.keystore
 *.jks
+*.p12
+*.pk8
+password.txt
+lineage-*.bin
+.ctrnf-release*/
+crash.txt

@@ -26,6 +26,10 @@ turnip=$HOME/turnip/out/libvulkan_freedreno.so
 [ -f "$turnip" ] && default_extra=$turnip || default_extra=
 for extra in ${BB_EXTRA_LIBS-$default_extra}; do cp "$extra" "$work/lib/arm64-v8a/"; done
 cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
+# The licences of everything in the APK (shown in Tools -> Licences): GPL-2.0, the third-party notices and texts
+mkdir -p "$work/assets/licenses"
+cp -r "$here/licenses/." "$work/assets/licenses/"
+cp "$here/../../THIRD_PARTY_NOTICES.md" "$here/../../SOURCE.md" "$work/assets/licenses/"
 # BBA's presenter with our frame pacing (a patch on a copy: BBA's tree stays as it is)
 mkdir -p "$work/present"
 cp "$android/frontend/jni/bbpresent/bbpresent.c" "$work/present/"
@@ -45,5 +49,17 @@ javac -Xlint:-options --release 11 -cp "$jar" -d classes "$here"/*.java "$androi
 zip -q base.apk classes.dex lib/arm64-v8a/*
 "$tools/zipalign" -f 4 base.apk aligned.apk
 key=$base/tests/debug.keystore # made by tests/bridge/app/build-apk.sh
-"$tools/apksigner" sign --ks "$key" --ks-pass pass:android --out ctr-test.apk aligned.apk
+if [ -n "${CTRNF_RELEASE_DIR:-}" ]; then
+    # Public builds: the release key, kept outside the repository (release.p12, password.txt and the rotation lineage
+    # debug -> release; see docs/en/SIGNING.md). APK Signature Scheme v3 key rotation: v1/v2 stay signed by the first
+    # key (the debug key of 0.5/0.6) and v3 names the release key with its proof, so installed test builds update
+    # in place without losing their files. Never commit anything from that folder.
+    r=$CTRNF_RELEASE_DIR
+    "$tools/apksigner" sign --ks "$r/debug.keystore" --ks-pass pass:android \
+        --next-signer --ks "$r/release.p12" --ks-pass file:"$r/password.txt" \
+        --lineage "$r/lineage-debug-to-release.bin" --rotation-min-sdk-version 28 --out ctr-test.apk aligned.apk
+    "$tools/apksigner" verify --print-certs ctr-test.apk | grep -E "Signer|SHA-256" | sed 's/^/  /'
+else
+    "$tools/apksigner" sign --ks "$key" --ks-pass pass:android --out ctr-test.apk aligned.apk
+fi
 echo "Built $work/ctr-test.apk"

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The OCTR loader (a child process) with picture, sound and touch buttons. No permissions, not debuggable. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ctrnf.testapp" android:versionCode="2" android:versionName="0.6-test">
+    package="dev.ctrnf.testapp" android:versionCode="3" android:versionName="0.7-beta">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- extractNativeLibs: the program must be a file in nativeLibraryDir, the only place a modern app may execute from. -->

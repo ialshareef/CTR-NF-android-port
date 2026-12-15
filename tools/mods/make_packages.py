@@ -26,6 +26,13 @@ def main():
     sys.path.insert(0, str(a.octr / 'scripts'))
     import prepare, patches  # OCTR's own tools
 
+    # The packages are for the USA edition's addresses: stop on another edition (Europe, CUSA14876) when its
+    # param.sfo is beside the executable. The strict check below would refuse its bytes anyway.
+    sfo_path = a.eboot.parent / 'sce_sys/param.sfo'
+    if sfo_path.is_file():
+        title = prepare.sfo(sfo_path.read_bytes()).get('TITLE_ID')
+        if title != 'CUSA13795':
+            sys.exit(f'{title}: these packages are for the USA edition (CUSA13795) only')
     source = prepare.read_game_file(a.eboot)
     sha = hashlib.sha256(source).hexdigest()
     elf = prepare.parse_self(source)[0]

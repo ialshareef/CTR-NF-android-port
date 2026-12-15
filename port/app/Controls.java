@@ -132,6 +132,7 @@ final class Controls extends View {
     void release() {
         held.clear();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
+        pad = "";
         hold("");
     }
 
@@ -183,6 +184,15 @@ final class Controls extends View {
 
     // ---- edit mode (ControlsEditor) ----
     boolean editing;
+    /** A controller's words (Gamepad.java), after the touches'; while one is in use only the menu button is drawn. */
+    private String pad = "";
+    private boolean padMode;
+    void gamepad(String words) {
+        if (!padMode) { padMode = true; invalidate(); }
+        if (words.equals(pad)) return;
+        pad = words;
+        publish();
+    }
     int selected = NONE;
     private float grabX, grabY;
     Runnable onSelect;
@@ -225,6 +235,7 @@ final class Controls extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (padMode && e.getActionMasked() == MotionEvent.ACTION_DOWN) { padMode = false; invalidate(); } // the screen again
         if (editing) return edit(e);
         int action = e.getActionMasked(), index = e.getActionIndex(), id = e.getPointerId(index);
         switch (action) {
@@ -298,6 +309,7 @@ final class Controls extends View {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < LSTICK; ++i) if (down(i)) text.append(CONTROLS[i].name).append(' ');
         text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]);
+        if (!pad.isEmpty()) text.append(' ').append(pad);
         if (!script.isEmpty()) text.append(' ').append(script); // later words win in the loader
         text.append('\n');
         put(text.toString());
@@ -318,6 +330,7 @@ final class Controls extends View {
         for (int i = 0; i < CONTROLS.length; ++i) {
             boolean hidden = layout.hidden[i];
             if (hidden && !editing) continue;
+            if (padMode && !editing && i != MENU) continue;
             float x = px(i), y = py(i), r = pr(i), a = hidden ? .35f : layout.alpha[i];
             int ring = !editing ? 0xffffffff : i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0xffffffff;
             if (CONTROLS[i].stick) {

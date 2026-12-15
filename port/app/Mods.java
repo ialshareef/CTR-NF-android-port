@@ -115,6 +115,7 @@ final class Mods {
     /** Why a render resolution cannot be used now, or null. */
     static String resolutionProblem(Context c, String res) {
         if (res.equals("1080")) return null;
+        if (!GameInfo.read(c).usa()) return "رقع الدقة مكتوبة لعناوين النسخة الأمريكية (CUSA13795) فقط";
         // Tested on the REDMAGIC 9 Pro (2026-12-14): the game faults at boot (guest thread LegalScreen, signal 11 at
         // its stack's end) with 2160p's larger GPU heap and BB_DMEM_MB=7168. Kept out until that is understood.
         if (res.equals("2160")) return "يتعطل عند التشغيل على هذا الهاتف (خطأ ذاكرة في خيط LegalScreen)";
@@ -228,6 +229,7 @@ final class Mods {
         Properties on = load(modsState(c));
         String sha;
         try { sha = gameSha(c); } catch (Exception e) { sha = ""; }
+        final String gameTitle = GameInfo.read(c).title;
         for (File dir : dirs) {
             Mod m = new Mod();
             m.id = dir.getName();
@@ -245,6 +247,8 @@ final class Mods {
                 JSONObject game = j.optJSONObject("game");
                 if (game == null || !TITLE.equals(game.optString("title")) || !APP_VERSION.equals(game.optString("version")))
                     throw new Exception("للعبة أو إصدار آخر");
+                if (!TITLE.equals(gameTitle)) // a mod names the USA edition; never applied to another one's executable
+                    throw new Exception("للنسخة الأمريكية (CUSA13795) فقط، ولعبتك " + GameInfo.regionName(gameTitle) + " (" + gameTitle + ")");
                 if (!m.save.equals("none") && !m.save.equals("separate")) throw new Exception("save: none أو separate");
                 JSONObject s = j.optJSONObject("settings");
                 if (s != null) for (String k : iterable(s.keys())) {
@@ -297,7 +301,9 @@ final class Mods {
                 p.env.put("BB_NEO", "1"); // the game's PS4 Pro path takes the render scale (docs/sacredfire/13-resolution.md)
                 if (res.equals("2160")) p.env.put("BB_DMEM_MB", "7168"); // the larger GPU heap of native 4K
             }
-            if (!motionBlur(g)) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
+            boolean usa = GameInfo.read(c).usa();
+            if (!motionBlur(g) && !usa) log.accept("A| graphics: motion blur patch is for the USA edition only, left out");
+            if (!motionBlur(g) && usa) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
             p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (motionBlur(g) ? "on" : "off"));
 
             List<String> accepted = new ArrayList<>();

@@ -9,6 +9,8 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.SurfaceView;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -26,6 +28,7 @@ import ro.cobrabm.fexdroid.BbPresent;
  *  For tests by adb: the extra "mode" is what the program reads, "command" is "kill", "measure", "press BUTTON BUTTON..." or "pad [ms=N] WORDS..." (held pad state, see Controls.hold). */
 public final class MainActivity extends Activity {
     private Controls controls;
+    private Gamepad gamepad;
     private FrameLayout root;
     private View ending;
     private boolean visible, focused, menu;
@@ -47,11 +50,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Launcher.keepCrashes(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         root = new FrameLayout(this);
         SurfaceView view = surface = new SurfaceView(this);
         controls = new Controls(this, Game.pad(this));
+        gamepad = new Gamepad(this);
         controls.onMenu(this::showMenu);
         root.addView(view);
         root.addView(controls);
@@ -135,7 +140,7 @@ public final class MainActivity extends Activity {
         if (editing) { editing = false; menu = false; }
         apply();
     }
-    @Override protected void onPause() { super.onPause(); visible = false; apply(); }
+    @Override protected void onPause() { super.onPause(); visible = false; if (gamepad != null) gamepad.clear(); apply(); }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         focused = focus;
@@ -147,6 +152,19 @@ public final class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() { showMenu(); }
+
+    /** A controller (Gamepad.java) plays as the pad while the game screen is in front and no dialog has the keys. */
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (Gamepad.fromPad(e.getSource()) && !exiting && gamepad.key(e, this::showMenu)) {
+            if (e.getAction() != KeyEvent.ACTION_MULTIPLE) controls.gamepad(gamepad.words());
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (!exiting && gamepad.motion(e)) { controls.gamepad(gamepad.words()); return true; }
+        return super.dispatchGenericMotionEvent(e);
+    }
 
     /** The pause menu (Back, or the ☰ control): the game is stopped while it is open. */
     private void showMenu() {

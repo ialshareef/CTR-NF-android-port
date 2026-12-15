@@ -1,0 +1,32 @@
+# Third-party components and licences
+
+The CTR Nitro-Fueled Android port APK contains the libraries below. **It contains no game files.** You must dump your
+own copy of the game (PS4, CUSA13795 v1.21) yourself. The licence texts are in [`port/app/licenses/`](port/app/licenses)
+and also inside the APK, under `assets/licenses/`. You can open them in the app at **Tools → Licences**.
+
+| File in the APK | What it is | Built from | Licence |
+|---|---|---|---|
+| `liboctr.so` | The OCTR loader that runs the game's code | [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) `309417b` + this repo's [`port/patches`](port/patches) 0001–0019 | GPL-2.0-or-later |
+| `libbbgpu.so` | The PS4 graphics renderer (shadPS4 code in OCTR) on Vulkan | the same OCTR tree + BBA 1.2.0 graphics parts | GPL-2.0-or-later, with the MIT/BSD/zlib parts listed below |
+| `libbbcpu.so` | x86-64 → ARM64 JIT for the game's code | [FEX](https://github.com/FEX-Emu/FEX) `FEX-2609.1` (`9fbdc00`), unmodified, with BBA 1.2.0's `cpu/` build glue | FEX: MIT; BBA glue: GPL-2.0-or-later |
+| `libbbpresent.so`, `BbPresent` (Java) | Shows the frames on the Android surface | BBA 1.2.0 `tools/android` + this repo's [`port/app/present/bbpresent-pacing.patch`](port/app/present) | GPL-2.0-or-later |
+| `libvulkan_freedreno.so` | Mesa Turnip, Vulkan driver for Adreno | [Mesa](https://gitlab.freedesktop.org/mesa/mesa) tag `mesa-26.3.2`, built by [`tests/gpu/build-turnip.sh`](tests/gpu/build-turnip.sh) | MIT |
+| `libc++_shared.so` | C++ runtime | Android NDK 29.0.14206865 | Apache-2.0 WITH LLVM-exception |
+| `classes.dex` (`dev.ctrnf.testapp`) | The Android app (launcher, controls, settings) | this repo's [`port/app`](port/app) | GPL-2.0-or-later |
+| `assets/gfx.bin` | A small test program of our own (not the game) | `tests/core` of the OCTR tree, added by [`port/patches`](port/patches) 0003/0015/0018 | GPL-2.0-or-later |
+
+Libraries compiled into the files above, with their licence files in `port/app/licenses/third-party/`:
+
+- **FEX:** fmt (MIT), vixl (BSD-3-Clause), xxhash (BSD-2-Clause), jemalloc (BSD-2-Clause), rpmalloc (MIT / public domain),
+  tiny-json (MIT), range-v3 (BSL-1.0), unordered_dense (MIT), cephes (BSD), SoftFloat 3e (BSD-3-Clause),
+  zydis (MIT), Vulkan-Headers (Apache-2.0 / MIT).
+- **OCTR loader:** LibAtrac9 (MIT), the ATRAC9 audio decoder.
+- **OCTR / BBA graphics:** sirit (BSD-3-Clause), half (MIT), imgui (MIT), magic_enum (MIT), miniz (MIT),
+  zydis (MIT), FidelityFX FSR (MIT), Snapdragon GSR2 (BSD-3-Clause), DejaVu fonts, cpp-httplib (MIT), gcn2hlsl,
+  ctrnf-replay-mode.
+
+## Source code (GPL-2.0)
+
+The complete corresponding source of each APK is attached to the same GitHub Release as
+`CTR-NF-Android-<version>-source.tar.xz`. It holds the exact trees the APK's libraries were compiled from, plus this
+repository's patches, app source and build scripts. To build it yourself, see [SOURCE.md](SOURCE.md).
