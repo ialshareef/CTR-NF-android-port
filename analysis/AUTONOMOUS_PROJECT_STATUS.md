@@ -3,10 +3,10 @@
 **آخر تحديث:** 2026-12-15 (0.8.3-beta)
 **الجهاز:** REDMAGIC 9 Pro (‏Adreno 750، ‏Android 16)
 **نسخة العمل:** `~/Projects/octr-android`، فرع `android`، دون commit.
-**على GitHub:** https://github.com/ialshareef/CTR-NF-android-port (عام)، الفرع `main`، آخر التزام للكود `bb88c2c`. الإصدار العام: https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.8.2-beta
+**على GitHub:** https://github.com/ialshareef/CTR-NF-android-port (عام)، الفرع `main`، آخر التزام للكود `aecb93e`. الإصدار العام: https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.8.3-beta
 
 ## المرحلة الحالية
-**0.8.3-beta (‏2026-12-15، منشور، الوسم على ):** القائمة الجانبية تحافظ على موضع التمرير، وتُتجاهل اللمسات أثناء إعادة البناء أو التمرير، وتفعيل المود يطلب تأكيدًا. الهاتف يعمل به. التفاصيل في  البند 4.3. **التالي:** دراسة أوضاع أداء RedMagic (Eco وBalance وRise وDiablo) للأداء المستمر، دون تغيير وضع الهاتف أو تردداته.
+**0.8.3-beta (‏2026-12-15، منشور، الوسم على `aecb93e`):** القائمة الجانبية تحافظ على موضع التمرير، وتُتجاهل اللمسات أثناء إعادة البناء أو التمرير، وتفعيل المود يطلب تأكيدًا. الهاتف يعمل به. التفاصيل في `CTR_ANDROID_0.8.1_STATUS_REPORT.md` البند 4.3. **التالي:** دراسة أوضاع أداء RedMagic (Eco وBalance وRise وDiablo) للأداء المستمر، دون تغيير وضع الهاتف أو تردداته.
 
 **الإصدار 0.8.1-beta (‏2026-12-15، منشور).** التفاصيل في `CTR_ANDROID_0.8.1_STATUS_REPORT.md`.
 
