@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Beta testing guide / دليل الاختبار التجريبي
+    url: https://github.com/ialshareef/CTR-NF-android-port/blob/main/docs/en/BETA_TESTING.md
+    about: What to test, how to get the logs, what not to send. العربية — docs/ar/BETA_TESTING.md
+  - name: Troubleshooting / حل المشكلات
+    url: https://github.com/ialshareef/CTR-NF-android-port/blob/main/docs/en/TROUBLESHOOTING.md
+    about: Common problems and their fixes (black screen, game not detected, heat). العربية — docs/ar/TROUBLESHOOTING.md

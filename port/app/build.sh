@@ -26,6 +26,9 @@ turnip=$HOME/turnip/out/libvulkan_freedreno.so
 [ -f "$turnip" ] && default_extra=$turnip || default_extra=
 for extra in ${BB_EXTRA_LIBS-$default_extra}; do cp "$extra" "$work/lib/arm64-v8a/"; done
 cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
+# The interface translations beyond Arabic and English (L.java), and the launcher icon (res/, from tools/icon/make_icon.py)
+mkdir -p "$work/assets/i18n"
+cp "$here/i18n/strings.txt" "$work/assets/i18n/"
 # The licences of everything in the APK (shown in Tools -> Licences): GPL-2.0, the third-party notices and texts
 mkdir -p "$work/assets/licenses"
 cp -r "$here/licenses/." "$work/assets/licenses/"
@@ -43,7 +46,8 @@ me=$(basename "$HOME")
 perl -0777 -pi -e "s|/home/\Q$me\E/|'/home/' . ('b' x length('$me')) . '/'|ge" "$work"/lib/arm64-v8a/*.so
 if grep -l -a "/home/$me/" "$work"/lib/arm64-v8a/*.so; then echo "the user name is still in the libraries above" >&2; exit 1; fi
 cd "$work"
-"$tools/aapt2" link --manifest "$here/AndroidManifest.xml" -A assets -I "$jar" -o base.apk
+"$tools/aapt2" compile --dir "$here/res" -o res.zip
+"$tools/aapt2" link --manifest "$here/AndroidManifest.xml" -A assets -R res.zip -I "$jar" -o base.apk
 javac -Xlint:-options --release 11 -cp "$jar" -d classes "$here"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java"
 "$tools/d8" --release --min-api 30 --lib "$jar" --output . $(find classes -name '*.class')
 zip -q base.apk classes.dex lib/arm64-v8a/*

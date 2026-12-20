@@ -2,13 +2,65 @@
 
 **English** · [العربية](../ar/USER_GUIDE.md)
 
-The launcher is the app's start screen. Its side navigation is a rail on wide screens (landscape, tablets) and a
-drawer (☰) on narrow ones. The interface is in **English or Arabic**:
-- the button at the top right (**عربي** / **EN**) switches it;
-- Arabic is laid out right to left, English left to right;
-- the choice is saved.
+The app is called **CTR port** on the phone's home screen (from 0.9.0-beta; the package and the app's folders are
+unchanged, so updating keeps everything). The launcher is its start screen. Its side navigation is a rail on wide
+screens (landscape, tablets) and a drawer (☰) on narrow ones.
 
-On first start the app follows the phone's language.
+## Languages
+
+The **🌐** button at the top right (and **Settings → Language**) lists 13 languages by their own names, in the order of
+their English names: Arabic, Chinese (Simplified), Chinese (Traditional), English, French, German, Italian, Japanese,
+Korean, Polish, Portuguese, Russian, Spanish.
+
+- Arabic is laid out right to left; all the others left to right.
+- On first start the app follows the phone's language (English if the phone's language is not in the list). Your choice
+  is saved and kept by updates.
+- **Arabic and English are complete.** The other eleven are marked **· partial**: their buttons, page names, states and
+  settings names are translated, but instructions, explanations and error messages are still shown in English until a
+  native speaker has reviewed them. These translations were drafted with an AI assistant: corrections are welcome
+  ([feature request](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml)).
+- Anything not translated appears in English, never blank. The coverage per language is in
+  [tools/i18n/REPORT.md](../../tools/i18n/REPORT.md).
+
+## Game setup
+
+Shown by itself while the app finds no game, and from **Play → Game setup…** at any time. Each step is worked out from
+the files every time, so a step already done shows as done and is not repeated.
+
+| Step | What it does |
+|---|---|
+| Overall | **Ready**, **Needs setup** (something can still be added or chosen) or **Unsupported** (another title, or not version 1.21) |
+| 1. Game files | Where the game runs from: **its original folder** (the default: read in place, never copied or written) or **a copy inside the app**, with edition and version. **Add Game: choose its folder…** picks a folder with Android's picker and finds the game inside (any name, a few levels down); a single supported game is added at once, several are listed (**Use this game from its folder (no copy)**). **Optional: copy it into the app…** makes an internal copy (22 GB more; **Stop** and **Continue the copy** at any time). With more than one, choose the one to play. If the folder was moved or the permission lost: **Fix it: pick the folder again…**. On the Tools page, **Measure reading speed from the folder** compares the folder with an internal copy, when there is one. |
+| 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21 (tested), Europe 1.21 (experimental), or unknown |
+| 3. Boot files | The three files from OCTR, and whether they were made from this executable. **Import boot files from a folder…** takes them from OCTR's `out` folder or from `tools/prepare/prepare_boot.py`'s output. They are made on a computer once ([installation](INSTALLATION.md#3-boot-files-on-a-computer-once)). |
+| 4. Resolution and mod files | Optional packages (USA); without them the game runs at 1080p |
+| 5. GPU driver | The driver in use |
+| 6. Shader cache | The Vulkan shader cache: its size for this edition. Made on the phone while you play, and kept. It is not the boot files (step 3, made on a computer) nor FEX's JIT disk cache (off by default, nothing to do). |
+
+Your own folders are only read: the app never writes to, renames or deletes anything outside its own folder.
+
+### Edition folders (USA and Europe)
+
+The Game setup page also has **Edition folders**: one place for each edition, so both can stay set up and you switch
+with **Play this edition**. The recommended layout, on the phone's storage (you create it yourself, for example in
+the Files app; the app never creates, moves or deletes folders):
+
+```
+game/CTR-Port/
+├── EU/    your European copy (CUSA14876, version 1.21)
+└── US/    your USA copy (CUSA13795, version 1.21)
+```
+
+- **Choose the European folder…** / **Choose the USA folder…** opens Android's folder picker. The edition is
+  recognised from the game's own files (`param.sfo` and the `eboot.bin` fingerprint), **never from the folder's
+  name**: a USA copy in a folder called `EU` is refused for the European place, and nothing is changed.
+- A folder is kept only after its files are checked: exactly one copy of that edition, version 1.21, and a
+  fingerprint that matches the edition. Otherwise the message starts with **Not done** and the previous setup stays.
+- Any folder works, not only the recommended layout: the names are a suggestion for keeping things tidy.
+- **Folders you set up before 0.9.0-beta keep working.** The app files your current game folder under its edition
+  the first time it starts, without moving or changing anything. A new folder for an edition replaces the old entry
+  only after the new one passed the checks; the old folder itself is never touched.
+- Each edition keeps its own saves, boot files, shader cache and settings; choosing one never changes the other.
 
 ## Play
 
@@ -16,6 +68,7 @@ A card shows what the game needs and what is set:
 
 | Line | Meaning |
 |---|---|
+| Overall | Ready, Needs setup or Unsupported; **Game setup…** below it |
 | Game files | ready, or what is missing |
 | Version | `01.21 (CUSA13795)`, read from your game's `param.sfo` |
 | Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name). **Change region…** sets it by hand; it is used only when the files do not say which edition they are |
@@ -23,7 +76,9 @@ A card shows what the game needs and what is set:
 | GPU driver | bundled Turnip (Mesa 26.3.2) or the driver you imported |
 | Graphics, Display, Mods, Controls, Frame pacing | the current choices |
 
-**PLAY** starts the game. If something is missing, the button is greyed out and names the problem. The run log
+**PLAY** starts the game. For a game in its original folder, the app first checks the folder and lists it (a few
+seconds). If something is missing, the button is greyed out and names the problem, and **Fix it: Game
+setup** (or **Why?** for an unsupported copy) opens the setup page. The run log
 (`game.log`) can be expanded below the button.
 
 In the game, **☰** (top left), the Back button or a gamepad's **Home/Mode** button opens the pause menu: Resume, Edit
@@ -67,8 +122,13 @@ Mods never change game files. A mod that changes progress (such as *Unlock every
 Each save sits in a folder named after its edition (CUSA13795 for USA, CUSA14876 for Europe), so the two editions never
 mix. The page lists every save (main, and each mod's separate save) with its size and date.
 
-- **Back up now:** copies the save to `Android/data/dev.ctrnf.testapp/files/save-backups/` (you can copy it off the
-  phone).
+- **Back up now:** copies the save to `Android/data/dev.ctrnf.testapp/files/save-backups/`. These copies keep the
+  private permissions of the save, so a computer cannot copy them from there.
+- **Export saves to a folder…** (to keep a copy off the phone): copies the main save, its automatic and manual backups
+  and the mods' saves into a new folder `CTRNF-saves-<date-time>` inside a folder you choose, with `SHA256SUMS.txt`.
+  In the picker, create or open a folder of your own (for example `Download/CTRNF-saves`; Android does not allow
+  `Download` itself). Each copy is read back and checked against its original; the saves are not changed and no
+  file is replaced. On a computer, check the copy with `sha256sum -c SHA256SUMS.txt`.
 - **Restore:** only within the same edition and slot. A safety backup of the current save is made first. Restoring is
   blocked while the game runs.
 - The game also keeps automatic backups each time it loads a save; these are listed too.

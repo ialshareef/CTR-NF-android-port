@@ -20,6 +20,8 @@ final class GameInfo {
     static final String USA = "CUSA13795", EUROPE = "CUSA14876";
     /** SHA-256 of the USA 1.21 executable (merged update) this port is made on: a second, independent sign of the region. */
     static final String USA_121_SHA = "a12aefe380e8607e6c85f1c8bb72da184107d2c0d7b19a16e99f962d80b201de";
+    /** SHA-256 of the European 1.21 executable (CUSA14876, update merged), from the user's own copy (2026-12-16). */
+    static final String EU_121_SHA = "39d716b70a299b2546bd39996c8592f9375d3f18f9bb8bf11f9139e9af1eb3f5";
 
     /** The user's region choice (settings/app.properties "region"): auto, usa or eu. Used only when the files do not
      *  say which edition they are; when param.sfo names a known edition, that wins (its saves and patches must match). */
@@ -43,29 +45,73 @@ final class GameInfo {
         return USA.equals(title) ? L.t("الأمريكية (USA)", "USA") : EUROPE.equals(title) ? L.t("الأوروبية (Europe)", "Europe") : L.t("غير معروفة", "Unknown");
     }
 
-    static File gameDir(Context c) { return new File(c.getExternalFilesDir(null), "game"); }
-    static File bootDir(Context c) { return new File(c.getExternalFilesDir(null), "boot"); }
+    /** Where the game and its boot files are (GameLocator): files/game/ if it is a game, else the folder found or
+     *  chosen under files/ (game/ctrnf/, game-CUSA14876/...). */
+    static GameLocator.Result locate(Context c) {
+        File root = c.getExternalFilesDir(null);
+        java.util.Properties app = Mods.load(Launcher.appState(c));
+        GameFolder.Reg f = GameFolder.get(app);
+        if (f != null) { // played from the folder the player picked, read in place (GameFolder, Broker)
+            GameLocator.Result r = new GameLocator.Result();
+            r.game = new GameLocator.Candidate(new File(FOLDER_APP0), "folder", f.title, f.version);
+            r.found.add(r.game);
+            GameLocator.boot(root, r, f.sha);
+            return r;
+        }
+        String chosen = GameLocator.chosen(app);
+        GameLocator.Result r = GameLocator.locate(root, chosen, "");
+        if (r.game != null) GameLocator.boot(root, r, cachedSha(c, new File(r.game.dir, "eboot.bin")));
+        return r;
+    }
+    static File gameDir(Context c) { GameLocator.Result r = locate(c); return r.game != null ? r.game.dir : new File(c.getExternalFilesDir(null), "game"); }
+    static File bootDir(Context c) { GameLocator.Result r = locate(c); return r.boot != null ? r.boot : new File(c.getExternalFilesDir(null), "boot"); }
+
+    /** Where things were found; "" state when a game is in use. */
+    final GameLocator.Result where;
+    /** The loader's /app0 for a game read in place: served by the app (runtime_broker.h BROKER_ROOT). */
+    static final String FOLDER_APP0 = "/@app0";
+    /** The picked folder in use (null: a folder in the app's own storage), and why it cannot be read ("": it can). */
+    final GameFolder.Reg reg;
+    final String folderProblem;
+    /** The executable's fingerprint as known now ("" if not computed). */
+    private String cachedSha = "";
+    /** Whether the game is read where the player keeps it (not a copy in the app's storage). */
+    boolean inPlace() { return reg != null; }
 
     private GameInfo(Context c) {
-        File g = gameDir(c), e = new File(g, "eboot.bin"), s = new File(g, "sce_sys/param.sfo");
-        folder = g.isDirectory();
-        eboot = e.isFile();
-        ebootSize = eboot ? e.length() : 0;
+        where = locate(c);
+        reg = GameFolder.get(c);
+        folderProblem = reg != null ? GameFolder.problemCached(c, reg) : "";
+        File g = where.game != null ? where.game.dir : new File(c.getExternalFilesDir(null), "game");
+        File e = new File(g, "eboot.bin"), s = new File(g, "sce_sys/param.sfo");
+        File bootDir = where.boot != null ? where.boot : new File(c.getExternalFilesDir(null), "boot");
         Map<String, Object> p = null;
-        try { if (s.isFile()) p = readSfo(Files.readAllBytes(s.toPath())); } catch (Exception ignored) { }
-        sfo = p != null;
-        title = p == null ? "" : String.valueOf(p.getOrDefault("TITLE_ID", ""));
-        version = p == null ? "" : String.valueOf(p.getOrDefault("APP_VER", ""));
-        name = p == null ? "" : String.valueOf(p.getOrDefault("TITLE", ""));
-        for (String f : new String[] {"boot-linked.bin", "import_names.txt", "content.bin"}) boot.put(f, new File(bootDir(c), f).isFile());
+        if (reg != null) { // read from its param.sfo when it was added (Importer.inspect); the folder is checked by folderProblem
+            folder = true;
+            eboot = folderProblem.isEmpty();
+            ebootSize = 0;
+            sfo = !reg.title.isEmpty() || !reg.version.isEmpty();
+            title = reg.title; version = reg.version; name = reg.name;
+        } else {
+            folder = where.game != null || g.isDirectory();
+            eboot = e.isFile();
+            ebootSize = eboot ? e.length() : 0;
+            try { if (s.isFile()) p = readSfo(Files.readAllBytes(s.toPath())); } catch (Exception ignored) { }
+            sfo = p != null;
+            title = p == null ? "" : String.valueOf(p.getOrDefault("TITLE_ID", ""));
+            version = p == null ? "" : String.valueOf(p.getOrDefault("APP_VER", ""));
+            name = p == null ? "" : String.valueOf(p.getOrDefault("TITLE", ""));
+        }
+        for (String f : new String[] {"boot-linked.bin", "import_names.txt", "content.bin"}) boot.put(f, new File(bootDir, f).isFile());
         choice = Mods.load(Launcher.appState(c)).getProperty("region", "auto");
         String chosen = choice.equals("usa") ? USA : choice.equals("eu") ? EUROPE : "";
         boolean known = USA.equals(title) || EUROPE.equals(title);
         if (known) {
             region = title;
-            String sha = cachedSha(c);
+            String sha = reg != null ? reg.sha : cachedSha(c, e);
+            cachedSha = sha;
             if (!chosen.isEmpty() && !chosen.equals(title)) source = "conflict";
-            else source = USA.equals(title) && USA_121_SHA.equals(sha) ? "sfo+exe" : "sfo";
+            else source = (USA.equals(title) && USA_121_SHA.equals(sha)) || (EUROPE.equals(title) && EU_121_SHA.equals(sha)) ? "sfo+exe" : "sfo";
         } else if (!chosen.isEmpty()) { region = chosen; source = "manual"; }
         else { region = ""; source = ""; }
         problem = findProblem();
@@ -73,10 +119,11 @@ final class GameInfo {
     static GameInfo read(Context c) { return new GameInfo(c); }
 
     /** The executable's SHA-256 if it was already computed for its present size and time (never computed here: slow). */
-    private static String cachedSha(Context c) {
-        File e = new File(gameDir(c), "eboot.bin");
+    static String cachedSha(Context c, File e) {
         java.util.Properties p = Mods.load(new File(Mods.settingsDir(c), "eboot.sha256"));
-        return (e.length() + " " + e.lastModified()).equals(p.getProperty("key")) ? p.getProperty("sha256", "") : "";
+        String path = p.getProperty("path", "");
+        if (!path.isEmpty() && !path.equals(e.getPath())) return "";
+        return e.isFile() && (e.length() + " " + e.lastModified()).equals(p.getProperty("key")) ? p.getProperty("sha256", "") : "";
     }
 
     /** The region line for the start screen. */
@@ -93,17 +140,34 @@ final class GameInfo {
     boolean usa() { return USA.equals(title); }
     boolean bootReady() { return !boot.containsValue(false); }
     boolean ready() { return problem == null; }
+    /** The files are read, but this game cannot run here whatever is added: another title, or not version 1.21. */
+    boolean unsupported() {
+        if (!sfo) return false;
+        boolean known = USA.equals(title) || EUROPE.equals(title);
+        return (!known && region.isEmpty()) || !"01.21".equals(version);
+    }
+    /** "ready", "setup" (something can still be added or chosen) or "unsupported". */
+    String overall() { return ready() ? "ready" : unsupported() ? "unsupported" : "setup"; }
 
     /** Why the game cannot start as it is, or null. */
     private String findProblem() {
-        if (!folder) return L.t("مجلد اللعبة غير موجود (files/game)", "The game folder is missing (files/game)");
-        if (!eboot) return L.t("لا يوجد game/eboot.bin", "game/eboot.bin is missing");
-        if (!sfo) return L.t("لا يوجد game/sce_sys/param.sfo أو لا يُقرأ", "game/sce_sys/param.sfo is missing or unreadable");
+        if (reg != null && !folderProblem.isEmpty()) return folderProblem + L.t(": اختر المجلد من جديد في «إعداد اللعبة»", ": pick the folder again in Game setup");
+        if ("choose".equals(where.state)) return L.t("وُجدت أكثر من نسخة: اختر النسخة في «إعداد اللعبة»", "More than one copy found: choose one in Game setup");
+        if (!folder) return L.t("لم تُضَف لعبة بعد: افتح «إعداد اللعبة»", "No game added yet: open Game setup");
+        if (!eboot) return L.t("ملف التشغيل eboot.bin غير موجود في مجلد اللعبة", "The game's eboot.bin is not in the game folder");
+        if (!sfo) return L.t("ملف sce_sys/param.sfo غير موجود أو لا يُقرأ", "sce_sys/param.sfo is missing or unreadable");
         if (!USA.equals(title) && !EUROPE.equals(title) && region.isEmpty())
             return L.t("المنطقة غير مكتشفة (", "Region not detected (") + (title.isEmpty() ? "TITLE_ID ?" : title) + L.t("): اختر المنطقة يدويًا", "): choose the region manually");
         if (!"01.21".equals(version)) return L.t("الإصدار ", "Version ") + version + L.t(" — المطلوب 01.21 (دمج التحديث 1.21)", " — 01.21 is needed (merge update 1.21)");
-        for (Map.Entry<String, Boolean> b : boot.entrySet()) if (!b.getValue()) return L.t("ملف الإقلاع ناقص: boot/", "Boot file missing: boot/") + b.getKey();
+        if (editionMismatch(title, reg != null ? reg.sha : cachedSha)) return L.t("ملف التشغيل لنسخة أخرى غير التي يذكرها param.sfo: الملفات مختلطة بين الأمريكية والأوروبية", "The executable belongs to another edition than param.sfo says: USA and Europe files are mixed");
+        if ("other".equals(where.bootState)) return L.t("ملفات الإقلاع صُنعت لنسخة أخرى من اللعبة", "The boot files were made for another copy of the game");
+        for (Map.Entry<String, Boolean> b : boot.entrySet()) if (!b.getValue()) return L.t("ملف الإقلاع ناقص: ", "Boot file missing: ") + b.getKey();
         return null;
+    }
+
+    /** An executable known to be one edition's, in a folder whose param.sfo names the other (files mixed). */
+    static boolean editionMismatch(String title, String sha) {
+        return (USA_121_SHA.equals(sha) && EUROPE.equals(title)) || (EU_121_SHA.equals(sha) && USA.equals(title));
     }
 
     /** The values of a PS4 param.sfo (little-endian PSF: key table, data table, 16-byte entries). */

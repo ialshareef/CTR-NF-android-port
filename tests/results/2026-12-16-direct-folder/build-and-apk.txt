@@ -1,0 +1,24 @@
+# Device-testing candidate: direct folder reading (2026-12-16 22:45:31 +0300)
+APK: ~/perf-phase/apk-ctr-folder/ctr-ctr-folder.apk
+     copy: C:/Users/<user>/AppData/Local/Temp/claude/.../scratchpad/opt/ctr-ctr-folder.apk (identical)
+sha256: 01813164d61798e405404ed6c99e5f7591f766b43a5191e88ebc31427cb1f55f
+size: 7795146 bytes
+package: name='dev.ctrnf.testapp' versionCode='8' versionName='0.8.3-beta' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'35'
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: 525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b
+Signer #1 in lineage certificate DN: CN=Android Debug
+Signer #1 in lineage certificate SHA-256 digest: 3ef42dd667575ff94712064442d8902d0765a3d90e427460f11211889416d4fc
+Signer #2 in lineage certificate DN: CN=CTR NF Android Port
+Signer #2 in lineage certificate SHA-256 digest: 525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b
+liboctr.so in APK: 41b37e6597e08c730a8fc4df8cc5a9b9806dcc6c4ed5972ee5b84da157820121 (0019 + patch 0020, stripped)
+patch 0020: fd3b34854e3e8bbe5aa57a74954eb3e5dd0b2f52ac1739974cd14dc0a48fb91b
+classes.dex: from port/app at build time; no port/app source is newer than the APK: 0 newer
+
+# Stable build (installed 0.8.3-beta) and its inputs: unchanged
+5d7b0c93e1e4f520d1018207cdbca6868f656d893c3f048d0ec0db03463940cf  2026-12-15 12:34:14  testapp/ctr-test.apk
+cc63150354b884fd6876bd2f2a0dc684ce13fb69bf9d5c32e42dc09a6ad7393c  2026-12-15 12:34:14  testapp/base.apk
+dd8a2de477343b3b7559337fbce0cd41e994b06db4388bc2d7448f94ec1d0a3b  2026-12-15 12:34:08  testapp/lib/arm64-v8a/liboctr.so
+package: name='dev.ctrnf.testapp' versionCode='8' versionName='0.8.3-beta' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+Signer #1 certificate SHA-256 digest: 525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b

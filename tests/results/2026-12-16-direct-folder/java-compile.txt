@@ -1,0 +1,4 @@
+# javac of port/app (android.jar, --release 11), 2026-12-16 22:45:17 +0300
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+javac exit 0

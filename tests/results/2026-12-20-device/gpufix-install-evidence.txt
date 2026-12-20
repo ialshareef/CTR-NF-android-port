@@ -1,0 +1,89 @@
+# GPU dump-fix test APK install, 2026-12-20
+before: installed d8cc4aeaa25cd700ade190aeca3bf6314d3700f3c6a9ef02c820ceab0a58a945 (export APK), lastUpdate 2026-12-17 02:05:43
+install -r 14:35:25-14:35:28: Success
+after: installed c9946f037efc7d720468b084645996149bf77f6bab81b20fd9a0233bcb8789d7, versionCode 8, firstInstall 2026-12-13 05:22:35 (no reinstall), signatures unchanged (v3, past signatures 57ad7bd5/3ac36145)
+snapshot before == after (settings, external saves 19 + backups 24, game/boot folders, EU folder 708 files, eboot 39d716b7): identical
+launcher: cold start OK 175 ms; Ready; USA 01.21 CUSA13795; performance 720p; mods 1 on; main save USA savedata0 7.0 MB 2026-12-14 17:35
+NOTE: settings last written 2026-12-17 03:15 (after Test 9): game_source=internal, region=usa, unlock-everything=1. EU folder registration intact. Not changed.
+
+## snapshot (sha256 first 16, size, path)
+## settings
+bc138e1527caf4e1 ./settings/app.properties
+d9de3ace04f233a7 ./settings/display.properties
+6491e8bba54372ab ./settings/driver.properties
+1293b18f2540dcdd ./settings/graphics.properties
+3cbb2f60e429c47f ./settings/mods.properties
+## app.properties (source keys)
+folder_doc=primary\:Download/CTR-EU
+folder_name=Crash\u2122 Team Racing Nitro-Fueled
+folder_sha=39d716b70a299b2546bd39996c8592f9375d3f18f9bb8bf11f9139e9af1eb3f5
+folder_sha_key=52783906 1797305734000
+folder_title=CUSA14876
+folder_tree=content\://com.android.externalstorage.documents/tree/primary%3ADownload%2FCTR-EU
+folder_version=01.21
+folder_where=Download/CTR-EU
+game_source=internal
+## saves and backups
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004909/data/SYS-DATA.sav: Permission denied
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-004909/data/SYS-DATA.sav
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004909/meta/icon0.png: Permission denied
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-004909/meta/icon0.png
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004909/meta/param.bin: Permission denied
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-004909/meta/param.bin
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004958/data/SYS-DATA.sav: Permission denied
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-004958/data/SYS-DATA.sav
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004958/meta/icon0.png: Permission denied
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-004958/meta/icon0.png
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004958/meta/param.bin: Permission denied
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-004958/meta/param.bin
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004959/data/SYS-DATA.sav: Permission denied
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-004959/data/SYS-DATA.sav
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004959/meta/icon0.png: Permission denied
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-004959/meta/icon0.png
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-004959/meta/param.bin: Permission denied
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-004959/meta/param.bin
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-005001/data/SYS-DATA.sav: Permission denied
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-005001/data/SYS-DATA.sav
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-005001/meta/icon0.png: Permission denied
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-005001/meta/icon0.png
+sha256sum: save-backups/main/CUSA13795/savedata0-20261217-005001/meta/param.bin: Permission denied
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-005001/meta/param.bin
+273d0e7ded50aa14 7340032 save-backups/mods-unlock-everything/CUSA13795/savedata0-20261217-004956/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/mods-unlock-everything/CUSA13795/savedata0-20261217-004956/meta/icon0.png
+071063593e67d1f5 1328 save-backups/mods-unlock-everything/CUSA13795/savedata0-20261217-004956/meta/param.bin
+5ef578dfb6429386 7340032 save-backups/test/CUSA13795/savedata0-20261215-024958/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/test/CUSA13795/savedata0-20261215-024958/meta/icon0.png
+071063593e67d1f5 1328 save-backups/test/CUSA13795/savedata0-20261215-024958/meta/param.bin
+5ef578dfb6429386 7340032 save-backups/test/CUSA13795/savedata0-20261215-025046/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/test/CUSA13795/savedata0-20261215-025046/meta/icon0.png
+071063593e67d1f5 1328 save-backups/test/CUSA13795/savedata0-20261215-025046/meta/param.bin
+e4efb16cf6a333bb 7340032 save-backups/test/CUSA13795/savedata0-20261215-025114/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/test/CUSA13795/savedata0-20261215-025114/meta/icon0.png
+071063593e67d1f5 1328 save-backups/test/CUSA13795/savedata0-20261215-025114/meta/param.bin
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+f44cefad682c591b 7340032 saves/mods-unlock-everything/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+86341454da6bf6e5 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261214-233528/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261214-233528/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261214-233528/meta/param.bin
+8f61e67a2a818016 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261215-182204/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261215-182204/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261215-182204/meta/param.bin
+273d0e7ded50aa14 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031022/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031022/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031022/meta/param.bin
+33cb3bf2f2972804 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031203/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031203/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031203/meta/param.bin
+46211186c525a138 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-173731/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-173731/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-173731/meta/param.bin
+f3efc85559aade61 14 saves/mods-unlock-everything/trophies/CUSA13795/unlocked.txt
+## counts
+saves: 19  save-backups: 24
+## folders
+/sdcard/Download/CTR-EU: 708 files, newest 1797305764
+<app-ext>/files/game-CUSA14876: 708 files, newest 1797305764
+<app-ext>/files/boot-CUSA14876: 3 files, newest 1797424741
+<app-ext>/files/boot: 7 files, newest 1797258827
+eboot: 39d716b70a299b25

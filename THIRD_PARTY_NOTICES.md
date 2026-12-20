@@ -6,7 +6,7 @@ and also inside the APK, under `assets/licenses/`. You can open them in the app 
 
 | File in the APK | What it is | Built from | Licence |
 |---|---|---|---|
-| `liboctr.so` | The OCTR loader that runs the game's code | [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) `309417b` + this repo's [`port/patches`](port/patches) 0001–0019 | GPL-2.0-or-later |
+| `liboctr.so` | The OCTR loader that runs the game's code | [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) `309417b` + this repo's [`port/patches`](port/patches) 0001–0020 (and `proposed/` for the graphics library) | GPL-2.0-or-later |
 | `libbbgpu.so` | The PS4 graphics renderer (shadPS4 code in OCTR) on Vulkan | the same OCTR tree + BBA 1.2.0 graphics parts | GPL-2.0-or-later, with the MIT/BSD/zlib parts listed below |
 | `libbbcpu.so` | x86-64 → ARM64 JIT for the game's code | [FEX](https://github.com/FEX-Emu/FEX) `FEX-2609.1` (`9fbdc00`), unmodified, with BBA 1.2.0's `cpu/` build glue | FEX: MIT; BBA glue: GPL-2.0-or-later |
 | `libbbpresent.so`, `BbPresent` (Java) | Shows the frames on the Android surface | BBA 1.2.0 `tools/android` + this repo's [`port/app/present/bbpresent-pacing.patch`](port/app/present) | GPL-2.0-or-later |

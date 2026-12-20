@@ -1,0 +1,30 @@
+== patched: ~/perf-phase/gpu-tree-dumpfix/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp (sha256 f512855af9e9d9be)
+checks:
+  PASS timeline waits are read: the draw timeline (value 24525) read for both waits on it, got 2
+  PASS a timeline wait prints its value and the counter now (24525, now 24524)
+  PASS a timeline wait with value 0 is not read (unchanged behaviour)
+  PASS binary waits (swapchain acquire) are not read: 0 queries
+  PASS no null get_value reached in the driver model: 0
+  PASS binary waits are still printed, with their handle
+  PASS every wait is printed: 6 of 6
+  PASS every submission is printed: 4 of 4
+  PASS submission details (signal value, command buffers) still printed
+9 checks, 0 failed
+Recent submissions (oldest first):
+  0.0 ms ago: scheduler 0xd000 signals 24525, 1 command buffers, waits:
+  0.0 ms ago: scheduler 0xf000 signals 7, 1 command buffers, waits: [sema 1001 value 24525, now 24524] [sema 2002 value 0, now -1]
+  0.0 ms ago: scheduler 0xe000 signals 1, 1 command buffers, waits: [sema 3003 binary or unknown, value not read] [sema 1001 value 24525, now 24524]
+  0.0 ms ago: scheduler 0xe000 signals 2, 1 command buffers, waits: [sema 3005 binary or unknown, value not read] [sema 5005 binary or unknown, value not read]
+patched, real null call in the driver model: child exited normally, code 0
+== original (control): ~/Projects/octr-android/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp (sha256 810d90606701fa7f)
+  FAIL binary waits (swapchain acquire) are not read: 2 queries
+  FAIL no null get_value reached in the driver model: 2
+  FAIL binary waits are still printed, with their handle
+  FAIL a query on a semaphore no noted scheduler owns: 12291
+  FAIL a query on a semaphore no noted scheduler owns: 12293
+  FAIL a query on a semaphore no noted scheduler owns: 20485
+12 checks, 6 failed
+original: fails the checks, as expected
+original, real null call in the driver model: child ended by signal 11 (Segmentation fault)
+original: crashes as on the phone, as expected
+RESULT: PASS

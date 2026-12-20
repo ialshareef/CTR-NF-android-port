@@ -18,7 +18,8 @@ import java.util.Locale;
  *    savedata_backups/1/<TITLE_ID>/<slot>-<time>/{data,meta}   the runtime's own copy at each mount
  *  Every save sits under its edition's title id, so a European (CUSA14876) and a USA (CUSA13795) save never share a
  *  folder: this class only ever copies within one title. A manual backup goes to the external files folder
- *  (save-backups/<profile>/<TITLE_ID>/...), where it can also be copied off the phone; it has the runtime's layout. */
+ *  (save-backups/<profile>/<TITLE_ID>/...); it has the runtime's layout. Its files keep the owner-only permissions of
+ *  the private originals, so a computer cannot copy them in place: SaveExport is the way off the phone. */
 final class Saves {
     /** A progress folder: the main one, a mod's own (saves/mods-...), or a test folder. */
     static final class Profile {

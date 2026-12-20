@@ -1,0 +1,98 @@
+name: Crash or performance problem / انهيار أو مشكلة أداء
+description: The app or game closes, freezes, stutters, overheats or runs below 30 FPS. / التطبيق أو اللعبة يُغلق أو يتجمد أو يتقطع أو يسخن أو يعمل بأقل من 30 إطارًا.
+title: "[Crash/Performance] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please attach the log**: without it a crash can rarely be found. Do not attach game files, saves or anything
+        personal. If the phone gets very hot, stop playing; don't keep testing a hot phone.
+
+        **أرفق السجل من فضلك**: نادرًا ما يُعرف سبب الانهيار بدونه. لا ترفق ملفات اللعبة ولا الحفظ ولا أي شيء شخصي. إن
+        سخن الهاتف كثيرًا فتوقف عن اللعب، ولا تواصل الاختبار والهاتف ساخن.
+  - type: input
+    id: device
+    attributes:
+      label: Phone model / طراز الهاتف
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version / إصدار Android
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: Chip and GPU / المعالج ووحدة الرسوم
+      placeholder: e.g. Snapdragon 8 Gen 2 / Adreno 740
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App version / إصدار التطبيق
+      placeholder: e.g. 0.9.0-beta
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Game edition / نسخة اللعبة
+      options:
+        - USA CUSA13795 v1.21
+        - Europe CUSA14876 v1.21 (experimental)
+        - Other / not detected
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem / نوع المشكلة
+      multiple: true
+      options:
+        - The app closed ("has stopped") / أُغلق التطبيق
+        - The game ended with an error screen / انتهت اللعبة بشاشة خطأ
+        - Black screen / شاشة سوداء
+        - Freeze / تجمد
+        - Low FPS or stutter / إطارات منخفضة أو تقطع
+        - Overheating / سخونة
+    validations:
+      required: true
+  - type: input
+    id: settings
+    attributes:
+      label: Graphics preset, GPU driver, phone performance mode / إعداد الرسوم وتعريفها ووضع أداء الهاتف
+      placeholder: e.g. Saver 900p, bundled Turnip, Balanced
+  - type: textarea
+    id: when
+    attributes:
+      label: When it happens, steps to reproduce / متى يحدث، وخطوات تكراره
+      placeholder: e.g. Crash Cove, second lap, after about 10 minutes of play
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: FPS and temperature (performance panel, if shown) / الإطارات والحرارة (لوحة الأداء إن ظهرت)
+      placeholder: e.g. 30 FPS at start, 22 FPS after 15 min; battery 44 °C; charging yes/no
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (required for crashes) / السجلات (مطلوبة للانهيار)
+      description: |
+        The error screen's **Copy log**, or files/game.log; the diagnostic report (Tools → Logs); files/crash.txt if the
+        app itself closed. With a computer: adb pull /sdcard/Android/data/dev.ctrnf.testapp/files/diagnostics/
+        من شاشة الخطأ **Copy log** أو files/game.log؛ وتقرير التشخيص («الأدوات ← السجلات»)؛ وfiles/crash.txt إن أُغلق
+        التطبيق نفسه.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending / قبل الإرسال
+      options:
+        - label: I attached no game files, saves or personal data. / لم أرفق ملفات لعبة ولا حفظًا ولا بيانات شخصية.
+          required: true

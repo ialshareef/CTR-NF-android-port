@@ -28,3 +28,9 @@ password.txt
 lineage-*.bin
 .ctrnf-release*/
 crash.txt
+# Locally supplied icon artwork (depicts a third-party character): never committed or published
+/icon/
+__pycache__/
+# Device screenshots: game imagery and the phone status bar; kept locally, not published
+tests/results/2026-12-17-device/*.png
+tests/results/2026-12-20-device/*.png

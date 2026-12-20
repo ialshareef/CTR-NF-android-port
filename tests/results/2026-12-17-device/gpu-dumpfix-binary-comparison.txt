@@ -1,0 +1,133 @@
+### candidate vs copy-unpatched
+functions: 6267 vs 6267
+-- sections with different size:
+-- functions with different (normalized) code: 0 of 11286
+-- strings only in A:
+09:58:03
+10:12:30
+Dec 14 2026
+Dec 16 2026
+-- strings only in B:
+13:49:13
+13:49:23
+Dec 20 2026
+### copy-unpatched vs patched
+functions: 6267 vs 6267
+-- sections with different size:
+.data 005438 0054f8
+.debug_info 26de358 26de41b
+.debug_line 6f8ffb 6f9035
+.debug_loc 13c4d4c 13c4da7
+.debug_ranges 4b3120 4b3140
+.debug_str 11b6caa 11b6cc6
+.relro_padding 0005b8 000588
+.text 339f3c 339f6c
+-- functions with different (normalized) code: 43 of 11286
+    __cxx_global_var_init
+    _ZN6AmdGpu9Liverpool15ProcessGraphicsENSt6__ndk14spanIKjLm18446744073709551615EEES4_mNS1_10shared_ptrINS0_13SubmittedCopyEEE.resume
+    _ZN9VideoCore11BufferCache12ObtainBufferEmjbb
+    _ZN9VideoCore11BufferCache14EnsureResidentEPKNS_6BufferEmmb
+    _ZN9VideoCore11BufferCache9PreuploadEm
+    _ZN9VideoCore11PageManager4Impl23GuestFaultSignalHandlerEPvS2_
+    _ZN9VideoCore8UffdImpl7ProtectEmmN4Core16MemoryPermissionE
+    _ZN9VideoCore8UffdImpl11UffdHandlerENSt6__ndk110stop_tokenE
+    _ZN6Vulkan12ObjectMotion12OnFrameStartEv
+    _ZN6Vulkan12ObjectMotion9GetTargetEjj
+    _ZN6Vulkan10Rasterizer13RunDrawPacketEPvPKhj
+    _ZN6Vulkan10Rasterizer14PrintPipeStatsEv
+    _ZN6Vulkan10Rasterizer14DispatchRecordEPKNS_15ComputePipelineE
+    _ZN6Vulkan10Rasterizer14BeginRenderingEPKNS_16GraphicsPipelineE
+    _ZN6Vulkan10Rasterizer14DispatchDirectEv
+    _ZN6Vulkan10Rasterizer16DispatchIndirectEmjj
+    _ZN6Vulkan10Rasterizer18IsComputeImageCopyEPKNS_8PipelineE
+    _ZN6Vulkan10Rasterizer19IsComputeImageClearEPKNS_8PipelineE
+    _ZN6Vulkan10Rasterizer11BindBuffersERKN6Shader4InfoEPKNS_13PreparedStageERNS1_7Backend8BindingsERNS1_8PushDataERj
+    _ZN6Vulkan10Rasterizer18BeginRenderingFullEPKNS_16GraphicsPipelineE
+    _ZN6Vulkan9Scheduler15SubmitExecutionERNS_10SubmitInfoE
+    _ZN6Vulkan17DumpRecentSubmitsEv
+    _ZZN6Vulkan9Scheduler11SubmitAsyncERNS_10SubmitInfoEEN3$_2clEv
+    _ZN9VideoCore5ImageC2ERKN6Vulkan8InstanceERNS1_7RuntimeERN6Common10SlotVectorINS_9ImageViewEEERKNS_9ImageInfoE
+    _ZN9VideoCore12TextureCache12RefreshImageERNS_5ImageE
+    _ZN4Core12AddressSpace7ProtectEmmNS_16MemoryPermissionE
+    _ZN9Libraries8VideoOut14VideoOutDriver4FlipERKNS1_7RequestE
+    ZydisDecoderTreeGetChildNode
+    __umodti3
+    _ZN9VideoCore13RegionManager16UpdateProtectionILb1ELb0EEEvv@plt
+-- strings only in A:
+	!]9	.
+	(LOKn
+	(`|@	
+	)3O~n
+	A\,inH
+	C 2`H
+	Hx,QMr
+	\ 2V~
+-- strings only in B:
+	"!3fF
+	%F[IF
+	(`$@	
+	)3O:`
+	)3O?o
+	)H{ry
+	6(,^q
+	7,,[[
+### candidate vs patched
+functions: 6267 vs 6267
+-- sections with different size:
+.data 005438 0054f8
+.debug_info 26de358 26de41b
+.debug_line 6f8ffb 6f9035
+.debug_loc 13c4d4c 13c4da7
+.debug_ranges 4b3120 4b3140
+.debug_str 11b6caa 11b6cc6
+.relro_padding 0005b8 000588
+.text 339f3c 339f6c
+-- functions with different (normalized) code: 43 of 11286
+    __cxx_global_var_init
+    _ZN6AmdGpu9Liverpool15ProcessGraphicsENSt6__ndk14spanIKjLm18446744073709551615EEES4_mNS1_10shared_ptrINS0_13SubmittedCopyEEE.resume
+    _ZN9VideoCore11BufferCache12ObtainBufferEmjbb
+    _ZN9VideoCore11BufferCache14EnsureResidentEPKNS_6BufferEmmb
+    _ZN9VideoCore11BufferCache9PreuploadEm
+    _ZN9VideoCore11PageManager4Impl23GuestFaultSignalHandlerEPvS2_
+    _ZN9VideoCore8UffdImpl7ProtectEmmN4Core16MemoryPermissionE
+    _ZN9VideoCore8UffdImpl11UffdHandlerENSt6__ndk110stop_tokenE
+    _ZN6Vulkan12ObjectMotion12OnFrameStartEv
+    _ZN6Vulkan12ObjectMotion9GetTargetEjj
+    _ZN6Vulkan10Rasterizer13RunDrawPacketEPvPKhj
+    _ZN6Vulkan10Rasterizer14PrintPipeStatsEv
+    _ZN6Vulkan10Rasterizer14DispatchRecordEPKNS_15ComputePipelineE
+    _ZN6Vulkan10Rasterizer14BeginRenderingEPKNS_16GraphicsPipelineE
+    _ZN6Vulkan10Rasterizer14DispatchDirectEv
+    _ZN6Vulkan10Rasterizer16DispatchIndirectEmjj
+    _ZN6Vulkan10Rasterizer18IsComputeImageCopyEPKNS_8PipelineE
+    _ZN6Vulkan10Rasterizer19IsComputeImageClearEPKNS_8PipelineE
+    _ZN6Vulkan10Rasterizer11BindBuffersERKN6Shader4InfoEPKNS_13PreparedStageERNS1_7Backend8BindingsERNS1_8PushDataERj
+    _ZN6Vulkan10Rasterizer18BeginRenderingFullEPKNS_16GraphicsPipelineE
+    _ZN6Vulkan9Scheduler15SubmitExecutionERNS_10SubmitInfoE
+    _ZN6Vulkan17DumpRecentSubmitsEv
+    _ZZN6Vulkan9Scheduler11SubmitAsyncERNS_10SubmitInfoEEN3$_2clEv
+    _ZN9VideoCore5ImageC2ERKN6Vulkan8InstanceERNS1_7RuntimeERN6Common10SlotVectorINS_9ImageViewEEERKNS_9ImageInfoE
+    _ZN9VideoCore12TextureCache12RefreshImageERNS_5ImageE
+    _ZN4Core12AddressSpace7ProtectEmmNS_16MemoryPermissionE
+    _ZN9Libraries8VideoOut14VideoOutDriver4FlipERKNS1_7RequestE
+    ZydisDecoderTreeGetChildNode
+    __umodti3
+    _ZN9VideoCore13RegionManager16UpdateProtectionILb1ELb0EEEvv@plt
+-- strings only in A:
+	!]9	.
+	(LOKn
+	(`|@	
+	)3O~n
+	A\,inH
+	C 2`H
+	Hx,QMr
+	\ 2V~
+-- strings only in B:
+	"!3fF
+	%F[IF
+	(`$@	
+	)3O:`
+	)3O?o
+	)H{ry
+	6(,^q
+	7,,[[

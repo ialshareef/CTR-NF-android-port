@@ -1,0 +1,116 @@
+# 0.9.0-beta APK: build and verification, 2026-12-20T12:34Z
+Built by the steps of port/app/build.sh (javac, d8 --min-api 30, aapt2 compile/link with res and assets, zipalign, apksigner with the release lineage), with the native libraries of the device-tested GPU dump-fix APK (c9946f03...) copied unchanged.
+
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Signer #1 certificate SHA-256 digest: 525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b
+== libs vs dumpfix:
+same lib/arm64-v8a/libbbcpu.so
+same lib/arm64-v8a/libbbgpu.so
+same lib/arm64-v8a/libbbpresent.so
+same lib/arm64-v8a/libc++_shared.so
+same lib/arm64-v8a/liboctr.so
+same lib/arm64-v8a/libvulkan_freedreno.so
+== libs vs 0.8.3:
+same lib/arm64-v8a/libbbcpu.so
+changed lib/arm64-v8a/libbbgpu.so
+same lib/arm64-v8a/libbbpresent.so
+same lib/arm64-v8a/libc++_shared.so
+changed lib/arm64-v8a/liboctr.so
+same lib/arm64-v8a/libvulkan_freedreno.so
+== entries only in one:
+6a7
+> assets/i18n/strings.txt
+49a51,55
+> res/drawable/$ic_launcher_background__0.xml
+> res/drawable/ic_launcher_background.xml
+> res/drawable/ic_launcher_foreground.xml
+> res/drawable/ic_launcher_monochrome.xml
+> res/mipmap-anydpi-v26/ic_launcher.xml
+== personal strings in the APK:
+./assets/licenses/FEX-MIT.txt
+./classes.dex
+./lib/arm64-v8a/libbbgpu.so
+(end)
+8dca28ec9fbf46c1354418831ba4d4d61b7b2bb37062ec4829f71dd68f5ce47b  -
+
+## apksigner verify
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=CTR NF Android Port
+Signer #1 certificate SHA-256 digest: 525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b
+Signer #1 certificate SHA-1 digest: 2433be6aceea7059d7cf120a07cb62f544e5dbec
+Signer #1 certificate MD5 digest: 4d7abe4ede6aa8d1fe6cde82e225051d
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 4096
+
+## lineage
+Signer #1 in lineage certificate DN: CN=Android Debug
+Signer #1 in lineage certificate SHA-256 digest: 3ef42dd667575ff94712064442d8902d0765a3d90e427460f11211889416d4fc
+Signer #1 in lineage certificate SHA-1 digest: 68fb569495c69a6c4fc8a9d4c15c17556150dd34
+Signer #1 in lineage certificate MD5 digest: 810255d07fa8effd63f8cac86956ace2
+Signer #2 in lineage certificate DN: CN=CTR NF Android Port
+Signer #2 in lineage certificate SHA-256 digest: 525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b
+Signer #2 in lineage certificate SHA-1 digest: 2433be6aceea7059d7cf120a07cb62f544e5dbec
+Signer #2 in lineage certificate MD5 digest: 4d7abe4ede6aa8d1fe6cde82e225051d
+
+## badging
+package: name='dev.ctrnf.testapp' versionCode='9' versionName='0.9.0-beta' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'35'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
+application-label:'CTR port'
+application-icon-160:'res/mipmap-anydpi-v26/ic_launcher.xml'
+application-icon-65534:'res/mipmap-anydpi-v26/ic_launcher.xml'
+launchable-activity: name='dev.ctrnf.testapp.Launcher'  label='CTR port' icon=''
+
+## entries
+Archive:  ~/perf-phase/apk-090/CTR-NF-Android-0.9.0-beta.apk
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+     3416  1980-01-01 00:00   AndroidManifest.xml
+      564  1980-01-01 00:00   res/drawable/$ic_launcher_background__0.xml
+     1156  1980-01-01 00:00   res/drawable/ic_launcher_background.xml
+     3552  1980-01-01 00:00   res/drawable/ic_launcher_foreground.xml
+     2904  1980-01-01 00:00   res/drawable/ic_launcher_monochrome.xml
+      548  1980-01-01 00:00   res/mipmap-anydpi-v26/ic_launcher.xml
+     1120  1980-01-01 00:00   resources.arsc
+        1  1980-01-01 00:00   assets/gfx-names.txt
+    70920  1980-01-01 00:00   assets/gfx.bin
+    41318  1980-01-01 00:00   assets/i18n/strings.txt
+     1094  1980-01-01 00:00   assets/licenses/FEX-MIT.txt
+    17984  1980-01-01 00:00   assets/licenses/GPL-2.0.txt
+     1816  1980-01-01 00:00   assets/licenses/Mesa-license.rst
+     2926  1980-01-01 00:00   assets/licenses/SOURCE.md
+     2962  1980-01-01 00:00   assets/licenses/THIRD_PARTY_NOTICES.md
+   392908  2026-12-20 15:32   classes.dex
+  3088968  2026-12-15 12:34   lib/arm64-v8a/libbbcpu.so
+ 11110360  2026-12-20 14:04   lib/arm64-v8a/libbbgpu.so
+    22872  2026-12-15 12:34   lib/arm64-v8a/libbbpresent.so
+  1373744  2026-12-15 12:34   lib/arm64-v8a/libc++_shared.so
+   603056  2026-12-16 21:37   lib/arm64-v8a/liboctr.so
+ 13933960  2026-12-15 12:34   lib/arm64-v8a/libvulkan_freedreno.so
+     6197  2026-12-20 15:32   META-INF/DEBUG.SF
+     1128  2026-12-20 15:32   META-INF/DEBUG.RSA
+     6070  2026-12-20 15:32   META-INF/MANIFEST.MF
+---------                     -------
+ 30766985                     56 files
+
+## zipalign
+OK
+
+## SHA-256
+d5d65555e10074e8f858ecdf6c1793cd6c2d2480056dd002fd3312338aac7819  CTR-NF-Android-0.9.0-beta.apk
+7832506 bytes
+
+## earlier APKs unchanged
+01813164d61798e405404ed6c99e5f7591f766b43a5191e88ebc31427cb1f55f  ~/perf-phase/apk-ctr-folder/ctr-ctr-folder.apk
+d8cc4aeaa25cd700ade190aeca3bf6314d3700f3c6a9ef02c820ceab0a58a945  ~/perf-phase/apk-save-export/ctr-save-export.apk
+c9946f037efc7d720468b084645996149bf77f6bab81b20fd9a0233bcb8789d7  ~/perf-phase/apk-gpu-dumpfix/ctr-gpu-dumpfix.apk

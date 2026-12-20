@@ -35,8 +35,16 @@ game files or saves.
 
 ## Sending feedback
 
-Open an issue on [GitHub Issues](https://github.com/ialshareef/CTR-NF-android-port/issues) with the form below
-(copy it). Attach the log or report as a file.
+Use the forms on GitHub (an account is needed; the forms ask only about the phone, the app and the game, never for
+personal details):
+- [**Bug report**](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=bug_report.yml): something
+  doesn't work, a black screen, a wrong button, a setting that isn't kept.
+- [**Crash or performance problem**](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=crash_performance.yml):
+  the app or the game closes, freezes, stutters, gets hot or runs below 30 FPS.
+- [**Feature request or translation fix**](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml).
+
+Attach the log or report as a file. Without an account, or for something else, the form below can be pasted into a
+[new issue](https://github.com/ialshareef/CTR-NF-android-port/issues/new).
 
 **Don't send** game files, your saves, or anything personal.
 
@@ -46,7 +54,8 @@ Open an issue on [GitHub Issues](https://github.com/ialshareef/CTR-NF-android-po
 Phone model:
 Android version:
 GPU (e.g. Adreno 750):
-App version (e.g. 0.7-beta):
+App version (About page, e.g. 0.9.0-beta):
+App language:
 Game version (Play page, e.g. 01.21 CUSA13795):
 Region (Play page: USA / Europe):
 Graphics preset (720p / 900p / 1080p / 1440p / 2160p):

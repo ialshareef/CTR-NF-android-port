@@ -43,12 +43,19 @@ final class Game {
     /** An added GPU driver in use (Drivers.java; null: the bundled one), and what became of it. */
     private Drivers.Driver driver;
     private final Context context;
+    /** Serves the game folder's files when the game is read where the player keeps it (GameFolder). */
+    private Broker broker;
     private long framesAtStart, runningMs;
     private boolean driverChecked;
     private volatile String gpuLine, vulkanLine;
     String driverNote;
     /** Where the game writes its saves (BB_PROGRESS_DIR, else the user folder): Exit Game waits until it is quiet. */
     File saves;
+
+    /** How the folder was listed before this start (Launcher sets them; -1: not measured). */
+    static volatile long folderIndexMs = -1, folderIndexEntries;
+    /** "USA 01.21 → Europe 01.21" when the folder's files changed edition since it was added (Launcher), else null. */
+    static volatile String folderIdentityChange;
 
     static File pad(Context c) { return new File(c.getFilesDir(), "pad"); }
     static File socket(Context c) { return new File(c.getFilesDir(), "p.sock"); } // short: sockaddr_un holds 108 bytes
@@ -68,20 +75,34 @@ final class Game {
         File fifo = new File(files, "sound");
         sound = new Sound(fifo, this::line);
         String library = c.getApplicationInfo().nativeLibraryDir;
-        // "game": the user's own copy, pushed to the app's external files folder (never in the APK): game/ is the game
-        // folder with the 1.21 update merged, boot/ what OCTR's boot cache made of it on the PC.
-        File own = c.getExternalFilesDir(null), boot = new File(own, "boot");
+        // "game": the user's own copy in the app's external files folder (never in the APK): the game folder with the
+        // 1.21 update merged (files/game/ or the one GameLocator found or the user chose), and the boot folder with what
+        // OCTR's boot cache made of that executable (boot-TITLE/ or boot/).
+        GameLocator.Result where = GameInfo.locate(c);
+        File own = c.getExternalFilesDir(null);
+        File boot = where.boot != null ? where.boot : new File(own, "boot"), gameDir = where.game != null ? where.game.dir : new File(own, "game");
         // For tests by adb: "game BB_NAME=value ..." adds those to the environment.
         final String[] words = mode.trim().split("\\s+");
         final boolean game = words[0].equals("game");
         ProcessBuilder b = game
             ? new ProcessBuilder(library + "/liboctr.so", new File(boot, "boot-linked.bin").getPath(),
                 "--import-names", new File(boot, "import_names.txt").getPath(), "--content-profile", new File(boot, "content.bin").getPath(),
-                "--app0", new File(own, "game").getPath(), "--user", user.getPath(), "--timeout", "0")
+                "--app0", gameDir.getPath(), "--user", user.getPath(), "--timeout", "0")
             : new ProcessBuilder(library + "/liboctr.so", asset(c, files, "gfx.bin"), "--app0", app0.getPath(), "--user", user.getPath(),
                 "--import-names", asset(c, files, "gfx-names.txt"), "--timeout", "0"); // no watchdog: a pause may be long
         Map<String, String> env = b.directory(files).redirectErrorStream(true).environment();
         env.clear();
+        GameFolder.Reg folder = game ? GameFolder.get(c) : null;
+        if (folder != null) { // the index was written just before (Launcher: GameFolder.index on a thread)
+            if (!GameFolder.indexFor(c, folder)) { // a start that did not go through PLAY (adb), or an index of another folder
+                long t0 = android.os.SystemClock.elapsedRealtime();
+                folderIndexEntries = GameFolder.index(c, folder).size();
+                folderIndexMs = android.os.SystemClock.elapsedRealtime() - t0;
+            }
+            broker = new Broker(c, folder.tree, GameFolder.docs(GameFolder.docsFile(c)), this);
+            env.put("BB_APP0_BROKER", broker.name);
+            env.put("BB_APP0_INDEX", GameFolder.indexFile(c).getPath());
+        }
         env.put("PATH", "/system/bin");
         env.put("HOME", home.getPath());
         env.put("TMPDIR", c.getCacheDir().getPath());
@@ -123,6 +144,8 @@ final class Game {
             for (int i = 1; i < words.length; ++i) {
                 final int eq = words[i].indexOf('=');
                 if (words[i].startsWith("BB_") && eq > 0) env.put(words[i].substring(0, eq), words[i].substring(eq + 1));
+                // Tests by adb only: "BB_ENV_NAME=value" also sets NAME (the CPU emulator's FEX_* or the driver's TU_DEBUG).
+                if (words[i].startsWith("BB_ENV_") && eq > 7) env.put(words[i].substring(7, eq), words[i].substring(eq + 1));
             }
             // Optional game patches (off unless asked): "PATCHES=name" passes boot/patches-name.bin, compiled on the PC by
             // OCTR's scripts/patches.py from the user's own executable (analysis/CTR_GAME_PATCHES_TEST.md).
@@ -140,6 +163,7 @@ final class Game {
         try {
             process = b.start();
         } catch (java.io.IOException e) {
+            if (broker != null) broker.close();
             sound.stop();
             log.close();
             throw e;
@@ -148,6 +172,9 @@ final class Game {
         pid = m.find() ? Integer.parseInt(m.group(1)) : 0;
         if (monitor != null) { monitor.start(pid, words); line("A| performance monitor: " + monitor.dir.getPath()); }
         line("A| started, process " + pid + ", mode " + mode);
+        if (folder != null && folderIdentityChange != null) { line("A| game folder now holds " + folderIdentityChange + " (read from its param.sfo)"); folderIdentityChange = null; }
+        if (folder != null) line("A| game read in place from " + folder.where + " (" + (folderIndexMs >= 0 ? folderIndexEntries + " entries listed in " + folderIndexMs + " ms" : "listed") + ")");
+        else line("A| game read from " + gameDir.getPath());
         line("A| GPU driver: " + (driver != null ? "added \"" + driver.name + "\" " + driver.version + " (" + driver.status + ")"
             : "bundled Turnip " + Drivers.bundledVersion(c)) + ", " + env.get("BB_VULKAN_DRIVER"));
         framesAtStart = ro.cobrabm.fexdroid.BbPresent.framesIfLoaded();
@@ -188,6 +215,7 @@ final class Game {
         int result = -1;
         try { result = process.waitFor(); } catch (InterruptedException ignored) { }
         sound.stop();
+        if (broker != null) { line("A| game folder: " + broker.summary()); broker.close(); }
         line("A| ended with code " + result);
         if (monitor != null) monitor.finish(result);
         synchronized (tail) { log.close(); logged = LOG_LIMIT; }

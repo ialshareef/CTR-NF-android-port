@@ -2,6 +2,65 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 0.9.0-beta (2026-12-20), public beta (community testing build)
+
+The first release since 0.8.3-beta. It brings the launcher work done since then. **This is a community testing build,
+not a stable release.**
+
+**Name and languages**
+- The app is now called **CTR port** on the home screen, with a new original icon (no game art). The package
+  (`dev.ctrnf.testapp`), the app's folders, saves and settings are unchanged, so it installs over 0.8.x.
+- **13 interface languages**, listed by their own names in the order of their English names: Arabic, Chinese
+  (Simplified), Chinese (Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese,
+  Russian, Spanish. Choose with **🌐** (top right) or **Settings → Language**; the first start follows the phone.
+  Arabic is right to left, the rest left to right.
+- Arabic and English are complete. The other eleven are **partial** (marked so in the picker): interface names are
+  translated (AI-drafted, not yet reviewed by native speakers), while instructions and error messages stay in English
+  until reviewed. Coverage: [tools/i18n/REPORT.md](../../tools/i18n/REPORT.md).
+
+**Game setup and game folders**
+- A **Game setup** page: the game's state step by step (files, executable fingerprint, boot files, optional packages,
+  GPU driver, shader cache), each with the button that fixes it.
+- **The game runs from its own folder**, read in place through Android's folder access: nothing is copied and the
+  folder is never written to. Copying into the app is still possible.
+- **Edition folders:** one place each for USA and Europe, with a recommended layout `game/CTR-Port/US` and
+  `game/CTR-Port/EU`. Editions are recognised from the game's files (`param.sfo` and the `eboot.bin` fingerprint),
+  never from folder names, and one edition is never used in place of the other. A folder is kept only after its files
+  are checked. Existing setups keep working and are filed under their edition automatically; no folder is moved,
+  created or deleted.
+- **Import boot files from a folder…**, and the boot files are checked against the executable they were made for.
+
+**Touch controls**
+- **Button Toggle:** one touch button with two functions (default ✕ and D-pad ▼, any pair can be chosen), switched
+  with a small **⇄** control: **Tap to toggle** or **Hold to switch**, with a chosen default. The button shows its
+  current function and turns amber for the second one. A press keeps its function until the finger lifts, and
+  everything is released on the ☰ menu, focus loss or background, so no input stays stuck. Off by default; older
+  layouts open unchanged.
+
+**Saves**
+- **Export saves to a folder…** copies the main save, its backups and the mods' saves to a folder you choose, with
+  `SHA256SUMS.txt`; every copy is read back and compared. Nothing is replaced.
+
+**Fixes**
+- The slow-frame GPU diagnostic no longer crashes the game: it used to read a kind of GPU sync object that the
+  Adreno driver cannot report, and a single long GPU wait (for example on the first run) could end the session.
+
+**Tested**
+- On a REDMAGIC 9 Pro (Android 16) only. Tested there: reading the game from its folder (the European copy), the folder
+  permission across a reboot and its recovery after a moved folder, save export (86 files, all hashes matched on a
+  PC), and the GPU diagnostic fix in a USA race (29.6 FPS mean, no crash).
+- Tested **offline only** (automated tests, not yet on a phone): the 13 languages and right-to-left layout, Button
+  Toggle, the edition folders and their migration, and the new name and icon.
+
+**Known limitations**
+- Europe (CUSA14876) is still **experimental**: it runs at 1080p only (about 16–23 FPS in races), because the 720p
+  package exists for the USA executable only.
+- The eleven partial languages show English for instructions and error messages. The in-game pause item **Exit Game**
+  is always in English.
+- The app cannot see the game's own pause screen, so Button Toggle keeps its current function there (it resets on the
+  app's ☰ menu).
+- Long play sessions (over 30 minutes of real racing) have not been tested with this build.
+
 ## 0.8.3-beta (2026-12-15), public beta
 
 Launcher touch fixes:

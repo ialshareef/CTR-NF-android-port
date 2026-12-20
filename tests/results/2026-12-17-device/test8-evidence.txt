@@ -1,0 +1,34 @@
+# Test 8: SAF permission and folder recovery, 2026-12-17 02:10-02:18 +0300 (export test APK d8cc4aea...)
+## EU folder before / after
+files 708 bytes 23777698348 newest 1797305764
+39d716b70a299b2546bd39996c8592f9375d3f18f9bb8bf11f9139e9af1eb3f5  eboot.bin
+447648178bd41da8b3a363062d7ae694ab5944bec66522fa7798da973ecf9063  sce_sys/param.sfo
+--- after:
+files 708 bytes 23777698348 newest 1797305764
+39d716b70a299b2546bd39996c8592f9375d3f18f9bb8bf11f9139e9af1eb3f5  eboot.bin
+447648178bd41da8b3a363062d7ae694ab5944bec66522fa7798da973ecf9063  sce_sys/param.sfo
+## Registration before (folder keys)
+folder_doc=primary\:Download/CTR-EU
+folder_name=Crash\u2122 Team Racing Nitro-Fueled
+folder_sha=39d716b70a299b2546bd39996c8592f9375d3f18f9bb8bf11f9139e9af1eb3f5
+folder_sha_key=52783906 1797305734000
+folder_title=CUSA14876
+folder_tree=content\://com.android.externalstorage.documents/tree/primary%3ADownload%2FCTR-EU
+folder_version=01.21
+folder_where=Download/CTR-EU
+game_source=folder
+## Registration after
+folder_doc=primary\:Download/CTR-EU
+folder_name=Crash\u2122 Team Racing Nitro-Fueled
+folder_sha=39d716b70a299b2546bd39996c8592f9375d3f18f9bb8bf11f9139e9af1eb3f5
+folder_sha_key=52783906 1797305734000
+folder_title=CUSA14876
+folder_tree=content\://com.android.externalstorage.documents/tree/primary%3ADownload%2FCTR-EU
+folder_version=01.21
+folder_where=Download/CTR-EU
+game_source=folder
+## Game/boot folders after (same as Test 6 baseline)
+/sdcard/Download/CTR-EU: 708 files, newest 1797305764
+/sdcard/Android/data/dev.ctrnf.testapp/files/boot-CUSA14876: 3 files, newest 1797424741
+/sdcard/Android/data/dev.ctrnf.testapp/files/game-CUSA14876: 708 files, newest 1797305764
+/sdcard/Android/data/dev.ctrnf.testapp/files/boot: 7 files, newest 1797258827

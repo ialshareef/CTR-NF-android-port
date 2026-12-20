@@ -23,6 +23,9 @@
 | 0017 | المحمّل: ملف الأزرار مدخلاً حياً من التطبيق |
 | 0018 | برنامج الاختبار: وضع تفاعلي بصورة وصوت وأزرار |
 | 0019 | الرسوم: أدوات تشخيص Adreno، وإعادة إرسال الحالة الديناميكية، وتجارب المزامنة، وعدّادات الأداء (`BB_PERF`). حالة العمل فوق 0018، مُصدَّرة بـ`git diff` (تُطبَّق بـ`git apply`)، وكل إضافة متوقفة ما لم تُضبط كلمتها |
+| 0020 | المحمّل: قراءة مجلد اللعبة في مكانه عبر التطبيق (Storage Access Framework) دون نسخ: `src/runtime_broker.c` يجيب عن stat والقوائم وحالة الأحرف من قائمة يكتبها التطبيق (`BB_APP0_INDEX`)، ويستلم واصف كل ملف من التطبيق عبر مقبس (`BB_APP0_BROKER`، ‏SCM_RIGHTS)، ويرفض كل كتابة (EROFS). متوقف ما لم يُضبط المتغيران. يُطبَّق بـ`git apply` فوق 0019؛ اختباره في `tests/broker/` |
+| proposed/Graphics-slow-frame-dump… | الرسوم: تفريغ الإطارات البطيئة (`DumpRecentSubmits`) يقرأ قيم مزامنة الخط الزمني فقط، فلا ينهار على تعريف Adreno عند انتظار طويل. تشخيص فقط. مضمَّنة في `libbbgpu.so` منذ 0.9.0-beta؛ اختبارها في `tests/gpu-dump/` |
+| proposed/Graphics-diagnostics-pass-break-trace… | الرسوم: تشخيصان متوقفان ما لم تُضبط كلمتهما: `BB_PASS_BREAK_TRACE=1` (الحواجز التي تُنهي ممر الرسم المفتوح) و`BB_ENV_<NAME>` (متغير بيئة لتعريف Vulkan قبل تحميله). مضمَّنان في `libbbgpu.so` منذ 0.9.0-beta |
 
 `guest_cpu.h` و`runtime_cpu.c` مأخوذان من BBA 1.2.0 مع تعديل (GPL-2.0-or-later).
 ومنها أيضاً في الرسوم: `bbport_backtrace.h` و`window_android.cpp` و`bb_present_client` و`bb_present_proto.h` و`vk_driver_loader` و`vk_swapchain_ahb` (دون توليد الإطارات) ومفسّر جداول الموارد و`gen_vk_forwarders.py`.

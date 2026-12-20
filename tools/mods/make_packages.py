@@ -5,7 +5,7 @@
 EBOOT.BIN is the user's decrypted game/eboot.bin (USA 1.21, CUSA13795). OUT_DIR gets:
     mods/unlock-everything/{mod.json,patches.bin}   Camiloop's "Unlock Everything" (OCTR patches/CrashTeamRacingUnlockAll.xml)
     mods/fps60/mod.json                             the 60 FPS setting of OCTR's GPU library (no byte writes)
-    graphics/{graphics.json,render-720.bin,render-1440.bin,render-2160.bin}
+    graphics/{graphics.json,render-480.bin,render-720.bin,render-1440.bin,render-2160.bin}
 Then push OUT_DIR/mods and OUT_DIR/graphics to the app's external files folder (tools/mods/README.md).
 Every write is checked by OCTR's scripts/patches.py against this executable; a patch that does not match is left out
 and the tool stops. Nothing from the game is stored in the packages besides the patch bytes themselves.
@@ -65,18 +65,18 @@ def main():
     fps.mkdir(parents=True, exist_ok=True)
     (fps / 'mod.json').write_text(json.dumps({
         'format': 1, 'id': 'fps60', 'name': '60 FPS', 'version': '1.0', 'author': 'illusion (OCTR GPU library)',
-        'description': 'يرفع حد الإطارات من 30 إلى 60. على هذا الهاتف: القوائم 60، والسباق نحو 33–35 مع حرارة أعلى '
-                       '(analysis/CTR_GAME_PATCHES_TEST.md). تجريبي.',
+        'description': 'يرفع حد الإطارات من 30 إلى 60. على هذا الهاتف بدقة 1080p: القوائم 60، والسباق نحو 33–35 مع حرارة أعلى '
+                       '(analysis/CTR_GAME_PATCHES_TEST.md). بدقة أقل لم يُقَس بعد. تجريبي.',
         'game': {'title': 'CUSA13795', 'version': '01.21'}, 'settings': {'patch_60fps': '1'},
         'env': {'BB_VBLANK_HZ': '480'}, 'save': 'none'}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
     graphics = a.out / 'graphics'
-    for res in ('720', '1440', '2160'):
+    for res in ('480', '720', '1440', '2160'):
         selection = patches.render_patches({'render_res': res})
         # 1440p is the PS4 Pro path's own scale: no write, only BB_NEO=1 (an empty file says the size is ready).
         blob(graphics / f'render-{res}.bin', compile_(selection, f'render {res}p') if selection else [])
     (graphics / 'graphics.json').write_text(json.dumps({'format': 1, 'eboot_sha256': sha,
-                                                        'resolutions': ['720', '1080', '1440', '2160']}, indent=2) + '\n')
+                                                        'resolutions': ['480', '720', '1080', '1440', '2160']}, indent=2) + '\n')
     print(f'Built packages for eboot {sha[:16]}… in {a.out}')
 
 

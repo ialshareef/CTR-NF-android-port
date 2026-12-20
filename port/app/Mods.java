@@ -41,8 +41,10 @@ final class Mods {
     /** Settings a mod may set in bbport.ini, and environment values it may set (nothing that reaches files or code). */
     static final Set<String> SETTING_KEYS = Set.of("patch_60fps", "patch_no_motion_blur", "fps_limit");
     static final Set<String> ENV_KEYS = Set.of("BB_VBLANK_HZ");
-    /** Render resolutions (height of the 3D scene). 1080 is the game's own; the others need render-RES.bin. */
-    static final String[] RESOLUTIONS = {"720", "900", "1080", "1440", "2160"};
+    /** Render resolutions (height of the 3D scene). 1080 is the game's own; the others need render-RES.bin.
+     *  480 (custom only): the scene size the reference Android port uses with its 60 FPS default
+     *  (analysis/CTR_60FPS_FEASIBILITY_INVESTIGATION.md); not measured on this phone yet. */
+    static final String[] RESOLUTIONS = {"480", "720", "900", "1080", "1440", "2160"};
     static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "custom"};
 
     static final class Mod {
@@ -138,14 +140,17 @@ final class Mods {
 
     // ---- the user's executable ----
 
-    /** SHA-256 of game/eboot.bin, kept with its size and time so it is read once. */
+    /** SHA-256 of the game's eboot.bin (GameInfo.gameDir), kept with its size and time so it is read once. */
     static String gameSha(Context c) throws Exception {
-        File eboot = new File(root(c), "game/eboot.bin");
+        GameFolder.Reg f = GameFolder.get(c);
+        if (f != null) return GameFolder.sha(c, f); // read in place: through the read grant
+        File eboot = new File(GameInfo.gameDir(c), "eboot.bin");
         if (!eboot.isFile()) return "";
         File cache = new File(settingsDir(c), "eboot.sha256");
         String key = eboot.length() + " " + eboot.lastModified();
         Properties p = load(cache);
-        if (key.equals(p.getProperty("key")) && p.getProperty("sha256") != null) return p.getProperty("sha256");
+        boolean same = p.getProperty("path", eboot.getPath()).equals(eboot.getPath()); // the hash is kept for one executable: the one in use
+        if (same && key.equals(p.getProperty("key")) && p.getProperty("sha256") != null) return p.getProperty("sha256");
         MessageDigest d = MessageDigest.getInstance("SHA-256");
         byte[] buf = new byte[1 << 20];
         try (InputStream in = new FileInputStream(eboot)) { for (int n; (n = in.read(buf)) > 0; ) d.update(buf, 0, n); }
@@ -153,6 +158,7 @@ final class Mods {
         for (byte b : d.digest()) s.append(String.format("%02x", b));
         p.setProperty("key", key);
         p.setProperty("sha256", s.toString());
+        p.setProperty("path", eboot.getPath());
         store(cache, p);
         return s.toString();
     }

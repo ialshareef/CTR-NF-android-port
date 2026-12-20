@@ -1,0 +1,8 @@
+NX769J, Android 16, 2026-12-17 01:11
+First run since the phone started: figures of the storage itself
+Original folder (through the app): listing 719 entries 369 ms · open 200 files: mean 9.22, median 6.69, slowest 27.53 ms · 64 open at once · random 4 KB reads: mean 0.28, median 0.28, 99% 0.78 ms · sequential 512 MB: 1675 MB/s
+Internal copy: listing 719 entries 27 ms · open 200 files: mean 0.04, median 0.04, slowest 0.14 ms · 64 open at once · random 4 KB reads: mean 0.22, median 0.24, 99% 0.39 ms · sequential 512 MB: 1881 MB/s
+NX769J, Android 16, 2026-12-17 01:15
+Not the first run since the phone started: the memory cache may help (for cold figures: restart the phone, then measure before playing)
+Original folder (through the app): listing 719 entries 952 ms · open 200 files: mean 7.26, median 6.34, slowest 20.78 ms · 64 open at once · random 4 KB reads: mean 0.20, median 0.17, 99% 0.56 ms · sequential 512 MB: 5352 MB/s
+Internal copy: listing 719 entries 35 ms · open 200 files: mean 0.06, median 0.06, slowest 0.30 ms · 64 open at once · random 4 KB reads: mean 0.20, median 0.18, 99% 0.44 ms · sequential 512 MB: 5785 MB/s

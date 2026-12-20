@@ -1,0 +1,10 @@
+{
+  "versionCode": 9,
+  "versionName": "0.9.0-beta",
+  "channel": "beta",
+  "apk": "CTR-NF-Android-0.9.0-beta.apk",
+  "sha256": "d5d65555e10074e8f858ecdf6c1793cd6c2d2480056dd002fd3312338aac7819",
+  "size": 7832506,
+  "minSdk": 30,
+  "notes": "https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.9.0-beta"
+}

@@ -1,0 +1,585 @@
+A| settings: graphics performance 720p, motion blur off; mod unlock-everything 1.0 | env {BB_NEO=1, BB_CONFIG=/storage/emulated/0/Android/data/dev.ctrnf.testapp/files/settings/bbport.ini, BB_PROGRESS_DIR=/storage/emulated/0/Android/data/dev.ctrnf.testapp/files/saves/mods-unlock-everything}
+A| performance monitor: /storage/emulated/0/Android/data/dev.ctrnf.testapp/files/perf/20261217-013802-us-iso
+A| started, process 26084, mode game BB_PERF=1 BB_PERF_NAME=us-iso
+A| game read from /storage/emulated/0/Android/data/dev.ctrnf.testapp/files/game
+A| GPU driver: bundled Turnip 26.3.2, /data/app/~~OKczwhjtzzVXAt8cvVDVJg==/dev.ctrnf.testapp-XB2Jzg5N875M9V6sdmEgXw==/lib/arm64/libvulkan_freedreno.so
+Guest CPU: FEXCore JIT (x86-64 guest on this host), TSC x64
+Import names: 729 symbols from /storage/emulated/0/Android/data/dev.ctrnf.testapp/files/boot/import_names.txt
+A| paused
+A| bridge running: bionic present on /data/user/0/dev.ctrnf.testapp/files/p.sock; frame pacing on; display stretch {BB_PRESENT_SCALE=stretch}
+A| continued
+Settings: /storage/emulated/0/Android/data/dev.ctrnf.testapp/files/settings/bbport.ini
+Output size 1920x1080 (default, BB_SCREEN_W/BB_SCREEN_H unset)
+Vulkan: direct driver /data/app/~~OKczwhjtzzVXAt8cvVDVJg==/dev.ctrnf.testapp-XB2Jzg5N875M9V6sdmEgXw==/lib/arm64/libvulkan_freedreno.so via HAL module HMI (Mesa 3D Vulkan HAL by Mesa 3D, module API 0.1, HAL API 1.0)
+Vulkan: starting (loader 1.4.363); layers installed: none
+GPU [Render.Vulkan] <Error> vk_platform.cpp:240 GetInstanceLayers: Failed to query layer properties: Success
+Vulkan: instance created (Success)
+Vulkan: 1 GPU(s): Turnip Adreno (TM) 750
+GPU: Turnip Adreno (TM) 750 (integrated), 11510 MiB VRAM; turnip Mesa driver 26.3.2 (Mesa 26.3.2 (git-959338a325)), Vulkan 1.4.363
+Vulkan: opening Turnip Adreno (TM) 750
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_KHR_maintenance5 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_KHR_maintenance8 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_EXT_depth_range_unrestricted unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_AMD_shader_explicit_vertex_parameter unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_KHR_fragment_shader_barycentric unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_AMD_shader_image_load_store_lod unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_AMD_gcn_shader unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_AMD_shader_trinary_minmax unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_NV_framebuffer_mixed_samples unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_AMD_mixed_attachment_samples unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_EXT_shader_atomic_float2 unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_EXT_external_memory_host unavailable.
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:333 operator(): Extension VK_KHR_compute_shader_derivatives unavailable.
+Perf| hooks installed (BB_PERF): per-second Vulkan counters follow
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=9, number_format=1 is not fully supported (vk_format=A2B10G10R10SnormPack32, missing features={ SampledImage | StorageImage | ColorAttachment | TransferSrc | TransferDst | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=9, number_format=5 is not fully supported (vk_format=A2B10G10R10SintPack32, missing features={ SampledImage | StorageImage | ColorAttachment | TransferSrc | TransferDst | StorageReadWithoutFormat | StorageWriteWithoutFormat })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=13, number_format=4 is not fully supported (vk_format=R32G32B32Uint, missing features={ SampledImage | TransferSrc | TransferDst })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=13, number_format=5 is not fully supported (vk_format=R32G32B32Sint, missing features={ SampledImage | TransferSrc | TransferDst })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=13, number_format=7 is not fully supported (vk_format=R32G32B32Sfloat, missing features={ SampledImage | TransferSrc | TransferDst })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=16, number_format=0 is not fully supported (vk_format=R5G6B5UnormPack16, missing features={ StorageImage })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=17, number_format=0 is not fully supported (vk_format=A1R5G5B5UnormPack16, missing features={ StorageImage })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=18, number_format=0 is not fully supported (vk_format=R5G5B5A1UnormPack16, missing features={ StorageImage })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1092 CollectImageFormatInfo: Surface format data_format=19, number_format=0 is not fully supported (vk_format=B4G4R4A4UnormPack16, missing features={ StorageImage })
+GPU [Render.Vulkan] <Warning> vk_instance.cpp:1102 CollectImageFormatInfo: Depth format z_format=1, stencil_format=1 is not fully supported (vk_format=D16UnormS8Uint, missing features={ DepthStencilAttachment })
+GPU: 2 Vulkan recording threads, segments of 64 KiB
+GPU: submissions go out from the recording threads (BB_ASYNC_SUBMIT)
+Present: connected to the app (protocol 3), 3 buffers 1920x1080, VSync off (newest frame shown)
+Motion blur: shader d027e2eb live variant ready
+Perf| t=1.000 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=3 waits=0 wait_ns=0 allocs=3 alloc_bytes=25067520 frees=0 pipelines=63 pipeline_ns=575146099 descriptor_updates=0 images=3 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=2.000 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=64 pipeline_ns=941658384 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=3.000 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=54 pipeline_ns=939945521 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=4.001 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=65 pipeline_ns=965131774 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=5.001 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=47 pipeline_ns=962027082 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=6.001 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=62 pipeline_ns=950799010 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=7.001 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=51 pipeline_ns=962585466 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=8.002 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=54 pipeline_ns=914817394 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=9.002 frame=0 draws=0 dispatches=0 render_passes=0 pipeline_binds=0 image_copies=0 blits=0 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=0 barriers=0 layout_transitions=0 submits=0 presents=0 cmd_buffers=0 waits=0 wait_ns=0 allocs=0 alloc_bytes=0 frees=0 pipelines=63 pipeline_ns=999552605 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Shaders: 524 pipelines loaded from the cache in 8.7 s
+GPU: draw preparation workers: 4 (+1 scanner, 8 hardware threads)
+Object motion: off (enable in menu or BB_OBJECT_MOTION=1)
+Upscaler: FSR 3.1 available (off) on scene color before compute shader 000000009a9cf8a9
+GPU: window and Vulkan presenter ready; SDK 0x05050001, 301 HLE symbols
+VideoOut: vblank 60 Hz, frame limit 60 FPS
+Patches: 27 writes, 179 bytes applied, 0 pointers rebased
+Graphics: shadPS4 live controls ready
+Mapped 49746272 bytes, 12 segments; applied 476330 relocations
+Starting linked module 0 at image offset 0x2bf0000; native bindings=290
+Runtime: application heap API registered
+Runtime: direct allocation offset=0x0, size=4190109696 bytes, type=0
+Runtime: mapped direct memory 0x1000000000, size=4190109696, prot=0x33
+Module 0 initializer returned 0
+Starting linked module 1 at image offset 0x2d20000; native bindings=290
+Module 1 initializer returned 0
+Starting linked module 2 at image offset 0x2eb0000; native bindings=290
+Module 2 initializer returned 0
+Entering original x86-64 code at guest offset 0x80
+Runtime: _init_env returned (verified libc implementation: RET)
+Runtime: system module 0xba loaded (host implementation)
+Runtime: UserService initialized (user 1 logged in)
+Runtime: semaphore id=1, attr=2, initial=4, max=4
+Runtime: semaphore id=2, attr=2, initial=1, max=1
+Runtime: system module 0xa0 loaded (host implementation)
+Runtime: semaphore id=3, attr=2, initial=0, max=384
+Runtime: semaphore id=4, attr=2, initial=1, max=1
+Runtime: guest thread 'igArchiveMountManager' created (stack=65536, prio=478)
+Runtime: semaphore id=5, attr=2, initial=0, max=384
+Runtime: semaphore id=6, attr=2, initial=1, max=1
+Runtime: guest thread 'igPS4StorageDevice host:' created (stack=65536, prio=478)
+Runtime: semaphore id=7, attr=2, initial=0, max=384
+Runtime: semaphore id=8, attr=2, initial=1, max=1
+Runtime: guest thread 'igPS4StorageDevice hdd:' created (stack=65536, prio=478)
+Runtime: semaphore id=9, attr=2, initial=0, max=384
+Runtime: semaphore id=10, attr=2, initial=1, max=1
+Runtime: guest thread 'igPS4SaveStorageDevice mem:' created (stack=65536, prio=478)
+Runtime: direct allocation offset=0xf9c00000, size=268435456 bytes, type=0
+Runtime: mapped direct memory 0x10f9c00000, size=268435456, prot=0x33
+Runtime: direct allocation offset=0x109c00000, size=1006632960 bytes, type=3
+Runtime: mapped direct memory 0x1109c00000, size=1006632960, prot=0x33
+Runtime: guest thread 'JQ Worker 0x2 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x4 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x8 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x10 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x20 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x40 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x80 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x100 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x200 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x400 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x800 (Any Processor)' created (stack=262144, prio=767)
+Runtime: semaphore id=11, attr=2, initial=4, max=4
+Runtime: semaphore id=12, attr=2, initial=1, max=1
+Runtime: semaphore id=13, attr=2, initial=1, max=1
+Runtime: guest thread 'JQ Worker 0x2 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x4 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x8 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x10 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x20 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x40 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x80 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x100 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x200 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x400 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x800 (Any Processor)' created (stack=262144, prio=767)
+Runtime: semaphore id=14, attr=2, initial=0, max=384
+Runtime: semaphore id=15, attr=2, initial=1, max=1
+Runtime: guest thread 'igArchiveManager' created (stack=65536, prio=478)
+Runtime: semaphore id=16, attr=2, initial=1, max=1
+Runtime: system module 0x102 loaded (host implementation)
+Runtime: system module 0xe7 loaded (host implementation)
+NetOverrides: no host_overrides.json found
+Runtime: system module 0x84 loaded (host implementation)
+Runtime: system module 0x98 loaded (host implementation)
+Runtime: system module 0x99 loaded (host implementation)
+Perf| t=10.002 frame=0 draws=0 dispatches=0 render_passes=52 pipeline_binds=0 image_copies=0 blits=52 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=52 barriers=260 layout_transitions=312 submits=104 presents=0 cmd_buffers=104 waits=52 wait_ns=4266666 allocs=0 alloc_bytes=0 frees=0 pipelines=6 pipeline_ns=143184010 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Loading app:/archives/update.pak.
+Loading app:/archives/update2.pak.
+app:/archives/update3.pak not found.
+Loading app:/archives/update_hub.pak.
+Loading app:/archives/update_hub2.pak.
+app:/archives/update_hub3.pak not found.
+Runtime: AppContent host provider loaded; references=1
+Runtime: AppContent initialized; offline base-game profile, 0 add-on(s)
+Runtime: AppContent parameter 1 = 0
+Runtime: semaphore id=17, attr=2, initial=1, max=1
+Runtime: semaphore id=18, attr=2, initial=1, max=1
+Runtime: semaphore id=19, attr=2, initial=1, max=1
+Runtime: system module 0x83 loaded (host implementation)
+Runtime: PlayGo initialized; 2 chunks, all installed locally
+[Sku:NA][Language: English]
+[Net]: -MMTID: 200-
+Runtime: system module 0x19 loaded (host implementation)
+Runtime: system module 0x9d loaded (host implementation)
+Json2: initialized with the game's allocator (buffer 1024 bytes)
+Runtime: semaphore id=20, attr=2, initial=1, max=1
+Runtime: semaphore id=21, attr=2, initial=1, max=1
+Runtime: guest thread 'Network PostUpdate' created (stack=65536, prio=700)
+Runtime: semaphore id=22, attr=2, initial=0, max=1
+Runtime: semaphore id=23, attr=2, initial=0, max=1
+Runtime: guest thread 'AnimationUpdate_workThread' created (stack=65536, prio=478)
+Runtime: guest thread 'JQ Worker 0x2 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x4 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x8 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x10 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x20 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x40 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x80 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x100 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x200 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x400 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x800 (Any Processor)' created (stack=262144, prio=767)
+Runtime: semaphore id=24, attr=1, initial=0, max=1000
+Runtime: semaphore id=25, attr=1, initial=0, max=1000
+Runtime: semaphore id=26, attr=1, initial=0, max=1000
+Runtime: semaphore id=27, attr=1, initial=0, max=1000
+Runtime: semaphore id=28, attr=1, initial=0, max=1000
+Runtime: semaphore id=29, attr=1, initial=0, max=1000
+Runtime: semaphore id=30, attr=1, initial=0, max=1000
+Runtime: semaphore id=31, attr=1, initial=0, max=1000
+Runtime: semaphore id=32, attr=1, initial=0, max=1000
+Runtime: semaphore id=33, attr=1, initial=0, max=1000
+Runtime: semaphore id=34, attr=1, initial=0, max=1000
+Runtime: semaphore id=35, attr=1, initial=0, max=1000
+Runtime: guest thread 'JQ Worker 0x2 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x4 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x8 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x10 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x20 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x40 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x80 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x100 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x200 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x400 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x800 (Any Processor)' created (stack=262144, prio=767)
+Runtime: semaphore id=36, attr=1, initial=0, max=1
+Runtime: semaphore id=37, attr=1, initial=0, max=1
+Runtime: semaphore id=38, attr=1, initial=0, max=1
+Runtime: semaphore id=39, attr=1, initial=0, max=1
+Runtime: semaphore id=40, attr=1, initial=0, max=1
+Runtime: semaphore id=41, attr=1, initial=0, max=1
+Runtime: semaphore id=42, attr=1, initial=0, max=1
+Runtime: semaphore id=43, attr=1, initial=0, max=1
+Runtime: semaphore id=44, attr=1, initial=0, max=1
+Runtime: semaphore id=45, attr=1, initial=0, max=1
+Runtime: semaphore id=46, attr=1, initial=0, max=1
+Runtime: semaphore id=47, attr=1, initial=0, max=1
+Runtime: semaphore id=48, attr=1, initial=0, max=12
+Runtime: guest thread 'HavokWorkerThread' created (stack=400000, prio=700)
+Runtime: guest thread 'HavokWorkerThread' created (stack=400000, prio=700)
+Runtime: guest thread 'HavokWorkerThread' created (stack=400000, prio=700)
+Runtime: guest thread 'HavokWorkerThread' created (stack=400000, prio=700)
+Runtime: guest thread 'HavokWorkerThread' created (stack=400000, prio=700)
+Runtime: semaphore id=49, attr=2, initial=64, max=64
+Runtime: semaphore id=50, attr=2, initial=0, max=64
+Runtime: guest thread 'igStreamingChunkManager thread' created (stack=131072, prio=700)
+Runtime: guest thread 'JQ Worker 0x2 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x4 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x8 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x10 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x20 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x40 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x80 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x100 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x200 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x400 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x800 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x2 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x4 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x8 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x10 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x20 (Any Processor)' created (stack=262144, prio=700)
+Runtime: guest thread 'JQ Worker 0x40 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x80 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x100 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x200 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x400 (Any Processor)' created (stack=262144, prio=767)
+Runtime: guest thread 'JQ Worker 0x800 (Any Processor)' created (stack=262144, prio=767)
+Runtime: semaphore id=51, attr=2, initial=96, max=96
+Runtime: semaphore id=52, attr=2, initial=0, max=96
+
+SacredFire issue #2: the known "clobbered dword" bug just happened (a dword of a submitted command buffer turned into 1); the lines above are its diagnostics.
+SacredFire issue #2: please attach this whole log to https://github.com/T3CHNOLOG1C/SacredFire/issues/2 (launcher: Log page, "Export log...") so that the writer can be found and fixed.
+
+Runtime: semaphore id=53, attr=2, initial=1, max=1
+Runtime: semaphore id=54, attr=2, initial=1, max=1
+Runtime: guest thread 'igCommandStreamQueue thread' created (stack=65536, prio=700)
+Perf| t=11.002 frame=0 draws=0 dispatches=0 render_passes=49 pipeline_binds=0 image_copies=0 blits=49 buffer_copies=0 buffer_image_copies=0 resolves=0 clears=51 barriers=245 layout_transitions=294 submits=98 presents=0 cmd_buffers=99 waits=49 wait_ns=4987031 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=0 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Runtime: system module 0xad loaded (host implementation)
+Runtime: guest thread 'CPS4TrophyCommand thread' created (stack=65536, prio=700)
+Runtime: system module 0xd3 loaded (host implementation)
+Runtime: controllers for players 2-4 assigned automatically
+Runtime: system module 0x96 loaded (host implementation)
+Depth target: a pass clears stencil with writes off; given a writable layout (1280x720, first time)
+Sampler: game uses min filter 0, mip filter 0, anisotropy 4x
+Runtime: SystemService: splash screen hidden
+Sampler: game uses min filter 0, mip filter 1, anisotropy 1x
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Draws without effect (no target, no pixel shader): not recorded
+Sampler: game uses min filter 1, mip filter 0, anisotropy 4x
+Runtime: Ajm context initialized (ATRAC9 via LibAtrac9)
+Runtime: audio backend fifo (s16 stereo 48 kHz)
+Runtime: audio port 0 opened (type 0, 8 ch folded to stereo, float, 256 frames)
+Runtime: audio port 8 opened (type 1, 8 ch folded to stereo, float, 256 frames)
+Runtime: semaphore id=55, attr=1, initial=0, max=65535
+Runtime: semaphore id=56, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD mixer thread' created (stack=98304, prio=260)
+Runtime: semaphore id=57, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD AudioOut thread' created (stack=65536, prio=256)
+Runtime: semaphore id=58, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD stream thread' created (stack=65536, prio=260)
+Runtime: semaphore id=59, attr=1, initial=0, max=65535
+Runtime: semaphore id=60, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD nonblocking thread (0)' created (stack=65536, prio=265)
+Runtime: semaphore id=61, attr=1, initial=0, max=65535
+Runtime: semaphore id=62, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD nonblocking thread (1)' created (stack=65536, prio=265)
+Runtime: semaphore id=63, attr=1, initial=0, max=65535
+Runtime: semaphore id=64, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD nonblocking thread (2)' created (stack=65536, prio=265)
+Runtime: semaphore id=65, attr=1, initial=0, max=65535
+Runtime: semaphore id=66, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD nonblocking thread (3)' created (stack=65536, prio=265)
+Runtime: semaphore id=67, attr=1, initial=0, max=65535
+Runtime: semaphore id=68, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD nonblocking thread (4)' created (stack=65536, prio=265)
+Runtime: semaphore id=69, attr=2, initial=1, max=1
+Motion blur: shadPS4 requested Off, drawing Off (shader d027e2eb, strength 14, velocity scale 28)
+Runtime: guest thread 'LegalScreen' created (stack=65536, prio=478)
+Runtime: semaphore id=70, attr=2, initial=1, max=1
+Runtime: semaphore id=71, attr=2, initial=1, max=1
+Runtime: system module 0x81 loaded (host implementation)
+Runtime: system module 0x9c loaded (host implementation)
+Runtime: pad opened for user 1 (SDL gamepad or keyboard)
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Output resolution: 1920x1080 (live)
+Sampler: game uses min filter 1, mip filter 2, anisotropy 4x
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+       GPU thread phases (ms): idle wait 136.4, on submit: draw pipe 25.9
+Stall: 163.5 ms frame; GPU thread on CPU 26.5 ms; 8 images registered, 14.7 MB image uploads, 7.2 MB buffer uploads
+       51 draws, 13 dispatches, 2 submissions; GPU thread user 19.9 ms, kernel 156.1 ms, 5 preempted, 3 waits
+       ms in: resident 0.0, protect 0.3, image create 14.0, image refresh 5.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 7 (process 8105), protection faults 0; protect calls 13 (5344 pages), of which write-revoking 13 (5344 pages)
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Empty pass: 16384x16384, scissor bottom-right 1024x1024, kept
+Perf| t=12.003 frame=15 draws=757 dispatches=252 render_passes=638 pipeline_binds=1009 image_copies=0 blits=15 buffer_copies=23 buffer_image_copies=57 resolves=0 clears=15 barriers=946 layout_transitions=1511 submits=46 presents=0 cmd_buffers=61 waits=16 wait_ns=5774062 allocs=1 alloc_bytes=67108864 frees=0 pipelines=7 pipeline_ns=53250835 descriptor_updates=1024 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=13.003 frame=45 draws=1530 dispatches=390 render_passes=1260 pipeline_binds=1920 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=1680 layout_transitions=2850 submits=90 presents=0 cmd_buffers=120 waits=30 wait_ns=888650 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1950 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+       GPU thread phases (ms): idle wait 32.4
+Stall: 41.5 ms frame; GPU thread on CPU 1.1 ms; 0 images registered, 0.0 MB image uploads, 0.4 MB buffer uploads
+       51 draws, 13 dispatches, 2 submissions; GPU thread user 0.9 ms, kernel 0.0 ms, 2 preempted, 2 waits
+       ms in: resident 0.0, protect 0.1, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 2 (process 297), protection faults 0; protect calls 5 (118 pages), of which write-revoking 3 (86 pages)
+Perf| t=14.003 frame=74 draws=1490 dispatches=387 render_passes=1231 pipeline_binds=1878 image_copies=0 blits=29 buffer_copies=29 buffer_image_copies=0 resolves=0 clears=29 barriers=1645 layout_transitions=2788 submits=87 presents=0 cmd_buffers=117 waits=29 wait_ns=905518 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1910 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Runtime: system module 0xa8 loaded (host implementation)
+Runtime: system module 0xa8 loaded (host implementation)
+**push load Octane/Octane_StartScreen/Octane_StartScreen C:2
+--------------------------------------------------------------
+LOADING LEVEL: 'Octane/Octane_StartScreen/Octane_StartScreen'
+--------------------------------------------------------------
+Runtime: mapped flexible memory 0x1145c00000, size=16777216, prot=0x2
+Runtime: mapped flexible memory 0x1146c00000, size=4194304, prot=0x2
+Runtime: guest thread 'Toolkit::NP::Main' created (stack=262144, prio=700)
+Runtime: guest thread 'Toolkit::NP::Notifications' created (stack=65536, prio=700)
+Runtime: guest thread 'Toolkit::NP::AbortThread' created (stack=65536, prio=700)
+Runtime: semaphore id=72, attr=2, initial=4, max=4
+Runtime: semaphore id=73, attr=2, initial=0, max=4
+Runtime: guest thread 'BinkRequestThread' created (stack=65536, prio=478)
+Runtime: guest thread 'BinkAsy0' created (stack=98304, prio=700)
+Runtime: guest thread 'BinkAsy1' created (stack=98304, prio=700)
+Runtime: audio port 1 opened (type 0, 8 ch folded to stereo, s16, 256 frames)
+Runtime: guest thread 'RADSS Thread' created (stack=1048576, prio=700)
+Runtime: guest thread 'Bink Snd' created (stack=65536, prio=700)
+Runtime: guest thread 'Bink IO' created (stack=65536, prio=700)
+FSR 1: display pass upscale 1280x720 -> 1920x1080
+       fault handlers: 0 read faults 0.0 ms, write faults 0.9 ms
+       GPU thread phases (ms): idle wait 286.9, decode 1.2, end: draw pipe 56.5
+Stall: 345.7 ms frame; GPU thread on CPU 46.7 ms; 48 images registered, 107.9 MB image uploads, 0.1 MB buffer uploads
+       45 draws, 14 dispatches, 13 submissions; GPU thread user 8.8 ms, kernel 38.8 ms, 92 preempted, 16 waits
+       ms in: resident 0.0, protect 1.0, image create 22.6, image refresh 0.4, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 9 (process 19828), protection faults 0; protect calls 41 (13397 pages), of which write-revoking 32 (9934 pages)
+Slow prepare: waited 20.5 ms for the GPU to finish frame tick 172 (this frame: tick 174)
+Slow flip: deferred signals 0.0 ms, flip interrupt 20.6 ms
+       fault handlers: 0 read faults 0.0 ms, write faults 0.2 ms
+       GPU thread phases (ms): idle wait 9.8, end: draw pipe 13.9, on submit: draw pipe 20.6
+Stall: 45.6 ms frame; GPU thread on CPU 34.7 ms; 0 images registered, 6.3 MB image uploads, 0.0 MB buffer uploads
+       43 draws, 13 dispatches, 3 submissions; GPU thread user 3.7 ms, kernel 10.6 ms, 19 preempted, 4 waits
+       ms in: resident 0.0, protect 0.2, image create 0.0, image refresh 0.5, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 2 (process 1259), protection faults 0; protect calls 13 (4611 pages), of which write-revoking 3 (1537 pages)
+Perf| t=15.003 frame=96 draws=1025 dispatches=342 render_passes=924 pipeline_binds=1366 image_copies=0 blits=21 buffer_copies=13 buffer_image_copies=76 resolves=0 clears=21 barriers=1373 layout_transitions=2244 submits=65 presents=0 cmd_buffers=109 waits=26 wait_ns=51949063 allocs=0 alloc_bytes=0 frees=0 pipelines=2 pipeline_ns=10521 descriptor_updates=1385 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=16.004 frame=126 draws=1290 dispatches=450 render_passes=1290 pipeline_binds=1740 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=1920 layout_transitions=3210 submits=90 presents=0 cmd_buffers=180 waits=30 wait_ns=1036718 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1770 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Texture helper: 0 binds in parallel, 0 partly, 8192 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+S| 5 s written, 4 s played; last 5 s: loudest 10748, 182 Hz, 164598 silent samples, 2 underruns
+Frame stats: 27.4 FPS, worst frame 345.7 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 52 recorder syncs; 22 write faults/s, 0 hot pages; GPU thread 91.97 us/draw, 48 draws/frame, idle 289.7%; blocked: recorder 0.0%, host copies 4.3% (7/frame, 2/frame not needed), copy threads 0.3%, GPU ticks 1.2%; reduced-size draws 0/frame of 0 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 22046 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1300 MiB; Vulkan memory 1373 MiB allocated (VMA blocks 1309 MiB, 1257 MiB of them used); Vulkan images 296 MiB; cached images 220 MiB in 105; guest blocks in VRAM 64 MiB allocated, 43 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1397 MiB, starts at 5835 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site): igPS4StorageDev sema +0x15d8025<+0x3d9feb0<+0x15cff02 84.6x 43.86 ms; FMOD mixer thre sema +0x16a28a8<+0<+0 6.7x 30.80 ms; igStreamingChun cond +0x15d833a<+0x28e55d0<+0x15ca408 42.9x 29.68 ms; igArchiveManage cond +0x15eadef<+0x2bf6340<+0x5007ec0 192.1x 28.86 ms
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.0x 0.28 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 216 decoded, 216 labels written, 0 pending
+Guest sleeps per frame: 6.1, 121.81 ms
+Recording: 2.0 submissions/frame, 1.88 command buffers each
+Frame pacing: median 33.34 ms, stddev 28.95 ms, p99 163.51 ms, 2 frames over 1.5x median
+Draw pipe: 2414 draws/s pipelined, 49 drains/s that waited, stage A waited 12.6%, stage B busy 13.1%
+  drains by reason/s: submission end=19 (5.1%) rasterizer=30 (7.4%)
+  stage A waits over 0.5%: OnSubmit:2478 7.4% Process:291 5.1%
+Perf| t=17.004 frame=156 draws=1290 dispatches=450 render_passes=1290 pipeline_binds=1740 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=1920 layout_transitions=3210 submits=90 presents=0 cmd_buffers=180 waits=30 wait_ns=3269166 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1770 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 4787 prepared pipelines used, 3405 not (4 workers, 0 scanner rebases)
+Perf| t=18.004 frame=186 draws=1290 dispatches=450 render_passes=1290 pipeline_binds=1740 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=1920 layout_transitions=3210 submits=90 presents=0 cmd_buffers=180 waits=30 wait_ns=962813 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1770 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+GPU idle signal for earlier work ignored: the guest's submission lock stays until the work it submitted since is done (1 so far)
+Perf| t=19.005 frame=216 draws=1290 dispatches=450 render_passes=1290 pipeline_binds=1740 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=1920 layout_transitions=3210 submits=90 presents=0 cmd_buffers=180 waits=30 wait_ns=864633 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1770 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=20.005 frame=246 draws=1290 dispatches=450 render_passes=1290 pipeline_binds=1740 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=1920 layout_transitions=3210 submits=90 presents=0 cmd_buffers=180 waits=30 wait_ns=1123123 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=1770 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+------------- level finished loading in 6.22 secs (11.35)-------------
+Runtime: semaphore id=74, attr=1, initial=0, max=65535
+Runtime: guest thread 'FMOD file thread' created (stack=65536, prio=265)
+       fault handlers: 0 read faults 0.0 ms, write faults 0.1 ms
+       GPU thread phases (ms): idle wait 35.2, end: draw pipe 39.8
+Stall: 46.0 ms frame; GPU thread on CPU 38.5 ms; 10 images registered, 42.7 MB image uploads, 0.0 MB buffer uploads
+       54 draws, 17 dispatches, 3 submissions; GPU thread user 0.4 ms, kernel 38.2 ms, 119 preempted, 3 waits
+       ms in: resident 0.0, protect 0.4, image create 10.0, image refresh 24.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 21 (process 15514), protection faults 0; protect calls 20 (10728 pages), of which write-revoking 13 (8999 pages)
+Slow prepare: waited 31.0 ms for the GPU to finish frame tick 534 (this frame: tick 536)
+Slow flip: deferred signals 0.0 ms, flip interrupt 31.1 ms
+       fault handlers: 0 read faults 0.0 ms, write faults 0.1 ms
+       GPU thread phases (ms): idle wait 9.3, end: draw pipe 1.0, on submit: draw pipe 31.1
+Stall: 42.7 ms frame; GPU thread on CPU 33.2 ms; 0 images registered, 6.3 MB image uploads, 0.0 MB buffer uploads
+       54 draws, 17 dispatches, 3 submissions; GPU thread user 0.1 ms, kernel 2.2 ms, 1 preempted, 2 waits
+       ms in: resident 0.0, protect 0.2, image create 0.0, image refresh 0.0, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 3 (process 622), protection faults 0; protect calls 13 (4611 pages), of which write-revoking 3 (1537 pages)
+Slow prepare: waited 20.0 ms for the GPU to finish frame tick 536 (this frame: tick 538)
+Slow flip: deferred signals 0.0 ms, flip interrupt 20.2 ms
+Perf| t=21.005 frame=276 draws=1405 dispatches=502 render_passes=1405 pipeline_binds=1907 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=102 resolves=0 clears=30 barriers=2104 layout_transitions=3533 submits=90 presents=0 cmd_buffers=190 waits=34 wait_ns=71835468 allocs=0 alloc_bytes=0 frees=0 pipelines=1 pipeline_ns=5524531 descriptor_updates=1947 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 10 s written, 9 s played; last 5 s: loudest 11462, 2200 Hz, 47 silent samples, 0 underruns
+Frame stats: 30.0 FPS, worst frame 46.0 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 150 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 85.69 us/draw, 45 draws/frame, idle 16.6%; blocked: recorder 0.0%, host copies 6.2% (7/frame, 2/frame not needed), copy threads 0.1%, GPU ticks 1.4%; reduced-size draws 0/frame of 0 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 46752 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1650 MiB; Vulkan memory 1465 MiB allocated (VMA blocks 1401 MiB, 1345 MiB of them used); Vulkan images 321 MiB; cached images 241 MiB in 112; guest blocks in VRAM 64 MiB allocated, 43 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1489 MiB, starts at 5614 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):; FMOD mixer thre sema +0x16a28a8<+0<+0 6.0x 26.07 ms
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.0x 0.27 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 537 decoded, 537 labels written, 0 pending
+Guest sleeps per frame: 8.1, 137.80 ms
+Recording: 2.0 submissions/frame, 2.57 command buffers each
+Frame pacing: median 33.33 ms, stddev 1.86 ms, p99 42.73 ms, 0 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 9216 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+GPU idle signal for earlier work ignored: the guest's submission lock stays until the work it submitted since is done (2 so far)
+Perf| t=22.006 frame=306 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1521925 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+GPU idle signal for earlier work ignored: the guest's submission lock stays until the work it submitted since is done (3 so far)
+Runtime: guest thread 'BinkAsy0' created (stack=98304, prio=700)
+Runtime: guest thread 'BinkAsy1' created (stack=98304, prio=700)
+Runtime: audio port 1 opened (type 0, 8 ch folded to stereo, s16, 256 frames)
+Runtime: guest thread 'RADSS Thread' created (stack=1048576, prio=700)
+Runtime: guest thread 'Bink Snd' created (stack=65536, prio=700)
+Runtime: guest thread 'Bink IO' created (stack=65536, prio=700)
+Draw pipe: 2464 draws/s pipelined, 59 drains/s that waited, stage A waited 9.8%, stage B busy 10.9%
+  drains by reason/s: submission end=30 (6.6%) rasterizer=29 (3.2%)
+  stage A waits over 0.5%: OnSubmit:2478 3.2% Process:291 6.6%
+Perf| t=23.006 frame=336 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=33 wait_ns=36015260 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 7682 prepared pipelines used, 510 not (4 workers, 0 scanner rebases)
+GPU idle signal for earlier work ignored: the guest's submission lock stays until the work it submitted since is done (4 so far)
+Perf| t=24.007 frame=366 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=2784737 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+GPU idle signal for earlier work ignored: the guest's submission lock stays until the work it submitted since is done (5 so far)
+Perf| t=25.007 frame=396 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1549010 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+       fault handlers: 0 read faults 0.0 ms, write faults 0.2 ms
+       GPU thread phases (ms): idle wait 2.9, decode 26.4, end: draw pipe 2.4, on submit: draw pipe 6.1
+Stall: 46.4 ms frame; GPU thread on CPU 6.0 ms; 0 images registered, 6.3 MB image uploads, 0.0 MB buffer uploads
+       57 draws, 17 dispatches, 3 submissions; GPU thread user 4.7 ms, kernel 1.4 ms, 38 preempted, 6 waits
+       ms in: resident 0.0, protect 0.3, image create 0.0, image refresh 0.4, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 2 (process 4), protection faults 0; protect calls 8 (3074 pages), of which write-revoking 3 (1537 pages)
+Perf| t=26.008 frame=426 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=4783749 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 15 s written, 14 s played; last 5 s: loudest 12419, 2276 Hz, 7551 silent samples, 0 underruns
+Frame stats: 30.0 FPS, worst frame 46.4 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 150 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 99.86 us/draw, 57 draws/frame, idle 13.6%; blocked: recorder 0.0%, host copies 10.4% (9/frame, 2/frame not needed), copy threads 0.0%, GPU ticks 0.8%; reduced-size draws 0/frame of 0 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 77652 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1656 MiB; Vulkan memory 1465 MiB allocated (VMA blocks 1401 MiB, 1345 MiB of them used); Vulkan images 321 MiB; cached images 241 MiB in 112; guest blocks in VRAM 64 MiB allocated, 43 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1489 MiB, starts at 5612 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):; FMOD mixer thre sema +0x16a28a8<+0<+0 6.1x 25.06 ms
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.1x 0.26 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 987 decoded, 987 labels written, 0 pending
+Guest sleeps per frame: 10.8, 166.51 ms
+Recording: 2.0 submissions/frame, 3.00 command buffers each
+Frame pacing: median 33.34 ms, stddev 1.87 ms, p99 39.65 ms, 0 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 11264 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+Perf| t=27.008 frame=456 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1541873 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw pipe: 2945 draws/s pipelined, 58 drains/s that waited, stage A waited 10.0%, stage B busy 12.7%
+  drains by reason/s: submission end=30 (7.3%) rasterizer=28 (2.7%)
+  stage A waits over 0.5%: OnSubmit:2478 2.7% Process:291 7.3%
+Perf| t=28.008 frame=486 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1469527 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 9055 prepared pipelines used, 161 not (4 workers, 0 scanner rebases)
+Perf| t=29.009 frame=516 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=2382918 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=30.014 frame=546 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1632551 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=31.014 frame=576 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1502653 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 20 s written, 19 s played; last 5 s: loudest 10385, 1880 Hz, 82 silent samples, 0 underruns
+Frame stats: 30.0 FPS, worst frame 35.3 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 151 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 92.32 us/draw, 57 draws/frame, idle 11.9%; blocked: recorder 0.0%, host copies 9.9% (9/frame, 2/frame not needed), copy threads 0.0%, GPU ticks 0.1%; reduced-size draws 0/frame of 0 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 108758 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1659 MiB; Vulkan memory 1465 MiB allocated (VMA blocks 1401 MiB, 1345 MiB of them used); Vulkan images 321 MiB; cached images 241 MiB in 112; guest blocks in VRAM 64 MiB allocated, 43 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1489 MiB, starts at 5597 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):; FMOD mixer thre sema +0x16a28a8<+0<+0 6.2x 24.87 ms
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.1x 0.08 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 1440 decoded, 1440 labels written, 0 pending
+Guest sleeps per frame: 10.7, 166.28 ms
+Recording: 2.0 submissions/frame, 3.00 command buffers each
+Frame pacing: median 33.33 ms, stddev 0.40 ms, p99 35.21 ms, 0 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 11264 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+Perf| t=32.014 frame=606 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=31 wait_ns=7597916 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=33.014 frame=636 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=2502552 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw pipe: 2935 draws/s pipelined, 58 drains/s that waited, stage A waited 10.5%, stage B busy 13.0%
+  drains by reason/s: submission end=30 (8.0%) rasterizer=28 (2.5%)
+  stage A waits over 0.5%: OnSubmit:2478 2.5% Process:291 8.0%
+Draw preparation: 9054 prepared pipelines used, 162 not (4 workers, 0 scanner rebases)
+Perf| t=34.015 frame=666 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1431567 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=35.015 frame=696 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1523545 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=36.015 frame=726 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1703488 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 25 s written, 24 s played; last 5 s: loudest 16388, 1574 Hz, 135 silent samples, 0 underruns
+Frame stats: 30.0 FPS, worst frame 37.4 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 150 recorder syncs; 0 write faults/s, 0 hot pages; GPU thread 98.91 us/draw, 57 draws/frame, idle 12.2%; blocked: recorder 0.0%, host copies 10.6% (9/frame, 2/frame not needed), copy threads 0.1%, GPU ticks 0.1%; reduced-size draws 0/frame of 0 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 139658 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1662 MiB; Vulkan memory 1465 MiB allocated (VMA blocks 1401 MiB, 1345 MiB of them used); Vulkan images 321 MiB; cached images 241 MiB in 112; guest blocks in VRAM 64 MiB allocated, 43 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1489 MiB, starts at 5623 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):; FMOD mixer thre sema +0x16a28a8<+0<+0 6.2x 24.66 ms
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.0x 0.10 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 1890 decoded, 1890 labels written, 0 pending
+Guest sleeps per frame: 10.6, 167.77 ms
+Recording: 2.0 submissions/frame, 3.00 command buffers each
+Frame pacing: median 33.34 ms, stddev 0.58 ms, p99 34.74 ms, 0 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 11264 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+       fault handlers: 0 read faults 0.0 ms, write faults 0.1 ms
+       GPU thread phases (ms): idle wait 4.4, decode 26.1
+Stall: 41.3 ms frame; GPU thread on CPU 3.6 ms; 0 images registered, 6.3 MB image uploads, 0.0 MB buffer uploads
+       57 draws, 17 dispatches, 3 submissions; GPU thread user 3.7 ms, kernel 0.0 ms, 7 preempted, 8 waits
+       ms in: resident 0.0, protect 0.2, image create 0.0, image refresh 0.1, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 2 (process 3), protection faults 0; protect calls 8 (3074 pages), of which write-revoking 3 (1537 pages)
+Perf| t=37.015 frame=756 draws=1680 dispatches=570 render_passes=1680 pipeline_binds=2250 image_copies=0 blits=30 buffer_copies=0 buffer_image_copies=90 resolves=0 clears=30 barriers=2460 layout_transitions=4080 submits=90 presents=0 cmd_buffers=210 waits=30 wait_ns=1665262 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=2310 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Sampler: game uses min filter 3, mip filter 2, anisotropy 4x
+       fault handlers: 0 read faults 0.0 ms, write faults 0.0 ms
+       GPU thread phases (ms): decode 23.4, end: draw pipe 70.6
+Stall: 76.2 ms frame; GPU thread on CPU 75.4 ms; 74 images registered, 25.6 MB image uploads, 4.3 MB buffer uploads
+       178 draws, 17 dispatches, 2 submissions; GPU thread user 12.7 ms, kernel 62.5 ms, 2 preempted, 4 waits
+       ms in: resident 0.1, protect 2.3, image create 1.0, image refresh 0.7, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 130 (process 545), protection faults 0; protect calls 120 (7319 pages), of which write-revoking 120 (7319 pages)
+       fault handlers: 0 read faults 0.0 ms, write faults 0.2 ms
+       GPU thread phases (ms): idle wait 39.1, decode 1.7, on submit: draw pipe 2.1
+Stall: 43.0 ms frame; GPU thread on CPU 3.8 ms; 13 images registered, 8.6 MB image uploads, 0.1 MB buffer uploads
+       192 draws, 17 dispatches, 2 submissions; GPU thread user 0.5 ms, kernel 0.8 ms, 0 preempted, 3 waits
+       ms in: resident 0.0, protect 0.4, image create 0.2, image refresh 0.2, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 88 (process 1524), protection faults 0; protect calls 18 (2201 pages), of which write-revoking 15 (2135 pages)
+Runtime: guest thread 'BFX async sim thread' created (stack=1048576, prio=700)
+       fault handlers: 0 read faults 0.0 ms, write faults 1.7 ms
+       GPU thread phases (ms): idle wait 132.9, decode 4.7, on submit: draw pipe 10.5
+Stall: 148.3 ms frame; GPU thread on CPU 14.2 ms; 22 images registered, 31.5 MB image uploads, 0.5 MB buffer uploads
+       367 draws, 17 dispatches, 3 submissions; GPU thread user 3.0 ms, kernel 2.8 ms, 0 preempted, 16 waits
+       ms in: resident 0.0, protect 1.7, image create 6.2, image refresh 0.7, staging 0.0, waiting for host copies 0.0
+       GPU thread page faults 99 (process 4748), protection faults 0; protect calls 44 (9044 pages), of which write-revoking 28 (7824 pages)
+Slow prepare: waited 23.2 ms for the GPU to finish frame tick 1525 (this frame: tick 1527)
+Slow flip: deferred signals 0.0 ms, flip interrupt 23.3 ms
+Slow prepare: waited 29.6 ms for the GPU to finish frame tick 1527 (this frame: tick 1529)
+Slow flip: deferred signals 0.0 ms, flip interrupt 29.8 ms
+Slow prepare: waited 29.8 ms for the GPU to finish frame tick 1529 (this frame: tick 1531)
+Slow flip: deferred signals 0.0 ms, flip interrupt 29.9 ms
+Slow prepare: waited 20.7 ms for the GPU to finish frame tick 1531 (this frame: tick 1533)
+Slow flip: deferred signals 0.0 ms, flip interrupt 20.9 ms
+Perf| t=38.015 frame=781 draws=4395 dispatches=586 render_passes=1608 pipeline_binds=4981 image_copies=0 blits=25 buffer_copies=109 buffer_image_copies=123 resolves=0 clears=25 barriers=2321 layout_transitions=3773 submits=76 presents=0 cmd_buffers=201 waits=31 wait_ns=117645470 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5031 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw pipe: 3634 draws/s pipelined, 50 drains/s that waited, stage A waited 12.8%, stage B busy 16.6%
+  drains by reason/s: submission end=24 (7.5%) rasterizer=27 (5.3%)
+  stage A waits over 0.5%: OnSubmit:2478 5.3% Process:291 7.5%
+Perf| t=39.016 frame=811 draws=5490 dispatches=570 render_passes=1890 pipeline_binds=6060 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=1968853 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=6120 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 14246 prepared pipelines used, 1114 not (4 workers, 0 scanner rebases)
+Perf| t=40.016 frame=841 draws=5308 dispatches=570 render_passes=1883 pipeline_binds=5878 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2055104 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5938 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=41.016 frame=871 draws=4710 dispatches=570 render_passes=1860 pipeline_binds=5280 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=1962345 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5340 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 30 s written, 30 s played; last 5 s: loudest 14017, 1339 Hz, 25356 silent samples, 0 underruns
+Frame stats: 29.0 FPS, worst frame 148.3 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 145 recorder syncs; 25 write faults/s, 0 hot pages; GPU thread 48.15 us/draw, 158 draws/frame, idle 6.0%; blocked: recorder 0.0%, host copies 9.8% (12/frame, 2/frame not needed), copy threads 0.0%, GPU ticks 2.4%; reduced-size draws 0/frame of 45 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 185636 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1771 MiB; Vulkan memory 1481 MiB allocated (VMA blocks 1417 MiB, 1406 MiB of them used); Vulkan images 382 MiB; cached images 298 MiB in 224; guest blocks in VRAM 64 MiB allocated, 38 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1505 MiB, starts at 5659 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 0.8x 24.49 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 2203 decoded, 2203 labels written, 0 pending
+Guest sleeps per frame: 14.6, 169.81 ms
+Recording: 2.0 submissions/frame, 3.43 command buffers each
+Frame pacing: median 33.34 ms, stddev 10.21 ms, p99 76.19 ms, 2 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 26624 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+Perf| t=42.017 frame=901 draws=4742 dispatches=571 render_passes=1876 pipeline_binds=5313 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=1 resolves=0 clears=30 barriers=2521 layout_transitions=4232 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2107967 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5373 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=43.018 frame=931 draws=4710 dispatches=570 render_passes=1860 pipeline_binds=5280 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2161768 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5340 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw pipe: 6148 draws/s pipelined, 30 drains/s that waited, stage A waited 9.1%, stage B busy 18.2%
+  drains by reason/s: rasterizer=30 (9.1%)
+  stage A waits over 0.5%: OnSubmit:2478 9.1%
+Perf| t=44.018 frame=961 draws=4710 dispatches=570 render_passes=1860 pipeline_binds=5280 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=31 wait_ns=6260574 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5340 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 24423 prepared pipelines used, 153 not (4 workers, 0 scanner rebases)
+Perf| t=45.018 frame=991 draws=4710 dispatches=570 render_passes=1860 pipeline_binds=5280 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=1901825 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5340 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=46.019 frame=1021 draws=4638 dispatches=570 render_passes=1880 pipeline_binds=5208 image_copies=0 blits=30 buffer_copies=32 buffer_image_copies=0 resolves=0 clears=30 barriers=2522 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=1878803 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5268 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 35 s written, 35 s played; last 5 s: loudest 11766, 1735 Hz, 154 silent samples, 0 underruns
+Frame stats: 30.0 FPS, worst frame 35.0 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 151 recorder syncs; 30 write faults/s, 0 hot pages; GPU thread 42.23 us/draw, 157 draws/frame, idle 1.1%; blocked: recorder 0.0%, host copies 10.6% (13/frame, 2/frame not needed), copy threads 0.0%, GPU ticks 0.1%; reduced-size draws 0/frame of 52 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 232829 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1820 MiB; Vulkan memory 1481 MiB allocated (VMA blocks 1417 MiB, 1406 MiB of them used); Vulkan images 382 MiB; cached images 298 MiB in 224; guest blocks in VRAM 64 MiB allocated, 38 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1505 MiB, starts at 5668 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 1.0x 29.63 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 2505 decoded, 2505 labels written, 0 pending
+Guest sleeps per frame: 12.6, 164.66 ms
+Recording: 2.0 submissions/frame, 3.50 command buffers each
+Frame pacing: median 33.33 ms, stddev 0.39 ms, p99 34.56 ms, 0 frames over 1.5x median
+Texture helper: 0 binds in parallel, 0 partly, 26624 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+Perf| t=47.019 frame=1051 draws=4590 dispatches=570 render_passes=1860 pipeline_binds=5160 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2185208 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5220 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=48.019 frame=1081 draws=4590 dispatches=570 render_passes=1860 pipeline_binds=5160 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2081824 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5220 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw pipe: 5870 draws/s pipelined, 30 drains/s that waited, stage A waited 9.3%, stage B busy 18.0%
+  drains by reason/s: rasterizer=30 (9.3%)
+  stage A waits over 0.5%: OnSubmit:2478 9.3%
+Perf| t=49.019 frame=1111 draws=4598 dispatches=570 render_passes=1864 pipeline_binds=5168 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=31 wait_ns=7968386 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5228 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 23400 prepared pipelines used, 152 not (4 workers, 0 scanner rebases)
+Perf| t=50.020 frame=1141 draws=4638 dispatches=570 render_passes=1884 pipeline_binds=5208 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2205835 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5268 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Perf| t=51.020 frame=1171 draws=4590 dispatches=570 render_passes=1860 pipeline_binds=5160 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2426718 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5220 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+S| 40 s written, 40 s played; last 5 s: loudest 11615, 1420 Hz, 142 silent samples, 0 underruns
+Frame stats: 30.0 FPS, worst frame 35.4 ms (vblank 60 Hz); 0 shader/pipeline compiles, 0.0 ms; 150 recorder syncs; 30 write faults/s, 0 hot pages; GPU thread 44.34 us/draw, 154 draws/frame, idle 1.0%; blocked: recorder 0.0%, host copies 10.7% (12/frame, 2/frame not needed), copy threads 0.0%, GPU ticks 0.2%; reduced-size draws 0/frame of 52 in the scene
+GPU breadcrumbs: stream 0 (draws: game and presenter) 279263 noted, 0 unfinished; largest indirect dispatches:
+Memory: VRAM 0 MiB, GTT 0 MiB, RSS 1821 MiB; Vulkan memory 1481 MiB allocated (VMA blocks 1417 MiB, 1406 MiB of them used); Vulkan images 382 MiB; cached images 298 MiB in 224; guest blocks in VRAM 64 MiB allocated, 38 MiB of it unused (0 MiB moved back idle, 0 MiB unmapped, 0 MiB freed; 1 chunks, 0 emptied, blocks kept: 0 GPU-written, 0 not direct memory); texture collector: usage 1505 MiB, starts at 5656 MiB, 0 images freed, 0 GPU-written kept
+Guest waits per frame (thread kind +site):
+Gnm: 1.0 sceGnmSubmitDone/frame, 0.0 sceGnmAreSubmitsAllowed/frame, 0.0 refused/frame; guest waited for the previous frame 1.0x 29.52 ms/frame; 0.0 compute queue submissions/frame
+EOP fences: 2805 decoded, 2805 labels written, 0 pending
+Guest sleeps per frame: 12.3, 164.11 ms
+Recording: 2.0 submissions/frame, 3.50 command buffers each
+Frame pacing: median 33.34 ms, stddev 0.52 ms, p99 34.57 ms, 0 frames over 1.5x median
+Perf| t=52.020 frame=1201 draws=4590 dispatches=570 render_passes=1860 pipeline_binds=5160 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2226717 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5220 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Texture helper: 0 binds in parallel, 0 partly, 26624 serial; per fork 0 cycles helper task, 0 cycles GPU thread wait
+Perf| t=53.021 frame=1231 draws=4602 dispatches=570 render_passes=1866 pipeline_binds=5172 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2197453 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5232 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw pipe: 5858 draws/s pipelined, 30 drains/s that waited, stage A waited 10.4%, stage B busy 18.9%
+  drains by reason/s: rasterizer=30 (10.4%)
+  stage A waits over 0.5%: OnSubmit:2478 10.4%
+Perf| t=54.021 frame=1261 draws=4644 dispatches=570 render_passes=1887 pipeline_binds=5214 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2120677 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5274 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080
+Draw preparation: 23400 prepared pipelines used, 152 not (4 workers, 0 scanner rebases)
+Perf| t=55.022 frame=1291 draws=4590 dispatches=570 render_passes=1860 pipeline_binds=5160 image_copies=0 blits=30 buffer_copies=30 buffer_image_copies=0 resolves=0 clears=30 barriers=2520 layout_transitions=4230 submits=90 presents=0 cmd_buffers=240 waits=30 wait_ns=2162759 allocs=0 alloc_bytes=0 frees=0 pipelines=0 pipeline_ns=0 descriptor_updates=5220 images=0 timeouts_total=0 device_lost_total=0 vk_errors_total=0 alloc_failures_total=0 big_images_total=0 largest_image=1920x1080

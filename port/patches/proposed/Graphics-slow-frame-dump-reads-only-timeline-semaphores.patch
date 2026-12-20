@@ -1,0 +1,63 @@
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+@@ -859,6 +859,7 @@
+ namespace {
+ struct SubmitNote {
+     const void* scheduler;
++    u64 own_timeline; ///< the submitting scheduler's own (timeline) work semaphore
+     u64 signal;
+     u32 num_waits;
+     std::array<u64, 4> wait_sema;
+@@ -916,11 +917,13 @@
+ } segment_timer;
+ 
+ void NoteSubmit(const void* scheduler, vk::Device device, const vk::SubmitInfo& si,
+-                const vk::TimelineSemaphoreSubmitInfo& ti, u32 ts_base = ~0u) {
++                const vk::TimelineSemaphoreSubmitInfo& ti, vk::Semaphore own_timeline,
++                u32 ts_base = ~0u) {
+     std::scoped_lock lock{submit_notes_mutex};
+     submit_notes_device = device;
+     SubmitNote& n = submit_notes[submit_notes_next++ % submit_notes.size()];
+     n.scheduler = scheduler;
++    n.own_timeline = u64(VkSemaphore(own_timeline));
+     n.signal = ti.signalSemaphoreValueCount ? ti.pSignalSemaphoreValues[0] : 0;
+     n.num_waits = std::min(si.waitSemaphoreCount, 4u);
+     for (u32 i = 0; i < n.num_waits; ++i) {
+@@ -947,6 +950,19 @@
+                     (unsigned long long)n.signal, n.cmdbufs);
+         for (u32 i = 0; i < n.num_waits; ++i) {
+             u64 current = ~0ull;
++            // Only a scheduler's own work semaphore is known to be a timeline semaphore. A wait
++            // can also be a binary semaphore (the presenter waits on the swapchain's acquire
++            // semaphore, with value 1): vkGetSemaphoreCounterValue is invalid on those, and Mesa
++            // (Turnip) then calls a null function (a crash at address 0 inside this dump).
++            bool timeline = false;
++            for (const SubmitNote& m : submit_notes) {
++                timeline |= m.scheduler && m.own_timeline == n.wait_sema[i];
++            }
++            if (!timeline) {
++                std::printf(" [sema %llx binary or unknown, value not read]",
++                            (unsigned long long)n.wait_sema[i]);
++                continue;
++            }
+             if (n.wait_value[i]) {
+                 const auto [r, v] = submit_notes_device.getSemaphoreCounterValue(
+                     vk::Semaphore(VkSemaphore(n.wait_sema[i])));
+@@ -1142,7 +1158,7 @@
+         operation();
+     }
+     ImGui::Core::TextureManager::Submit();
+-    NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si);
++    NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si, work_semaphore.Handle());
+     const auto submit_start0 = std::chrono::steady_clock::now();
+     auto submit_result = instance.GetGraphicsQueue().submit(submit_info, info.fence);
+     if (const double ms = std::chrono::duration<double, std::milli>(
+@@ -1249,7 +1265,7 @@
+                 timed_info.commandBufferCount = k;
+                 timed_info.pCommandBuffers = timed.data();
+             }
+-            NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si, ts_base);
++            NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si, work_semaphore.Handle(), ts_base);
+             const auto submit_start = std::chrono::steady_clock::now();
+             const auto result = instance.GetGraphicsQueue().submit(timed_info, info.fence);
+             const double submit_ms = std::chrono::duration<double, std::milli>(

@@ -1,0 +1,587 @@
+Loader: the game folder read in place, through the app (Storage Access Framework), without a copy
+
+On top of 0019 (applies with `git apply`; touches src/ and tests/core/build.sh only).
+
+Android lets the app read a folder the player picks (a read-only grant) but gives the loader no path to it. With
+BB_APP0_BROKER (an abstract Unix socket served by the app) and BB_APP0_INDEX (a listing of the folder the app writes
+before the start) set, the loader mounts /app0 on the host path "/@app0" and serves every path under it from
+src/runtime_broker.c:
+- stat, access, directory listings and the PS4's case-insensitive lookup come from the index;
+- open asks the app for the file ("O <path>\n") and receives its descriptor (SCM_RIGHTS); reads, pread and lseek
+  then go to that descriptor as for any file (game files are never mapped);
+- a directory is a listing without a descriptor, as the Windows branch already does;
+- writes, creates, unlink, rename and truncate are refused (EROFS): the player's folder is never written;
+- probe.c reads param.sfo through the same path.
+Off unless both variables are set: without them the loader behaves exactly as in 0019 (the unchanged build of
+0019 was reproduced byte for byte before this change). Each open gets its own descriptor (separate offsets); a
+close is counted, so the log line ("Broker: N opens at T s, mean, slowest, open now, most at once") shows handles
+still open; it is printed for the first open, every 100 up to 1000, every 1000 after, and for any open over 50 ms.
+"..": refused, as translate() already did for every guest path. Tested on a computer with tests/broker (a fake
+app server, synthetic files): same file twice, seeks, EOF, empty and UTF-8 names, refused writes, a missing file
+never served from elsewhere, failures of the app's side, 8 threads at once, signals during opens, no leaks.
+diff --git a/src/probe.c b/src/probe.c
+index a6833c2..f1b5ddc 100644
+--- a/src/probe.c
++++ b/src/probe.c
+@@ -6,6 +6,7 @@
+ #include <string.h>
+ #include <inttypes.h>
+ #include "runtime.h"
++#include "runtime_broker.h"
+ #ifdef GUEST_CPU_NATIVE
+ #include <cpuid.h>
+ #endif
+@@ -1075,7 +1076,7 @@ static void watchdog(int sig, siginfo_t *info, void *context) {
+ #endif
+ /* param.sfo lookup: string or integer value of key, 0 when absent. */
+ static int sfo_value(const char *path, const char *key, char *text, size_t text_size, uint32_t *number) {
+-    FILE *f=fopen(path,"rb");
++    FILE *f=runtime_broker_owns(path) ? runtime_broker_fopen(path) : fopen(path,"rb");
+     if (!f) return 0;
+     unsigned char data[65536];
+     size_t n=fread(data,1,sizeof(data),f); fclose(f);
+diff --git a/src/runtime_broker.c b/src/runtime_broker.c
+new file mode 100755
+index 0000000..ef9659d
+--- /dev/null
++++ b/src/runtime_broker.c
+@@ -0,0 +1,292 @@
++/* The game folder through the app's broker: see runtime_broker.h. */
++#define _GNU_SOURCE
++#include "runtime_broker.h"
++#include <ctype.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <pthread.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/socket.h>
++#include <sys/un.h>
++#include <time.h>
++#include <unistd.h>
++
++typedef struct {
++    char *path;          /* as in the index (the folder's own case) */
++    char *fold;          /* lower case: the PS4 ignores case */
++    int dir, parent;     /* parent: index of the directory holding it, -1 for the root's children */
++    long long size, mtime;
++} Entry;
++
++static Entry *entries;
++static size_t entry_count;
++static int *by_fold;      /* entry numbers sorted by fold, then path */
++static int index_ok;
++static pthread_once_t index_once = PTHREAD_ONCE_INIT;
++static pthread_mutex_t link_lock = PTHREAD_MUTEX_INITIALIZER;
++static int link_fd = -1;
++static unsigned long long opens, open_ns, slowest_ns, started_ns;
++static int live, peak; /* descriptors handed out and not closed yet; the most at once */
++
++static unsigned long long now_ns(void);
++static int active = -1;
++int runtime_broker_active(void) {
++    if (active < 0) { /* the environment does not change while the loader runs */
++        const char *a = getenv("BB_APP0_BROKER"), *b = getenv("BB_APP0_INDEX");
++        active = a && *a && b && *b;
++    }
++    return active;
++}
++int runtime_broker_owns(const char *host) {
++    size_t n = sizeof(BROKER_ROOT) - 1;
++    return host && !strncmp(host, BROKER_ROOT, n) && (host[n] == '/' || !host[n]) && runtime_broker_active();
++}
++
++static char *lower(const char *s) {
++    char *r = strdup(s);
++    if (r) for (char *p = r; *p; ++p) *p = (char)tolower((unsigned char)*p);
++    return r;
++}
++static const Entry *cmp_base;
++static int by_fold_cmp(const void *a, const void *b) {
++    const Entry *x = &cmp_base[*(const int *)a], *y = &cmp_base[*(const int *)b];
++    int c = strcmp(x->fold, y->fold);
++    return c ? c : strcmp(x->path, y->path);
++}
++/* The entry for a relative path ("" is the root: -2), ignoring case; -1 when absent. */
++static int find(const char *rel) {
++    if (!*rel) return -2;
++    char *f = lower(rel);
++    if (!f) return -1;
++    size_t lo = 0, hi = entry_count;
++    while (lo < hi) {
++        size_t mid = (lo + hi) / 2;
++        if (strcmp(entries[by_fold[mid]].fold, f) < 0) lo = mid + 1; else hi = mid;
++    }
++    int found = -1;
++    for (size_t i = lo; i < entry_count && !strcmp(entries[by_fold[i]].fold, f); ++i) {
++        if (found < 0) found = by_fold[i];
++        if (!strcmp(entries[by_fold[i]].path, rel)) { found = by_fold[i]; break; } /* the exact name first */
++    }
++    free(f);
++    return found;
++}
++static void load_index(void) {
++    const char *name = getenv("BB_APP0_INDEX");
++    FILE *f = name ? fopen(name, "r") : NULL;
++    if (!f) { fprintf(stderr, "Broker: no index %s (%s)\n", name ? name : "(unset)", strerror(errno)); return; }
++    size_t cap = 0;
++    char line[4096];
++    while (fgets(line, sizeof line, f)) {
++        size_t n = strlen(line);
++        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
++        char type, *p = line, *end;
++        if (n < 7 || (line[0] != 'D' && line[0] != 'F') || line[1] != '\t') continue;
++        type = line[0]; p = line + 2;
++        long long size = strtoll(p, &end, 10); if (*end != '\t') continue; p = end + 1;
++        long long mtime = strtoll(p, &end, 10); if (*end != '\t') continue; p = end + 1;
++        if (!*p || *p == '/' || strstr(p, "//")) continue;
++        int bad = 0; /* no "." or ".." components */
++        for (const char *c = p; *c;) {
++            const char *s = strchr(c, '/'); size_t len = s ? (size_t)(s - c) : strlen(c);
++            if ((len == 1 && c[0] == '.') || (len == 2 && c[0] == '.' && c[1] == '.')) bad = 1;
++            c += len + (s ? 1 : 0);
++        }
++        if (bad) continue;
++        if (entry_count == cap) {
++            cap = cap ? cap * 2 : 1024;
++            Entry *grown = realloc(entries, cap * sizeof *entries);
++            if (!grown) break;
++            entries = grown;
++        }
++        Entry *e = &entries[entry_count];
++        e->path = strdup(p); e->fold = lower(p); e->dir = type == 'D'; e->size = size; e->mtime = mtime; e->parent = -1;
++        if (!e->path || !e->fold) break;
++        ++entry_count;
++    }
++    fclose(f);
++    by_fold = malloc((entry_count ? entry_count : 1) * sizeof *by_fold);
++    if (!by_fold) return;
++    for (size_t i = 0; i < entry_count; ++i) by_fold[i] = (int)i;
++    cmp_base = entries;
++    qsort(by_fold, entry_count, sizeof *by_fold, by_fold_cmp);
++    for (size_t i = 0; i < entry_count; ++i) { /* parents */
++        char *slash = strrchr(entries[i].path, '/');
++        if (!slash) continue;
++        *slash = 0;
++        int p = find(entries[i].path);
++        *slash = '/';
++        entries[i].parent = p >= 0 ? p : -3; /* -3: its folder is not in the index */
++    }
++    index_ok = 1;
++    started_ns = now_ns();
++    printf("Broker: game folder index: %zu entries\n", entry_count);
++}
++/* The path relative to the game folder, components normalized ("a//b/./c" -> "a/b/c"): 0 or -errno. */
++static int relative(const char *host, char *out, size_t size) {
++    pthread_once(&index_once, load_index);
++    if (!index_ok) return -EIO;
++    const char *p = host + sizeof(BROKER_ROOT) - 1;
++    size_t k = 0;
++    out[0] = 0;
++    while (*p) {
++        while (*p == '/') ++p;
++        if (!*p) break;
++        const char *s = strchr(p, '/'); size_t len = s ? (size_t)(s - p) : strlen(p);
++        if (len == 1 && p[0] == '.') { p += len; continue; }
++        if (len == 2 && p[0] == '.' && p[1] == '.') return -EACCES; /* the loader refuses ".." before this too (translate) */
++        if (k + len + 2 > size) return -ENAMETOOLONG;
++        if (k) out[k++] = '/';
++        memcpy(out + k, p, len); k += len; out[k] = 0;
++        p += len;
++    }
++    return 0;
++}
++
++int runtime_broker_stat(const char *host, struct stat *out) {
++    char rel[2048];
++    int r = relative(host, rel, sizeof rel);
++    if (r) return r;
++    int e = find(rel);
++    if (e == -1) return -ENOENT;
++    memset(out, 0, sizeof *out);
++    if (e == -2) { out->st_mode = S_IFDIR | 0555; out->st_nlink = 2; return 0; }
++    out->st_mode = entries[e].dir ? (S_IFDIR | 0555) : (S_IFREG | 0444);
++    out->st_nlink = 1;
++    out->st_size = entries[e].dir ? 0 : (off_t)entries[e].size;
++    out->st_blksize = 4096;
++    out->st_blocks = (out->st_size + 511) / 512;
++    out->st_mtime = out->st_atime = out->st_ctime = (time_t)(entries[e].mtime / 1000);
++    return 0;
++}
++
++static int link_open(void) {
++    const char *name = getenv("BB_APP0_BROKER");
++    int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
++    if (s < 0) return -errno;
++    struct sockaddr_un a = {.sun_family = AF_UNIX};
++    size_t n = strlen(name);
++    if (n + 1 > sizeof a.sun_path) { close(s); return -ENAMETOOLONG; }
++    memcpy(a.sun_path + 1, name, n); /* abstract: a leading NUL */
++    if (connect(s, (struct sockaddr *)&a, (socklen_t)(offsetof(struct sockaddr_un, sun_path) + 1 + n))) {
++        int e = errno; close(s); return -e;
++    }
++    return s;
++}
++static int send_all(int s, const char *p, size_t n) {
++    while (n) {
++        ssize_t w = send(s, p, n, MSG_NOSIGNAL);
++        if (w < 0 && errno == EINTR) continue;
++        if (w <= 0) return -1;
++        p += w; n -= (size_t)w;
++    }
++    return 0;
++}
++/* One request: "O <path>\n"; the reply is one byte, 0 with the descriptor attached, else an errno. */
++static int ask(const char *rel) {
++    char request[2100];
++    int n = snprintf(request, sizeof request, "O %s\n", rel);
++    if (n < 0 || (size_t)n >= sizeof request) return -ENAMETOOLONG;
++    for (int attempt = 0; attempt < 2; ++attempt) {
++        if (link_fd < 0) { link_fd = link_open(); if (link_fd < 0) { int e = link_fd; link_fd = -1; return e; } }
++        if (send_all(link_fd, request, (size_t)n)) { close(link_fd); link_fd = -1; continue; }
++        char status = 0;
++        union { struct cmsghdr h; char space[CMSG_SPACE(sizeof(int))]; } control;
++        struct iovec v = {&status, 1};
++        struct msghdr m = {.msg_iov = &v, .msg_iovlen = 1, .msg_control = &control, .msg_controllen = sizeof control};
++        ssize_t got;
++        do got = recvmsg(link_fd, &m, MSG_CMSG_CLOEXEC); while (got < 0 && errno == EINTR);
++        if (got != 1) { close(link_fd); link_fd = -1; continue; }
++        int fd = -1;
++        for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c))
++            if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) memcpy(&fd, CMSG_DATA(c), sizeof fd);
++        if (status) { if (fd >= 0) close(fd); return -(int)(unsigned char)status; }
++        return fd >= 0 ? fd : -EIO;
++    }
++    return -EIO;
++}
++void runtime_broker_closed(void) {
++    pthread_mutex_lock(&link_lock);
++    if (live > 0) --live;
++    pthread_mutex_unlock(&link_lock);
++}
++static unsigned long long now_ns(void) {
++    struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
++    return (unsigned long long)t.tv_sec * 1000000000ull + (unsigned long long)t.tv_nsec;
++}
++int runtime_broker_open(const char *host) {
++    char rel[2048];
++    int r = relative(host, rel, sizeof rel);
++    if (r) return r;
++    int e = find(rel);
++    if (e == -1) return -ENOENT;
++    if (e == -2 || entries[e].dir) return -EISDIR;
++    unsigned long long t0 = now_ns();
++    pthread_mutex_lock(&link_lock);
++    int fd = ask(entries[e].path);
++    unsigned long long took = now_ns() - t0;
++    ++opens; open_ns += took; if (took > slowest_ns) slowest_ns = took;
++    if (fd >= 0 && ++live > peak) peak = live;
++    unsigned long long count = opens, total = open_ns, slowest = slowest_ns;
++    int now_live = live, now_peak = peak;
++    pthread_mutex_unlock(&link_lock);
++    if (fd < 0) fprintf(stderr, "Broker: open(%s) -> %s\n", entries[e].path, strerror(-fd));
++    /* light: the first, then every 100 up to 1000 and every 1000 after, and any open slower than 50 ms */
++    int slow = took > 50000000ull;
++    if (count == 1 || (count <= 1000 ? count % 100 == 0 : count % 1000 == 0) || slow)
++        printf("Broker: %llu opens at %.1f s, mean %.2f ms, slowest %.2f ms, open now %d, most at once %d%s%s\n", count,
++               (now_ns() - started_ns) / 1e9, total / 1e6 / (double)count, slowest / 1e6, now_live, now_peak,
++               slow ? ", slow: " : "", slow ? entries[e].path : "");
++    return fd;
++}
++
++int runtime_broker_list(const char *host, char **names, size_t **offsets, unsigned char **types, size_t *count) {
++    char rel[2048];
++    int r = relative(host, rel, sizeof rel);
++    if (r) return r;
++    int d = find(rel);
++    if (d == -1) return -ENOENT;
++    if (d >= 0 && !entries[d].dir) return -ENOTDIR;
++    int parent = d == -2 ? -1 : d;
++    size_t n = 0, bytes = 0;
++    for (size_t i = 0; i < entry_count; ++i) if (entries[i].parent == parent) {
++        ++n;
++        const char *base = strrchr(entries[i].path, '/');
++        bytes += strlen(base ? base + 1 : entries[i].path) + 1;
++    }
++    *names = malloc(bytes ? bytes : 1); *offsets = malloc((n ? n : 1) * sizeof **offsets); *types = malloc(n ? n : 1);
++    if (!*names || !*offsets || !*types) { free(*names); free(*offsets); free(*types); return -ENOMEM; }
++    size_t k = 0, at = 0;
++    for (size_t i = 0; i < entry_count; ++i) if (entries[i].parent == parent) {
++        const char *base = strrchr(entries[i].path, '/');
++        base = base ? base + 1 : entries[i].path;
++        size_t len = strlen(base) + 1;
++        memcpy(*names + at, base, len);
++        (*offsets)[k] = at; (*types)[k] = entries[i].dir ? 4 : 8;
++        at += len; ++k;
++    }
++    *count = n;
++    return 0;
++}
++
++int runtime_broker_fix_case(char *host) {
++    char rel[2048];
++    if (relative(host, rel, sizeof rel)) return 0;
++    int e = find(rel);
++    if (e < 0 || !strcmp(entries[e].path, rel)) return 0;
++    char fixed[2200];
++    if ((size_t)snprintf(fixed, sizeof fixed, "%s/%s", BROKER_ROOT, entries[e].path) >= sizeof fixed) return 0;
++    if (strlen(fixed) != strlen(host)) return 0; /* only case: the caller's buffer keeps its length */
++    memcpy(host, fixed, strlen(fixed) + 1);
++    return 1;
++}
++
++FILE *runtime_broker_fopen(const char *host) {
++    int fd = runtime_broker_open(host);
++    if (fd < 0) { errno = -fd; return NULL; }
++    FILE *f = fdopen(fd, "rb");
++    if (!f) close(fd);
++    return f;
++}
+diff --git a/src/runtime_broker.h b/src/runtime_broker.h
+new file mode 100755
+index 0000000..ac3d900
+--- /dev/null
++++ b/src/runtime_broker.h
+@@ -0,0 +1,38 @@
++/* The game folder read where the player keeps it (Android: a folder chosen with the system's picker), without a
++ * copy and without a file path the loader could open itself.
++ *
++ * The app holds the right to read that folder (a Storage Access Framework grant, read only). It runs a small server
++ * (BB_APP0_BROKER: the name of an abstract Unix socket) that opens a file of the folder on request and passes its
++ * descriptor back (SCM_RIGHTS). Everything else comes from an index the app writes before the start
++ * (BB_APP0_INDEX: one line per entry, "D\t0\t<mtime>\t<path>" or "F\t<size>\t<mtime>\t<path>", paths relative to
++ * the game folder, '/' between components). The loader mounts /app0 on the host path BROKER_ROOT ("/@app0"):
++ * any host path under it is served here. Reads then go to the descriptor as for any file.
++ *
++ * Read only: the folder is the player's own copy, never written. Off unless both variables are set. */
++#ifndef RUNTIME_BROKER_H
++#define RUNTIME_BROKER_H
++#include <stddef.h>
++#include <stdio.h>
++#include <sys/stat.h>
++
++#define BROKER_ROOT "/@app0"
++
++/* Whether the broker is configured (both variables set). */
++int runtime_broker_active(void);
++/* Whether a host path is under BROKER_ROOT (and the broker is active). */
++int runtime_broker_owns(const char *host);
++/* stat from the index, ignoring case as the PS4's file system does: 0 or -errno. */
++int runtime_broker_stat(const char *host, struct stat *out);
++/* A descriptor for a file (read only), or -errno. A directory gives -EISDIR: it is a listing (runtime_broker_list). */
++int runtime_broker_open(const char *host);
++/* The entries of a directory: names (each NUL-terminated, one after another), their offsets and types (4 dir,
++ * 8 file), in malloc'd arrays the caller frees. 0 or -errno. */
++int runtime_broker_list(const char *host, char **names, size_t **offsets, unsigned char **types, size_t *count);
++/* The path with the case of the index (same length): 1 when it changed, 0 when not found or already right. */
++int runtime_broker_fix_case(char *host);
++/* A descriptor from runtime_broker_open was closed (open-handle count for the log). */
++void runtime_broker_closed(void);
++/* fopen for reading, through the broker. */
++FILE *runtime_broker_fopen(const char *host);
++
++#endif
+diff --git a/src/runtime_file.c b/src/runtime_file.c
+index 0a34eca..7151367 100644
+--- a/src/runtime_file.c
++++ b/src/runtime_file.c
+@@ -38,6 +38,7 @@ typedef struct stat HostStat;
+ #define MAX_MOUNTS 16
+ #include "runtime_mod_files.h"
+ #include "runtime_content_crypt.h"
++#include "runtime_broker.h"
+ 
+ typedef struct { int64_t sec, nsec; } GuestTimespec;
+ typedef struct {
+@@ -86,7 +87,7 @@ typedef struct ArchivePatch {
+ } ArchivePatch;
+ extern int runtime_private_room_active(void); /* runtime_services.c */
+ /* crypt: the port's content files kept encrypted (runtime_content_crypt.c): read through it, the trailer hidden. */
+-typedef struct { int used, host, dirty, save_logged, video; Listing *dir; size_t position; char path[512]; char *commit, *temp; const ArchivePatch *patch; ContentCrypt crypt; } File;
++typedef struct { int used, host, dirty, save_logged, video, broker; Listing *dir; size_t position; char path[512]; char *commit, *temp; const ArchivePatch *patch; ContentCrypt crypt; } File;
+ typedef struct { char guest[64]; char host[512]; } Mount;
+ static File files[MAX_FILES];
+ static Mount mounts[MAX_MOUNTS];
+@@ -308,7 +309,7 @@ static void find_port_archive_slot(void) {
+ #ifdef _WIN32
+         if (long_host_path(out,sizeof(out))) return;
+ #endif
+-        if (host_stat(out,&st)) { port_archive_slot=n; break; }
++        if (runtime_broker_owns(out) ? runtime_broker_stat(out,&st)!=0 : host_stat(out,&st)!=0) { port_archive_slot=n; break; }
+     }
+     const char *slot=getenv("BB_GRAPHICS_TAB_SLOT");
+     int wanted=slot && !strncasecmp(slot,"update",6) ? atoi(slot+6) : 3;
+@@ -371,6 +372,7 @@ static int fix_case(char *path) {
+     (void)path; return 0; /* the Windows file system ignores case already */
+ #endif
+     if (path[0]!='/') return 0;
++    if (runtime_broker_owns(path)) return runtime_broker_fix_case(path);
+     char out[1024]="", trial[1024], part[256];
+     const char *p=path;
+     while (*p) {
+@@ -414,10 +416,17 @@ static int host_flags(int flags) {
+ }
+ static void free_listing(Listing *l) { if (l) { free(l->names); free(l->offsets); free(l->types); free(l); } }
+ static Listing *list_directory(const char *path,const char *guest) {
++    size_t capacity=0,bytes=0,cap_names=0;
++    Listing *l=NULL;
++    if (runtime_broker_owns(path)) { /* the game folder through the app (runtime_broker.h): the index lists it */
++        if (!(l=calloc(1,sizeof(*l)))) return NULL;
++        if (runtime_broker_list(path,&l->names,&l->offsets,&l->types,&l->count)) { free(l); return NULL; }
++        for (size_t i=0;i<l->count;++i) bytes+=strlen(l->names+l->offsets[i])+1;
++        goto mods;
++    }
+     DIR *d=opendir(path);
+     if (!d) return NULL;
+-    Listing *l=calloc(1,sizeof(*l));
+-    size_t capacity=0,bytes=0,cap_names=0;
++    l=calloc(1,sizeof(*l));
+     struct dirent *e;
+     while (l && (e=readdir(d))) {
+         if (temp_name(e->d_name)) continue;
+@@ -448,6 +457,7 @@ static Listing *list_directory(const char *path,const char *guest) {
+         ++l->count; bytes+=n;
+     }
+     closedir(d);
++mods:;
+     const char *relative=mod_relative(guest);
+     if (l && relative) {
+         pthread_once(&mod_files_once,load_mod_files);
+@@ -872,8 +882,14 @@ static int64_t do_open(const char *guest,int flags,int mode) {
+         if (host_fstat(host,&s)) memset(&s,0,sizeof(s));
+     }
+ #else
+-    int host;
+-    if (save_path(guest) && (flags&3)) {
++    int host, broker_dir=0;
++    if (runtime_broker_owns(current)) { /* read only: the player's own folder */
++        if (flags&(3|0x8|0x200|0x400|0x800)) return -EROFS;
++        host=runtime_broker_open(current);
++        if (host==-EISDIR) { broker_dir=1; host=-1; }
++        else if (host>=0 && (flags&0x20000)) { close(host); return -ENOTDIR; }
++        else if (host<0) { errno=-host; host=-1; }
++    } else if (save_path(guest) && (flags&3)) {
+         host=open_for_commit(path,current,flags,mode,&commit,&temp);
+         if (host<0) { errno=-host; host=-1; }
+     } else {
+@@ -885,20 +901,22 @@ static int64_t do_open(const char *guest,int flags,int mode) {
+     }
+     if (save_trace() && save_path(guest))
+         printf("Save trace: open(%s, flags 0x%x) -> host %d%s%s\n",guest,flags,host,temp ? ", copy " : "",temp ? temp : "");
+-    if (host<0) {
++    if (host<0 && !broker_dir) {
+         e=errno;
+         if (e==ENOENT) { ++missing; printf("Runtime: open(%s) -> not found\n",guest); }
+         return -e;
+     }
+     struct stat s;
+     Listing *dir=NULL;
+-    if (!fstat(host,&s) && S_ISDIR(s.st_mode)) dir=list_directory(path,guest);
++    if (broker_dir) { /* a directory of the broker's folder: a listing without a descriptor, as on Windows */
++        if (runtime_broker_stat(current,&s) || !(dir=list_directory(current,guest))) return -EACCES;
++    } else if (!fstat(host,&s) && S_ISDIR(s.st_mode)) dir=list_directory(path,guest);
+ #endif
+     ContentCrypt crypt={0};
+     if (host>=0 && !dir && !(flags&3) && content_host_path(current)) {
+         const int encrypted=runtime_content_crypt_probe(host,(uint64_t)s.st_size,&crypt);
+         if (encrypted<0) {
+-            close(host);
++            close(host); if (runtime_broker_owns(current)) runtime_broker_closed();
+             printf("Runtime: open(%s) -> encrypted, this build cannot read it\n",guest);
+             return -EACCES;
+         }
+@@ -908,11 +926,11 @@ static int64_t do_open(const char *guest,int flags,int mode) {
+     int fd=-1;
+     for (int i=3;i<MAX_FILES;++i) if (!files[i].used) { fd=i; break; }
+     if (fd<0) {
+-        pthread_mutex_unlock(&lock); if (host>=0) close(host); free_listing(dir);
++        pthread_mutex_unlock(&lock); if (host>=0) { close(host); if (runtime_broker_owns(current)) runtime_broker_closed(); } free_listing(dir);
+         if (temp) unlink(temp);
+         free(commit); free(temp); return -EMFILE;
+     }
+-    files[fd]=(File){.used=1,.host=host,.dir=dir,.commit=commit,.temp=temp,.crypt=crypt};
++    files[fd]=(File){.used=1,.host=host,.dir=dir,.commit=commit,.temp=temp,.crypt=crypt,.broker=host>=0 && runtime_broker_owns(current)};
+     snprintf(files[fd].path,sizeof(files[fd].path),"%s",guest);
+     if (host>=0 && !dir && !(flags&3)) files[fd].patch=archive_patch_for(guest,(uint64_t)s.st_size);
+     /* A full-screen Bink video (ultrawide: shown at 16:9 while one is open, runtime_cinematic.c).
+@@ -948,7 +966,7 @@ static int64_t do_close(int fd) {
+     free_listing(closed.dir);
+     int result=0;
+     if (closed.temp) result=commit_file(&closed);
+-    else if (closed.host>=0) close(closed.host);
++    else if (closed.host>=0) { close(closed.host); if (closed.broker) runtime_broker_closed(); }
+     if (save_trace() && save_path(closed.path))
+         printf("Save trace: close(fd %d, %s)%s -> %d\n",fd,closed.path,closed.temp ? closed.dirty ? " commit" : " unwritten" : "",result);
+     free(closed.commit); free(closed.temp);
+@@ -1186,7 +1204,13 @@ static int64_t do_fstat(int fd,GuestStat *out) {
+         convert_stat(&s,out); return 0;
+     }
+ #else
+-    if (h<0) return -EBADF;
++    if (h<0) { /* a directory of the broker's folder: stat the path it was opened with */
++        File *f=get(fd); char path[1024];
++        if (!f || !f->dir) return -EBADF;
++        if (!out) return -EFAULT;
++        if (translate(f->path,path,sizeof(path)) || !runtime_broker_owns(path) || runtime_broker_stat(path,&s)) return -EBADF;
++        convert_stat(&s,out); return 0;
++    }
+ #endif
+     if (!out) return -EFAULT;
+     if (host_fstat(h,&s)) return -errno;
+@@ -1202,8 +1226,8 @@ static int64_t do_stat(const char *guest,GuestStat *out) {
+     if (e) return -e;
+     if (save_path(guest)) current_copy(path,sizeof(path),0);
+     if (!out) return -EFAULT;
+-    int r=host_stat(path,&s) ? -errno : 0;
+-    if (r==-ENOENT && !save_path(guest) && fix_case(path)) r=host_stat(path,&s) ? -errno : 0;
++    int r=runtime_broker_owns(path) ? runtime_broker_stat(path,&s) : host_stat(path,&s) ? -errno : 0;
++    if (r==-ENOENT && !save_path(guest) && !runtime_broker_owns(path) && fix_case(path)) r=host_stat(path,&s) ? -errno : 0;
+     if (save_trace() && save_path(guest)) printf("Save trace: stat(%s) -> %d, %lld bytes\n",guest,r,r ? -1LL : (long long)s.st_size);
+     if (r) return r;
+     if (S_ISREG(s.st_mode) && content_host_path(path)) {   /* an encrypted content file: its own size */
+@@ -1251,6 +1275,7 @@ static int64_t path_op(const char *guest,int op,int mode) {
+     char path[1024];
+     int e=translate(guest,path,sizeof(path));
+     if (e) return -e;
++    if (runtime_broker_owns(path)) return -EROFS;
+     int r= op==0 ? mkdir(path,mode ? mode : 0755) : op==1 ? rmdir(path) : unlink(path);
+     r=r ? -errno : 0;
+     if (save_trace() && save_path(guest)) printf("Save trace: %s(%s) -> %d\n",op==0 ? "mkdir" : op==1 ? "rmdir" : "unlink",guest,r);
+@@ -1262,6 +1287,7 @@ static int64_t do_rename(const char *from,const char *to) {
+     int e=translate(from,a,sizeof(a));
+     if (!e) e=translate(to,b,sizeof(b));
+     if (e) return -e;
++    if (runtime_broker_owns(a) || runtime_broker_owns(b)) return -EROFS;
+ #ifdef _WIN32
+     /* POSIX rename replaces an existing target; the CRT's fails. */
+     int r=MoveFileExA(a,b,MOVEFILE_REPLACE_EXISTING) ? 0 : -compat_errno_from_win32(GetLastError());
+@@ -1285,6 +1311,7 @@ static int64_t do_truncate(const char *guest,int64_t length) {
+     char path[1024];
+     int e=translate(guest,path,sizeof(path));
+     if (e) return -e;
++    if (runtime_broker_owns(path)) return -EROFS;
+     if (save_path(guest)) current_copy(path,sizeof(path),1);
+     if (save_trace() && save_path(guest)) printf("Save trace: truncate(%s, %lld)\n",guest,(long long)length);
+ #ifdef _WIN32
+@@ -1306,6 +1333,7 @@ static int64_t do_access(const char *guest,int mode) {
+ #ifdef _WIN32
+     return access(path,mode&6) ? -errno : 0; /* X_OK is invalid for the CRT */
+ #else
++    if (runtime_broker_owns(path)) { struct stat bs; int br=runtime_broker_stat(path,&bs); return br ? br : (mode&2) ? -EROFS : 0; }
+     int r=access(path,mode&7) ? -errno : 0;
+     if (r==-ENOENT && !save_path(guest) && fix_case(path)) r=access(path,mode&7) ? -errno : 0;
+     return r;
+diff --git a/tests/core/build.sh b/tests/core/build.sh
+index 41d4110..a0b003e 100755
+--- a/tests/core/build.sh
++++ b/tests/core/build.sh
+@@ -14,7 +14,7 @@ if [[ -n ${BBCPU_DIR:-} ]]; then
+     target=(-rdynamic -L"$BBCPU_DIR" -lbbcpu "-Wl,-rpath,\$ORIGIN")
+ fi
+ atrac9=${ATRAC9_DIR:-third_party/LibAtrac9}  # .../third_party/LibAtrac9
+-core=(ajm audio audio_fifo content content_crypt core_stubs cpu eventflag file http json2 kernel memory mutex net net_bridge net_eos
++core=(ajm audio audio_fifo broker content content_crypt core_stubs cpu eventflag file http json2 kernel memory mutex net net_bridge net_eos
+       net_overrides net_ping net_tunnel np_online pad rtc rwlock savedata sema services text thread time)
+ gpu=(); program=bb-core-test
+ if [[ -n ${BBGPU_DIR:-} ]]; then gpu=(-L"$BBGPU_DIR" -lbbgpu -Wl,--allow-shlib-undefined); program=bb-gfx-test; else no_gpu=tests/core/gpu_none.c; fi

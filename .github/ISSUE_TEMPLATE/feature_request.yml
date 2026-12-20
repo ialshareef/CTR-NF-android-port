@@ -1,0 +1,41 @@
+name: Feature request or translation fix / طلب ميزة أو تصحيح ترجمة
+description: An idea for the app, or a better translation of the interface. / فكرة للتطبيق، أو ترجمة أفضل للواجهة.
+title: "[Request] "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind / النوع
+      options:
+        - New feature / ميزة جديدة
+        - Improvement to something that exists / تحسين لشيء موجود
+        - Translation fix or new translation / تصحيح ترجمة أو ترجمة جديدة
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like, and why / ما الذي تريده، ولماذا
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: For translations, the language / للترجمة، اللغة
+      placeholder: e.g. Français, Deutsch, 한국어
+  - type: textarea
+    id: translation
+    attributes:
+      label: For translations, the English text and your translation / للترجمة، النص الإنجليزي وترجمتك
+      description: |
+        One per line, as "English text => translation". The texts are listed in tools/i18n/REPORT.md and
+        port/app/i18n/strings.txt. Native speakers' reviews of the current translations are very welcome.
+        سطر لكل نص بصيغة «النص الإنجليزي => الترجمة».
+      placeholder: |
+        Edition folders => Dossiers des éditions
+  - type: input
+    id: app
+    attributes:
+      label: App version / إصدار التطبيق
+      placeholder: e.g. 0.9.0-beta

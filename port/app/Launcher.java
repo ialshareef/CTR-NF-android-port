@@ -199,15 +199,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         chip.setPadding(dp(10), dp(4), dp(10), dp(4));
         chip.setBackground(round(card, dp(12)));
         bar.addView(chip);
-        TextView lang = new TextView(this); // the other language, one tap: kept in settings/app.properties
-        lang.setText(L.en() ? "عربي" : "EN");
+        TextView lang = new TextView(this); // the language, by its own name: a list of all (kept in settings/app.properties)
+        lang.setText("🌐 " + L.current().nativeName);
         lang.setTextColor(white);
         lang.setTextSize(13);
         lang.setTypeface(Typeface.DEFAULT_BOLD);
         lang.setPadding(dp(12), dp(4), dp(12), dp(4));
         lang.setBackground(round(Color.rgb(52, 60, 76), dp(12)));
-        lang.setContentDescription(L.t("Switch to English", "التبديل إلى العربية"));
-        lang.setOnClickListener(v -> act(io(() -> { L.set(this, !L.en()); build(); })));
+        lang.setContentDescription(L.t("اللغة: ", "Language: ") + L.current().nativeName);
+        lang.setOnClickListener(v -> chooseLanguage());
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
@@ -239,6 +239,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(250), -1, Gravity.START);
             root.addView(nav(true), lp);
         }
+        localize(root);
         setContentView(root);
         Integer y = scrollAt.get(shown);
         if (y != null) scroll.post(() -> { scroll.scrollTo(0, y); settle(); });
@@ -253,6 +254,32 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private int navY; // scroll position of the menu, kept across rebuilds
     private void settle() { quietUntil = android.os.SystemClock.uptimeMillis() + SETTLE_MS; }
     private boolean steady() { return android.os.SystemClock.uptimeMillis() >= quietUntil; }
+
+    /** Every text on the page shaped for the chosen language (the right Chinese, Japanese or Korean glyphs, which share
+     *  code points but differ by locale), whatever the phone's own language is. */
+    private static void localize(View v) {
+        if (v instanceof TextView) ((TextView) v).setTextLocale(L.locale());
+        if (v instanceof android.view.ViewGroup)
+            for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); ++i) localize(((android.view.ViewGroup) v).getChildAt(i));
+    }
+    /** The language list (sorted by English name), each in its own name and in English. Arabic and English are
+     *  complete; the others translate the interface's names, buttons and states, and show longer instructions and
+     *  error messages in English until they are reviewed (tools/i18n/REPORT.md). */
+    private void chooseLanguage() {
+        String[] names = new String[L.LANGUAGES.size()];
+        int at = 0;
+        for (int i = 0; i < names.length; ++i) {
+            L.Lang x = L.LANGUAGES.get(i);
+            names[i] = x.label() + (x.code.equals("ar") || x.code.equals("en") ? "" : L.t("  · جزئية", "  · partial"));
+            if (x.code.equals(L.code())) at = i;
+        }
+        new AlertDialog.Builder(this).setTitle(L.t("اللغة", "Language"))
+            .setSingleChoiceItems(names, at, (d, w) -> {
+                d.dismiss();
+                String to = L.LANGUAGES.get(w).code;
+                act(io(() -> { L.set(this, to); build(); }));
+            }).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
@@ -269,7 +296,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         final int keep = navY;
         s.post(() -> s.scrollTo(0, keep));
         TextView head = new TextView(this);
-        head.setText(labels ? "CTR Nitro-Fueled\nAndroid" : "CTR");
+        head.setText(labels ? "CTR port" : "CTR");
         head.setTextColor(accent);
         head.setTypeface(Typeface.DEFAULT_BOLD);
         head.setTextSize(labels ? 15 : 12);
@@ -286,7 +313,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             t.setPadding(dp(10), dp(8), dp(10), dp(8));
             t.setBackground(p.equals(current) ? round(accent, dp(10)) : null);
             t.setContentDescription(PAGE_NAMES[i]);
-            t.setOnClickListener(v -> { if (!steady()) return; current = p; if (!wide()) navChoice = false; build(); });
+            t.setOnClickListener(v -> { if (!steady()) return; current = p; setupOpen = false; if (!wide()) navChoice = false; build(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = dp(4);
             l.addView(t, lp);
@@ -370,7 +397,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         l.setText("  " + label);
         l.setTextColor(grey);
         l.setTextSize(13);
-        r.addView(l, new LinearLayout.LayoutParams(dp(L.en() ? 140 : 118), -2));
+        r.addView(l, new LinearLayout.LayoutParams(dp(L.ar() ? 118 : L.code().equals("en") ? 140 : 150), -2)); // longer names wrap, never clip
         TextView v = new TextView(this);
         v.setText(value);
         v.setTextColor(white);
@@ -592,6 +619,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ================================ Play ================================
     private void play(GameInfo g) {
+        // the setup page by itself while no game is found or one must be chosen (first start), or when opened from Play
+        if (setupOpen || !g.where.state.isEmpty()) { setupPage(g); return; }
         LinearLayout outer = page, left = null;
         if (wide()) { // status on one side, PLAY and the log on the other
             LinearLayout two = new LinearLayout(this);
@@ -620,6 +649,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setTextDirection(View.TEXT_DIRECTION_LTR);
             text(L.t("تشغيل نسختك من اللعبة (PS4) على Android عبر OCTR وFEX وshadPS4", "Runs your own copy of the game (PS4) on Android through OCTR, FEX and shadPS4"), 12, grey);
+            status(L.t("الحالة العامة", "Overall"), overallText(g.overall()), overallColor(g.overall()));
+            TextView setup = text(L.t("إعداد اللعبة…", "Game setup…"), 13, accent);
+            setup.setPadding(dp(16), dp(2), 0, dp(6));
+            setup.setOnClickListener(v -> { setupOpen = true; build(); });
             status(L.t("ملفات اللعبة", "Game files"), g.ready() ? L.t("جاهزة", "Ready") : g.problem, g.ready() ? good : bad);
             status(L.t("الإصدار", "Version"), g.sfo ? g.version + "  (" + g.title + ")" : L.t("غير معروف", "Unknown"), g.sfo && "01.21".equals(g.version) ? good : warn);
             status(L.t("المنطقة", "Region"), g.regionLine() + (GameInfo.EUROPE.equals(g.region) ? L.t(" — تجريبية، غير مختبرة", " — experimental, untested") : ""),
@@ -681,6 +714,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (app.getProperty("pacing", "1").equals("0")) mode.append(" BB_PRESENT_PACING=0");
             if (app.getProperty("perf", "0").equals("1")) mode.append(" BB_PERF=1");
             if (testProgress != null) mode.append(" BB_PROGRESS_DIR=").append(testProgress);
+            if (g.inPlace()) { prepareFolder(mode.toString()); return; }
             Intent i = new Intent(this, MainActivity.class);
             i.putExtra("mode", mode.toString());
             startActivity(i);
@@ -688,6 +722,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? 76 : 60));
         lp.topMargin = dp(14);
         page.addView(p, lp);
+        if (!g.ready()) button(g.unsupported() ? L.t("لماذا؟ (إعداد اللعبة)", "Why? (Game setup)") : L.t("إصلاح: إعداد اللعبة", "Fix it: Game setup"), v -> { setupOpen = true; build(); });
         Updater.Result ur = Updater.last;
         if (ur != null && ur.newer && ur.latest != null) {
             TextView u = text("⬆ " + L.t("تحديث متاح: ", "Update available: ") + L.ltr(ur.latest.versionName) + L.t(" — حول", " — About"), 13, warn);
@@ -705,6 +740,50 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             }
         });
     }
+    private static volatile boolean preparing;
+    /** Before a start from the player's folder: the folder is still there and readable, the executable is the one the
+     *  boot files were made for (its fingerprint, computed again only if it changed), and the folder is listed for the
+     *  loader (GameFolder.index). On a thread; the game starts when all is right, else Game setup says why. */
+    private void prepareFolder(String mode) {
+        if (preparing) return;
+        preparing = true;
+        setupNote = L.t("جارٍ التحقق من مجلد اللعبة…", "Checking the game folder…");
+        android.widget.Toast.makeText(this, setupNote, android.widget.Toast.LENGTH_SHORT).show();
+        android.content.Context ctx = getApplicationContext();
+        new Thread(() -> {
+            String why = null;
+            try {
+                GameFolder.forget();
+                GameFolder.Reg r = GameFolder.get(ctx);
+                why = r == null ? L.t("لم تُضَف لعبة", "No game added") : GameFolder.problem(ctx, r);
+                if (why.isEmpty()) {
+                    String changed = GameFolder.refreshIdentity(ctx, r); // the files decide the edition, every time
+                    if (changed != null) Game.folderIdentityChange = changed;
+                    GameFolder.sha(ctx, r);
+                    GameInfo g = GameInfo.read(ctx);
+                    if (!g.ready()) why = g.problem;
+                    else {
+                        long t0 = android.os.SystemClock.elapsedRealtime();
+                        int n = GameFolder.index(ctx, r).size();
+                        Game.folderIndexMs = android.os.SystemClock.elapsedRealtime() - t0;
+                        Game.folderIndexEntries = n;
+                        why = null;
+                    }
+                }
+            } catch (Exception e) { why = L.t("تعذرت قراءة مجلد اللعبة: ", "The game folder could not be read: ") + e.getMessage(); }
+            final String w = why;
+            runOnUiThread(() -> {
+                preparing = false;
+                GameFolder.forget();
+                if (w != null) { setupNote = L.t("لم يتم: ", "Not done: ") + w; setupOpen = true; build(); return; }
+                setupNote = null;
+                Intent i = new Intent(this, MainActivity.class);
+                i.putExtra("mode", mode);
+                startActivity(i);
+            });
+        }, "prepare-folder").start();
+    }
+
     private String tail(File f, int lines) {
         try {
             List<String> all = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
@@ -716,8 +795,512 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         text(L.t("نُسخ إلى الحافظة.", "Copied to the clipboard."), 13, good);
     }
 
+    // ================================ Game setup: adding the game, its boot files, readiness ================================
+    // Shown by itself while no game is found (first start), and from Play ("Game setup") at any time. Every step is
+    // worked out again from the files each time the page is built, so a step already done is shown as done and
+    // never repeated; a copy that stopped goes on from where it was.
+    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6;
+    private boolean setupOpen;
+    private Runnable copyTick;
+    private static Importer.Inspection inspected; // the last folder picked for a game
+    private static String setupNote;              // the outcome of the last setup action
+    private static volatile boolean hashing;       // the executable's fingerprint is being computed
+    private static String gb(long n) { return n >= (1L << 30) ? String.format(java.util.Locale.ROOT, "%.1f GB", n / 1073741824.0) : Saves.human(n); }
+
+    private String overallText(String o) {
+        return o.equals("ready") ? L.t("جاهزة للعب", "Ready") : o.equals("unsupported") ? L.t("غير مدعومة", "Unsupported") : L.t("تحتاج إعدادًا", "Needs setup");
+    }
+    private int overallColor(String o) { return o.equals("ready") ? good : o.equals("unsupported") ? bad : warn; }
+
+    private void pickTree(int code) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, code); }
+        catch (android.content.ActivityNotFoundException e) { setupNote = L.t("لا يوجد منتقي مجلدات في هذا الجهاز", "This device has no folder picker"); build(); }
+    }
+
+    /** A folder picked for the game or for boot files: read only, on a thread (a large folder takes a few seconds). */
+    private void picked(int code, android.net.Uri tree) {
+        try { getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (SecurityException ignored) { }
+        setupNote = L.t("جارٍ فحص المجلد…", "Looking through the folder…");
+        setupOpen = true;
+        current = "play";
+        build();
+        android.content.Context ctx = getApplicationContext();
+        new Thread(() -> {
+            String note;
+            Importer.Inspection in = null;
+            try {
+                in = Importer.inspect(ctx, tree);
+                if (code == PICK_GAME) {
+                    Properties a = Mods.load(appState(ctx));
+                    a.setProperty("import_uri", tree.toString());
+                    Mods.store(appState(ctx), a);
+                    note = in.games.isEmpty() ? L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
+                                                + (in.truncated ? L.t(" (المجلد كبير جدًا: اختر مجلدًا أقرب إلى اللعبة)", " (the folder is very large: choose one closer to the game)") : "")
+                                              : null;
+                    Importer.Found only = null;
+                    int usable = 0;
+                    for (Importer.Found f : in.games) if (playable(f)) { ++usable; only = f; }
+                    if (usable == 1) { // one supported game: played from where it is, nothing copied
+                        GameFolder.register(ctx, tree, only);
+                        GameFolder.forget();
+                        note = L.t("أُضيفت اللعبة: ", "Game added: ") + only.title + " " + only.version + L.t(" · تعمل من مجلدها الأصلي دون نسخ", " · runs from its original folder, nothing copied");
+                    } else if (usable > 1) note = keepEditions(ctx, tree, in); // e.g. game/CTR-Port with US and EU inside
+                } else if (code == PICK_GAME_US || code == PICK_GAME_EU) {
+                    note = pickedEdition(ctx, tree, in, code == PICK_GAME_EU ? GameInfo.EUROPE : GameInfo.USA);
+                } else {
+                    GameInfo g = GameInfo.read(ctx);
+                    if (g.title.isEmpty()) throw new IllegalStateException(L.t("أضف اللعبة أولًا", "Add the game first"));
+                    note = Importer.importBoot(ctx, in, g.title, Mods.gameSha(ctx));
+                    GameFolder.releaseUnused(ctx, Mods.load(appState(ctx)), tree.toString()); // only needed for the import, unless a game folder is in it
+                }
+            } catch (Exception e) { note = L.t("لم يتم: ", "Not done: ") + e.getMessage(); }
+            final String n = note;
+            final Importer.Inspection got = in;
+            runOnUiThread(() -> { if (code == PICK_GAME) inspected = got; setupNote = n; build(); });
+        }, "setup-pick").start();
+    }
+
+    private static String editionName(String title) { return GameInfo.EUROPE.equals(title) ? L.t("الأوروبية", "European") : L.t("الأمريكية", "USA"); }
+
+    /** A folder picked for one edition ("Choose the European folder…"): kept as that edition's folder only if it
+     *  holds exactly one copy of that edition, at 01.21, whose executable agrees (when its fingerprint is known).
+     *  Nothing is changed otherwise; the edition's earlier folder stays until a new one passes these checks. */
+    private static String pickedEdition(android.content.Context ctx, android.net.Uri tree, Importer.Inspection in, String want) throws Exception {
+        Importer.Found match = null;
+        int copies = 0;
+        StringBuilder other = new StringBuilder();
+        for (Importer.Found f : in.games) {
+            if (want.equals(f.title) && f.problem == null) { ++copies; match = f; }
+            else other.append(other.length() == 0 ? "" : ", ").append(f.title.isEmpty() ? "?" : f.title).append(' ').append(f.version);
+        }
+        String why = null;
+        if (copies == 0) why = L.t("لا توجد النسخة ", "The ") + editionName(want) + L.t(" (", " edition (") + want + L.t(") في المجلد المختار", ") is not in the chosen folder")
+                               + (other.length() > 0 ? L.t(" — وُجد: ", " — found: ") + other : "");
+        else if (copies > 1) why = L.t("في المجلد أكثر من نسخة ", "The folder holds more than one copy of the ") + editionName(want) + L.t(": اختر مجلد نسخة واحدة", " edition: choose the folder of one copy");
+        else why = GameFolder.editionProblem(match.title, match.version, GameFolder.sha(ctx, tree, match.eboot.id));
+        Properties a = Mods.load(appState(ctx));
+        if (why != null) {
+            GameFolder.releaseUnused(ctx, a, tree.toString());
+            return L.t("لم يتم: ", "Not done: ") + why + L.t(". لم يتغير شيء.", ". Nothing was changed.");
+        }
+        GameFolder.migrate(a);
+        String replaced = GameFolder.remember(a, want, tree.toString(), match.id, GameFolder.describe(tree, match.path), match.version, match.name);
+        // Played from now on only when this edition was already the one played from a folder, or nothing is set up yet.
+        boolean activate = (GameFolder.SOURCE.equals(a.getProperty("game_source", "")) && want.equals(a.getProperty("folder_title", "")))
+                           || (!GameFolder.registered(a) && GameInfo.locate(ctx).game == null);
+        if (activate) GameFolder.activate(a, GameFolder.slot(a, want));
+        Mods.store(appState(ctx), a);
+        GameFolder.releaseUnused(ctx, a, replaced);
+        GameFolder.forget();
+        return L.t("حُفظ مجلد النسخة ", "Kept as the ") + editionName(want) + L.t(": ", " folder: ") + GameFolder.describe(tree, match.path)
+               + (activate ? L.t(" · مستعمل الآن", " · in use now") : L.t(" · للعب بها: «اللعب بهذه النسخة»", " · to play it: \"Play this edition\""));
+    }
+
+    /** A picked folder with both editions in it (such as game/CTR-Port): each edition found once, at 01.21 and with
+     *  agreeing files, is kept as its edition's folder. The game played does not change. */
+    private static String keepEditions(android.content.Context ctx, android.net.Uri tree, Importer.Inspection in) throws Exception {
+        Properties a = Mods.load(appState(ctx));
+        GameFolder.migrate(a);
+        StringBuilder kept = new StringBuilder(), refused = new StringBuilder();
+        List<String> replaced = new ArrayList<>();
+        for (String want : GameFolder.EDITIONS) {
+            Importer.Found match = null;
+            int copies = 0;
+            for (Importer.Found f : in.games) if (playable(f) && want.equals(f.title)) { ++copies; match = f; }
+            if (copies != 1) { if (copies > 1) refused.append(editionName(want)).append(L.t(": أكثر من نسخة. ", ": more than one copy. ")); continue; }
+            String why = GameFolder.editionProblem(match.title, match.version, GameFolder.sha(ctx, tree, match.eboot.id));
+            if (why != null) { refused.append(editionName(want)).append(": ").append(why).append(". "); continue; }
+            replaced.add(GameFolder.remember(a, want, tree.toString(), match.id, GameFolder.describe(tree, match.path), match.version, match.name));
+            kept.append(kept.length() == 0 ? "" : L.t("، ", ", ")).append(editionName(want)).append(" (").append(GameFolder.describe(tree, match.path)).append(')');
+        }
+        Mods.store(appState(ctx), a);
+        for (String r : replaced) GameFolder.releaseUnused(ctx, a, r);
+        return (kept.length() > 0 ? L.t("حُفظت مجلدات النسخ: ", "Edition folders kept: ") + kept + L.t(". اختر ما تلعب به في «مجلدات النسخ». ", ". Choose what to play in \"Edition folders\". ") : "")
+               + (refused.length() > 0 ? L.t("لم تُحفظ: ", "Not kept: ") + refused : "");
+    }
+
+    /** Edition folders: the recommended layout, each edition's folder (kept from a pick, or from before this page),
+     *  which one is played, and a button to choose each. Nothing is moved or created: the player arranges the
+     *  folders with a file manager (the app's permission is read only). */
+    private void editionFolders(GameInfo g) {
+        Properties a = Mods.load(appState(this));
+        boolean migrated = GameFolder.migrate(a);
+        if (migrated) try { Mods.store(appState(this), a); } catch (Exception ignored) { }
+        panel(() -> {
+            text(L.t("مجلدات النسخ", "Edition folders"), 16, white);
+            text(L.t("الترتيب المستحسن (في التخزين الداخلي، بمدير الملفات):", "Recommended layout (in internal storage, with a file manager):"), 13, grey);
+            TextView tree = mono("game/\n└── CTR-Port/\n    ├── EU/   " + L.t("ملفات النسخة الأوروبية (CUSA14876)", "European files (CUSA14876)")
+                                 + "\n    └── US/   " + L.t("ملفات النسخة الأمريكية (CUSA13795)", "USA files (CUSA13795)"));
+            tree.setTextDirection(View.TEXT_DIRECTION_LTR);
+            text(L.t("اختر مجلد CTR-Port مرة واحدة لتُحفظ النسختان معًا، أو اختر كل نسخة وحدها. أي مجلد آخر يعمل أيضًا: الملفات (param.sfo وبصمة ملف التشغيل) تحدد النسخة لا اسم المجلد. لا ينقل التطبيق ملفاتك ولا ينشئ مجلدات ولا يعدّلها.",
+                     "Choose the CTR-Port folder once to keep both editions, or choose each edition by itself. Any other folder works too: the files (param.sfo and the executable's fingerprint) decide the edition, not the folder's name. The app never moves, creates or changes your folders."), 12, grey);
+            if (migrated) text(L.t("حُفظ مجلدك السابق كمجلد نسخته. يمكنك الاستمرار به، أو اختيار المجلدات بالترتيب الجديد: يبقى السابق حتى يُتحقق من الجديد.",
+                                   "Your earlier folder was kept as its edition's folder. You can go on using it, or choose folders in the new layout: the earlier one stays until a new one is checked."), 12, good);
+            String activeTitle = GameFolder.SOURCE.equals(a.getProperty("game_source", "")) ? a.getProperty("folder_title", "") : "";
+            for (String e : GameFolder.EDITIONS) {
+                GameFolder.Slot s = GameFolder.slot(a, e);
+                boolean on = e.equals(activeTitle) && s != null && s.doc.equals(a.getProperty("folder_doc", ""));
+                status(editionName(e) + " (" + e + ")", s == null ? L.t("لم يُختر", "Not chosen") + "  ·  " + L.t("المستحسن: ", "recommended: ") + GameFolder.recommended(e)
+                                                     : (on ? "● " : "") + s.where + "  ·  " + s.version, s == null ? grey : on ? good : white);
+                if (s != null && !on) button(L.t("اللعب بهذه النسخة: ", "Play this edition: ") + editionName(e), v -> act(io(() -> {
+                    GameFolder.useEdition(this, e); GameFolder.forget(); setupNote = null; build(); })));
+                boolean eu = GameInfo.EUROPE.equals(e);
+                String what = s == null ? (eu ? L.t("اختيار مجلد النسخة الأوروبية…", "Choose the European folder…") : L.t("اختيار مجلد النسخة الأمريكية…", "Choose the USA folder…"))
+                                        : (eu ? L.t("تغيير مجلد النسخة الأوروبية…", "Change the European folder…") : L.t("تغيير مجلد النسخة الأمريكية…", "Change the USA folder…"));
+                Button pick = button(what, v -> pickTree(eu ? PICK_GAME_EU : PICK_GAME_US));
+                pick.setTextSize(12);
+            }
+        });
+    }
+
+    /** A known edition at version 01.21 with its files. */
+    private static boolean playable(Importer.Found f) {
+        return f.problem == null && (GameInfo.USA.equals(f.title) || GameInfo.EUROPE.equals(f.title)) && "01.21".equals(f.version);
+    }
+
+    private void setupPage(GameInfo g) {
+        GameLocator.Result w = g.where;
+        String overall = g.overall();
+        panel(() -> {
+            TextView t = text(L.t("إعداد اللعبة", "Game setup"), 18, white);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            text(L.t("يعمل التطبيق بنسختك أنت من اللعبة (PS4) التي حصلت عليها بطريقة قانونية. لا يحتوي التطبيق على ملفات اللعبة ولا يُنزّلها، ولا يعدّل ملفاتك الأصلية ولا يحذفها.",
+                     "The app runs your own copy of the game (PS4), obtained legally. It contains no game files and downloads none, and it never changes or deletes your original files."), 13, grey);
+            status(L.t("الحالة العامة", "Overall"), overallText(overall), overallColor(overall));
+            if (!g.ready()) text(g.problem, 13, overall.equals("unsupported") ? bad : warn);
+            if (setupNote != null) text(setupNote, 13, setupNote.startsWith(L.t("لم يتم", "Not done")) ? bad : white);
+            if (g.ready()) button(L.t("▶ إلى صفحة التشغيل", "▶ Go to Play"), v -> { setupOpen = false; setupNote = null; build(); });
+        });
+        setupGame(g, w);
+        editionFolders(g);
+        setupFingerprint(g, w);
+        setupBoot(g, w);
+        setupExtras(g);
+    }
+
+    /** Step 1: the game folder. */
+    private void setupGame(GameInfo g, GameLocator.Result w) {
+        panel(() -> {
+            text(L.t("١. ملفات اللعبة", "1. Game files"), 16, white);
+            if (g.inPlace()) {
+                status(L.t("يعمل من", "Runs from"), L.t("مجلده الأصلي: ", "its original folder: ") + g.reg.where, g.folderProblem.isEmpty() ? good : bad);
+                text(L.t("يُقرأ المجلد في مكانه ولا يُنسخ ولا يُعدَّل (إذن قراءة فقط).", "The folder is read where it is, never copied or changed (read-only permission)."), 12, grey);
+                if (!g.folderProblem.isEmpty()) {
+                    text(g.folderProblem, 13, bad);
+                    button(L.t("إصلاح: اختيار المجلد من جديد…", "Fix it: pick the folder again…"), v -> pickTree(PICK_GAME));
+                }
+            } else if (w.game != null) status(L.t("يعمل من", "Runs from"), L.t("نسخة داخل التطبيق: files/", "a copy inside the app: files/") + w.game.rel, good);
+            if (w.game != null) {
+                boolean known = g.usa() || GameInfo.EUROPE.equals(g.title);
+                status(L.t("النسخة", "Edition"), (g.title.isEmpty() ? "?" : g.title) + " · " + GameInfo.regionName(g.title) + (GameInfo.EUROPE.equals(g.title) ? L.t(" (تجريبية)", " (experimental)") : ""),
+                       g.usa() ? good : known ? warn : bad);
+                status(L.t("الإصدار", "Version"), g.version.isEmpty() ? "?" : g.version, "01.21".equals(g.version) ? good : bad);
+                if (!"01.21".equals(g.version) && g.sfo)
+                    text(L.t("يلزم الإصدار 01.21: ادمج التحديث 1.21 في نسختك على الحاسب ثم انسخها من جديد.", "Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again."), 12, bad);
+            } else if ("choose".equals(w.state)) {
+                text(L.t("في مجلد التطبيق أكثر من نسخة. اختر النسخة التي تلعب بها (لكل نسخة حفظها):", "The app's folder holds more than one copy. Choose the one to play (each edition keeps its own saves):"), 13, warn);
+            } else {
+                text(L.t("لم يجد التطبيق لعبة بعد. اختر مجلد اللعبة (الذي فيه eboot.bin ومجلد sce_sys) أو أي مجلد فوقه: يبحث التطبيق داخله، واسم المجلد لا يهم.",
+                         "No game found yet. Choose the game folder (the one with eboot.bin and the sce_sys folder) or any folder above it: the app looks inside, and the folder's name does not matter."), 13, grey);
+            }
+            Properties st = Mods.load(appState(this));
+            List<GameLocator.Candidate> copies = g.inPlace() ? GameLocator.scan(getExternalFilesDir(null)) : w.found;
+            if (copies.size() > 1 || (!copies.isEmpty() && GameFolder.registered(st))) {
+                text(L.t("اختر ما تلعب به (لكل نسخة حفظها):", "Choose what to play (each edition keeps its own saves):"), 13, grey);
+                if (GameFolder.registered(st) && !g.inPlace())
+                    button("○ " + L.t("المجلد الأصلي: ", "Original folder: ") + st.getProperty("folder_where", "") + "  ·  " + st.getProperty("folder_title", "") + " " + st.getProperty("folder_version", ""),
+                           v -> act(io(() -> { GameFolder.useFolder(this); setupNote = null; build(); })));
+                if (g.inPlace()) text("● " + L.t("المجلد الأصلي: ", "Original folder: ") + g.reg.where, 13, good);
+                for (GameLocator.Candidate c : copies) {
+                    boolean on = !g.inPlace() && w.game != null && w.game.rel.equals(c.rel);
+                    button((on ? "● " : "○ ") + L.t("نسخة داخل التطبيق: files/", "Copy inside the app: files/") + c.rel + "  ·  " + (c.title.isEmpty() ? "?" : c.title) + " " + c.version,
+                           v -> act(io(() -> { GameFolder.useInternal(this, c.rel); setupNote = null; build(); })));
+                }
+            }
+            boolean busy = Importer.running != null && !Importer.running.finished;
+            Button pick = button(w.game == null ? L.t("إضافة اللعبة: اختيار مجلدها…", "Add Game: choose its folder…") : L.t("اختيار مجلد لعبة آخر…", "Choose another game folder…"), v -> pickTree(PICK_GAME));
+            pick.setEnabled(!busy);
+            if (w.game == null)
+                text(L.t("تعمل اللعبة من المجلد الذي تختاره دون نسخها، ويبقى المجلد كما هو. لا يمكن اختيار Android/data بمنتقي النظام: ضع اللعبة في مجلد عادي مثل Download أو Games.",
+                         "The game runs from the folder you choose without copying it, and the folder stays as it is. Android's picker cannot choose Android/data: keep the game in an ordinary folder such as Download or Games."), 12, grey);
+            importState(w);
+        });
+    }
+
+    /** The copy in progress, the last picked folder's games, or a copy that stopped earlier. */
+    private void importState(GameLocator.Result w) {
+        Importer.Progress p = Importer.running;
+        if (p != null && !p.finished) {
+            TextView line = text("", 13, white), file = text("", 11, grey);
+            file.setTextDirection(View.TEXT_DIRECTION_LTR);
+            android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(1000);
+            page.addView(bar);
+            button(L.t("إيقاف (يمكن المتابعة لاحقًا)", "Stop (can continue later)"), v -> p.cancel.set(true));
+            if (copyTick != null) ui.removeCallbacks(copyTick); // one timer, for the page on screen
+            Runnable tick = new Runnable() { public void run() {
+                if (p.finished) { build(); return; }
+                int per = p.total > 0 ? (int) (p.done * 1000 / p.total) : 0;
+                line.setText(L.t("جارٍ النسخ: ", "Copying: ") + (per / 10) + "% · " + gb(p.done) + " / " + gb(p.total) + " · " + p.files + "/" + p.filesTotal);
+                file.setText(p.file);
+                bar.setProgress(per);
+                ui.postDelayed(this, 500);
+            } };
+            copyTick = tick;
+            tick.run();
+            return;
+        }
+        if (p != null && p.error != null) text(L.t("لم يكتمل النسخ: ", "The copy did not finish: ") + p.error, 13, bad);
+        else if (p != null && p.result != null) text(p.result, 13, good);
+        Properties a = Mods.load(appState(this));
+        String destName = a.getProperty("import_dest", "");
+        File dest = destName.isEmpty() ? null : new File(getExternalFilesDir(null), destName);
+        Importer.Inspection in = inspected;
+        if (dest != null && new File(dest, ".ctrnf-importing").exists() && in == null) { // stopped earlier, perhaps before the app closed
+            text(L.t("نسخ سابق لم يكتمل في files/", "An earlier copy did not finish in files/") + destName + ".", 13, warn);
+            button(L.t("متابعة النسخ", "Continue the copy"), v -> {
+                Importer.Found f = new Importer.Found();
+                f.id = a.getProperty("import_game_id", "");
+                f.title = a.getProperty("import_title", "");
+                f.version = a.getProperty("import_version", "");
+                startCopy(android.net.Uri.parse(a.getProperty("import_uri", "")), f, dest);
+            });
+            text(L.t("إذا لم يعد المجلد الأصلي متاحًا، اختر مجلد اللعبة من جديد: يُكمَل النسخ ولا يُعاد ما نُسخ.", "If the original folder is no longer there, choose the game folder again: the copy goes on without copying again what is done."), 12, grey);
+        }
+        if (in == null) return;
+        for (Importer.Found f : in.games) {
+            boolean known = GameInfo.USA.equals(f.title) || GameInfo.EUROPE.equals(f.title), v121 = "01.21".equals(f.version);
+            String where = f.path.isEmpty() ? L.t("المجلد المختار نفسه", "the chosen folder itself") : f.path;
+            status(L.t("وُجد", "Found"), where + " · " + (f.title.isEmpty() ? "?" : f.title) + " " + f.version + " · " + GameInfo.regionName(f.title),
+                   f.problem != null || !known || !v121 ? bad : GameInfo.USA.equals(f.title) ? good : warn);
+            if (f.problem != null) { text(L.t("ناقص: ", "Missing: ") + f.problem, 12, bad); continue; }
+            if (!known) { text(L.t("ليست CTR Nitro-Fueled بنسختيها المعروفتين (CUSA13795 الأمريكية، CUSA14876 الأوروبية).", "Not one of the known CTR Nitro-Fueled editions (CUSA13795 USA, CUSA14876 Europe)."), 12, bad); continue; }
+            if (!v121) { text(L.t("الإصدار ", "Version ") + f.version + L.t(" غير مدعوم: يلزم 01.21 (دمج التحديث 1.21 على الحاسب).", " is not supported: 01.21 is needed (merge update 1.21 on a computer)."), 12, bad); continue; }
+            GameLocator.Candidate same = null;
+            for (GameLocator.Candidate c : w.found) if (c.title.equals(f.title)) same = c;
+            File target = new File(getExternalFilesDir(null), "game-" + f.title);
+            GameFolder.Reg cur = GameFolder.get(this);
+            boolean inUse = cur != null && cur.tree.equals(in.tree) && cur.doc.equals(f.id);
+            if (inUse) text(L.t("هذه هي اللعبة المستعملة، من مجلدها الأصلي.", "This is the game in use, from its original folder."), 12, good);
+            else button(L.t("استعمال هذه اللعبة من مجلدها (دون نسخ)", "Use this game from its folder (no copy)"), v -> act(io(() -> {
+                GameFolder.register(this, in.tree, f); GameFolder.forget(); setupNote = null; build(); })));
+            if (same != null && !new File(target, ".ctrnf-importing").exists()) {
+                text(L.t("وفي التطبيق نسخة داخلية منها أيضًا: files/", "The app also holds an internal copy of it: files/") + same.rel, 12, grey);
+                continue;
+            }
+            long free = getExternalFilesDir(null).getUsableSpace();
+            Button cp = button(L.t("اختياري: نسخها إلى داخل التطبيق…", "Optional: copy it into the app…"), v -> confirm(L.t("نسخ اللعبة (اختياري)", "Copy the game (optional)"),
+                L.t("لا حاجة إلى النسخ عادة: اللعبة تعمل من مجلدها. النسخة الداخلية تشغل نحو 23 GB إضافية في files/", "A copy is not normally needed: the game runs from its folder. An internal copy takes about 23 GB more, in files/") + target.getName()
+                + L.t("، وتفيد فقط إذا كان المجلد الأصلي على بطاقة بطيئة أو ستحذفه. المجلد الأصلي يُقرأ فقط ولا يتغير. المساحة المتاحة: ", "; it only helps if the original folder is on a slow card or you will delete it. The original folder is only read and does not change. Free space: ") + gb(free)
+                + L.t(". قد يستغرق 10 إلى 30 دقيقة؛ يمكن إيقافه ومتابعته حتى بعد إغلاق التطبيق.", ". It may take 10 to 30 minutes; it can be stopped and continued, even after the app is closed."),
+                () -> startCopy(in.tree, f, target)));
+            cp.setTextSize(12);
+        }
+    }
+
+    private void startCopy(android.net.Uri tree, Importer.Found f, File dest) {
+        if (Game.current != null && Game.current.running()) { setupNote = L.t("لم يتم: أغلق اللعبة أولًا", "Not done: close the game first"); build(); return; }
+        Properties a = Mods.load(appState(this));
+        a.setProperty("import_uri", tree.toString());
+        a.setProperty("import_game_id", f.id);
+        a.setProperty("import_title", f.title);
+        a.setProperty("import_version", f.version);
+        a.setProperty("import_dest", dest.getName());
+        try { Mods.store(appState(this), a); } catch (Exception e) { setupNote = e.getMessage(); }
+        Importer.Progress p = new Importer.Progress();
+        Importer.running = p;
+        setupNote = null;
+        android.content.Context ctx = getApplicationContext();
+        new Thread(() -> {
+            Importer.copy(ctx, tree, f, dest, p);
+            if (p.error == null && new File(dest, ".ctrnf-import").isFile()) try { // the new copy is the one in use
+                GameFolder.useInternal(ctx, dest.getName());
+            } catch (Exception ignored) { }
+            runOnUiThread(() -> { inspected = null; build(); });
+        }, "import").start();
+        build();
+    }
+
+    /** Reading the game folder in place, measured on this phone, and the internal copy of the same edition (when
+     *  there is one) with the same files, the same offsets and the same order: listing, opening small files, files
+     *  open at once, random 4 KB reads (latency) and a sequential read of the largest file. The two places are
+     *  different files, so one never warms the other's cache, and each run reads new random offsets (the same for
+     *  both). Android gives apps no way to empty the file cache: the first run after a restart reads storage only;
+     *  later runs may be helped by memory (the report says which run it is). Read only; nothing is written. */
+    private void speedTest() {
+        setupNote = L.t("جارٍ القياس… (دقيقة أو دقيقتان)", "Measuring… (one or two minutes)");
+        build();
+        android.content.Context ctx = getApplicationContext();
+        new Thread(() -> {
+            StringBuilder out = new StringBuilder();
+            try {
+                GameFolder.Reg r = GameFolder.get(ctx);
+                out.append(android.os.Build.MODEL).append(", Android ").append(android.os.Build.VERSION.RELEASE).append(", ")
+                   .append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date())).append('\n');
+                long t0 = android.os.SystemClock.elapsedRealtime();
+                List<GameFolder.Item> items = GameFolder.index(ctx, r);
+                long listMs = android.os.SystemClock.elapsedRealtime() - t0;
+                List<GameFolder.Item> small = new ArrayList<>();
+                GameFolder.Item big = null;
+                for (GameFolder.Item i : items) if (!i.dir) { if (i.size > 0 && i.size < (1 << 20) && small.size() < 200) small.add(i); if (big == null || i.size > big.size) big = i; }
+                android.content.ContentResolver res = ctx.getContentResolver();
+                File internal = null;
+                for (GameLocator.Candidate c : GameLocator.scan(getExternalFilesDir(null))) if (c.title.equals(r.title)) internal = c.dir;
+                long seed = System.nanoTime();
+                int run = ++speedRuns;
+                out.append(run == 1 && android.os.SystemClock.elapsedRealtime() < 15 * 60000L
+                    ? L.t("أول قياس بعد تشغيل الهاتف: أرقام التخزين نفسه\n", "First run since the phone started: figures of the storage itself\n")
+                    : L.t("ليس أول قياس بعد تشغيل الهاتف: قد تساعد الذاكرة المؤقتة (للأرقام الباردة: أعد تشغيل الهاتف ثم قِس قبل اللعب)\n",
+                          "Not the first run since the phone started: the memory cache may help (for cold figures: restart the phone, then measure before playing)\n"));
+                SpeedResult own = null;
+                if (internal != null) { // first, so the folder is not favoured by anything left in memory
+                    final File base = internal;
+                    t0 = android.os.SystemClock.elapsedRealtime();
+                    long n;
+                    try (java.util.stream.Stream<java.nio.file.Path> w = Files.walk(base.toPath())) { n = w.count() - 1; }
+                    own = measure(seed, small, big, i -> android.os.ParcelFileDescriptor.open(new File(base, i.rel), android.os.ParcelFileDescriptor.MODE_READ_ONLY));
+                    own.listMs = android.os.SystemClock.elapsedRealtime() - t0 - own.totalMs; own.entries = n;
+                }
+                SpeedResult saf = measure(seed, small, big, i -> res.openFileDescriptor(android.provider.DocumentsContract.buildDocumentUriUsingTree(r.tree, i.doc), "r"));
+                saf.listMs = listMs; saf.entries = items.size();
+                out.append(L.t("المجلد الأصلي (عبر التطبيق): ", "Original folder (through the app): ")).append(saf.text()).append('\n');
+                if (own != null) out.append(L.t("النسخة الداخلية: ", "Internal copy: ")).append(own.text()).append('\n');
+                else out.append(L.t("(لا نسخة داخلية من هذه النسخة للمقارنة)", "(no internal copy of this edition to compare with)")).append('\n');
+                File d = new File(Mods.settingsDir(ctx).getParentFile(), "diagnostics");
+                d.mkdirs();
+                Files.write(new File(d, "storage-speed.txt").toPath(), out.toString().getBytes(StandardCharsets.UTF_8),
+                            java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            } catch (Exception e) { out.append(L.t("لم يتم: ", "Not done: ")).append(e); }
+            final String n = out.toString().trim();
+            runOnUiThread(() -> { setupNote = n; build(); });
+        }, "speed-test").start();
+    }
+    interface Opener { android.os.ParcelFileDescriptor open(GameFolder.Item i) throws Exception; }
+    static final class SpeedResult {
+        long entries, listMs, totalMs; int opened, atOnce; double openMean, openP50, openMax, randMean, randP50, randP99, seqMbS; long seqBytes;
+        String text() {
+            return String.format(java.util.Locale.ROOT,
+                "listing %d entries %d ms · open %d files: mean %.2f, median %.2f, slowest %.2f ms · %d open at once · random 4 KB reads: mean %.2f, median %.2f, 99%% %.2f ms · sequential %.0f MB: %.0f MB/s",
+                entries, listMs, opened, openMean, openP50, openMax, atOnce, randMean, randP50, randP99, seqBytes / 1048576.0, seqMbS);
+        }
+    }
+    private static double pct(long[] ns, int n, double p) {
+        if (n == 0) return 0;
+        long[] c = java.util.Arrays.copyOf(ns, n);
+        java.util.Arrays.sort(c);
+        return c[Math.min(n - 1, (int) Math.floor(p * (n - 1)))] / 1e6;
+    }
+    private static int speedRuns;
+    private static SpeedResult measure(long seed, List<GameFolder.Item> small, GameFolder.Item big, Opener o) throws Exception {
+        SpeedResult r = new SpeedResult();
+        long start = System.nanoTime();
+        long[] t = new long[Math.max(1, small.size())];
+        long sum = 0;
+        for (GameFolder.Item i : small) {
+            long t0 = System.nanoTime();
+            try (android.os.ParcelFileDescriptor p = o.open(i)) { t[r.opened] = System.nanoTime() - t0; sum += t[r.opened]; ++r.opened; }
+        }
+        r.openMean = r.opened > 0 ? sum / 1e6 / r.opened : 0; r.openP50 = pct(t, r.opened, 0.5); r.openMax = pct(t, r.opened, 1);
+        List<android.os.ParcelFileDescriptor> held = new ArrayList<>(); // files open at the same time, as the game keeps its archives
+        try { for (GameFolder.Item i : small) { if (held.size() >= 64) break; held.add(o.open(i)); } }
+        finally { r.atOnce = held.size(); for (android.os.ParcelFileDescriptor p : held) try { p.close(); } catch (Exception ignored) { } }
+        if (big != null) try (android.os.ParcelFileDescriptor p = o.open(big); java.io.FileInputStream in = new java.io.FileInputStream(p.getFileDescriptor())) {
+            java.nio.channels.FileChannel ch = in.getChannel();
+            java.nio.ByteBuffer b4 = java.nio.ByteBuffer.allocateDirect(4096), b1 = java.nio.ByteBuffer.allocateDirect(1 << 20);
+            java.util.Random rnd = new java.util.Random(seed); // the same offsets for both places
+            long[] rt = new long[2000];
+            for (int k = 0; k < rt.length; ++k) {
+                long at = ((rnd.nextLong() & Long.MAX_VALUE) % Math.max(1, big.size - 4096)) & ~4095L;
+                long t0 = System.nanoTime(); b4.clear(); ch.read(b4, at); rt[k] = System.nanoTime() - t0;
+            }
+            long rs = 0; for (long v : rt) rs += v;
+            r.randMean = rs / 1e6 / rt.length; r.randP50 = pct(rt, rt.length, 0.5); r.randP99 = pct(rt, rt.length, 0.99);
+            r.seqBytes = Math.min(big.size, 512L << 20);
+            long t0 = System.nanoTime();
+            for (long at = 0; at < r.seqBytes; at += 1 << 20) { b1.clear(); if (ch.read(b1, at) <= 0) break; }
+            r.seqMbS = r.seqBytes / 1048576.0 / ((System.nanoTime() - t0) / 1e9);
+        }
+        r.totalMs = (System.nanoTime() - start) / 1000000;
+        return r;
+    }
+
+    /** Step 2: the executable's fingerprint, worked out once (about a second) and kept with its size and time. */
+    private void setupFingerprint(GameInfo g, GameLocator.Result w) {
+        panel(() -> {
+            text(L.t("٢. بصمة ملف التشغيل", "2. Executable fingerprint"), 16, white);
+            if (w.game == null) { text(L.t("بعد إضافة اللعبة.", "After the game is added."), 12, grey); return; }
+            String sha = g.inPlace() ? g.reg.sha : GameInfo.cachedSha(this, new File(w.game.dir, "eboot.bin"));
+            if (g.inPlace() && !g.folderProblem.isEmpty()) { text(L.t("بعد إصلاح الوصول إلى المجلد.", "After access to the folder is fixed."), 12, grey); return; }
+            if (sha.isEmpty()) {
+                status(L.t("البصمة", "Fingerprint"), L.t("جارٍ الحساب…", "Computing…"), grey);
+                if (!hashing) {
+                    hashing = true;
+                    android.content.Context ctx = getApplicationContext();
+                    new Thread(() -> {
+                        try { Mods.gameSha(ctx); } catch (Exception ignored) { }
+                        hashing = false;
+                        runOnUiThread(this::build);
+                    }, "eboot-sha").start();
+                }
+                return;
+            }
+            boolean us = sha.equals(GameInfo.USA_121_SHA), eu = sha.equals(GameInfo.EU_121_SHA);
+            status(L.t("البصمة", "Fingerprint"), us ? L.t("الأمريكية 1.21 (المختبرة)", "USA 1.21 (the tested one)") : eu ? L.t("الأوروبية 1.21 (تجريبية)", "Europe 1.21 (experimental)")
+                   : L.t("غير معروفة: ليست ملف 1.21 المختبر", "Unknown: not the tested 1.21 executable"), us ? good : warn);
+            mono(sha);
+        });
+    }
+
+    /** Step 3: the three boot files OCTR makes from the executable. */
+    private void setupBoot(GameInfo g, GameLocator.Result w) {
+        panel(() -> {
+            text(L.t("٣. ملفات الإقلاع (من OCTR)", "3. Boot files (from OCTR)"), 16, white);
+            if (w.game == null) { text(L.t("بعد إضافة اللعبة.", "After the game is added."), 12, grey); return; }
+            for (Map.Entry<String, Boolean> b : g.boot.entrySet()) status(b.getKey(), b.getValue() ? L.t("موجود", "Present") : L.t("ناقص", "Missing"), b.getValue() ? good : bad);
+            String s = w.bootState;
+            status(L.t("التحقق", "Check"), s.equals("ok") ? L.t("صُنعت من ملف تشغيل هذه اللعبة", "Made from this game's executable")
+                   : s.equals("unchecked") ? L.t("يُتحقق منها بعد حساب البصمة", "Checked once the fingerprint is computed")
+                   : s.equals("unverified") ? L.t("لا سجل معها (نُسخت يدويًا): تُستعمل كما هي", "No record with them (copied by hand): used as they are")
+                   : s.equals("other") ? L.t("صُنعت لنسخة أخرى: لا تُستعمل", "Made for another copy: not used") : L.t("غير موجودة", "Not there"),
+                   s.equals("ok") ? good : s.equals("other") || s.equals("missing") ? bad : warn);
+            if (w.boot != null) status(L.t("المجلد", "Folder"), "files/" + w.boot.getName(), grey);
+            if (g.bootReady() && !s.equals("other")) return;
+            text(L.t("هذه الملفات الثلاثة يصنعها OCTR Nitro-Fueled من ملف تشغيلك. التطبيق لا يستطيع صنعها على الهاتف بعد (أدوات OCTR مكتوبة بـ Python وليست داخل التطبيق)، فيلزم الحاسب مرة واحدة:",
+                     "OCTR Nitro-Fueled makes these three files from your executable. The app cannot make them on the phone yet (OCTR's tools are written in Python and are not in the app), so a computer is needed once:"), 13, white);
+            text(L.t("١) شغّل OCTR Nitro-Fueled للحاسب مرة على نفس نسخة اللعبة حتى تظهر القائمة، ثم أغلقه.\n٢) انسخ مجلد out من OCTR (أو الملفات الثلاثة) إلى الهاتف، مثلًا إلى Download.\n٣) اضغط «استيراد ملفات الإقلاع» واختر ذلك المجلد: يجد التطبيق الملفات ويتحقق أنها لهذه النسخة.",
+                     "1) Run OCTR Nitro-Fueled for PC once on the same copy of the game until its menu appears, then close it.\n2) Copy OCTR's out folder (or the three files) to the phone, for example to Download.\n3) Press \"Import boot files\" and choose that folder: the app finds the files and checks they are for this copy."), 12, grey);
+            button(L.t("استيراد ملفات الإقلاع من مجلد…", "Import boot files from a folder…"), v -> pickTree(PICK_BOOT));
+        });
+    }
+
+    /** Steps 4 to 6: optional graphics files, the GPU driver, the shader cache. */
+    private void setupExtras(GameInfo g) {
+        panel(() -> {
+            text(L.t("٤. ملفات الدقة والمودات (اختيارية)", "4. Resolution and mod files (optional)"), 16, white);
+            String why = g.usa() ? Mods.resolutionProblem(this, "720") : L.t("للنسخة الأمريكية فقط: النسخ الأخرى تعمل بدقة 1080p", "USA edition only: other editions run at 1080p");
+            status(L.t("الحالة", "State"), why == null ? L.t("جاهزة (480p إلى 2160p)", "Ready (480p to 2160p)") : why, why == null ? good : grey);
+            if (why != null && g.usa()) text(L.t("من دونها تعمل اللعبة بدقة 1080p. تُصنع على الحاسب: tools/mods/make_packages.py (دليل التثبيت).", "Without them the game runs at 1080p. They are made on a computer: tools/mods/make_packages.py (installation guide)."), 12, grey);
+            text(L.t("٥. تعريف الرسوم", "5. GPU driver"), 16, white);
+            String active = Drivers.active(this);
+            Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
+            status(L.t("المستعمل", "In use"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " (" + d.status + ")", d == null || d.ok() ? good : warn);
+            text(L.t("٦. ذاكرة الـ Shaders", "6. Shader cache"), 16, white);
+            File user = new File(getFilesDir(), "user");
+            long mine = g.title.isEmpty() ? 0 : Saves.size(new File(user, "cache/" + g.title));
+            status(L.t("لهذه النسخة", "For this edition"), mine > 0 ? gb(mine) : L.t("لم تُبنَ بعد", "Not built yet"), mine > 0 ? good : grey);
+            text(L.t("هذه ذاكرة Vulkan للـ Shaders وتُصنع على الهاتف تلقائيًا. تختلف عن ملفات الإقلاع (الخطوة ٣، تُصنع على الحاسب) وعن ذاكرة FEX JIT على القرص (متوقفة افتراضيًا ولا تحتاج شيئًا).",
+                     "This is the Vulkan shader cache, made on the phone by itself. It is not the boot files (step 3, made on a computer), nor FEX's JIT disk cache (off by default, nothing to do)."), 12, grey);
+            text(L.t("تُبنى أثناء اللعب وتُحفظ لكل نسخة: في أول السباقات قد تتوقف الصورة لحظة عند أول ظهور مؤثر جديد، ثم يقل ذلك. يُعاد بناؤها تلقائيًا إذا تغيّر تنسيقها في تحديث للتطبيق. احذفها (الأدوات) فقط إذا ظهرت رسوم خاطئة بعد تغيير التعريف.",
+                     "It is built while you play and kept per edition: in the first races the picture may pause briefly when a new effect first appears, then less. It is rebuilt by itself if an app update changes its format. Delete it (Tools) only if graphics look wrong after a driver change."), 12, grey);
+        });
+    }
+
     // ================================ Settings ================================
     private void settings() {
+        Button language = button("🌐 " + L.t("اللغة: ", "Language: ") + L.current().label(), v -> chooseLanguage());
+        language.setTextSize(13);
         LinearLayout chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
@@ -836,7 +1419,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         boolean running = Game.current != null && Game.current.running();
         if (running) text(L.t("اللعبة تعمل الآن: الاستعادة متوقفة حتى تخرج منها (Exit Game).", "The game is running: restore is off until you leave it (Exit Game)."), 14, warn);
         text(L.t("كل حفظ داخل مجلد رقم نسخته (CUSA13795 أمريكية، CUSA14876 أوروبية)، فلا يختلط حفظ النسختين، ولا تنسخ الاستعادة إلا داخل نفس النسخة ونفس الخانة. ", "Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the two editions' saves never mix, and restore copies only within the same edition and slot. ")
-             + L.t("قبل كل استعادة تُؤخذ نسخة يدوية مما هو موجود. النسخ اليدوية في المجلد الخارجي save-backups ويمكن نقلها من الهاتف.", "Before each restore, a manual backup of what is there is made. Manual backups are in the external folder save-backups and can be copied off the phone."), 13, grey);
+             + L.t("قبل كل استعادة تُؤخذ نسخة يدوية مما هو موجود.", "Before each restore, a manual backup of what is there is made."), 13, grey);
+        panel(() -> {
+            text(L.t("نسخة خارج الهاتف", "A copy off the phone"), 17, white);
+            text(L.t("الحفظ ونسخه داخل مجلدات لا يقرؤها الكمبيوتر مباشرة. «تصدير الحفظ» ينسخ الحفظ الأساسي ونسخه التلقائية واليدوية وحفظ المودات إلى مجلد تختاره، ", "Saves and their backups are in folders a computer cannot read directly. \"Export saves\" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose, ")
+                 + L.t("داخل مجلد جديد CTRNF-saves-<التاريخ> مع SHA256SUMS.txt. لا يُغيَّر الحفظ ولا يُستبدل أي ملف. في المنتقي أنشئ مجلدًا جديدًا (مثل Download/CTRNF-saves) واختره: Android لا يسمح باختيار Download نفسه.", "inside a new folder CTRNF-saves-<date> with SHA256SUMS.txt. The saves are not changed and no file is replaced. In the picker, create a new folder (such as Download/CTRNF-saves) and choose it: Android does not allow choosing Download itself."), 13, grey);
+            Button ex = button(L.t("تصدير الحفظ إلى مجلد…", "Export saves to a folder…"), v -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try { startActivityForResult(i, EXPORT_SAVES); }
+                catch (android.content.ActivityNotFoundException e) { saveMessage = L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"); build(); }
+            });
+            ex.setEnabled(!running && !exporting);
+        });
         for (Saves.Profile p : Saves.profiles(this, testProgress)) {
             List<Saves.Slot> slots = Saves.slots(p);
             panel(() -> {
@@ -943,7 +1538,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         });
         panel(() -> {
             text(L.t("التحقق من الملفات", "File check"), 17, white);
-            status("game/eboot.bin", g.eboot ? Saves.human(g.ebootSize) : L.t("غير موجود", "Missing"), g.eboot ? good : bad);
+            if (g.inPlace()) status(L.t("مجلد اللعبة", "Game folder"), g.folderProblem.isEmpty() ? L.t("يُقرأ في مكانه: ", "Read in place: ") + g.reg.where : g.folderProblem, g.folderProblem.isEmpty() ? good : bad);
+            else status("game/eboot.bin", g.eboot ? Saves.human(g.ebootSize) : L.t("غير موجود", "Missing"), g.eboot ? good : bad);
+            if (g.inPlace() && g.folderProblem.isEmpty()) {
+                button(L.t("قياس سرعة القراءة من المجلد", "Measure reading speed from the folder"), v -> speedTest());
+                if (setupNote != null && setupNote.contains("MB/s")) mono(setupNote);
+            }
             status("param.sfo", g.sfo ? g.title + " " + g.version : L.t("غير موجود", "Missing"), g.sfo ? good : bad);
             for (Map.Entry<String, Boolean> b : g.boot.entrySet()) status("boot/" + b.getKey(), b.getValue() ? magic(new File(GameInfo.bootDir(this), b.getKey())) : L.t("ناقص", "Incomplete"), b.getValue() ? good : bad);
             Button sha = button(L.t("حساب بصمة eboot.bin (SHA-256) ومطابقتها مع المودات", "Compute eboot.bin's fingerprint (SHA-256) and match it against the mods"), null);
@@ -1226,6 +1826,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if ((request == PICK_GAME || request == PICK_BOOT || request == PICK_GAME_US || request == PICK_GAME_EU) && result == RESULT_OK && data != null && data.getData() != null) { picked(request, data.getData()); return; }
+        if (request == EXPORT_SAVES) { if (result == RESULT_OK && data != null && data.getData() != null) exportSaves(data.getData()); return; }
         if (request != PICK_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
         driverMessage = L.t("جارٍ الفحص…", "Checking…");
         build();
@@ -1235,6 +1837,30 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             catch (Exception e) { m = L.t("لم يُضف: ", "not added: ") + e.getMessage(); }
             final String msg = m;
             runOnUiThread(() -> { driverMessage = msg; build(); });
+        }).start();
+    }
+
+    /** Saves -> a picked folder (SaveExport), on a thread, with progress in the Saves page. */
+    private static volatile boolean exporting;
+    private void exportSaves(android.net.Uri tree) {
+        if (exporting) return;
+        exporting = true;
+        saveMessage = L.t("جارٍ التصدير…", "Exporting…");
+        build();
+        new Thread(() -> {
+            String m;
+            try {
+                SaveExport.Result r = SaveExport.export(this, tree, (done, total, name) -> runOnUiThread(() -> {
+                    saveMessage = L.t("جارٍ التصدير ", "Exporting ") + done + " / " + total + ": " + name;
+                    if (current.equals("saves")) build();
+                }));
+                m = L.t("تم التصدير: ", "Exported: ") + r.files + L.t(" ملف (", " files (") + Saves.human(r.bytes) + L.t(") إلى المجلد الجديد ", ") to the new folder ") + r.folder
+                  + L.t(". طابقت كل نسخة أصلها (SHA-256)، والقائمة في SHA256SUMS.txt. لم يُغيَّر أي حفظ.", ". Every copy matched its original (SHA-256); the list is in SHA256SUMS.txt. No save was changed.");
+            } catch (Exception e) {
+                m = L.t("خطأ: توقف التصدير: ", "Error: the export stopped: ") + e.getMessage() + L.t(". لم يُغيَّر أي حفظ؛ المجلد الجزئي يمكن حذفه.", ". No save was changed; the partial folder can be deleted.");
+            }
+            final String msg = m;
+            runOnUiThread(() -> { exporting = false; saveMessage = msg; build(); });
         }).start();
     }
 

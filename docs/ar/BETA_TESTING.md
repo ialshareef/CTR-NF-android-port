@@ -36,8 +36,15 @@
 
 ## إرسال الملاحظات
 
-افتح بلاغًا في [GitHub Issues](https://github.com/ialshareef/CTR-NF-android-port/issues) وانسخ فيه النموذج أدناه،
-وأرفق السجل أو التقرير ملفًا.
+استخدم نماذج GitHub (تحتاج حسابًا؛ النماذج تسأل عن الهاتف والتطبيق واللعبة فقط، ولا تطلب أي معلومات شخصية):
+- [**بلاغ خلل**](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=bug_report.yml): شيء لا يعمل،
+  شاشة سوداء، زر خاطئ، إعداد لا يُحفظ.
+- [**انهيار أو مشكلة أداء**](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=crash_performance.yml):
+  التطبيق أو اللعبة يُغلق أو يتجمد أو يتقطع أو يسخن أو يعمل بأقل من 30 إطارًا في الثانية.
+- [**طلب ميزة أو تصحيح ترجمة**](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml).
+
+أرفق السجل أو التقرير ملفًا. بلا حساب، أو لغير ذلك، يمكن لصق النموذج أدناه في
+[بلاغ جديد](https://github.com/ialshareef/CTR-NF-android-port/issues/new).
 
 **لا ترسل** ملفات اللعبة، ولا حفظك، ولا أي معلومات شخصية.
 
@@ -47,7 +54,8 @@
 طراز الهاتف:
 إصدار Android:
 معالج الرسوم (مثل Adreno 750):
-إصدار التطبيق (مثل 0.7-beta):
+إصدار التطبيق (صفحة «حول»، مثل 0.9.0-beta):
+لغة التطبيق:
 إصدار اللعبة (من صفحة اللعب، مثل 01.21 CUSA13795):
 المنطقة (من صفحة اللعب: الأمريكية / الأوروبية):
 إعداد الرسوم (720p / 900p / 1080p / 1440p / 2160p):

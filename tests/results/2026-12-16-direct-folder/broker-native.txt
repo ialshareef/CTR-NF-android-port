@@ -1,0 +1,16 @@
+# tests/broker/run.sh on 0019 + patch 0020 (applied with git apply to a clean copy), 2026-12-16 22:44:56 +0300
+# patch sha256 fd3b34854e3e8bbe5aa57a74954eb3e5dd0b2f52ac1739974cd14dc0a48fb91b
+Built; running (about 30 s)
+Broker: open(gone.bin) -> No such file or directory
+Broker: open(denied.bin) -> Permission denied
+Broker: open(drop-me.bin) -> Input/output error
+Broker: open(archives/sub/small1.bin) -> Connection refused
+Broker: game folder index: 23 entries
+Runtime: open(/app0/archives/none.pak) -> not found
+Runtime: open(/app0/hidden.bin) -> not found
+Runtime: open(/app0/gone.bin) -> not found
+Signals during the opens: 779
+Open+close: broker 32.3 us, plain 0.7 us (mean of 2000)
+Sequential read of 64 MB (cached): broker fd 10879 MB/s, plain fd 12483 MB/s
+64 passed, 0 failed
+# exit 0

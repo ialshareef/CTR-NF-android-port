@@ -1,0 +1,22 @@
+#!/bin/bash
+# Launcher tests on a computer: game discovery, boot-file pairing, import bookkeeping, param.sfo reading, edition
+# folders, the touch Button Toggle, the interface languages (every *Test.java here).
+# Synthetic folders only (made in a temporary folder and removed); no game data. Needs a JDK 11+, an Android SDK
+# platform (android.jar) and, as port/app/build.sh, BBA's BbPresent.java (BBA_ANDROID: BBA's tools/android).
+# Usage: tests/launcher/run.sh [path/to/android.jar]
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+app="$here/../../port/app"
+jar=${1:-$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/platforms/android-* 2>/dev/null | sort -V | tail -1)/android.jar}
+android=${BBA_ANDROID:-$HOME/Projects/ctr-bridge-build/bba/tools/android}
+[ -f "$jar" ] || { echo "android.jar not found: pass its path" >&2; exit 2; }
+[ -f "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java" ] || { echo "BbPresent.java not found: set BBA_ANDROID" >&2; exit 2; }
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+javac -Xlint:-options --release 11 -cp "$jar" -d "$out" "$app"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java" "$here"/*Test.java 2>&1 | grep -v '^Note:' || true
+status=0
+for t in "$here"/*Test.java; do
+    name=$(basename "$t" .java)
+    java -cp "$out:$jar" -Dctrnf.app="$app" dev.ctrnf.testapp."$name" || status=1
+done
+exit $status

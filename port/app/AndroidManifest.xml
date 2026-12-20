@@ -3,14 +3,14 @@
      Internet: only for app updates from the project's GitHub Releases (Updater.java); no online play.
      REQUEST_INSTALL_PACKAGES: to hand a checked update to Android's installer, which asks the user. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ctrnf.testapp" android:versionCode="8" android:versionName="0.8.3-beta">
+    package="dev.ctrnf.testapp" android:versionCode="9" android:versionName="0.9.0-beta">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- extractNativeLibs: the program must be a file in nativeLibraryDir, the only place a modern app may execute from. -->
-    <application android:label="CTR Test" android:allowBackup="false" android:extractNativeLibs="true" android:supportsRtl="true"
+    <application android:label="CTR port" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:extractNativeLibs="true" android:supportsRtl="true"
         android:isGame="true" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|locale|layoutDirection" />
@@ -18,7 +18,7 @@
         <activity android:name=".ControlsEditor" android:exported="false" android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|locale|layoutDirection" />
         <!-- The start screen: play and the settings (Launcher.java; Mods, Display, Drivers, Controls). -->
-        <activity android:name=".Launcher" android:exported="true" android:label="CTR Test">
+        <activity android:name=".Launcher" android:exported="true" android:label="CTR port">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

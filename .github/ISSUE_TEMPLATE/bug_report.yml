@@ -1,0 +1,109 @@
+name: Bug report / بلاغ خلل
+description: Something in the app or the game does not work as it should. / شيء في التطبيق أو اللعبة لا يعمل كما يجب.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! Please **do not attach game files, saves, DLC, or anything personal** (no names, emails,
+        account details or phone numbers). Logs from the app contain no personal data.
+        For a crash, freeze, overheating or low FPS, use the **Crash or performance** form instead.
+
+        شكرًا لتجربتك! **لا ترفق ملفات اللعبة ولا الحفظ ولا المحتوى الإضافي ولا أي شيء شخصي** (لا أسماء ولا بريد ولا
+        بيانات حساب ولا أرقام هواتف). سجلات التطبيق لا تحتوي بيانات شخصية. للانهيار أو التجمد أو السخونة أو انخفاض
+        الإطارات استخدم نموذج **«انهيار أو مشكلة أداء»**.
+  - type: input
+    id: device
+    attributes:
+      label: Phone model / طراز الهاتف
+      placeholder: e.g. REDMAGIC 9 Pro, Samsung Galaxy S24 Ultra
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version / إصدار Android
+      placeholder: e.g. Android 15
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: Chip and GPU (if known) / المعالج ووحدة الرسوم (إن عرفتها)
+      placeholder: e.g. Snapdragon 8 Gen 3 / Adreno 750
+  - type: input
+    id: app
+    attributes:
+      label: App version (About page) / إصدار التطبيق (صفحة «حول»)
+      placeholder: e.g. 0.9.0-beta
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Game edition (Game setup page) / نسخة اللعبة (صفحة «إعداد اللعبة»)
+      options:
+        - USA CUSA13795 v1.21
+        - Europe CUSA14876 v1.21 (experimental)
+        - Other / not detected
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where the game runs from / من أين تعمل اللعبة
+      options:
+        - Its original folder (picked in Game setup)
+        - A copy inside the app
+        - Not sure
+  - type: input
+    id: language
+    attributes:
+      label: App language / لغة التطبيق
+      placeholder: e.g. English, العربية, 日本語
+  - type: input
+    id: settings
+    attributes:
+      label: Graphics preset, GPU driver, controls / إعداد الرسوم وتعريفها وطريقة التحكم
+      placeholder: e.g. Performance 720p, bundled Turnip, touch with Button Toggle (Hold)
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected / ماذا حدث، وماذا توقعت
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / خطوات تكرار المشكلة
+      placeholder: |
+        1. Open Game setup
+        2. Tap …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: always
+    attributes:
+      label: How often / كم مرة
+      options:
+        - Every time
+        - Sometimes
+        - Once
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots / السجلات أو لقطات الشاشة
+      description: |
+        Attach as files: the run log (Play → Copy log, or files/game.log), the diagnostic report (Tools → Logs), and
+        files/crash.txt if the app itself closed. Screenshots help; crop out anything personal.
+        أرفقها ملفات: سجل التشغيل (Copy log أو files/game.log)، وتقرير التشخيص («الأدوات ← السجلات»)، وfiles/crash.txt إن
+        أُغلق التطبيق نفسه. اللقطات مفيدة؛ احذف منها أي شيء شخصي.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending / قبل الإرسال
+      options:
+        - label: I use my own legal copy of the game, and I attached no game files, saves or personal data. / أستعمل نسختي القانونية من اللعبة، ولم أرفق ملفات لعبة ولا حفظًا ولا بيانات شخصية.
+          required: true

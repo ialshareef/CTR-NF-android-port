@@ -1,0 +1,151 @@
+Graphics diagnostics added after 0.8.3-beta, all off unless their variable is set:
+- BB_PASS_BREAK_TRACE=1: every 5 s, the barriers that end an open render pass, by caller and kind (vk_runtime).
+- BB_ENV_<NAME>=value: sets <NAME> for the Vulkan driver before it loads, e.g. BB_ENV_TU_DEBUG=sysmem (vk_driver_loader).
+Applies with git apply on top of 0019. Shipped in libbbgpu.so from 0.9.0-beta (with the slow-frame dump fix beside it).
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
+index 1ae00e3..3eed713 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
+@@ -2,6 +2,9 @@
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
+ #include <boost/container/small_vector.hpp>
++#include <dlfcn.h>
++#include <mutex>
++#include <unordered_map>
+ #include "bbport_toggles.h"
+ #include "video_core/buffer_cache/buffer.h"
+ #include "video_core/renderer_vulkan/liverpool_to_vk.h"
+@@ -931,6 +934,19 @@ void Runtime::FlushBarriers() {
+         return;
+     }
+ 
++    // bbport (diagnostics, BB_PASS_BREAK_TRACE=1): barriers that end an open render pass, by
++    // caller and kind (the earlier write they wait for, image transitions), every 5 s.
++    static const bool trace_breaks = [] {
++        const char* env = std::getenv("BB_PASS_BREAK_TRACE");
++        return env && env[0] == '1';
++    }();
++    if (trace_breaks && scheduler.IsRendering()) {
++        TraceBarrierBreak(__builtin_return_address(0), __builtin_return_address(1),
++                          u64(memory_barrier.srcStageMask), u64(memory_barrier.srcAccessMask),
++                          image_barriers.size(),
++                          image_barriers.empty() ? 0u : u32(image_barriers[0].oldLayout),
++                          image_barriers.empty() ? 0u : u32(image_barriers[0].newLayout));
++    }
+     scheduler.EndRendering();
+     // bbport: a breadcrumb naming the images transitioned (a layout change writes them).
+     Breadcrumbs::Crumb crumb{.kind = Breadcrumbs::Kind::Barrier, .name = "barriers"};
+@@ -973,4 +989,62 @@ void Runtime::FlushBarriers() {
+     ++access_epoch;
+ }
+ 
++
++// bbport (diagnostics): see FlushBarriers.
++void Runtime::TraceBarrierBreak(void* caller, void* caller2, u64 src_stage, u64 src_access,
++                                size_t images, u32 old_layout, u32 new_layout) {
++    struct Key {
++        void* caller;
++        void* caller2;
++        u64 stage, access;
++        size_t images;
++        u32 old_layout, new_layout;
++        bool operator==(const Key&) const = default;
++    };
++    struct Hash {
++        size_t operator()(const Key& k) const noexcept {
++            return std::hash<void*>{}(k.caller) ^ std::hash<void*>{}(k.caller2) * 31 ^
++                   k.stage * 7 ^ k.access * 13 ^ k.images * 17 ^ k.old_layout * 19 ^ k.new_layout;
++        }
++    };
++    static std::mutex mutex;
++    static std::unordered_map<Key, u64, Hash> counts;
++    static u64 total = 0;
++    static auto last = std::chrono::steady_clock::now();
++    std::scoped_lock lk{mutex};
++    ++counts[Key{caller, caller2, src_stage, src_access, images, old_layout, new_layout}];
++    ++total;
++    const auto now = std::chrono::steady_clock::now();
++    if (now - last < std::chrono::seconds(5)) {
++        return;
++    }
++    std::vector<std::pair<u64, Key>> top;
++    for (const auto& [key, count] : counts) {
++        top.emplace_back(count, key);
++    }
++    std::ranges::sort(top, [](const auto& a, const auto& b) { return a.first > b.first; });
++    std::printf("Barriers that ended a render pass: %llu in %.0f s\n",
++                static_cast<unsigned long long>(total),
++                std::chrono::duration<double>(now - last).count());
++    for (size_t i = 0; i < std::min<size_t>(top.size(), 12); ++i) {
++        const Key& k = top[i].second;
++        Dl_info a{}, b{};
++        dladdr(k.caller, &a);
++        dladdr(k.caller2, &b);
++        std::printf("Barrier break: %llu x from +0x%lx / +0x%lx, src stage %#llx access %#llx, "
++                    "%zu image barriers (layout %u -> %u)\n",
++                    static_cast<unsigned long long>(top[i].first),
++                    static_cast<unsigned long>(reinterpret_cast<uintptr_t>(k.caller) -
++                                               reinterpret_cast<uintptr_t>(a.dli_fbase)),
++                    static_cast<unsigned long>(reinterpret_cast<uintptr_t>(k.caller2) -
++                                               reinterpret_cast<uintptr_t>(b.dli_fbase)),
++                    static_cast<unsigned long long>(k.stage),
++                    static_cast<unsigned long long>(k.access), k.images, k.old_layout,
++                    k.new_layout);
++    }
++    counts.clear();
++    total = 0;
++    last = now;
++}
++
+ } // namespace Vulkan
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h
+index 2540aec..3c7efb5 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.h
+@@ -98,6 +98,9 @@ public:
+     void AccessBuffer(const VideoCore::Buffer* handle, u64 offset, u64 size,
+                       vk::PipelineStageFlags2 src_stage, vk::AccessFlags2 src_access);
+ 
++    /// bbport (diagnostics, BB_PASS_BREAK_TRACE=1): counts barriers that end a render pass.
++    static void TraceBarrierBreak(void* caller, void* caller2, u64 src_stage, u64 src_access,
++                                  size_t images, u32 old_layout, u32 new_layout);
+     bool IsBufferAccessed(const VideoCore::Buffer* handle, u64 offset, u64 size,
+                           bool check_read_access = false);
+ 
+diff --git a/gpu/shim/vk_driver_loader.cpp b/gpu/shim/vk_driver_loader.cpp
+index 897dd34..2df1f38 100644
+--- a/gpu/shim/vk_driver_loader.cpp
++++ b/gpu/shim/vk_driver_loader.cpp
+@@ -25,6 +25,9 @@
+ #include <cstddef>
+ #include <cstring>
+ #include <mutex>
++#include <string>
++#include <unistd.h>
++extern char** environ;
+ 
+ namespace {
+ 
+@@ -171,6 +174,20 @@ BbVkGetInstanceProcAddr OpenHal(void* hmi, const char* driver) {
+ }
+ 
+ BbVkGetInstanceProcAddr Load() {
++    // bbport (diagnostics, off unless set): BB_ENV_<NAME>=value sets <NAME> for the driver before it
++    // loads (the app passes only BB_ words), e.g. BB_ENV_TU_DEBUG=sysmem for Turnip's own options.
++    for (char** e = environ; e && *e; ++e) {
++        if (std::strncmp(*e, "BB_ENV_", 7) != 0) {
++            continue;
++        }
++        const char* eq = std::strchr(*e, '=');
++        if (!eq || eq == *e + 7) {
++            continue;
++        }
++        const std::string name(*e + 7, static_cast<size_t>(eq - (*e + 7)));
++        setenv(name.c_str(), eq + 1, 1);
++        std::fprintf(stderr, "Vulkan: driver environment %s=%s\n", name.c_str(), eq + 1);
++    }
+     const char* driver = std::getenv("BB_VULKAN_DRIVER");
+     if (!driver || !*driver) {
+ #ifdef __ANDROID__

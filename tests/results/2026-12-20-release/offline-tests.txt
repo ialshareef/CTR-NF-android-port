@@ -1,0 +1,77 @@
+# Offline tests for 0.9.0-beta, 2026-12-20T12:34Z (Ubuntu 24.04 under WSL2)
+
+## javac --release 11, all of port/app against android.jar
+classes: 66
+
+## tests/launcher/run.sh
+ButtonToggleTest: 47 passed, 0 failed
+EditionFolderTest: 41 passed, 0 failed
+46 passed, 0 failed
+  coverage (texts the code shows: 575; Arabic and English complete):
+    zh-Hans 178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    zh-Hant 178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    fr      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    de      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    it      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    ja      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    ko      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    pl      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    pt      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    ru      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+    es      178 of 575 texts (31%): 178 of 429 short labels, longer texts in English
+I18nTest: 2415 passed, 0 failed
+exit 0
+
+## tests/gpu-dump/run.sh (shipped vk_scheduler.cpp; control: the 0.8.3 file)
+== patched: ~/perf-phase/gpu-tree-dumpfix/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp (sha256 f512855af9e9d9be)
+checks:
+  PASS timeline waits are read: the draw timeline (value 24525) read for both waits on it, got 2
+  PASS a timeline wait prints its value and the counter now (24525, now 24524)
+  PASS a timeline wait with value 0 is not read (unchanged behaviour)
+  PASS binary waits (swapchain acquire) are not read: 0 queries
+  PASS no null get_value reached in the driver model: 0
+  PASS binary waits are still printed, with their handle
+  PASS every wait is printed: 6 of 6
+  PASS every submission is printed: 4 of 4
+  PASS submission details (signal value, command buffers) still printed
+9 checks, 0 failed
+Recent submissions (oldest first):
+  0.0 ms ago: scheduler 0xd000 signals 24525, 1 command buffers, waits:
+  0.0 ms ago: scheduler 0xf000 signals 7, 1 command buffers, waits: [sema 1001 value 24525, now 24524] [sema 2002 value 0, now -1]
+  0.0 ms ago: scheduler 0xe000 signals 1, 1 command buffers, waits: [sema 3003 binary or unknown, value not read] [sema 1001 value 24525, now 24524]
+  0.0 ms ago: scheduler 0xe000 signals 2, 1 command buffers, waits: [sema 3005 binary or unknown, value not read] [sema 5005 binary or unknown, value not read]
+patched, real null call in the driver model: child exited normally, code 0
+== original (control): ~/Projects/octr-android/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp (sha256 810d90606701fa7f)
+  FAIL binary waits (swapchain acquire) are not read: 2 queries
+  FAIL no null get_value reached in the driver model: 2
+  FAIL binary waits are still printed, with their handle
+  FAIL a query on a semaphore no noted scheduler owns: 12291
+  FAIL a query on a semaphore no noted scheduler owns: 12293
+  FAIL a query on a semaphore no noted scheduler owns: 20485
+12 checks, 6 failed
+original: fails the checks, as expected
+original, real null call in the driver model: child ended by signal 11 (Segmentation fault)
+original: crashes as on the phone, as expected
+RESULT: PASS
+
+## tests/broker/run.sh (loader with patch 0020)
+Broker: game folder index: 23 entries
+Runtime: open(/app0/archives/none.pak) -> not found
+Runtime: open(/app0/hidden.bin) -> not found
+Runtime: open(/app0/gone.bin) -> not found
+Signals during the opens: 1032
+Open+close: broker 33.6 us, plain 0.7 us (mean of 2000)
+Sequential read of 64 MB (cached): broker fd 9453 MB/s, plain fd 10378 MB/s
+64 passed, 0 failed
+
+## Android resources: aapt2 compile + link of port/app/res with the manifest
+OK
+
+## Issue forms (YAML parse and structure)
+valid .github/ISSUE_TEMPLATE/bug_report.yml
+valid .github/ISSUE_TEMPLATE/config.yml
+valid .github/ISSUE_TEMPLATE/crash_performance.yml
+valid .github/ISSUE_TEMPLATE/feature_request.yml
+
+## tools/i18n/report.py
+REPORT.md: 575 texts, 178 rows, stale 0

@@ -1,0 +1,17 @@
+# start 2026-12-20 14:37:54, skin 27 C, installed stapp-j1jP25YW0tWVTpnSfSsnBA==/base.apk
+Status: ok
+14:38:03 game pid 18091
+14:38:36 t=32s skin=30.2 rss=1768 MB | Frame stats: 30.0 FPS, worst frame 45.8 ms
+0 shader/pipeline compiles | slow>20ms 4, max 29.7 ms | dumps=0 hostfault=0
+14:39:09 t=65s skin=30.8 rss=1934 MB | Frame stats: 28.2 FPS, worst frame 333.5 ms
+0 shader/pipeline compiles | slow>20ms 6, max 29.7 ms | dumps=0 hostfault=0
+14:39:42 t=98s skin=33.7 rss=2694 MB | Frame stats: 29.8 FPS, worst frame 73.4 ms
+2 shader/pipeline compiles | slow>20ms 11, max 34.8 ms | dumps=0 hostfault=0
+14:40:15 t=131s skin=34.7 rss=2701 MB | Frame stats: 30.0 FPS, worst frame 36.0 ms
+0 shader/pipeline compiles | slow>20ms 11, max 34.8 ms | dumps=0 hostfault=0
+14:40:47 t=163s skin=35.6 rss=2696 MB | Frame stats: 30.0 FPS, worst frame 40.5 ms
+0 shader/pipeline compiles | slow>20ms 32, max 727.5 ms | dumps=1 hostfault=0
+14:41:20 t=196s skin=37 rss=2662 MB | Frame stats: 30.0 FPS, worst frame 35.8 ms
+0 shader/pipeline compiles | slow>20ms 107, max 727.5 ms | dumps=1 hostfault=0
+14:41:47 STOP: game process ended after 223s; skin 37.8 C
+14:41:51 exit: ended with code 137; dumps 1; value-not-read 8; host faults 0

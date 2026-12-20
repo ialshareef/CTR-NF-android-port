@@ -37,8 +37,12 @@ final class Controls extends View {
         new Control("l3", "L3", .30, .62, .045, false), new Control("r3", "R3", -.85, .34, .045, false),
         new Control("lstick", "", .27, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
         new Control("menu", "☰", .30, .92, .045, false),
+        new Control("toggle", "⇄", -.42, .09, .06, false), // the Button Toggle's switch (ButtonToggle): shown only when it is on
     };
-    static final int LSTICK = 16, RSTICK = 17, MENU = 18;
+    static final int LSTICK = 16, RSTICK = 17, MENU = 18, TOGGLE = 19;
+    /** The control names, by index (the pad file's button names for 0..15). */
+    static final String[] NAMES = new String[CONTROLS.length];
+    static { for (int i = 0; i < CONTROLS.length; ++i) NAMES[i] = CONTROLS[i].name; }
     /** Groups the editor's spacing control moves apart or together. */
     static final int[][] GROUPS = {{0, 1, 2, 3}, {8, 9, 10, 11}};
 
@@ -46,6 +50,8 @@ final class Controls extends View {
     static final class Layout {
         final float[] x = new float[CONTROLS.length], y = new float[CONTROLS.length], size = new float[CONTROLS.length], alpha = new float[CONTROLS.length];
         final boolean[] hidden = new boolean[CONTROLS.length];
+        /** The Button Toggle's settings (off in the built-in layouts and in layouts saved before it). */
+        ButtonToggle toggle = new ButtonToggle();
         Layout() {
             for (int i = 0; i < CONTROLS.length; ++i) { x[i] = CONTROLS[i].x; y[i] = CONTROLS[i].y; size[i] = 1; alpha[i] = 1; }
         }
@@ -54,6 +60,7 @@ final class Controls extends View {
             System.arraycopy(x, 0, l.x, 0, x.length); System.arraycopy(y, 0, l.y, 0, y.length);
             System.arraycopy(size, 0, l.size, 0, size.length); System.arraycopy(alpha, 0, l.alpha, 0, alpha.length);
             System.arraycopy(hidden, 0, l.hidden, 0, hidden.length);
+            l.toggle = toggle.copy();
             return l;
         }
         /** Smaller controls, nearer the edges (and so further from the picture's middle). */
@@ -62,10 +69,13 @@ final class Controls extends View {
             for (int i = 0; i < CONTROLS.length; ++i) { l.x[i] *= .85f; l.y[i] = CONTROLS[i].y >= .5f ? 1 - (1 - CONTROLS[i].y) * .85f : CONTROLS[i].y * .85f; l.size[i] = .8f; }
             return l;
         }
+        /** Whether control i is on the screen: not hidden, and the toggle's switch only while the toggle is on. */
+        boolean shown(int i) { return !hidden[i] && (i != TOGGLE || toggle.active()); }
         Properties toProperties() {
             Properties p = new Properties();
             for (int i = 0; i < CONTROLS.length; ++i)
                 p.setProperty(CONTROLS[i].name, x[i] + "," + y[i] + "," + size[i] + "," + alpha[i] + "," + (hidden[i] ? 1 : 0));
+            toggle.store(p, NAMES);
             return p;
         }
         static Layout from(Properties p, Layout base) {
@@ -77,9 +87,10 @@ final class Controls extends View {
                 try {
                     l.x[i] = Float.parseFloat(f[0]); l.y[i] = Float.parseFloat(f[1]);
                     l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
-                    l.hidden[i] = f[4].trim().equals("1") && i != MENU; // the menu stays: it is the way to the editor and to Exit
+                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != TOGGLE; // the menu stays: it is the way to the editor and to Exit
                 } catch (RuntimeException ignored) { }
             }
+            l.toggle = ButtonToggle.from(p, NAMES);
             return l;
         }
     }
@@ -108,7 +119,8 @@ final class Controls extends View {
     static void save(Context c, String id, Layout l) throws Exception { Mods.store(new File(layoutDir(c), id + ".properties"), l.toProperties()); }
     static void reset(Context c, String id) { new File(layoutDir(c), id + ".properties").delete(); }
 
-    private static final int NONE = -1, STICK = 100;
+    /** held: a finger on the Button Toggle's button (what it sends: layout.toggle.sending(finger)). */
+    private static final int NONE = -1, STICK = 100, DUAL = 200;
     private final File file, next;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseArray<Integer> held = new SparseArray<>(); // pointer -> control index (sticks: STICK + 0 or 1)
@@ -126,11 +138,12 @@ final class Controls extends View {
     }
     void onMenu(Runnable r) { onMenu = r; }
     /** The stored layout again (after the editor). */
-    void reload() { layout = load(getContext(), active(getContext())); invalidate(); }
+    void reload() { release(); layout = load(getContext(), active(getContext())); invalidate(); }
 
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
         held.clear();
+        if (layout != null) layout.toggle.reset();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         pad = "";
         hold("");
@@ -171,12 +184,12 @@ final class Controls extends View {
         if (touchHidden && !editing) return !layout.hidden[MENU] && Math.hypot(x - px(MENU), y - py(MENU)) < pr(MENU) * 1.25 ? MENU : NONE;
         for (int s = 0; s < 2; ++s) {
             int i = LSTICK + s;
-            if (!layout.hidden[i] && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
+            if (layout.shown(i) && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
         }
         int best = NONE;
         double nearest = 1.25; // a little beyond the drawn edge still counts
         for (int i = 0; i < CONTROLS.length; ++i) {
-            if (CONTROLS[i].stick || layout.hidden[i]) continue;
+            if (CONTROLS[i].stick || !layout.shown(i)) continue;
             double d = Math.hypot(x - px(i), y - py(i)) / pr(i);
             if (d < nearest) { nearest = d; best = i; }
         }
@@ -195,6 +208,7 @@ final class Controls extends View {
     void setTouchHidden(boolean hide) {
         touchHidden = hide;
         held.clear();
+        layout.toggle.reset();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         publish();
     }
@@ -212,7 +226,7 @@ final class Controls extends View {
     List<int[]> overlaps() {
         List<int[]> out = new ArrayList<>();
         for (int i = 0; i < CONTROLS.length; ++i) for (int j = i + 1; j < CONTROLS.length; ++j) {
-            if (layout.hidden[i] || layout.hidden[j]) continue;
+            if (!layout.shown(i) || !layout.shown(j)) continue;
             if (Math.hypot(px(i) - px(j), py(i) - py(j)) < pr(i) + pr(j)) out.add(new int[] {i, j});
         }
         return out;
@@ -229,6 +243,7 @@ final class Controls extends View {
                 int best = NONE;
                 double nearest = 1.3;
                 for (int i = 0; i < CONTROLS.length; ++i) {
+                    if (i == TOGGLE && !layout.toggle.active()) continue;
                     double d = Math.hypot(x - px(i), y - py(i)) / Math.max(pr(i), getHeight() * .04f);
                     if (d < nearest) { nearest = d; best = i; }
                 }
@@ -252,12 +267,13 @@ final class Controls extends View {
         switch (action) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e); // not once per display refresh: as the screen reports them
-                held.put(id, find(e.getX(index), e.getY(index)));
+                held.put(id, land(id, find(e.getX(index), e.getY(index))));
                 break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: {
                 Integer was = held.get(id);
-                if (was != null && was >= STICK) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
+                if (was != null && was >= STICK && was < DUAL) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
                 held.remove(id);
+                leave(id, was, was != null && was == TOGGLE && find(e.getX(index), e.getY(index)) == TOGGLE);
                 if (was != null && was == MENU && find(e.getX(index), e.getY(index)) == MENU && onMenu != null) post(onMenu);
                 break;
             }
@@ -267,9 +283,12 @@ final class Controls extends View {
             Integer what = held.get(e.getPointerId(p));
             if (what == null) continue;
             float x = e.getX(p), y = e.getY(p);
-            if (what < STICK) { // a finger may slide from button to button, but not into a stick
-                int now = find(x, y);
-                held.put(e.getPointerId(p), now >= STICK ? what : now);
+            if (what == DUAL || what < STICK) { // a finger may slide from button to button, but not into a stick or the switch
+                int now = find(x, y), finger = e.getPointerId(p);
+                if (now >= STICK || (now == TOGGLE && what != TOGGLE) || (what == TOGGLE && now != TOGGLE)) continue;
+                if (what == DUAL && now == layout.toggle.primary && layout.toggle.active()) continue; // still on the button: same function
+                leave(finger, what, false);
+                held.put(finger, land(finger, now));
                 continue;
             }
             int s = LSTICK + what - STICK;
@@ -280,6 +299,21 @@ final class Controls extends View {
         publish();
         return true;
     }
+    /** What a finger landing on control c holds: the toggle's button latches its function; the switch counts it. */
+    private int land(int finger, int c) {
+        ButtonToggle t = layout.toggle;
+        if (!t.active() || editing) return c;
+        if (c == t.primary) { t.press(finger); return DUAL; }
+        if (c == TOGGLE) t.switchDown();
+        return c;
+    }
+    /** A finger leaving what it held ("tapped": lifted on the switch). */
+    private void leave(int finger, Integer was, boolean tapped) {
+        if (was == null) return;
+        if (was == DUAL) layout.toggle.lift(finger);
+        else if (was == TOGGLE) { layout.toggle.switchUp(tapped); invalidate(); }
+    }
+
     private static int axis(double v) { return Math.abs(v) < .08 ? 128 : (int) Math.max(0, Math.min(255, Math.round(127.5 + v * 127.5))); }
 
     /** For tests: one finger after the other on the named buttons, half a second together (or "ms=N" first: N ms), then off again. */
@@ -312,7 +346,10 @@ final class Controls extends View {
     }
 
     private boolean down(int control) {
-        for (int i = 0; i < held.size(); ++i) if (held.valueAt(i) == control) return true;
+        for (int i = 0; i < held.size(); ++i) {
+            int v = held.valueAt(i);
+            if (v == control || (v == DUAL && layout.toggle.sending(held.keyAt(i)) == control)) return true;
+        }
         return false;
     }
 
@@ -339,6 +376,7 @@ final class Controls extends View {
     @Override protected void onDraw(Canvas canvas) {
         paint.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < CONTROLS.length; ++i) {
+            if (i == TOGGLE && !layout.toggle.active()) continue;
             boolean hidden = layout.hidden[i];
             if (hidden && !editing) continue;
             if ((padMode || touchHidden) && !editing && i != MENU) continue;
@@ -351,13 +389,29 @@ final class Controls extends View {
                 circle(canvas, x + kx, y + ky, r * .42f, axes[s * 2] != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
                 continue;
             }
-            circle(canvas, x, y, r, down(i), a, ring, hidden);
+            ButtonToggle t = layout.toggle;
+            boolean dual = t.active() && i == t.primary, second = t.active() && t.secondaryNow();
+            boolean on = dual ? heldDual() : i == TOGGLE ? second : down(i);
+            // The toggle's button shows the function a touch sends now; amber while it is the second one.
+            if ((dual || i == TOGGLE) && second && !editing) ring = SECOND;
+            circle(canvas, x, y, r, on, a, ring, hidden);
             paint.setPathEffect(null);
-            paint.setColor(scale(0xe0ffffff, a));
+            String label = dual && !editing ? CONTROLS[second ? t.secondary : t.primary].label : CONTROLS[i].label;
+            paint.setColor(scale((dual || i == TOGGLE) && second && !editing ? 0xffffc040 : 0xe0ffffff, a));
             paint.setStyle(Paint.Style.FILL);
-            paint.setTextSize(r * (CONTROLS[i].label.length() > 1 ? .7f : 1));
-            canvas.drawText(CONTROLS[i].label, x, y - (paint.ascent() + paint.descent()) / 2, paint);
+            paint.setTextSize(r * (label.length() > 1 ? .7f : 1));
+            canvas.drawText(label, x, y - (paint.ascent() + paint.descent()) / 2, paint);
+            if (dual) { // the other function, small, below: what the switch gives
+                paint.setTextSize(r * .38f);
+                paint.setColor(scale(0xb0ffffff, a));
+                canvas.drawText("⇄ " + CONTROLS[second ? t.primary : t.secondary].label, x, y + r * .78f, paint);
+            }
         }
+    }
+    private static final int SECOND = 0xffffb020;
+    private boolean heldDual() {
+        for (int k = 0; k < held.size(); ++k) if (held.valueAt(k) == DUAL) return true;
+        return false;
     }
     private static int scale(int argb, float a) { return ((int) ((argb >>> 24) * a) << 24) | (argb & 0xffffff); }
     private void circle(Canvas canvas, float x, float y, float r, boolean on, float a, int ring, boolean dashed) {

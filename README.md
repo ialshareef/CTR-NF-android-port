@@ -10,7 +10,9 @@ and Mesa Turnip on Vulkan.
 > update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
 > Beenox or Sony.
 
-## Status (0.8.3-beta, 2026-12-15)
+## Status (0.9.0-beta, 2026-12-20)
+
+The app is called **CTR port** on your phone. **0.9.0-beta is a community testing build**, not a stable release.
 
 | | |
 |---|---|
@@ -19,7 +21,19 @@ and Mesa Turnip on Vulkan.
 | Game version | USA CUSA13795 v1.21: **supported**. Europe CUSA14876: detected, but **experimental and untested** ([details](docs/en/SUPPORTED_VERSIONS.md)) |
 | Controls | Touch (editable layouts) and Bluetooth/USB gamepads |
 | Online | Not available on Android (the app uses the internet only to check for app updates) |
-| Languages | English and Arabic (right to left), chosen in the app |
+| Languages | 13: Arabic (right to left), Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish. Arabic and English are complete; the others are partial ([report](tools/i18n/REPORT.md)) |
+| Feedback | [Bug report](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=bug_report.yml) · [Crash or performance](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=crash_performance.yml) · [Feature request](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml) |
+
+## Quick Start — Three Steps
+
+1. Install the APK from [Releases](https://github.com/ialshareef/CTR-NF-android-port/releases) and open the app.
+2. **Game setup → Add Game: choose its folder…**: pick your own copy (the folder with `eboot.bin` and `sce_sys`, or
+   any folder above it). The app finds it and checks the edition and version. **The game runs from that folder:
+   nothing is copied and the folder is only read** (a copy into the app is optional).
+3. **Import the boot files**, then press **PLAY**. The three boot files are made from your game by OCTR Nitro-Fueled
+   **on a computer, once** (the phone cannot make them yet): [how](docs/en/INSTALLATION.md#3-boot-files-on-a-computer-once).
+
+Recommended layout for your copies: `game/CTR-Port/US` and `game/CTR-Port/EU` (**Game setup → Edition folders**). Details and the computer-only way are in the [installation guide](docs/en/INSTALLATION.md).
 
 ## Documentation
 

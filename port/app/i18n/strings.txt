@@ -1,0 +1,186 @@
+# Interface translations for the languages beyond Arabic and English (both of those are in the code: L.t(arabic, english)).
+# One row per English text (as the code writes it, without its leading/trailing spaces), columns separated by " | ".
+# Read by L.java (assets/i18n/strings.txt); checked by tests/launcher/I18nTest.java; coverage in tools/i18n/REPORT.md.
+#
+# STATUS: drafted with an AI assistant, NOT yet reviewed by native speakers. Only short interface names (pages, buttons,
+# states, settings names) are translated; instructions, explanations and error messages are left to the English fallback
+# on purpose until a reviewed translation exists. A text missing here, or an empty cell, is shown in English.
+en | zh-Hans | zh-Hant | fr | de | it | ja | ko | pl | pt | ru | es
+Play | 游戏 | 遊戲 | Jouer | Spielen | Gioca | プレイ | 플레이 | Graj | Jogar | Играть | Jugar
+Settings | 设置 | 設定 | Paramètres | Einstellungen | Impostazioni | 設定 | 설정 | Ustawienia | Definições | Настройки | Ajustes
+Online | 在线 | 線上 | En ligne | Online | Online | オンライン | 온라인 | Online | Online | Онлайн | En línea
+Gamepad | 手柄 | 手把 | Manette | Gamepad | Controller | ゲームパッド | 게임패드 | Pad | Comando | Геймпад | Mando
+Mods | 模组 | 模組 | Mods | Mods | Mod | MOD | 모드 | Mody | Mods | Моды | Mods
+Saves | 存档 | 存檔 | Sauvegardes | Spielstände | Salvataggi | セーブデータ | 저장 데이터 | Zapisy | Gravações | Сохранения | Partidas guardadas
+DLC | 下载内容 | 下載內容 | DLC | DLC | DLC | DLC | DLC | DLC | DLC | DLC | DLC
+Achievements | 成就 | 成就 | Succès | Erfolge | Obiettivi | 実績 | 업적 | Osiągnięcia | Conquistas | Достижения | Logros
+Tools | 工具 | 工具 | Outils | Werkzeuge | Strumenti | ツール | 도구 | Narzędzia | Ferramentas | Инструменты | Herramientas
+About | 关于 | 關於 | À propos | Über | Informazioni | 情報 | 정보 | O aplikacji | Sobre | О программе | Acerca de
+Graphics | 图形 | 圖形 | Graphismes | Grafik | Grafica | グラフィック | 그래픽 | Grafika | Gráficos | Графика | Gráficos
+Display | 显示 | 顯示 | Affichage | Anzeige | Schermo | 画面 | 화면 | Ekran | Ecrã | Экран | Pantalla
+GPU driver | GPU 驱动 | GPU 驅動程式 | Pilote GPU | GPU-Treiber | Driver GPU | GPU ドライバー | GPU 드라이버 | Sterownik GPU | Controlador da GPU | Драйвер GPU | Controlador de GPU
+Touch controls | 触屏按键 | 觸控按鍵 | Commandes tactiles | Touch-Steuerung | Controlli touch | タッチ操作 | 터치 컨트롤 | Sterowanie dotykowe | Controlos táteis | Сенсорное управление | Controles táctiles
+Performance | 性能 | 效能 | Performances | Leistung | Prestazioni | パフォーマンス | 성능 | Wydajność | Desempenho | Производительность | Rendimiento
+Defaults | 默认设置 | 預設值 | Par défaut | Standard | Predefiniti | 初期設定 | 기본값 | Domyślne | Predefinições | По умолчанию | Predeterminados
+Menu | 菜单 | 選單 | Menu | Menü | Menu | メニュー | 메뉴 | Menu | Menu | Меню | Menú
+Language | 语言 | 語言 | Langue | Sprache | Lingua | 言語 | 언어 | Język | Idioma | Язык | Idioma
+Language: | 语言： | 語言： | Langue : | Sprache: | Lingua: | 言語: | 언어: | Język: | Idioma: | Язык: | Idioma:
+· partial | · 部分翻译 | · 部分翻譯 | · partielle | · teilweise | · parziale | · 一部翻訳 | · 일부 번역 | · częściowe | · parcial | · частично | · parcial
+Overall | 总体状态 | 整體狀態 | État général | Gesamtstatus | Stato generale | 全体の状態 | 전체 상태 | Stan ogólny | Estado geral | Общее состояние | Estado general
+Ready | 就绪 | 就緒 | Prêt | Bereit | Pronto | 準備完了 | 준비됨 | Gotowe | Pronto | Готово | Listo
+Needs setup | 需要设置 | 需要設定 | À configurer | Einrichtung nötig | Da configurare | 設定が必要 | 설정 필요 | Wymaga konfiguracji | Requer configuração | Требуется настройка | Requiere configuración
+Unsupported | 不支持 | 不支援 | Non pris en charge | Nicht unterstützt | Non supportato | 非対応 | 지원되지 않음 | Nieobsługiwane | Não suportado | Не поддерживается | No compatible
+Game setup | 游戏设置 | 遊戲設定 | Configuration du jeu | Spiel einrichten | Configurazione del gioco | ゲームの設定 | 게임 설정 | Konfiguracja gry | Configuração do jogo | Настройка игры | Configuración del juego
+Game setup… | 游戏设置… | 遊戲設定… | Configuration du jeu… | Spiel einrichten… | Configurazione del gioco… | ゲームの設定… | 게임 설정… | Konfiguracja gry… | Configuração do jogo… | Настройка игры… | Configuración del juego…
+Game files | 游戏文件 | 遊戲檔案 | Fichiers du jeu | Spieldateien | File del gioco | ゲームファイル | 게임 파일 | Pliki gry | Ficheiros do jogo | Файлы игры | Archivos del juego
+Version | 版本 | 版本 | Version | Version | Versione | バージョン | 버전 | Wersja | Versão | Версия | Versión
+Region | 地区 | 地區 | Région | Region | Regione | 地域 | 지역 | Region | Região | Регион | Región
+Change region… | 更改地区… | 變更地區… | Changer de région… | Region ändern… | Cambia regione… | 地域を変更… | 지역 변경… | Zmień region… | Alterar região… | Сменить регион… | Cambiar región…
+Boot files | 启动文件 | 啟動檔案 | Fichiers de démarrage | Startdateien | File di avvio | 起動ファイル | 부팅 파일 | Pliki rozruchowe | Ficheiros de arranque | Файлы запуска | Archivos de arranque
+Controls | 操控 | 操控 | Commandes | Steuerung | Controlli | 操作 | 컨트롤 | Sterowanie | Controlos | Управление | Controles
+Frame pacing | 帧节奏 | 影格節奏 | Régularité des images | Bildtakt | Ritmo dei fotogrammi | フレームペーシング | 프레임 페이싱 | Równomierność klatek | Ritmo de fotogramas | Равномерность кадров | Ritmo de fotogramas
+Edition | 发行版 | 發行版 | Édition | Edition | Edizione | エディション | 에디션 | Wydanie | Edição | Издание | Edición
+Runs from | 运行位置 | 執行位置 | S'exécute depuis | Läuft von | Avviato da | 実行元 | 실행 위치 | Uruchamiane z | Executa a partir de | Запуск из | Se ejecuta desde
+Unknown | 未知 | 未知 | Inconnu | Unbekannt | Sconosciuto | 不明 | 알 수 없음 | Nieznane | Desconhecido | Неизвестно | Desconocido
+On | 开 | 開 | Activé | An | Attivo | オン | 켜짐 | Wł. | Ligado | Вкл. | Activado
+Off | 关 | 關 | Désactivé | Aus | Disattivo | オフ | 꺼짐 | Wył. | Desligado | Выкл. | Desactivado
+on | 开 | 開 | activé | an | attivo | オン | 켜짐 | wł. | ligado | вкл. | activado
+off | 关 | 關 | désactivé | aus | disattivo | オフ | 꺼짐 | wył. | desligado | выкл. | desactivado
+Yes | 是 | 是 | Oui | Ja | Sì | はい | 예 | Tak | Sim | Да | Sí
+No | 否 | 否 | Non | Nein | No | いいえ | 아니요 | Nie | Não | Нет | No
+OK | 确定 | 確定 | OK | OK | OK | OK | 확인 | OK | OK | ОК | Aceptar
+Cancel | 取消 | 取消 | Annuler | Abbrechen | Annulla | キャンセル | 취소 | Anuluj | Cancelar | Отмена | Cancelar
+Close | 关闭 | 關閉 | Fermer | Schließen | Chiudi | 閉じる | 닫기 | Zamknij | Fechar | Закрыть | Cerrar
+Save | 保存 | 儲存 | Enregistrer | Speichern | Salva | 保存 | 저장 | Zapisz | Guardar | Сохранить | Guardar
+Reset | 重置 | 重設 | Réinitialiser | Zurücksetzen | Ripristina | リセット | 초기화 | Resetuj | Repor | Сбросить | Restablecer
+Restart | 重新启动 | 重新啟動 | Redémarrer | Neu starten | Riavvia | 再起動 | 다시 시작 | Uruchom ponownie | Reiniciar | Перезапустить | Reiniciar
+Continue | 继续 | 繼續 | Continuer | Weiter | Continua | 続ける | 계속 | Kontynuuj | Continuar | Продолжить | Continuar
+Later | 稍后 | 稍後 | Plus tard | Später | Più tardi | 後で | 나중에 | Później | Mais tarde | Позже | Más tarde
+Check | 检查 | 檢查 | Vérifier | Prüfen | Verifica | 確認 | 확인 | Sprawdź | Verificar | Проверить | Comprobar
+Hide | 隐藏 | 隱藏 | Masquer | Ausblenden | Nascondi | 隠す | 숨기기 | Ukryj | Ocultar | Скрыть | Ocultar
+Show | 显示 | 顯示 | Afficher | Einblenden | Mostra | 表示 | 표시 | Pokaż | Mostrar | Показать | Mostrar
+Show all | 全部显示 | 全部顯示 | Tout afficher | Alle einblenden | Mostra tutti | すべて表示 | 모두 표시 | Pokaż wszystkie | Mostrar tudo | Показать все | Mostrar todo
+Size | 大小 | 大小 | Taille | Größe | Dimensione | サイズ | 크기 | Rozmiar | Tamanho | Размер | Tamaño
+Opacity | 不透明度 | 不透明度 | Opacité | Deckkraft | Opacità | 不透明度 | 불투명도 | Nieprzezroczystość | Opacidade | Непрозрачность | Opacidad
+Spacing | 间距 | 間距 | Espacement | Abstand | Spaziatura | 間隔 | 간격 | Odstępy | Espaçamento | Интервал | Espaciado
+Default: | 默认： | 預設： | Par défaut : | Standard: | Predefinito: | 初期値: | 기본값: | Domyślnie: | Predefinição: | По умолчанию: | Predeterminado:
+Button: | 按键： | 按鍵： | Bouton : | Taste: | Tasto: | ボタン: | 버튼: | Przycisk: | Botão: | Кнопка: | Botón:
+Second: | 第二功能： | 第二功能： | Seconde : | Zweite: | Seconda: | 第2機能: | 두 번째: | Druga: | Segunda: | Вторая: | Segunda:
+Tap to toggle | 点按切换 | 點按切換 | Appuyer pour basculer | Tippen zum Umschalten | Tocca per alternare | タップで切替 | 탭하여 전환 | Dotknij, by przełączyć | Tocar para alternar | Нажатие — переключить | Tocar para alternar
+Hold to switch | 按住切换 | 按住切換 | Maintenir pour changer | Halten zum Wechseln | Tieni premuto per cambiare | 長押しで切替 | 길게 눌러 전환 | Przytrzymaj, by zmienić | Manter para trocar | Удержание — сменить | Mantener para cambiar
+Button Toggle | 双功能按键 | 雙功能按鍵 | Bouton à double fonction | Umschalttaste | Tasto a doppia funzione | 2機能ボタン | 이중 기능 버튼 | Przycisk dwufunkcyjny | Botão de dupla função | Кнопка с двумя функциями | Botón de doble función
+Button Toggle: | 双功能按键： | 雙功能按鍵： | Bouton à double fonction : | Umschalttaste: | Tasto a doppia funzione: | 2機能ボタン: | 이중 기능 버튼: | Przycisk dwufunkcyjny: | Botão de dupla função: | Кнопка с двумя функциями: | Botón de doble función:
+The button with two functions | 带两种功能的按键 | 帶兩種功能的按鍵 | Le bouton à deux fonctions | Die Taste mit zwei Funktionen | Il tasto con due funzioni | 2つの機能を持つボタン | 두 가지 기능의 버튼 | Przycisk z dwiema funkcjami | O botão com duas funções | Кнопка с двумя функциями | El botón con dos funciones
+The second function | 第二功能 | 第二功能 | La seconde fonction | Die zweite Funktion | La seconda funzione | 第2の機能 | 두 번째 기능 | Druga funkcja | A segunda função | Вторая функция | La segunda función
+Edit Touch Controls | 编辑触屏按键 | 編輯觸控按鍵 | Modifier les commandes tactiles | Touch-Steuerung bearbeiten | Modifica controlli touch | タッチ操作を編集 | 터치 컨트롤 편집 | Edytuj sterowanie dotykowe | Editar controlos táteis | Изменить сенсорное управление | Editar controles táctiles
+Touch: | 触屏： | 觸控： | Tactile : | Touch: | Touch: | タッチ: | 터치: | Dotyk: | Tátil: | Сенсор: | Táctil:
+· Gamepad: | · 手柄： | · 手把： | · Manette : | · Gamepad: | · Controller: | · ゲームパッド: | · 게임패드: | · Pad: | · Comando: | · Геймпад: | · Mando:
+Edition folders | 各版本文件夹 | 各版本資料夾 | Dossiers des éditions | Editionsordner | Cartelle delle edizioni | エディションのフォルダー | 에디션 폴더 | Foldery wydań | Pastas das edições | Папки изданий | Carpetas de ediciones
+Not chosen | 未选择 | 未選擇 | Non choisi | Nicht gewählt | Non scelta | 未選択 | 선택 안 됨 | Nie wybrano | Não escolhida | Не выбрана | No elegida
+recommended: | 推荐： | 建議： | recommandé : | empfohlen: | consigliato: | 推奨: | 권장: | zalecane: | recomendado: | рекомендуется: | recomendado:
+Play this edition: | 使用此版本游戏： | 使用此版本遊玩： | Jouer à cette édition : | Diese Edition spielen: | Gioca questa edizione: | このエディションで遊ぶ: | 이 에디션으로 플레이: | Graj w to wydanie: | Jogar esta edição: | Играть в это издание: | Jugar esta edición:
+Choose the European folder… | 选择欧版文件夹… | 選擇歐版資料夾… | Choisir le dossier européen… | Europäischen Ordner wählen… | Scegli la cartella europea… | 欧州版のフォルダーを選択… | 유럽판 폴더 선택… | Wybierz folder wydania europejskiego… | Escolher a pasta europeia… | Выбрать папку европейского издания… | Elegir la carpeta europea…
+Choose the USA folder… | 选择美版文件夹… | 選擇美版資料夾… | Choisir le dossier américain… | US-Ordner wählen… | Scegli la cartella USA… | 北米版のフォルダーを選択… | 미국판 폴더 선택… | Wybierz folder wydania USA… | Escolher a pasta dos EUA… | Выбрать папку издания США… | Elegir la carpeta de EE. UU.…
+Change the European folder… | 更改欧版文件夹… | 變更歐版資料夾… | Changer le dossier européen… | Europäischen Ordner ändern… | Cambia la cartella europea… | 欧州版のフォルダーを変更… | 유럽판 폴더 변경… | Zmień folder wydania europejskiego… | Alterar a pasta europeia… | Сменить папку европейского издания… | Cambiar la carpeta europea…
+Change the USA folder… | 更改美版文件夹… | 變更美版資料夾… | Changer le dossier américain… | US-Ordner ändern… | Cambia la cartella USA… | 北米版のフォルダーを変更… | 미국판 폴더 변경… | Zmień folder wydania USA… | Alterar a pasta dos EUA… | Сменить папку издания США… | Cambiar la carpeta de EE. UU.…
+European | 欧版 | 歐版 | Européenne | Europa | Europea | 欧州版 | 유럽판 | Europejskie | Europeia | Европейское | Europea
+USA | 美版 | 美版 | États-Unis | USA | USA | 北米版 | 미국판 | USA | EUA | США | EE. UU.
+Europe | 欧洲 | 歐洲 | Europe | Europa | Europa | 欧州 | 유럽 | Europa | Europa | Европа | Europa
+European files (CUSA14876) | 欧版文件 (CUSA14876) | 歐版檔案 (CUSA14876) | Fichiers européens (CUSA14876) | Europäische Dateien (CUSA14876) | File europei (CUSA14876) | 欧州版のファイル (CUSA14876) | 유럽판 파일 (CUSA14876) | Pliki europejskie (CUSA14876) | Ficheiros europeus (CUSA14876) | Европейские файлы (CUSA14876) | Archivos europeos (CUSA14876)
+USA files (CUSA13795) | 美版文件 (CUSA13795) | 美版檔案 (CUSA13795) | Fichiers américains (CUSA13795) | US-Dateien (CUSA13795) | File USA (CUSA13795) | 北米版のファイル (CUSA13795) | 미국판 파일 (CUSA13795) | Pliki USA (CUSA13795) | Ficheiros dos EUA (CUSA13795) | Файлы США (CUSA13795) | Archivos de EE. UU. (CUSA13795)
+USA (CUSA13795) | 美版 (CUSA13795) | 美版 (CUSA13795) | États-Unis (CUSA13795) | USA (CUSA13795) | USA (CUSA13795) | 北米版 (CUSA13795) | 미국판 (CUSA13795) | USA (CUSA13795) | EUA (CUSA13795) | США (CUSA13795) | EE. UU. (CUSA13795)
+Main save | 主存档 | 主存檔 | Sauvegarde principale | Hauptspielstand | Salvataggio principale | メインのセーブデータ | 기본 저장 데이터 | Główny zapis | Gravação principal | Основное сохранение | Partida principal
+Back up now | 立即备份 | 立即備份 | Sauvegarder maintenant | Jetzt sichern | Esegui backup ora | 今すぐバックアップ | 지금 백업 | Utwórz kopię teraz | Fazer cópia agora | Создать копию | Copia de seguridad ahora
+Restore: | 恢复： | 還原： | Restaurer : | Wiederherstellen: | Ripristina: | 復元: | 복원: | Przywróć: | Restaurar: | Восстановить: | Restaurar:
+Restore save | 恢复存档 | 還原存檔 | Restaurer la sauvegarde | Spielstand wiederherstellen | Ripristina salvataggio | セーブデータを復元 | 저장 데이터 복원 | Przywróć zapis | Restaurar gravação | Восстановить сохранение | Restaurar partida
+No save yet. | 尚无存档。 | 尚無存檔。 | Aucune sauvegarde pour l'instant. | Noch kein Spielstand. | Nessun salvataggio. | セーブデータはまだありません。 | 아직 저장 데이터가 없습니다. | Brak zapisu. | Ainda sem gravação. | Сохранений пока нет. | Aún no hay partida guardada.
+No backups. | 无备份。 | 無備份。 | Aucune copie. | Keine Sicherungen. | Nessun backup. | バックアップはありません。 | 백업 없음. | Brak kopii. | Sem cópias. | Копий нет. | Sin copias.
+Export saves to a folder… | 将存档导出到文件夹… | 將存檔匯出到資料夾… | Exporter les sauvegardes vers un dossier… | Spielstände in einen Ordner exportieren… | Esporta salvataggi in una cartella… | セーブデータをフォルダーに書き出す… | 저장 데이터를 폴더로 내보내기… | Eksportuj zapisy do folderu… | Exportar gravações para uma pasta… | Экспорт сохранений в папку… | Exportar partidas a una carpeta…
+A copy off the phone | 手机外的副本 | 手機外的副本 | Une copie hors du téléphone | Eine Kopie außerhalb des Telefons | Una copia fuori dal telefono | 端末外へのコピー | 휴대폰 밖 사본 | Kopia poza telefonem | Uma cópia fora do telemóvel | Копия вне телефона | Una copia fuera del teléfono
+Check for Updates | 检查更新 | 檢查更新 | Rechercher des mises à jour | Nach Updates suchen | Verifica aggiornamenti | アップデートを確認 | 업데이트 확인 | Sprawdź aktualizacje | Procurar atualizações | Проверить обновления | Buscar actualizaciones
+Update Available | 有可用更新 | 有可用更新 | Mise à jour disponible | Update verfügbar | Aggiornamento disponibile | アップデートあり | 업데이트 있음 | Dostępna aktualizacja | Atualização disponível | Доступно обновление | Actualización disponible
+Up to date | 已是最新 | 已是最新 | À jour | Aktuell | Aggiornato | 最新です | 최신 상태 | Aktualne | Atualizado | Актуально | Actualizado
+Update Now | 立即更新 | 立即更新 | Mettre à jour | Jetzt aktualisieren | Aggiorna ora | 今すぐ更新 | 지금 업데이트 | Aktualizuj teraz | Atualizar agora | Обновить сейчас | Actualizar ahora
+Installed Version | 已安装版本 | 已安裝版本 | Version installée | Installierte Version | Versione installata | インストール済みのバージョン | 설치된 버전 | Zainstalowana wersja | Versão instalada | Установленная версия | Versión instalada
+Latest Version | 最新版本 | 最新版本 | Dernière version | Neueste Version | Ultima versione | 最新バージョン | 최신 버전 | Najnowsza wersja | Versão mais recente | Последняя версия | Última versión
+Release Notes | 更新说明 | 版本說明 | Notes de version | Versionshinweise | Note di rilascio | リリースノート | 릴리스 노트 | Informacje o wydaniu | Notas da versão | Примечания к выпуску | Notas de la versión
+Update Status | 更新状态 | 更新狀態 | État des mises à jour | Update-Status | Stato aggiornamenti | アップデートの状態 | 업데이트 상태 | Stan aktualizacji | Estado da atualização | Статус обновления | Estado de la actualización
+Downloading… | 正在下载… | 正在下載… | Téléchargement… | Wird heruntergeladen… | Download in corso… | ダウンロード中… | 다운로드 중… | Pobieranie… | A transferir… | Загрузка… | Descargando…
+Motion blur | 动态模糊 | 動態模糊 | Flou de mouvement | Bewegungsunschärfe | Sfocatura di movimento | モーションブラー | 모션 블러 | Rozmycie ruchu | Desfocagem de movimento | Размытие движения | Desenfoque de movimiento
+Internal rendering resolution | 内部渲染分辨率 | 內部算繪解析度 | Résolution de rendu interne | Interne Renderauflösung | Risoluzione di rendering interna | 内部レンダリング解像度 | 내부 렌더링 해상도 | Wewnętrzna rozdzielczość renderowania | Resolução de renderização interna | Внутреннее разрешение рендеринга | Resolución de renderizado interna
+Shader cache | 着色器缓存 | 著色器快取 | Cache des shaders | Shader-Cache | Cache degli shader | シェーダーキャッシュ | 셰이더 캐시 | Pamięć podręczna shaderów | Cache de shaders | Кэш шейдеров | Caché de sombreadores
+Delete shader cache | 删除着色器缓存 | 刪除著色器快取 | Supprimer le cache des shaders | Shader-Cache löschen | Elimina cache degli shader | シェーダーキャッシュを削除 | 셰이더 캐시 삭제 | Usuń pamięć podręczną shaderów | Apagar cache de shaders | Удалить кэш шейдеров | Eliminar caché de sombreadores
+Restore Defaults | 恢复默认 | 還原預設值 | Rétablir les valeurs par défaut | Standard wiederherstellen | Ripristina predefiniti | 初期設定に戻す | 기본값 복원 | Przywróć domyślne | Repor predefinições | Сбросить по умолчанию | Restaurar valores predeterminados
+Restore all default settings | 恢复所有默认设置 | 還原所有預設設定 | Rétablir tous les réglages par défaut | Alle Standardeinstellungen wiederherstellen | Ripristina tutte le impostazioni predefinite | すべての設定を初期状態に戻す | 모든 기본 설정 복원 | Przywróć wszystkie ustawienia domyślne | Repor todas as predefinições | Сбросить все настройки | Restaurar toda la configuración predeterminada
+Restore all settings to their defaults? | 将所有设置恢复为默认值？ | 將所有設定還原為預設值？ | Rétablir tous les réglages par défaut ? | Alle Einstellungen zurücksetzen? | Ripristinare tutte le impostazioni predefinite? | すべての設定を初期状態に戻しますか？ | 모든 설정을 기본값으로 복원할까요? | Przywrócić wszystkie ustawienia domyślne? | Repor todas as predefinições? | Сбросить все настройки? | ¿Restaurar toda la configuración predeterminada?
+Remap buttons | 重新映射按键 | 重新對應按鍵 | Réattribuer les boutons | Tasten neu belegen | Rimappa i tasti | ボタンの割り当て | 버튼 재지정 | Zmień przypisanie przycisków | Remapear botões | Переназначить кнопки | Reasignar botones
+Restore default buttons | 恢复默认按键 | 還原預設按鍵 | Rétablir les boutons par défaut | Standardtasten wiederherstellen | Ripristina tasti predefiniti | ボタンを初期状態に戻す | 기본 버튼 복원 | Przywróć domyślne przyciski | Repor botões predefinidos | Сбросить кнопки | Restaurar botones predeterminados
+Button test | 按键测试 | 按鍵測試 | Test des boutons | Tastentest | Test dei tasti | ボタンテスト | 버튼 테스트 | Test przycisków | Teste de botões | Проверка кнопок | Prueba de botones
+Connected gamepads | 已连接的手柄 | 已連接的手把 | Manettes connectées | Verbundene Gamepads | Controller collegati | 接続中のゲームパッド | 연결된 게임패드 | Podłączone pady | Comandos ligados | Подключённые геймпады | Mandos conectados
+Connected | 已连接 | 已連接 | Connecté | Verbunden | Collegato | 接続済み | 연결됨 | Połączono | Ligado | Подключено | Conectado
+Paused | 已暂停 | 已暫停 | En pause | Pausiert | In pausa | 一時停止中 | 일시 정지됨 | Wstrzymano | Em pausa | Пауза | En pausa
+Status | 状态 | 狀態 | État | Status | Stato | 状態 | 상태 | Stan | Estado | Состояние | Estado
+Device | 设备 | 裝置 | Appareil | Gerät | Dispositivo | デバイス | 기기 | Urządzenie | Dispositivo | Устройство | Dispositivo
+Battery | 电池 | 電池 | Batterie | Akku | Batteria | バッテリー | 배터리 | Bateria | Bateria | Батарея | Batería
+Thermal | 温度 | 溫度 | Température | Temperatur | Temperatura | 温度 | 온도 | Temperatura | Temperatura | Температура | Temperatura
+Checking… | 正在检查… | 正在檢查… | Vérification… | Wird geprüft… | Verifica in corso… | 確認中… | 확인 중… | Sprawdzanie… | A verificar… | Проверка… | Comprobando…
+Exporting… | 正在导出… | 正在匯出… | Exportation… | Wird exportiert… | Esportazione… | 書き出し中… | 내보내는 중… | Eksportowanie… | A exportar… | Экспорт… | Exportando…
+Copied to the clipboard. | 已复制到剪贴板。 | 已複製到剪貼簿。 | Copié dans le presse-papiers. | In die Zwischenablage kopiert. | Copiato negli appunti. | クリップボードにコピーしました。 | 클립보드에 복사했습니다. | Skopiowano do schowka. | Copiado para a área de transferência. | Скопировано в буфер обмена. | Copiado al portapapeles.
+Copy log | 复制日志 | 複製記錄 | Copier le journal | Protokoll kopieren | Copia registro | ログをコピー | 로그 복사 | Kopiuj dziennik | Copiar registo | Копировать журнал | Copiar registro
+Run log (game.log) | 运行日志 (game.log) | 執行記錄 (game.log) | Journal d'exécution (game.log) | Laufprotokoll (game.log) | Registro di esecuzione (game.log) | 実行ログ (game.log) | 실행 로그 (game.log) | Dziennik uruchomienia (game.log) | Registo de execução (game.log) | Журнал запуска (game.log) | Registro de ejecución (game.log)
+Not done | 未完成 | 未完成 | Non effectué | Nicht erledigt | Non eseguito | 未完了 | 완료되지 않음 | Nie wykonano | Não concluído | Не выполнено | No realizado
+Not done: | 未完成： | 未完成： | Non effectué : | Nicht erledigt: | Non eseguito: | 未完了: | 완료되지 않음: | Nie wykonano: | Não concluído: | Не выполнено: | No realizado:
+Error | 错误 | 錯誤 | Erreur | Fehler | Errore | エラー | 오류 | Błąd | Erro | Ошибка | Error
+Error: | 错误： | 錯誤： | Erreur : | Fehler: | Errore: | エラー: | 오류: | Błąd: | Erro: | Ошибка: | Error:
+Add Game: choose its folder… | 添加游戏：选择其文件夹… | 新增遊戲：選擇其資料夾… | Ajouter le jeu : choisir son dossier… | Spiel hinzufügen: Ordner wählen… | Aggiungi gioco: scegli la cartella… | ゲームを追加: フォルダーを選択… | 게임 추가: 폴더 선택… | Dodaj grę: wybierz jej folder… | Adicionar jogo: escolher a pasta… | Добавить игру: выбрать папку… | Añadir juego: elegir su carpeta…
+Choose another game folder… | 选择其他游戏文件夹… | 選擇其他遊戲資料夾… | Choisir un autre dossier de jeu… | Anderen Spielordner wählen… | Scegli un'altra cartella di gioco… | 別のゲームフォルダーを選択… | 다른 게임 폴더 선택… | Wybierz inny folder gry… | Escolher outra pasta de jogo… | Выбрать другую папку игры… | Elegir otra carpeta del juego…
+Import boot files from a folder… | 从文件夹导入启动文件… | 從資料夾匯入啟動檔案… | Importer les fichiers de démarrage depuis un dossier… | Startdateien aus einem Ordner importieren… | Importa file di avvio da una cartella… | フォルダーから起動ファイルを取り込む… | 폴더에서 부팅 파일 가져오기… | Importuj pliki rozruchowe z folderu… | Importar ficheiros de arranque de uma pasta… | Импорт файлов запуска из папки… | Importar archivos de arranque de una carpeta…
+Fix it: Game setup | 修复：游戏设置 | 修正：遊戲設定 | Corriger : configuration du jeu | Beheben: Spiel einrichten | Risolvi: configurazione del gioco | 修正: ゲームの設定 | 해결: 게임 설정 | Napraw: konfiguracja gry | Corrigir: configuração do jogo | Исправить: настройка игры | Solucionar: configuración del juego
+Why? (Game setup) | 为什么？（游戏设置） | 為什麼？（遊戲設定） | Pourquoi ? (configuration du jeu) | Warum? (Spiel einrichten) | Perché? (configurazione del gioco) | 理由は？（ゲームの設定） | 이유는? (게임 설정) | Dlaczego? (konfiguracja gry) | Porquê? (configuração do jogo) | Почему? (настройка игры) | ¿Por qué? (configuración del juego)
+▶ Go to Play | ▶ 前往游戏 | ▶ 前往遊戲 | ▶ Aller à Jouer | ▶ Zu Spielen | ▶ Vai a Gioca | ▶ プレイへ | ▶ 플레이로 이동 | ▶ Przejdź do gry | ▶ Ir para Jogar | ▶ К игре | ▶ Ir a Jugar
+👆 Hide controls | 👆 隐藏按键 | 👆 隱藏按鍵 | 👆 Masquer les commandes | 👆 Steuerung ausblenden | 👆 Nascondi controlli | 👆 操作を隠す | 👆 컨트롤 숨기기 | 👆 Ukryj sterowanie | 👆 Ocultar controlos | 👆 Скрыть управление | 👆 Ocultar controles
+👆 Show controls | 👆 显示按键 | 👆 顯示按鍵 | 👆 Afficher les commandes | 👆 Steuerung einblenden | 👆 Mostra controlli | 👆 操作を表示 | 👆 컨트롤 표시 | 👆 Pokaż sterowanie | 👆 Mostrar controlos | 👆 Показать управление | 👆 Mostrar controles
+Custom | 自定义 | 自訂 | Personnalisé | Benutzerdefiniert | Personalizzato | カスタム | 사용자 지정 | Własne | Personalizado | Своё | Personalizado
+Missing | 缺失 | 缺少 | Manquant | Fehlt | Mancante | なし | 없음 | Brak | Em falta | Отсутствует | Falta
+Found | 已找到 | 已找到 | Trouvé | Gefunden | Trovato | 検出 | 찾음 | Znaleziono | Encontrado | Найдено | Encontrado
+No game | 无游戏 | 無遊戲 | Aucun jeu | Kein Spiel | Nessun gioco | ゲームなし | 게임 없음 | Brak gry | Sem jogo | Нет игры | Sin juego
+No game added | 未添加游戏 | 未新增遊戲 | Aucun jeu ajouté | Kein Spiel hinzugefügt | Nessun gioco aggiunto | ゲームが追加されていません | 추가된 게임 없음 | Nie dodano gry | Nenhum jogo adicionado | Игра не добавлена | No se añadió ningún juego
+Turn off all mods | 关闭所有模组 | 關閉所有模組 | Désactiver tous les mods | Alle Mods ausschalten | Disattiva tutte le mod | すべてのMODをオフ | 모든 모드 끄기 | Wyłącz wszystkie mody | Desativar todos os mods | Отключить все моды | Desactivar todos los mods
+Turn on | 开启 | 開啟 | Activer | Einschalten | Attiva | オンにする | 켜기 | Włącz | Ativar | Включить | Activar
+Additional content (DLC) | 追加内容 (DLC) | 追加內容 (DLC) | Contenu additionnel (DLC) | Zusatzinhalte (DLC) | Contenuti aggiuntivi (DLC) | 追加コンテンツ (DLC) | 추가 콘텐츠 (DLC) | Dodatkowa zawartość (DLC) | Conteúdo adicional (DLC) | Дополнительный контент (DLC) | Contenido adicional (DLC)
+Installed add-ons | 已安装的附加内容 | 已安裝的附加內容 | Extensions installées | Installierte Erweiterungen | Componenti aggiuntivi installati | インストール済みのアドオン | 설치된 애드온 | Zainstalowane dodatki | Extras instalados | Установленные дополнения | Complementos instalados
+Open settings | 打开设置 | 開啟設定 | Ouvrir les paramètres | Einstellungen öffnen | Apri impostazioni | 設定を開く | 설정 열기 | Otwórz ustawienia | Abrir definições | Открыть настройки | Abrir ajustes
+Open the touch controls editor | 打开触屏按键编辑器 | 開啟觸控按鍵編輯器 | Ouvrir l'éditeur de commandes tactiles | Touch-Editor öffnen | Apri l'editor dei controlli touch | タッチ操作エディターを開く | 터치 컨트롤 편집기 열기 | Otwórz edytor sterowania dotykowego | Abrir o editor de controlos táteis | Открыть редактор сенсорного управления | Abrir el editor de controles táctiles
+Original folder: | 原始文件夹： | 原始資料夾： | Dossier d'origine : | Originalordner: | Cartella originale: | 元のフォルダー: | 원본 폴더: | Oryginalny folder: | Pasta original: | Исходная папка: | Carpeta original:
+In use | 使用中 | 使用中 | Utilisé | In Verwendung | In uso | 使用中 | 사용 중 | W użyciu | Em uso | Используется | En uso
+None | 无 | 無 | Aucun | Keine | Nessuno | なし | 없음 | Brak | Nenhum | Нет | Ninguno
+Not checked yet | 尚未检查 | 尚未檢查 | Pas encore vérifié | Noch nicht geprüft | Non ancora verificato | 未確認 | 아직 확인 안 됨 | Jeszcze nie sprawdzono | Ainda não verificado | Ещё не проверено | Aún no comprobado
+Your game | 你的游戏 | 你的遊戲 | Votre jeu | Dein Spiel | Il tuo gioco | あなたのゲーム | 내 게임 | Twoja gra | O seu jogo | Ваша игра | Tu juego
+Game | 游戏 | 遊戲 | Jeu | Spiel | Gioco | ゲーム | 게임 | Gra | Jogo | Игра | Juego
+Game folder | 游戏文件夹 | 遊戲資料夾 | Dossier du jeu | Spielordner | Cartella del gioco | ゲームフォルダー | 게임 폴더 | Folder gry | Pasta do jogo | Папка игры | Carpeta del juego
+Game region | 游戏地区 | 遊戲地區 | Région du jeu | Spielregion | Regione del gioco | ゲームの地域 | 게임 지역 | Region gry | Região do jogo | Регион игры | Región del juego
+Fingerprint | 指纹 | 指紋 | Empreinte | Fingerabdruck | Impronta | フィンガープリント | 지문 | Odcisk | Impressão digital | Отпечаток | Huella
+What the colours mean | 颜色含义 | 顏色含義 | Signification des couleurs | Bedeutung der Farben | Significato dei colori | 色の意味 | 색상의 의미 | Znaczenie kolorów | Significado das cores | Значение цветов | Qué significan los colores
+Check for updates when the app opens | 打开应用时检查更新 | 開啟應用程式時檢查更新 | Rechercher les mises à jour à l'ouverture | Beim Öffnen nach Updates suchen | Verifica aggiornamenti all'avvio | アプリ起動時にアップデートを確認 | 앱을 열 때 업데이트 확인 | Sprawdzaj aktualizacje przy otwarciu | Procurar atualizações ao abrir | Проверять обновления при запуске | Buscar actualizaciones al abrir la app
+Not saved | 未保存 | 未儲存 | Non enregistré | Nicht gespeichert | Non salvato | 保存されていません | 저장 안 됨 | Nie zapisano | Não guardado | Не сохранено | No guardado
+Controls overlap (red) | 按键重叠（红色） | 按鍵重疊（紅色） | Commandes superposées (rouge) | Steuerelemente überlappen (rot) | Controlli sovrapposti (rosso) | ボタンが重なっています（赤） | 컨트롤이 겹침 (빨간색) | Elementy nachodzą na siebie (czerwone) | Controlos sobrepostos (vermelho) | Элементы перекрываются (красные) | Controles superpuestos (rojo)
+Touch a control | 触碰一个按键 | 觸碰一個按鍵 | Touchez une commande | Steuerelement antippen | Tocca un controllo | ボタンをタッチ | 컨트롤을 터치하세요 | Dotknij elementu | Toque num controlo | Коснитесь элемента | Toca un control
+(hidden) | （已隐藏） | （已隱藏） | (masqué) | (ausgeblendet) | (nascosto) | （非表示） | (숨김) | (ukryty) | (oculto) | (скрыт) | (oculto)
+(experimental) | （实验性） | （實驗性） | (expérimental) | (experimentell) | (sperimentale) | （試験的） | (실험적) | (eksperymentalne) | (experimental) | (экспериментально) | (experimental)
+Looking through the folder… | 正在查看文件夹… | 正在查看資料夾… | Analyse du dossier… | Ordner wird durchsucht… | Analisi della cartella… | フォルダーを確認中… | 폴더 살펴보는 중… | Przeglądanie folderu… | A analisar a pasta… | Просмотр папки… | Revisando la carpeta…
+Checking the game folder… | 正在检查游戏文件夹… | 正在檢查遊戲資料夾… | Vérification du dossier du jeu… | Spielordner wird geprüft… | Verifica della cartella del gioco… | ゲームフォルダーを確認中… | 게임 폴더 확인 중… | Sprawdzanie folderu gry… | A verificar a pasta do jogo… | Проверка папки игры… | Comprobando la carpeta del juego…
+Game added: | 已添加游戏： | 已新增遊戲： | Jeu ajouté : | Spiel hinzugefügt: | Gioco aggiunto: | ゲームを追加しました: | 게임 추가됨: | Dodano grę: | Jogo adicionado: | Игра добавлена: | Juego añadido:
+Stop (can continue later) | 停止（之后可继续） | 停止（之後可繼續） | Arrêter (reprise possible) | Stoppen (später fortsetzbar) | Interrompi (riprendibile) | 停止（後で再開可） | 중지 (나중에 계속 가능) | Zatrzymaj (można wznowić) | Parar (pode continuar depois) | Остановить (можно продолжить) | Detener (se puede continuar)
+Copying: | 正在复制： | 正在複製： | Copie : | Kopieren: | Copia: | コピー中: | 복사 중: | Kopiowanie: | A copiar: | Копирование: | Copiando:
+Exiting… waiting for any save to finish | 正在退出… 等待存档完成 | 正在退出… 等待存檔完成 | Fermeture… attente de la fin de la sauvegarde | Beenden… warte auf das Speichern | Uscita… attendo la fine del salvataggio | 終了中… 保存の完了を待っています | 종료 중… 저장 완료 대기 | Zamykanie… czekam na zapis | A sair… a aguardar o fim da gravação | Выход… ожидание сохранения | Saliendo… esperando a que termine el guardado
+automatic | 自动 | 自動 | automatique | automatisch | automatico | 自動 | 자동 | automatyczna | automática | автоматическая | automática
+manual | 手动 | 手動 | manuelle | manuell | manuale | 手動 | 수동 | ręczna | manual | ручная | manual
+light | 轻微 | 輕微 | léger | leicht | lieve | 軽度 | 경미 | lekkie | ligeiro | лёгкий | leve
+moderate | 中等 | 中等 | modéré | mäßig | moderato | 中程度 | 보통 | umiarkowane | moderado | умеренный | moderado
+severe | 严重 | 嚴重 | sévère | stark | grave | 重度 | 심각 | poważne | grave | сильный | grave
+critical | 危急 | 危急 | critique | kritisch | critico | 危険 | 위험 | krytyczne | crítico | критический | crítico
+emergency | 紧急 | 緊急 | urgence | Notfall | emergenza | 緊急 | 비상 | awaryjne | emergência | аварийный | emergencia
+shutdown | 关机 | 關機 | arrêt | Abschaltung | spegnimento | シャットダウン | 종료 | wyłączenie | encerramento | отключение | apagado
+Device (surface sensor) | 设备（表面传感器） | 裝置（表面感測器） | Appareil (capteur de surface) | Gerät (Oberflächensensor) | Dispositivo (sensore di superficie) | デバイス（表面センサー） | 기기 (표면 센서) | Urządzenie (czujnik powierzchni) | Dispositivo (sensor de superfície) | Устройство (датчик поверхности) | Dispositivo (sensor de superficie)
+GPU (graphics) | GPU（图形） | GPU（圖形） | GPU (graphismes) | GPU (Grafik) | GPU (grafica) | GPU（グラフィック） | GPU (그래픽) | GPU (grafika) | GPU (gráficos) | GPU (графика) | GPU (gráficos)
+RAM (used of the device's memory) | 内存（已用/设备内存） | 記憶體（已用/裝置記憶體） | RAM (utilisée sur la mémoire de l'appareil) | RAM (belegt vom Gerätespeicher) | RAM (usata della memoria del dispositivo) | RAM（端末メモリの使用量） | RAM (기기 메모리 사용량) | RAM (użyta z pamięci urządzenia) | RAM (usada da memória do dispositivo) | ОЗУ (занято из памяти устройства) | RAM (usada de la memoria del dispositivo)

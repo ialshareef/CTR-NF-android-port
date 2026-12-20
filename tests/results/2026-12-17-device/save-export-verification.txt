@@ -1,0 +1,45 @@
+# SAF save export: PC-side verification, 2026-12-17 02:08:57 +0300
+Test APK installed (install -r): sha256 d8cc4aeaa25cd700ade190aeca3bf6314d3700f3c6a9ef02c820ceab0a58a945, versionCode 8, signer 525fc201...
+Phone export folder: /sdcard/Download/CTRNF-saves/CTRNF-saves-20261217-020733 (81 files + SHA256SUMS.txt + SIZES.txt)
+App message: Exported: 81 files (170.2 MB) to the new folder CTRNF-saves-20261217-020733. Every copy matched its original (SHA-256); the list is in SHA256SUMS.txt. No save was changed.
+PC copy: C:\Users\<user>\Documents\CTRNF-save-backups\2026-12-17-saf-export\ (adb pull -a: 83 files, 178,469,796 bytes)
+sha256sum -c SHA256SUMS.txt: 81 OK, 0 failed
+SIZES.txt: 0 size mismatches; 81 files on PC besides the two lists
+Cross-check with the 2026-12-16 adb-direct backup: 28 overlapping files, 28 identical, 0 different
+Files by area:
+      9 main/savedata
+     29 main/savedata_backups
+     19 mod-saves/mods-unlock-everything
+     12 save-backups/main
+      3 save-backups/mods-unlock-everything
+      9 save-backups/test
+
+## The four main-save manual backups and the main save (US CUSA13795) - verified on the PC
+84bde7f1de668d354e143f54426822e964b85667350764cef13c28651c6c7967  main/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  main/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+7bd6ca4b7ed13c53f482a29adb0c914e63ce9ebde8a6521e62e4c9e904dbfbfd  main/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+be2133eb473f851330ed67f087054bbf40e5d63ac0aab1a6e0aa8de1618ff9a5  main/savedata/1/CUSA13795/savedata1/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  main/savedata/1/CUSA13795/savedata1.sce_sys/icon0.png
+aada178c4f2d46cbc99d5606b23d0361983f0e0b957c0e4da42b24be0abdb6f0  main/savedata/1/CUSA13795/savedata1.sce_sys/param.bin
+ab97111d61a2b83f9c3232b9250cd0cf905931764319a288fdf2d36b2653273c  main/savedata/1/CUSA14876/savedata0/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  main/savedata/1/CUSA14876/savedata0.sce_sys/icon0.png
+3710d6bcd153cac0271eb61a94ca83555a591db1a0f33b341ad7bf6e6e87f3bb  main/savedata/1/CUSA14876/savedata0.sce_sys/param.bin
+84bde7f1de668d354e143f54426822e964b85667350764cef13c28651c6c7967  save-backups/main/CUSA13795/savedata0-20261217-004909/data/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  save-backups/main/CUSA13795/savedata0-20261217-004909/meta/icon0.png
+7bd6ca4b7ed13c53f482a29adb0c914e63ce9ebde8a6521e62e4c9e904dbfbfd  save-backups/main/CUSA13795/savedata0-20261217-004909/meta/param.bin
+84bde7f1de668d354e143f54426822e964b85667350764cef13c28651c6c7967  save-backups/main/CUSA13795/savedata0-20261217-004958/data/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  save-backups/main/CUSA13795/savedata0-20261217-004958/meta/icon0.png
+7bd6ca4b7ed13c53f482a29adb0c914e63ce9ebde8a6521e62e4c9e904dbfbfd  save-backups/main/CUSA13795/savedata0-20261217-004958/meta/param.bin
+84bde7f1de668d354e143f54426822e964b85667350764cef13c28651c6c7967  save-backups/main/CUSA13795/savedata0-20261217-004959/data/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  save-backups/main/CUSA13795/savedata0-20261217-004959/meta/icon0.png
+7bd6ca4b7ed13c53f482a29adb0c914e63ce9ebde8a6521e62e4c9e904dbfbfd  save-backups/main/CUSA13795/savedata0-20261217-004959/meta/param.bin
+84bde7f1de668d354e143f54426822e964b85667350764cef13c28651c6c7967  save-backups/main/CUSA13795/savedata0-20261217-005001/data/SYS-DATA.sav
+85971d81bff1090d40c740076b4b1aa5e86ad420efd861766bd7d48f2b5a73d4  save-backups/main/CUSA13795/savedata0-20261217-005001/meta/icon0.png
+7bd6ca4b7ed13c53f482a29adb0c914e63ce9ebde8a6521e62e4c9e904dbfbfd  save-backups/main/CUSA13795/savedata0-20261217-005001/meta/param.bin
+
+## Phone after the export (read-only listing)
+savedata0-20261217-004909
+savedata0-20261217-004958
+savedata0-20261217-004959
+savedata0-20261217-005001
+external save files: 43
