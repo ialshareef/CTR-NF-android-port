@@ -121,3 +121,59 @@ nocb3: 215 s race | FPS avg 57.14 min 38.5 | s<29 0% s<55 23%
   top threads (avg % of a core): shadPS4:GpuComm 69, liboctr.so 47, bb:DrawRec 42, igCommandStream 23, bb:VkRecorder 14, FMOD mixer thre 6
   skin 38.8 -> 48.3 C (max 48.3) | lost 0 | thermal status max 0
 
+## splitA1 (GPU hang study part 3: fps60 preset, BB_VBLANK_HZ=60)
+splitA1 | BB_PERF=1 BB_PERF_NAME=splitA1 BB_PROGRESS_DIR=files/trials/t1 BB_VBLANK_HZ=60 | lost 0 | 48 windows avg 59.35 min 57.1 | worst-frame avg 34.2 max 82.7 ms | 8.96 us/draw | ended: ended with code 137  | end thermal 0 skin 51 battery 414
+splitA1: 214 s race | FPS avg 59.41 min 52.6 | s<29 0% s<55 2%
+  frames 12690: median 16.7 ms, p95 18.0, p99 23.1, max 83 | >20ms 2.0% >34ms 0.2% >50ms 0.03%
+  GPU 900 MHz (max 903), busy 94.2% | game CPU 357% | draws 71707/s | stage_a 10.6 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 64, liboctr.so 48, bb:DrawRec 43, igCommandStream 24, bb:VkRecorder 17, FMOD mixer thre 3
+  skin 42.1 -> 50.8 C (max 50.8) | lost 0 | thermal status max 0
+
+## splitB1 (GPU hang study part 3: 480p custom, BB_VBLANK_HZ=480 BB_FPS_LIMIT=30, no 60 FPS patch)
+splitB1 | BB_PERF=1 BB_PERF_NAME=splitB1 BB_PROGRESS_DIR=files/trials/t1 BB_VBLANK_HZ=480 BB_FPS_LIMIT=30 | lost 0 | 48 windows avg 29.99 min 29.7 | worst-frame avg 38.0 max 86.2 ms | 8.10 us/draw | ended: ended with code 137  | end thermal 0 skin 41.4 battery 365
+splitB1: 215 s race | FPS avg 30.00 min 29.9 | s<29 0% s<55 100%
+  frames 6478: median 33.3 ms, p95 33.9, p99 34.8, max 49 | >20ms 100.0% >34ms 3.2% >50ms 0.00%
+  GPU 541 MHz (max 903), busy 73.9% | game CPU 227% | draws 35896/s | stage_a 9.6 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 29, liboctr.so 29, bb:DrawRec 27, FMOD mixer thre 21, igCommandStream 15, bb:VkRecorder 0
+  skin 40.7 -> 41.5 C (max 41.5) | lost 0 | thermal status max 0
+
+## splitA2 (GPU hang study part 3: fps60 preset, BB_VBLANK_HZ=60)
+splitA2 | BB_PERF=1 BB_PERF_NAME=splitA2 BB_PROGRESS_DIR=files/trials/t1 BB_VBLANK_HZ=60 | lost 0 | 48 windows avg 59.19 min 55.1 | worst-frame avg 35.5 max 110.7 ms | 9.12 us/draw | ended: ended with code 137  | end thermal 0 skin 51.2 battery 419
+splitA2: 214 s race | FPS avg 59.27 min 40.2 | s<29 0% s<55 1%
+  frames 12710: median 16.7 ms, p95 18.1, p99 23.9, max 111 | >20ms 2.3% >34ms 0.2% >50ms 0.02%
+  GPU 895 MHz (max 903), busy 93.9% | game CPU 358% | draws 71185/s | stage_a 10.7 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 65, liboctr.so 48, bb:DrawRec 43, igCommandStream 24, bb:VkRecorder 16, FMOD mixer thre 4
+  skin 42.1 -> 51.2 C (max 51.2) | lost 0 | thermal status max 0
+
+## splitB2 (GPU hang study part 3: 480p custom, BB_VBLANK_HZ=480 BB_FPS_LIMIT=30, no 60 FPS patch)
+splitB2 | BB_PERF=1 BB_PERF_NAME=splitB2 BB_PROGRESS_DIR=files/trials/t1 BB_VBLANK_HZ=480 BB_FPS_LIMIT=30 | lost 0 | 48 windows avg 29.98 min 29.5 | worst-frame avg 41.6 max 110.8 ms | 8.13 us/draw | ended: ended with code 137  | end thermal 0 skin 41.6 battery 367
+splitB2: 215 s race | FPS avg 29.99 min 28.9 | s<29 1% s<55 100%
+  frames 6446: median 33.3 ms, p95 33.9, p99 35.5, max 57 | >20ms 100.0% >34ms 3.7% >50ms 0.06%
+  GPU 531 MHz (max 903), busy 74.1% | game CPU 229% | draws 36225/s | stage_a 9.8 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 29, liboctr.so 29, bb:DrawRec 27, FMOD mixer thre 21, igCommandStream 15, bb:VkRecorder 0
+  skin 40.7 -> 41.7 C (max 41.7) | lost 0 | thermal status max 0
+
+## splitA3 (GPU hang study part 3: fps60 preset, BB_VBLANK_HZ=60)
+splitA3 | BB_PERF=1 BB_PERF_NAME=splitA3 BB_PROGRESS_DIR=files/trials/t1 BB_VBLANK_HZ=60 | lost 0 | 48 windows avg 59.34 min 57.3 | worst-frame avg 34.9 max 133.9 ms | 9.19 us/draw | ended: ended with code 137  | end thermal 0 skin 51.9 battery 424
+splitA3: 215 s race | FPS avg 59.44 min 54.8 | s<29 0% s<55 0%
+  frames 12776: median 16.7 ms, p95 18.0, p99 22.0, max 134 | >20ms 1.8% >34ms 0.1% >50ms 0.03%
+  GPU 903 MHz (max 903), busy 94.2% | game CPU 361% | draws 72843/s | stage_a 11.1 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 67, liboctr.so 48, bb:DrawRec 44, igCommandStream 24, bb:VkRecorder 18, FMOD mixer thre 2
+  skin 42.3 -> 52.0 C (max 52.0) | lost 0 | thermal status max 0
+
+## splitB3 (GPU hang study part 3: 480p custom, BB_VBLANK_HZ=480 BB_FPS_LIMIT=30, no 60 FPS patch)
+splitB3 | BB_PERF=1 BB_PERF_NAME=splitB3 BB_PROGRESS_DIR=files/trials/t1 BB_VBLANK_HZ=480 BB_FPS_LIMIT=30 | lost 0 | 48 windows avg 30.00 min 29.8 | worst-frame avg 39.9 max 67.8 ms | 8.15 us/draw | ended: ended with code 137  | end thermal 0 skin 41.9 battery 369
+splitB3: 215 s race | FPS avg 30.00 min 30.0 | s<29 0% s<55 100%
+  frames 6442: median 33.3 ms, p95 33.8, p99 35.9, max 57 | >20ms 100.0% >34ms 3.4% >50ms 0.05%
+  GPU 541 MHz (max 903), busy 73.7% | game CPU 228% | draws 36323/s | stage_a 9.8 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 29, liboctr.so 29, bb:DrawRec 27, FMOD mixer thre 20, igCommandStream 15, bb:VkRecorder 0
+  skin 40.9 -> 42.0 C (max 42.0) | lost 0 | thermal status max 0
+
+## vb60 (GPU hang study part 3: fps60 preset as changed (vblank 60 Hz), no overrides)
+vb60 | BB_PERF=1 BB_PERF_NAME=vb60 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 48 windows avg 57.73 min 44.8 | worst-frame avg 42.7 max 146.0 ms | 9.94 us/draw | ended: ended with code 137 | STOPPED: skin 52.2 C at 244 s | end thermal 0 skin 52 battery 426
+vb60: 215 s race | FPS avg 57.82 min 42.9 | s<29 0% s<55 14%
+  frames 12473: median 16.7 ms, p95 20.7, p99 27.3, max 146 | >20ms 5.6% >34ms 0.4% >50ms 0.04%
+  GPU 898 MHz (max 903), busy 94.5% | game CPU 357% | draws 69874/s | stage_a 11.6 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 69, liboctr.so 47, bb:DrawRec 43, igCommandStream 24, bb:VkRecorder 16, FMOD mixer thre 4
+  skin 42.5 -> 52.2 C (max 52.2) | lost 0 | thermal status max 0
+

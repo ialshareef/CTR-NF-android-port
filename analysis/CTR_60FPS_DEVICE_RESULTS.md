@@ -247,3 +247,38 @@ GPU still reads it, that shows up when frames overlap more tightly. It does not 
 2. Vblank at 480 Hz with a 30 FPS limit and no patch.
 
 Then the frames-in-flight and buffer-reuse paths in the GPU library for whichever part triggers it.
+
+## GPU hang study, part 3: splitting the 60 FPS mode
+
+**Two parts tested separately** (4-minute races, alternated):
+- **A:** the game's 60 FPS patch with vblank at the normal 60 Hz.
+- **B:** vblank at 480 Hz with a 30 FPS limit and no patch.
+
+| Race | Setting | FPS (min) | p99 frame | Seconds < 55 FPS | Skin | Device lost |
+|---|---|---|---|---|---|---|
+| splitA1 | patch, vblank 60 Hz | 59.41 (52.6) | 23.1 ms | 2% | 42.1 → 50.8 °C | no |
+| splitA2 | patch, vblank 60 Hz | 59.27 (40.2) | 23.9 ms | 1% | 42.1 → 51.2 °C | no |
+| splitA3 | patch, vblank 60 Hz | 59.44 (54.8) | 22.0 ms | 0% | 42.3 → 52.0 °C | no |
+| splitB1–3 | no patch, vblank 480 Hz, limit 30 | 30.00 / 29.99 / 30.00 | 34.8–35.9 ms | — | about +1 °C | no |
+| vb60 | **preset as changed** (vblank 60 Hz), no overrides | 57.82 (42.9) | 27.3 ms | 14% | 42.5 → 52.2 °C, heat stop at 244 s | no |
+
+**Change kept:** the preset now sets `BB_VBLANK_HZ=60` instead of 480 (`port/app/Mods.java`). The separate fps60 mod
+still sets 480 and, when it is enabled too, wins.
+
+| 60 FPS mode | Device losses | Frame rate held |
+|---|---|---|
+| vblank 480 Hz | 3 in 9 races | 97% of seconds at 55 FPS or more at best, 77% at worst |
+| vblank 60 Hz | 0 in 4 races (about 14 minutes) | 98–100% in the split races, 86% in vb60 |
+
+**How sure this is:** at the old rate (one loss per three races), four clean races happen by chance about one time
+in five. The change is better on every measure so far, but it is not proof of stability.
+
+**Heat is now the limit:**
+- Races at 60 FPS raise the skin about 9–10 °C in under 4 minutes from 42 °C.
+- vb60 reached the 52 °C stop. Play longer than about 4–5 minutes will throttle or overheat the phone.
+- The warning in the preset's label stays.
+
+**Not yet explained:** why 480 Hz vblank hangs the GPU when combined with 60 FPS. 480 Hz alone at 30 FPS ran clean.
+It is likely to do with flips arriving on many more vblank ticks, at a different point relative to the GPU's work.
+
+**Not tested:** real driving at 60 Hz vblank, the race clock (B3), the European edition.

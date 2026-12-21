@@ -379,10 +379,12 @@ final class Mods {
             boolean usa = GameInfo.read(c).usa();
             if (!motionBlur(g) && !usa) log.accept("A| graphics: motion blur patch is for the USA edition only, left out");
             if (!motionBlur(g) && usa) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
-            if (fps60(g)) { // the same two values as the fps60 mod (tools/mods/make_packages.py), so the two never conflict
+            if (fps60(g)) { // the fps60 mod's game patch (tools/mods/make_packages.py), the same value, so the two never conflict
                 String why = fps60Problem(usa, problem);
                 if (why != null) log.accept("A| graphics: 60 FPS left out (" + why + "), the game keeps its 30 FPS limit");
-                else { ini.put("patch_60fps", "1"); iniOwner.put("patch_60fps", "graphics"); p.env.put("BB_VBLANK_HZ", "480"); }
+                // vblank stays at 60 Hz: with the mod's 480 Hz the GPU hung in 3 of 9 races, at 60 Hz in none of 4, and the
+                // frame rate held better (analysis/CTR_60FPS_DEVICE_RESULTS.md, GPU hang study). The mod, if also on, sets 480.
+                else { ini.put("patch_60fps", "1"); iniOwner.put("patch_60fps", "graphics"); p.env.put("BB_VBLANK_HZ", "60"); }
             }
             p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (motionBlur(g) ? "on" : "off"));
 
