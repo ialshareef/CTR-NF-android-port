@@ -2,6 +2,20 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 0.9.4-beta (2026-12-21), public beta (community testing build)
+
+**This is a community testing build, not a stable release.** It installs over 0.9.3-beta; settings, saves, mods and
+game setup are kept. Only the launcher's translations changed.
+
+**Translations**
+- The Mods page's **Author:** and **Status:** labels are translated in the eleven partial languages (Chinese Simplified and Traditional,
+  French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish). Before, a Japanese interface
+  showed "Status: オフ". Like the rest of these languages, AI-drafted and not yet reviewed by native speakers.
+
+**Tested**
+- On the REDMAGIC 9 Pro, installed over 0.9.3-beta: the Mods page in Japanese shows 作者: and 状態:; back in English
+  it shows Author: and Status:. Saves, mods and game setup unchanged. Automated: 2,459 translation checks.
+
 ## 0.9.3-beta (2026-12-21), public beta (community testing build)
 
 **This is a community testing build, not a stable release.** It installs over 0.9.2-beta; settings, saves, mods and

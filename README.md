@@ -10,9 +10,9 @@ and Mesa Turnip on Vulkan.
 > update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
 > Beenox or Sony.
 
-## Status (0.9.3-beta, 2026-12-21)
+## Status (0.9.4-beta, 2026-12-21)
 
-The app is called **CTR port** on your phone. **0.9.3-beta is a community testing build**, not a stable release.
+The app is called **CTR port** on your phone. **0.9.4-beta is a community testing build**, not a stable release.
 
 | | |
 |---|---|
