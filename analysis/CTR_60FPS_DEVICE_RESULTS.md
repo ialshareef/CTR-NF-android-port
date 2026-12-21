@@ -307,3 +307,30 @@ It is likely to do with flips arriving on many more vblank ticks, at a different
 3. The race clock at 60 FPS.
 
 **Note for testers:** 60 FPS drains the battery faster than a USB charger refills it.
+
+## Charged phone: four more races with the preset (vblank 60 Hz, 3 minutes each, battery 91% → 82%)
+
+| Race | FPS (min) | Seconds < 55 FPS | p99 frame | GPU | Skin | Device lost |
+|---|---|---|---|---|---|---|
+| vbc1 | 58.30 (43.6) | 10% | 27.1 ms | 894 MHz | 41.7 → 48.7 °C | no |
+| vbc2 | 59.71 (53.5) | 1% | 21.4 ms | 902 MHz | 42.0 → 48.4 °C | no |
+| vbc3 | 59.33 (11.9, one second) | 1% | 22.4 ms | 903 MHz | 42.4 → 49.3 °C | no |
+| vbc4 | 59.44 (53.0) | 1% | 22.7 ms | 903 MHz | 42.4 → 49.6 °C | no |
+
+**Tally at vblank 60 Hz:**
+- **0 device losses in 10 valid races**, about 30 minutes of racing.
+- At 480 Hz: 3 in 9 races.
+- At the old rate, ten clean races would happen by chance less than 2 times in 100. The 60 Hz change very likely
+  removes the hang.
+- It is not proven for long sessions: no race ran longer than 4 minutes, and heat stops longer play.
+
+**Frame rate:** 58.3–59.7 FPS on average, with 1–10% of seconds below 55 FPS. vbc3's single low second is a
+one-off stall, of the kind seen in every race at 30 FPS too.
+
+**Heat:** about +7 °C per 2.6 minutes of racing. A session from a cool phone reaches the 52 °C stop in roughly
+4–5 minutes.
+
+**Still not tested:**
+1. Real driving.
+2. The race clock at 60 FPS.
+3. The European edition (the preset is greyed out there).

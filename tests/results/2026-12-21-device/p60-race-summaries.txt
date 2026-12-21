@@ -217,3 +217,35 @@ vb60_5: 158 s race | FPS avg 15.30 min 10.9 | s<29 100% s<55 100%
   top threads (avg % of a core): shadPS4:GpuComm 97, FMOD mixer thre 18, bb:DrawRec 18, liboctr.so 12, igCommandStream 10, bb:VkRecorder 0
   skin 39.1 -> 39.3 C (max 39.3) | lost 0 | thermal status max 0
 
+## vbc1 (fps60 preset, vblank 60 Hz, 3-minute race, charged phone)
+vbc1 | BB_PERF=1 BB_PERF_NAME=vbc1 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 58.19 min 52.1 | worst-frame avg 43.9 max 79.8 ms | 9.59 us/draw | ended: ended with code 137  | end thermal 0 skin 49 battery 387
+vbc1: 157 s race | FPS avg 58.30 min 43.6 | s<29 0% s<55 10%
+  frames 8970: median 16.7 ms, p95 19.5, p99 27.1, max 80 | >20ms 4.2% >34ms 0.5% >50ms 0.08%
+  GPU 894 MHz (max 903), busy 93.7% | game CPU 359% | draws 70289/s | stage_a 11.3 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 67, liboctr.so 49, bb:DrawRec 43, igCommandStream 23, bb:VkRecorder 13, FMOD mixer thre 8
+  skin 41.7 -> 48.7 C (max 48.7) | lost 0 | thermal status max 0
+
+## vbc2 (fps60 preset, vblank 60 Hz, 3-minute race, charged phone)
+vbc2 | BB_PERF=1 BB_PERF_NAME=vbc2 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 59.47 min 56.2 | worst-frame avg 36.9 max 124.6 ms | 8.44 us/draw | ended: ended with code 137  | end thermal 0 skin 48.3 battery 394
+vbc2: 159 s race | FPS avg 59.71 min 53.5 | s<29 0% s<55 1%
+  frames 9190: median 16.7 ms, p95 17.7, p99 21.4, max 125 | >20ms 1.5% >34ms 0.1% >50ms 0.02%
+  GPU 902 MHz (max 903), busy 92.1% | game CPU 346% | draws 67015/s | stage_a 8.9 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 55, liboctr.so 48, bb:DrawRec 41, igCommandStream 22, bb:VkRecorder 10, FMOD mixer thre 6
+  skin 42.0 -> 48.4 C (max 48.4) | lost 0 | thermal status max 0
+
+## vbc3 (fps60 preset, vblank 60 Hz, 3-minute race, charged phone)
+vbc3 | BB_PERF=1 BB_PERF_NAME=vbc3 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 58.60 min 29.3 | worst-frame avg 135.5 max 3660.5 ms | 9.02 us/draw | ended: ended with code 137  | end thermal 0 skin 49.4 battery 400
+vbc3: 155 s race | FPS avg 59.33 min 11.9 | s<29 1% s<55 1%
+  frames 9049: median 16.7 ms, p95 17.7, p99 22.4, max 3661 | >20ms 1.8% >34ms 0.2% >50ms 0.03%
+  GPU 903 MHz (max 903), busy 93.8% | game CPU 356% | draws 71303/s | stage_a 10.3 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 64, liboctr.so 49, bb:DrawRec 43, igCommandStream 23, bb:VkRecorder 18, FMOD mixer thre 3
+  skin 42.4 -> 49.3 C (max 49.5) | lost 0 | thermal status max 0
+
+## vbc4 (fps60 preset, vblank 60 Hz, 3-minute race, charged phone)
+vbc4 | BB_PERF=1 BB_PERF_NAME=vbc4 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 59.25 min 55.2 | worst-frame avg 37.0 max 93.0 ms | 9.29 us/draw | ended: ended with code 137  | end thermal 0 skin 50 battery 404
+vbc4: 158 s race | FPS avg 59.44 min 53.0 | s<29 0% s<55 1%
+  frames 9180: median 16.7 ms, p95 18.1, p99 22.7, max 93 | >20ms 1.8% >34ms 0.2% >50ms 0.03%
+  GPU 903 MHz (max 903), busy 93.9% | game CPU 353% | draws 69877/s | stage_a 10.5 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 64, liboctr.so 48, bb:DrawRec 42, igCommandStream 23, bb:VkRecorder 17, FMOD mixer thre 3
+  skin 42.4 -> 49.6 C (max 49.6) | lost 0 | thermal status max 0
+
