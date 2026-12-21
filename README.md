@@ -10,13 +10,13 @@ and Mesa Turnip on Vulkan.
 > update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
 > Beenox or Sony.
 
-## Status (0.9.4-beta, 2026-12-21)
+## Status (0.9.5-beta, 2026-12-22)
 
-The app is called **CTR port** on your phone. **0.9.4-beta is a community testing build**, not a stable release.
+The app is called **CTR port** on your phone. **0.9.5-beta is a community testing build**, not a stable release.
 
 | | |
 |---|---|
-| Runs | Adventure, races and menus, at a steady **30 FPS** in races (the game's own target) |
+| Runs | Adventure, races and menus, at a steady **30 FPS** in races (the game's own target); an experimental, opt-in **60 FPS** option (480p, USA edition, short sessions: heat) |
 | Tested on | REDMAGIC 9 Pro (Snapdragon 8 Gen 3, Adreno 750, Android 16) only. Other phones are not tested yet: [tell us](docs/en/BETA_TESTING.md) |
 | Game version | USA CUSA13795 v1.21: **supported**. Europe CUSA14876 v1.21: **experimental** (tested on one phone; 720p with files made from your own executable) ([details](docs/en/SUPPORTED_VERSIONS.md)) |
 | Controls | Touch (editable layouts) and Bluetooth/USB gamepads |
