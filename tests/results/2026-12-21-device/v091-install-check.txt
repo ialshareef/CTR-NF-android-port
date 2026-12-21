@@ -1,0 +1,18 @@
+0.9.1-beta install check, REDMAGIC 9 Pro (Android 16), 2026-12-21
+APK CTR-NF-Android-0.9.1-beta.apk sha256 3006dfa8b3862ccd08b3b7d8d943bd37e1640ef41216091ccb1ea265db9e646a
+Installed with `adb install -r` over 0.9.0-beta (vc 9 -> 10); firstInstallTime unchanged (2026-12-13), no uninstall, no data clear.
+Data kept: SHA-256 of all 112 files in boot, boot-CUSA14876, saves, save-backups, settings, mods, graphics, trials,
+  trial-backups, progress-* and drivers identical before install, after install and after the checks; folder list identical;
+  game/CTR-Port folder permission kept; settings: game_source=folder, folder_where=game/CTR-Port/US, folder_title=CUSA13795.
+Home screen: new icon, label "CTR port". Side menu: "Version 0.9.1-beta". Play: Overall Ready, USA 01.21.
+Saves page: panel "Export and restore a save", USA and European rows "has a save", four buttons.
+Export Save (USA) to Documents/CTR-port-backups (new folder): "Exported the USA save: 37 files (71.2 MB) ... Every copy
+  matched its original (SHA-256)". Manifest: format=1 region=US title=CUSA13795 app_version=0.9.1-beta files=37
+  bytes=74623008; all 37 files re-hashed on the phone with sha256sum: 37 ok.
+Import / Restore Save (European) with that backup: refused, "The backup is for the USA (CUSA13795), not the Europe
+  (CUSA14876)", "Nothing was changed".
+Import / Restore Save (USA) with that backup: "Restore this save?", Status: valid (every fingerprint matched); CANCEL pressed,
+  nothing restored; no staging folder left.
+Game setup: runs from game/CTR-Port/US, both edition folders listed at 01.21. The game was not started.
+Not checked on the phone: an actual restore (would replace the real save), European 720p in this exact build (done with the
+  eu720 test build of the same code), Arabic layout of the new panel.

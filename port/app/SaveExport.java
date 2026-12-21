@@ -33,7 +33,10 @@ import java.util.Set;
  *  everything goes into a new folder CTRNF-saves-<date-time> (with -2, -3, ... if that name is taken) whose files are
  *  all new. Each file is hashed (SHA-256) as it is read, written, then read back from the picked folder and hashed
  *  again; any difference stops the export. SHA256SUMS.txt (sha256sum format, hashes of the originals) and SIZES.txt
- *  are written last, so a computer can check the copy with `sha256sum -c SHA256SUMS.txt`. */
+ *  are written last, so a computer can check the copy with `sha256sum -c SHA256SUMS.txt`.
+ *
+ *  Also the Android side of SaveBackup (Export Save / Import / Restore Save of one edition): the picked folder as a
+ *  SaveBackup.Sink or Source. */
 final class SaveExport {
     interface Progress { void at(int done, int total, String name); }
 
@@ -129,6 +132,83 @@ final class SaveExport {
         writeText(cr, top, "SIZES.txt", sizes.toString());
         if (progress != null) progress.at(files.size(), files.size(), "SHA256SUMS.txt");
         return new Result(name, files.size(), bytes);
+    }
+
+    // ---- one edition (SaveBackup): Export Save and Import / Restore Save ----
+
+    /** Exports one edition's save of one progress folder into a new CTR-port-Save-Backup-<date> folder in the picked
+     *  folder. Returns the folder's name and the manifest. */
+    static Object[] exportEdition(Context c, Uri tree, Saves.Profile p, String title, String appVersion, SaveBackup.Progress progress) throws Exception {
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
+        if (!SaveBackup.busy.compareAndSet(false, true)) throw new IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
+        try {
+            Map<String, File> files = SaveBackup.files(SaveBackup.sources(p.root, Saves.manualDir(c, p, title), p.id, title));
+            ContentResolver cr = c.getContentResolver();
+            String rootId = DocumentsContract.getTreeDocumentId(tree);
+            Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, rootId);
+            String name = SaveBackup.folderName(new Date(), children(cr, tree, rootId));
+            boolean any = false;
+            for (String rel : files.keySet()) if (rel.startsWith(SaveBackup.SAVE + "/")) any = true;
+            if (!any) throw new IOException(L.t("لا يوجد حفظ لهذه النسخة", "There is no save for this edition"));
+            Uri top = create(cr, root, DocumentsContract.Document.MIME_TYPE_DIR, name);
+            Map<String, Uri> dirs = new HashMap<>(), docs = new HashMap<>();
+            dirs.put("", top);
+            SaveBackup.Sink sink = new SaveBackup.Sink() {
+                public OutputStream create(String rel) throws IOException {
+                    int slash = rel.lastIndexOf('/');
+                    Uri doc = SaveExport.create(cr, dir(cr, dirs, slash < 0 ? "" : rel.substring(0, slash)), "application/octet-stream", rel.substring(slash + 1));
+                    docs.put(rel, doc);
+                    OutputStream os = cr.openOutputStream(doc, "w");
+                    if (os == null) throw new IOException(L.t("لا يمكن الكتابة في ", "Cannot write to ") + rel);
+                    return os;
+                }
+                public InputStream open(String rel) throws IOException { return cr.openInputStream(docs.get(rel)); }
+            };
+            SaveBackup.Manifest m = SaveBackup.export(files, title, appVersion, new Date(), sink, progress);
+            return new Object[] {name, m};
+        } finally { SaveBackup.busy.set(false); }
+    }
+
+    /** Reads a picked backup folder into the app's staging folder and checks it (nothing else changes). */
+    static SaveBackup.Check checkBackup(Context c, Uri tree, String title) {
+        if (!SaveBackup.busy.compareAndSet(false, true)) { SaveBackup.Check k = new SaveBackup.Check(); k.problems.add(L.t("عملية حفظ أخرى جارية", "Another save operation is running")); return k; }
+        try {
+            ContentResolver cr = c.getContentResolver();
+            Map<String, Uri> found = new HashMap<>();
+            String rootId = DocumentsContract.getTreeDocumentId(tree);
+            SaveBackup.Source src = new SaveBackup.Source() {
+                public List<String> list() throws IOException { found.clear(); listTree(cr, tree, rootId, "", found, 0); return new ArrayList<>(found.keySet()); }
+                public InputStream open(String rel) throws IOException {
+                    Uri u = found.get(rel);
+                    InputStream is = u == null ? null : cr.openInputStream(u);
+                    if (is == null) throw new IOException(L.t("لا يمكن قراءة ", "Cannot read ") + rel);
+                    return is;
+                }
+            };
+            return SaveBackup.stage(src, title, staging(c));
+        } finally { SaveBackup.busy.set(false); }
+    }
+
+    /** Restores the checked staging folder into the profile's save of this edition (SaveBackup.restore). */
+    static SaveBackup.Restored restoreChecked(Context c, Saves.Profile p, String title, SaveBackup.Manifest m) throws Exception {
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
+        if (!SaveBackup.busy.compareAndSet(false, true)) throw new IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
+        try { return SaveBackup.restore(p.root, Saves.manualDir(c, p, title), title, staging(c), m, new Date()); }
+        finally { SaveBackup.busy.set(false); }
+    }
+
+    static File staging(Context c) { return new File(c.getFilesDir(), "restore-staging"); }
+
+    private static void listTree(ContentResolver cr, Uri tree, String id, String rel, Map<String, Uri> out, int depth) throws IOException {
+        if (depth > 12 || out.size() > 20000) throw new IOException(L.t("المجلد كبير جدًا: اختر مجلد النسخة نفسه", "The folder is too large: choose the backup folder itself"));
+        Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+        try (Cursor q = cr.query(kids, new String[] {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            while (q != null && q.moveToNext()) {
+                String path = rel.isEmpty() ? q.getString(1) : rel + "/" + q.getString(1);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(q.getString(2))) listTree(cr, tree, q.getString(0), path, out, depth + 1);
+                else out.put(path, DocumentsContract.buildDocumentUriUsingTree(tree, q.getString(0)));
+            }
+        }
     }
 
     /** A new document with exactly this name; refused if the provider gave it another (so nothing is ever a

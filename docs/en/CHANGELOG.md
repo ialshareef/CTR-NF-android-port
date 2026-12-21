@@ -2,6 +2,50 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 0.9.1-beta (2026-12-21), public beta (community testing build)
+
+**This is a community testing build, not a stable release.** It installs over 0.9.0-beta; settings, saves, mods and
+game setup are kept.
+
+**New icon**
+- A new launcher icon for **CTR port** (adaptive, monochrome and round, in every screen density).
+
+**European edition: 720p**
+- The European edition (CUSA14876) can now use the **720p resolution** (the Performance preset), like the USA edition.
+  The patch places are found in your own European executable by code signatures (each must match exactly once), never
+  by copying USA addresses, and the app uses the files only for the exact executable they were made from (SHA-256).
+- Make the European files once on a computer with `tools/mods/make_packages.py` from your European `eboot.bin`, and put
+  the new folder `graphics-CUSA14876/` into the app's files folder ([how](../../tools/mods/README.md)). Without them,
+  Europe runs at 1080p as before. The motion-blur patch and the mods stay USA-only.
+- On the test phone, a European race at 720p ran at 30 FPS with about 22 % lower GPU clock than at 1080p.
+
+**Saves: Export Save and Import / Restore Save**
+- **Saves → Export and restore a save**: for each edition, **Export Save** copies that edition's save and its backups
+  to any folder you choose, in a new folder `CTR-port-Save-Backup-<date>` with a manifest (edition, date, app version,
+  every file's size and SHA-256). Every copy is read back and compared.
+- **Import / Restore Save** reads such a folder, checks every file, refuses a backup of the other edition or a damaged,
+  incomplete or unknown one, and shows its details before asking you. Your current save is backed up first (as a manual
+  backup on the same page), and if anything fails your previous save stays.
+- The earlier **Export saves to a folder…** (everything at once) is still there. Its folders cannot be restored with
+  the new button (they have no manifest).
+
+**Fixes**
+- Arabic: the test save path was shown garbled; the European edition was described as "untested".
+- Game setup no longer says the app holds an internal copy when the game runs from its own folder and no copy exists.
+
+**Tested**
+- On the REDMAGIC 9 Pro: the European edition from its own folder at 1080p (30 FPS, no crash in the race intro) and at
+  720p (a test build with the same code), Button Toggle, the 13-language picker and the Arabic layout, and moving both
+  editions into `game/CTR-Port/US` and `EU` with the app recognising them.
+- This build, installed over 0.9.0-beta on the same phone: settings, saves, mods and game folders kept (112 files
+  identical); the new icon on the home screen; Export Save (USA: 37 files, every fingerprint matched again on the phone);
+  Import / Restore Save refusing the USA backup for the European edition and showing a valid backup's details (not
+  restored). Also covered by automated tests (43 save checks, 21 European resolution checks).
+
+**Known limitations**
+- Europe is still **experimental** (one phone). The eleven partial languages show English for instructions and errors;
+  **Exit Game** in the pause menu is always English. Long sessions (over 30 minutes) are not tested with this build.
+
 ## 0.9.0-beta (2026-12-20), public beta (community testing build)
 
 The first release since 0.8.3-beta. It brings the launcher work done since then. **This is a community testing build,

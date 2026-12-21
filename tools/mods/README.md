@@ -20,6 +20,19 @@ adb push OUT_DIR/graphics /sdcard/Android/data/dev.ctrnf.testapp/files/
 
 Nothing built here goes into the repository or the APK.
 
+**European edition (CUSA14876 1.21).** Run the same command on the EU `eboot.bin`, with its `sce_sys/param.sfo`
+beside it (the tool reads the edition from it). It builds only the resolution files, into their own folder; the
+mods are USA-only (their addresses are for the USA executable):
+
+```
+python3 tools/mods/make_packages.py /path/to/EU/eboot.bin OUT_DIR --octr ~/Projects/octr-android
+adb push OUT_DIR/graphics-CUSA14876 /sdcard/Android/data/dev.ctrnf.testapp/files/
+```
+
+The patch sites are found by OCTR's code signatures (each must match exactly once), never by USA addresses; the app
+uses the files only for the executable whose SHA-256 is in their `graphics.json`. Analysis and the device test:
+`analysis/EU_720P_INVESTIGATION.md`. Needs CTR port 0.9.1-beta or newer.
+
 ## mod.json (format 1)
 
 ```json

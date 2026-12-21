@@ -33,7 +33,7 @@ the files every time, so a step already done shows as done and is not repeated.
 | 1. Game files | Where the game runs from: **its original folder** (the default: read in place, never copied or written) or **a copy inside the app**, with edition and version. **Add Game: choose its folder…** picks a folder with Android's picker and finds the game inside (any name, a few levels down); a single supported game is added at once, several are listed (**Use this game from its folder (no copy)**). **Optional: copy it into the app…** makes an internal copy (22 GB more; **Stop** and **Continue the copy** at any time). With more than one, choose the one to play. If the folder was moved or the permission lost: **Fix it: pick the folder again…**. On the Tools page, **Measure reading speed from the folder** compares the folder with an internal copy, when there is one. |
 | 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21 (tested), Europe 1.21 (experimental), or unknown |
 | 3. Boot files | The three files from OCTR, and whether they were made from this executable. **Import boot files from a folder…** takes them from OCTR's `out` folder or from `tools/prepare/prepare_boot.py`'s output. They are made on a computer once ([installation](INSTALLATION.md#3-boot-files-on-a-computer-once)). |
-| 4. Resolution and mod files | Optional packages (USA); without them the game runs at 1080p |
+| 4. Resolution and mod files | Optional packages (USA; Europe from 0.9.1-beta: resolution only, `graphics-CUSA14876/`); without them the game runs at 1080p |
 | 5. GPU driver | The driver in use |
 | 6. Shader cache | The Vulkan shader cache: its size for this edition. Made on the phone while you play, and kept. It is not the boot files (step 3, made on a computer) nor FEX's JIT disk cache (off by default, nothing to do). |
 
@@ -129,6 +129,13 @@ mix. The page lists every save (main, and each mod's separate save) with its siz
   In the picker, create or open a folder of your own (for example `Download/CTRNF-saves`; Android does not allow
   `Download` itself). Each copy is read back and checked against its original; the saves are not changed and no
   file is replaced. On a computer, check the copy with `sha256sum -c SHA256SUMS.txt`.
+- **Export Save (USA / European)…** (from 0.9.1-beta, in **Export and restore a save**): copies one edition's save, its
+  automatic and manual backups into a new folder `CTR-port-Save-Backup-<date>` inside any folder you choose, with a
+  manifest `CTR-port-backup.txt` (edition, date, app version, each file's size and SHA-256). The save is not changed.
+- **Import / Restore Save (USA / European)…**: choose such a backup folder. The app checks every file against the
+  manifest and refuses a backup of the other edition, a damaged or incomplete one, or a folder that is not a backup.
+  It shows the backup's date, edition, app version and file count, and asks before anything changes. Your current
+  save is backed up first (it appears as a manual backup), and if the restore fails your previous save stays in place.
 - **Restore:** only within the same edition and slot. A safety backup of the current save is made first. Restoring is
   blocked while the game runs.
 - The game also keeps automatic backups each time it loads a save; these are listed too.

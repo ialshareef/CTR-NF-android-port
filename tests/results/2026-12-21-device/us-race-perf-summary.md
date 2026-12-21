@@ -1,0 +1,152 @@
+# Performance session session
+
+- Started: 2026-12-21T00:50:22+0300, length 676.3 s, ended with code 137
+- Device: nubia NX769J (NX769J), Android 16 (SDK 36)
+- GPU/driver (game log): Turnip Adreno (TM) 750 (integrated), 11510 MiB VRAM; turnip Mesa driver 26.3.2 (Mesa 26.3.2 (git-959338a325)), Vulkan 1.4.363
+- Mode words: `game BB_PERF=1 BB_PROGRESS_DIR=/storage/emulated/0/Android/data/dev.ctrnf.testapp/files/trials/t1`
+
+## Frames (frame_times.csv, flip to flip, CPU side)
+- Frames: 18235, average 27.5 FPS, average frame time 36.4 ms
+- 1% low: 28.0 FPS (99th percentile frame time 35.7 ms); 0.1% low: 17.9 FPS (55.9 ms)
+- Median frame 33.3 ms, worst 24445.4 ms
+- Frames over 16.67 / 33.3 / 50 / 100 ms: 18234 / 7795 / 22 / 13
+
+## Ranges over the session (min .. max)
+- battery_c: 21.6 .. 28.7
+- cpu0_mhz: 556.8 .. 2265.6
+- cpu1_mhz: 556.8 .. 2265.6
+- cpu2_mhz: 614.4 .. 3148.8
+- cpu3_mhz: 614.4 .. 3148.8
+- cpu4_mhz: 614.4 .. 3148.8
+- cpu5_mhz: 499.2 .. 2956.8
+- cpu6_mhz: 499.2 .. 2956.8
+- cpu7_mhz: 672.0 .. 2745.6
+- fps: 1.2 .. 30.3
+- game_cpu_pct: 0.0 .. 567.2
+- gpu_mhz: 231.0 .. 903.0
+- kgsl_temp_c: 30.1 .. 56.3
+- rss_mb: 552.0 .. 2680.0
+- thermal_status: 0.0 .. 0.0
+- thread BinkAsy0 pct: 11.3 .. 22.6
+- thread BinkAsy1 pct: 13.3 .. 20.2
+- thread FMOD mixer thre pct: 2.8 .. 31.9
+- thread FMOD stream thr pct: 7.5 .. 9.0
+- thread JQ Worker 0x10  pct: 13.1 .. 20.6
+- thread JQ Worker 0x100 pct: 25.6 .. 98.7
+- thread JQ Worker 0x2 ( pct: 8.6 .. 17.8
+- thread JQ Worker 0x20  pct: 10.3 .. 17.8
+- thread JQ Worker 0x200 pct: 12.4 .. 98.7
+- thread JQ Worker 0x4 ( pct: 8.5 .. 17.8
+- thread JQ Worker 0x40  pct: 26.5 .. 98.7
+- thread JQ Worker 0x8 ( pct: 9.0 .. 14.3
+- thread JQ Worker 0x80  pct: 26.5 .. 98.7
+- thread bb:DrawRec pct: 1.8 .. 35.2
+- thread bb:Present pct: 2.8 .. 17.1
+- thread bb:VkRecorder pct: 1.8 .. 8.6
+- thread bb:VkRecorder1 pct: 7.5 .. 8.4
+- thread igArchiveManage pct: 15.1 .. 35.4
+- thread igCommandStream pct: 3.8 .. 91.6
+- thread igPS4StorageDev pct: 10.2 .. 10.2
+- thread igStreamingChun pct: 21.0 .. 33.4
+- thread liboctr.so pct: 1.8 .. 99.7
+- thread shadPS4:GpuComm pct: 8.2 .. 43.8
+- tz_aoss-0: 30.8 .. 57.5
+- tz_aoss-1: 29.3 .. 57.5
+- tz_aoss-2: 29.3 .. 55.1
+- tz_battery: 21.9 .. 28.9
+- tz_cam-flash-therm: 23.5 .. 33.0
+- tz_camera-0: 29.7 .. 49.8
+- tz_camera-1: 28.1 .. 46.7
+- tz_cpu-0-0-0: 29.3 .. 70.2
+- tz_cpu-0-1-0: 29.7 .. 76.4
+- tz_cpu-1-0-0: 32.0 .. 86.9
+- tz_cpu-1-0-1: 31.6 .. 94.6
+- tz_cpu-1-1-0: 31.6 .. 77.6
+- tz_cpu-1-1-1: 32.0 .. 86.5
+- tz_cpu-1-2-0: 30.5 .. 82.6
+- tz_cpu-1-2-1: 29.7 .. 90.7
+- tz_cpu-1-2-2: 29.7 .. 79.5
+- tz_cpu-2-0-0: 31.2 .. 85.7
+- tz_cpu-2-0-1: 31.6 .. 91.1
+- tz_cpu-2-1-0: 31.2 .. 87.2
+- tz_cpu-2-1-1: 31.2 .. 95.0
+- tz_cpu-2-2-0: 31.2 .. 84.9
+- tz_cpu-2-2-1: 31.2 .. 95.0
+- tz_cpuss-0: 32.4 .. 73.3
+- tz_cpuss-1: 32.4 .. 73.3
+- tz_cpuss-2: 31.2 .. 74.9
+- tz_cpuss-3: 31.2 .. 74.5
+- tz_ddr: 29.7 .. 57.9
+- tz_gpuss-0: 27.3 .. 50.4
+- tz_gpuss-1: 27.7 .. 49.3
+- tz_gpuss-2: 27.0 .. 50.4
+- tz_gpuss-3: 27.3 .. 50.0
+- tz_gpuss-4: 29.3 .. 57.5
+- tz_gpuss-5: 28.9 .. 55.5
+- tz_gpuss-6: 28.5 .. 52.8
+- tz_gpuss-7: 27.0 .. 50.8
+- tz_mdmss-0: 27.7 .. 46.9
+- tz_mdmss-1: 25.8 .. 43.4
+- tz_mdmss-2: 26.6 .. 44.2
+- tz_mdmss-3: 27.0 .. 46.5
+- tz_mmw_pa3: 27.0 .. 27.0
+- tz_nsphmx-0: 28.1 .. 47.1
+- tz_nsphmx-1: 27.8 .. 45.9
+- tz_nsphmx-2: 27.0 .. 45.5
+- tz_nsphmx-3: 27.4 .. 45.1
+- tz_nsphvx-0: 28.9 .. 50.5
+- tz_nsphvx-1: 30.1 .. 51.3
+- tz_pa-therm-1: 24.4 .. 37.2
+- tz_pa-therm2-sys3: 23.6 .. 36.4
+- tz_pm8010m_tz: 37.0 .. 37.0
+- tz_pm8550-bcl-lvl0: 0.0 .. 0.0
+- tz_pm8550-bcl-lvl1: 0.0 .. 0.0
+- tz_pm8550-bcl-lvl2: 0.0 .. 0.0
+- tz_pm8550_tz: 26.0 .. 40.2
+- tz_pm8550b-bcl-lvl0: 0.0 .. 0.0
+- tz_pm8550b-bcl-lvl1: 0.0 .. 0.0
+- tz_pm8550b-bcl-lvl2: 0.0 .. 0.0
+- tz_pm8550b-ibat-lvl0: 93.0 .. 93.0
+- tz_pm8550b-ibat-lvl1: 93.0 .. 93.0
+- tz_pm8550b_lite_tz: 44.7 .. 57.2
+- tz_pm8550b_tz: 23.4 .. 36.1
+- tz_pm8550ve_tz: 24.7 .. 40.1
+- tz_pm8550vs_c_tz: 21.7 .. 35.4
+- tz_pm8550vs_d_tz: 22.4 .. 42.7
+- tz_pm8550vs_e_tz: 25.1 .. 52.1
+- tz_pm8550vs_g_tz: 22.4 .. 39.6
+- tz_pmr735d_tz: 37.0 .. 37.0
+- tz_rear-tof-therm: -41.0 .. -41.0
+- tz_sdr_mmw_therm: 27.0 .. 27.0
+- tz_skin-msm-therm: 24.2 .. 34.9
+- tz_socd: 32.0 .. 35.0
+- tz_usb: 0.0 .. 0.0
+- tz_usb-therm: 22.6 .. 27.6
+- tz_vbat: 3.6 .. 4.0
+- tz_video: 28.9 .. 74.9
+- tz_wlan-therm: 26.0 .. 43.3
+- tz_wls-therm: -41.0 .. -41.0
+- tz_xo-therm: 24.3 .. 34.9
+- vulkan_mb: 1373.0 .. 2501.0
+- zone skin-msm-therm c: 24.2 .. 34.9
+- zones cpu-* max c: 32.4 .. 95.0
+- zones gpuss-* max c: 29.3 .. 57.5
+
+## GPU errors
+- Device lost (Vulkan results): 0; device-lost lines in the game log: 0
+- Fence/semaphore wait timeouts: 0; Vulkan error results: 0; allocation failures: 0
+- GPU resets: N/A (KGSL reset counts are not readable without root)
+- Error lines in vulkan_errors.log: 6
+- Images created with 4M pixels or more: 0, largest 1920x1080
+
+## Observations (rules over the measured data, not conclusions)
+- Thermal status stayed at 0 or below (no throttling reported by the system).
+- Per-second FPS ranged 1.2 .. 30.3: see fps_drop events in gpu_events.csv.
+- Thread `JQ Worker 0x100` reached 98.7% of a core: a possible CPU bottleneck.
+- Thread `JQ Worker 0x200` reached 98.7% of a core: a possible CPU bottleneck.
+- Thread `JQ Worker 0x40 ` reached 98.7% of a core: a possible CPU bottleneck.
+- Thread `JQ Worker 0x80 ` reached 98.7% of a core: a possible CPU bottleneck.
+- Thread `igCommandStream` reached 91.6% of a core: a possible CPU bottleneck.
+- Thread `liboctr.so` reached 99.7% of a core: a possible CPU bottleneck.
+
+Files: performance.csv, thermal.csv, frame_times.csv, gpu_events.csv, vulkan_errors.log, session_info.json, screenshots/

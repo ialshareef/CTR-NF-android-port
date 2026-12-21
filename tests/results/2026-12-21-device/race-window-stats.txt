@@ -1,0 +1,4 @@
+race windows (frame_times.csv):
+EU 1080p  t=305-480 s: frames 5250 over 175.0s mean_fps 30.00 median 33.3 p99 35.5 1%low_fps 28.2 max 51.5 over50 1 over100 0
+EU 720p   t=190-365 s: frames 5132 over 171.1s mean_fps 29.99 median 33.3 p99 35.5 1%low_fps 28.1 max 77.0 over50 3 over100 0
+US 720p   t=455-630 s: frames 5250 over 175.0s mean_fps 30.00 median 33.3 p99 35.7 1%low_fps 28.0 max 53.7 over50 1 over100 0

@@ -1,0 +1,61 @@
+# Data snapshot after the EU runs and restore (01:49), diff against the baseline (00:45)
+# perf/, game.log and diagnostics/ lines left out (session output)
+1c1
+< ## 2026-12-21 00:45:30 package
+---
+> ## 2026-12-21 01:49:10 package
+3c3
+<     lastUpdateTime=2026-12-20 17:14:43
+---
+>     lastUpdateTime=2026-12-21 01:48:35
+72c72
+< 31d5d6e23d1fb29b 585 settings/app.properties
+---
+> 29e5443ea9ca0899 869 settings/app.properties
+87a88,97
+> 85971d81bff1090d 74852 trials/eu-t1/savedata/1/CUSA14876/savedata0.sce_sys/icon0.png
+> 9fe73578e79ed9a2 1328 trials/eu-t1/savedata/1/CUSA14876/savedata0.sce_sys/param.bin
+> 1221bfc8345aa260 7340032 trials/eu-t1/savedata/1/CUSA14876/savedata0/SYS-DATA.sav
+> 5fc4d0edca8a5fc1 1328 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-012747/meta/param.bin
+> 08680c5fce8477a5 7340032 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-013034/data/SYS-DATA.sav
+> 85971d81bff1090d 74852 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-013034/meta/icon0.png
+> 9fe73578e79ed9a2 1328 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-013034/meta/param.bin
+> 11f0f1d1ae67a731 7340032 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-014320/data/SYS-DATA.sav
+> 85971d81bff1090d 74852 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-014320/meta/icon0.png
+> 9fe73578e79ed9a2 1328 trials/eu-t1/savedata_backups/1/CUSA14876/savedata0-20261221-014320/meta/param.bin
+90c100
+< 163d7333d6199c71 7340032 trials/t1/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+---
+> 4b11bab2070285b9 7340032 trials/t1/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+94,96d103
+< d99db6bae22a8932 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/data/SYS-DATA.sav
+< 85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/meta/icon0.png
+< 071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/meta/param.bin
+108a116,118
+> 163d7333d6199c71 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261221-005154/data/SYS-DATA.sav
+> 85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261221-005154/meta/icon0.png
+> 071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261221-005154/meta/param.bin
+
+# app.properties after restore: keys only (values for the edition_ keys equal the folder_ keys)
+#CTR test app
+#Mon Dec 21 01:48:58 GMT+03:00 2026
+import_uri
+edition_CUSA14876_tree
+touch_hidden
+edition_CUSA14876_where
+folder_where
+folder_version
+folder_name
+edition_CUSA14876_version
+folder_doc
+edition_CUSA14876_name
+folder_title
+game_dir
+folder_sha
+folder_tree
+game_source
+folder_sha_key
+lang
+region
+perf
+edition_CUSA14876_doc

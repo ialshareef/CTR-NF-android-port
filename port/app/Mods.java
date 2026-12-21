@@ -114,19 +114,37 @@ final class Mods {
         }
     }
 
+    /** The folder of an edition's resolution files, made by tools/mods/make_packages.py from that edition's own
+     *  executable: graphics/ for the USA edition (as before 0.9.1), graphics-CUSA14876/ for the European one. Each
+     *  edition's files are found by code signatures in its own executable (the European patch sites are the same
+     *  code 0x10 lower, analysis/EU_720P_INVESTIGATION.md), so one edition's files never serve the other. */
+    static String graphicsFolder(String title) { return GameInfo.EUROPE.equals(title) ? "graphics-" + GameInfo.EUROPE : "graphics"; }
+
+    /** Why an edition's graphics.json does not fit the executable in use, or null: a known edition, the format, the
+     *  title it names (files from before 0.9.1 name none: USA only) and the SHA-256 of the exact executable. */
+    static String graphicsFilesProblem(String title, int format, String fileTitle, String fileSha, String gameSha) {
+        if (!GameInfo.USA.equals(title) && !GameInfo.EUROPE.equals(title))
+            return L.t("رقع الدقة للنسختين الأمريكية والأوروبية فقط", "The resolution patches are for the USA and European editions only");
+        if (format != FORMAT) return L.t("graphics.json: صيغة غير مدعومة", "graphics.json: unsupported format");
+        if (!(fileTitle.isEmpty() ? GameInfo.USA : fileTitle).equals(title)) return L.t("ملفات الدقة صُنعت لنسخة أخرى", "The resolution files were made for another edition");
+        if (fileSha.isEmpty() || !fileSha.equalsIgnoreCase(gameSha)) return L.t("ملفات الدقة صُنعت لملف تشغيل آخر", "The resolution files were made for another executable");
+        return null;
+    }
+
     /** Why a render resolution cannot be used now, or null. */
     static String resolutionProblem(Context c, String res) {
         if (res.equals("1080")) return null;
-        if (!GameInfo.read(c).usa()) return L.t("رقع الدقة مكتوبة لعناوين النسخة الأمريكية (CUSA13795) فقط", "The resolution patches are written for the USA edition's addresses (CUSA13795) only");
+        String title = GameInfo.read(c).title;
+        if (!GameInfo.USA.equals(title) && !GameInfo.EUROPE.equals(title))
+            return L.t("رقع الدقة للنسختين الأمريكية والأوروبية فقط", "The resolution patches are for the USA and European editions only");
         // Tested on the REDMAGIC 9 Pro (2026-12-14): the game faults at boot (guest thread LegalScreen, signal 11 at
         // its stack's end) with 2160p's larger GPU heap and BB_DMEM_MB=7168. Kept out until that is understood.
         if (res.equals("2160")) return L.t("يتعطل عند التشغيل على هذا الهاتف (خطأ ذاكرة في خيط LegalScreen)", "Crashes at start on this phone (memory error in the LegalScreen thread)");
-        File dir = new File(root(c), "graphics");
+        File dir = new File(root(c), graphicsFolder(title));
         try {
             JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "graphics.json").toPath()), StandardCharsets.UTF_8));
-            String want = j.optString("eboot_sha256");
-            if (j.optInt("format") != FORMAT) return L.t("graphics.json: صيغة غير مدعومة", "graphics.json: unsupported format");
-            if (!want.equalsIgnoreCase(gameSha(c))) return L.t("ملفات الدقة صُنعت لملف تشغيل آخر", "The resolution files were made for another executable");
+            String why = graphicsFilesProblem(title, j.optInt("format"), j.optString("title"), j.optString("eboot_sha256"), gameSha(c));
+            if (why != null) return why;
             File blob = new File(dir, "render-" + (res.equals("900") ? "720" : res) + ".bin");
             if (!blob.isFile()) return L.t("لا يوجد ", "No ") + blob.getName();
             renderPatch(c, res);
@@ -172,7 +190,7 @@ final class Mods {
      *  `mov 0x48(%r12),%eax` (docs/sacredfire/13-resolution.md, relative to 1920x1080), set to 900/1080 instead of
      *  720/1080. The 720p file must have exactly that instruction with 0.6667, or 900p is refused. */
     static List<Write> renderPatch(Context c, String res) throws Exception {
-        File dir = new File(root(c), "graphics");
+        File dir = new File(root(c), graphicsFolder(GameInfo.read(c).title));
         if (!res.equals("900")) return readPatch(new File(dir, "render-" + res + ".bin"));
         List<Write> w = readPatch(new File(dir, "render-720.bin"));
         Write scale = null;

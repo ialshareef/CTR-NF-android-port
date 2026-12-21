@@ -655,7 +655,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             setup.setOnClickListener(v -> { setupOpen = true; build(); });
             status(L.t("ملفات اللعبة", "Game files"), g.ready() ? L.t("جاهزة", "Ready") : g.problem, g.ready() ? good : bad);
             status(L.t("الإصدار", "Version"), g.sfo ? g.version + "  (" + g.title + ")" : L.t("غير معروف", "Unknown"), g.sfo && "01.21".equals(g.version) ? good : warn);
-            status(L.t("المنطقة", "Region"), g.regionLine() + (GameInfo.EUROPE.equals(g.region) ? L.t(" — تجريبية، غير مختبرة", " — experimental, untested") : ""),
+            status(L.t("المنطقة", "Region"), g.regionLine() + (GameInfo.EUROPE.equals(g.region) ? L.t(" — تجريبية، اختُبرت على هاتف واحد", " — experimental, tested on one phone") : ""),
                    g.source.equals("conflict") || g.source.equals("manual") ? warn : g.usa() ? good : GameInfo.EUROPE.equals(g.region) ? warn : bad);
             TextView change = text(L.t("تغيير المنطقة…", "Change region…"), 13, accent);
             change.setPadding(dp(16), dp(2), 0, dp(6));
@@ -677,7 +677,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             int pads = Gamepad.connected().size();
             status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.active(this) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
             status(L.t("انتظام الإطارات", "Frame pacing"), app.getProperty("pacing", "1").equals("0") ? L.t("متوقف", "Off") : L.t("يعمل", "On"), good);
-            if (testProgress != null) status(L.t("مجلد الحفظ", "Save folder"), L.t("اختبار: ", "Test: ") + testProgress, warn);
+            if (testProgress != null) status(L.t("مجلد الحفظ", "Save folder"), L.t("اختبار: ", "Test: ") + L.ltr(testProgress), warn);
         });
     }
     /** Auto (from the files), USA or Europe. The files win when they name a known edition: the save folder and the
@@ -730,7 +730,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         } else if (ur != null && ur.error != null)
             text(L.t("التحقق من التحديثات غير متاح الآن (", "Update check unavailable now (") + ur.error + ")", 12, grey);
         if (GameInfo.EUROPE.equals(g.title))
-            text(L.t("النسخة الأوروبية مقبولة تجريبيًا: لم تُختبر على Android بعد، ورقع الدقة وضبابية الحركة والمودات (مكتوبة لعناوين النسخة الأمريكية) لا تُطبَّق عليها.", "The European edition is accepted as experimental: it is not tested on Android yet, and the resolution and motion-blur patches and mods (written for the USA edition's addresses) are not applied to it."), 13, warn);
+            text(L.t("النسخة الأوروبية مقبولة تجريبيًا: اختُبرت على هاتف واحد فقط. رقع الدقة تُطبَّق عليها فقط من ملفات صُنعت من ملفها التنفيذي نفسه (graphics-CUSA14876)، أما رقعة ضبابية الحركة والمودات (المكتوبة لعناوين النسخة الأمريكية) فلا تُطبَّق.", "The European edition is accepted as experimental: it is tested on one phone only. Resolution patches apply to it only from files made from its own executable (graphics-CUSA14876); the motion-blur patch and mods (written for the USA edition's addresses) are not applied."), 13, warn);
         panel(() -> {
             TextView head = text((logOpen ? "▾" : "▸") + L.t("  سجل التشغيل (game.log)", "  Run log (game.log)"), 16, white);
             head.setOnClickListener(v -> { logOpen = !logOpen; build(); });
@@ -799,7 +799,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     // Shown by itself while no game is found (first start), and from Play ("Game setup") at any time. Every step is
     // worked out again from the files each time the page is built, so a step already done is shown as done and
     // never repeated; a copy that stopped goes on from where it was.
-    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6;
+    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6, EXPORT_EDITION = 7, RESTORE_EDITION = 8;
     private boolean setupOpen;
     private Runnable copyTick;
     private static Importer.Inspection inspected; // the last folder picked for a game
@@ -1079,7 +1079,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (!known) { text(L.t("ليست CTR Nitro-Fueled بنسختيها المعروفتين (CUSA13795 الأمريكية، CUSA14876 الأوروبية).", "Not one of the known CTR Nitro-Fueled editions (CUSA13795 USA, CUSA14876 Europe)."), 12, bad); continue; }
             if (!v121) { text(L.t("الإصدار ", "Version ") + f.version + L.t(" غير مدعوم: يلزم 01.21 (دمج التحديث 1.21 على الحاسب).", " is not supported: 01.21 is needed (merge update 1.21 on a computer)."), 12, bad); continue; }
             GameLocator.Candidate same = null;
-            for (GameLocator.Candidate c : w.found) if (c.title.equals(f.title)) same = c;
+            for (GameLocator.Candidate c : w.found) if (c.title.equals(f.title) && !c.rel.equals(GameFolder.SOURCE)) same = c; // not the played folder itself (GameInfo.locate lists it as "folder")
             File target = new File(getExternalFilesDir(null), "game-" + f.title);
             GameFolder.Reg cur = GameFolder.get(this);
             boolean inUse = cur != null && cur.tree.equals(in.tree) && cur.doc.equals(f.id);
@@ -1279,9 +1279,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void setupExtras(GameInfo g) {
         panel(() -> {
             text(L.t("٤. ملفات الدقة والمودات (اختيارية)", "4. Resolution and mod files (optional)"), 16, white);
-            String why = g.usa() ? Mods.resolutionProblem(this, "720") : L.t("للنسخة الأمريكية فقط: النسخ الأخرى تعمل بدقة 1080p", "USA edition only: other editions run at 1080p");
+            boolean known = g.usa() || GameInfo.EUROPE.equals(g.title);
+            String why = Mods.resolutionProblem(this, "720");
             status(L.t("الحالة", "State"), why == null ? L.t("جاهزة (480p إلى 2160p)", "Ready (480p to 2160p)") : why, why == null ? good : grey);
-            if (why != null && g.usa()) text(L.t("من دونها تعمل اللعبة بدقة 1080p. تُصنع على الحاسب: tools/mods/make_packages.py (دليل التثبيت).", "Without them the game runs at 1080p. They are made on a computer: tools/mods/make_packages.py (installation guide)."), 12, grey);
+            if (why != null && known) text(L.t("من دونها تعمل اللعبة بدقة 1080p. تُصنع على الحاسب: tools/mods/make_packages.py (دليل التثبيت).", "Without them the game runs at 1080p. They are made on a computer: tools/mods/make_packages.py (installation guide)."), 12, grey);
             text(L.t("٥. تعريف الرسوم", "5. GPU driver"), 16, white);
             String active = Drivers.active(this);
             Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
@@ -1430,8 +1431,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 try { startActivityForResult(i, EXPORT_SAVES); }
                 catch (android.content.ActivityNotFoundException e) { saveMessage = L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"); build(); }
             });
-            ex.setEnabled(!running && !exporting);
+            ex.setEnabled(!running && !exporting && !backupWorking);
         });
+        editionBackups(running);
         for (Saves.Profile p : Saves.profiles(this, testProgress)) {
             List<Saves.Slot> slots = Saves.slots(p);
             panel(() -> {
@@ -1458,6 +1460,144 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 }
             });
         }
+    }
+
+    // ---- Export Save / Import / Restore Save: one edition, any folder the user picks (SaveBackup, SaveExport) ----
+    private static String backupTitle;                // the edition the last picker was opened for
+    private static volatile boolean backupWorking;     // an export, check or restore is running
+    private static int backupDone, backupTotal;        // progress of the running one
+
+    /** The save these buttons act on: the main save, or the test folder in a test start (never both). */
+    private Saves.Profile backupProfile() { return Saves.profiles(this, testProgress).get(0); }
+
+    private void editionBackups(boolean running) {
+        Saves.Profile p = backupProfile();
+        for (String t : GameFolder.EDITIONS) SaveBackup.recover(new File(p.root, "savedata/1"), t); // a restore cut short
+        panel(() -> {
+            text(L.t("تصدير الحفظ واستعادته", "Export and restore a save"), 17, white);
+            text(L.t("يبقى حفظك داخل التطبيق ويُستعمل كالمعتاد. «تصدير الحفظ» ينسخ حفظ نسخة واحدة ونسخه الاحتياطية إلى مجلد تختاره في الهاتف، داخل مجلد جديد CTR-port-Save-Backup-<التاريخ> مع قائمة بصمات SHA-256. ",
+                     "Your save stays inside the app and is used as usual. \"Export Save\" copies one edition's save and its backups to a folder you choose on the phone, inside a new folder CTR-port-Save-Backup-<date> with a list of SHA-256 fingerprints. ")
+                 + L.t("«استيراد / استعادة الحفظ» يقرأ مجلد نسخة كهذا ويتحقق منه كاملًا، ويعرض تفاصيله ويطلب تأكيدك، ويحفظ حفظك الحالي نسخةً احتياطية قبل وضعه مكانه. نسخة الأمريكية لا تُستعاد في الأوروبية ولا العكس.",
+                       "\"Import / Restore Save\" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round."), 12, grey);
+            if (testProgress != null) text(L.t("وضع الاختبار: الأزرار تعمل على مجلد الاختبار فقط.", "Test mode: these buttons act on the test folder only."), 12, warn);
+            if (backupWorking) {
+                android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                bar.setMax(Math.max(1, backupTotal));
+                bar.setProgress(backupDone);
+                page.addView(bar);
+            }
+            List<Saves.Slot> slots = Saves.slots(p);
+            for (String t : GameFolder.EDITIONS) {
+                boolean has = false;
+                for (Saves.Slot s : slots) if (s.title.equals(t)) has = true;
+                status(editionName(t) + " (" + t + ")", has ? L.t("يوجد حفظ", "has a save") : L.t("لا يوجد حفظ", "no save"), has ? good : grey);
+                Button ex = button(L.t("تصدير الحفظ (", "Export Save (") + editionName(t) + ")…", v -> { backupTitle = t; pickBackupFolder(EXPORT_EDITION); });
+                ex.setEnabled(has && !running && !backupWorking && !exporting);
+                Button im = button(L.t("استيراد / استعادة الحفظ (", "Import / Restore Save (") + editionName(t) + ")…", v -> { backupTitle = t; pickBackupFolder(RESTORE_EDITION); });
+                im.setEnabled(!running && !backupWorking && !exporting);
+            }
+            if (running) text(L.t("اللعبة تعمل: التصدير والاستعادة متوقفان حتى تخرج منها (Exit Game).", "The game is running: export and restore are off until you leave it (Exit Game)."), 12, warn);
+        });
+    }
+
+    private void pickBackupFolder(int code) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | (code == EXPORT_EDITION ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0));
+        try { startActivityForResult(i, code); }
+        catch (android.content.ActivityNotFoundException e) { saveMessage = L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"); build(); }
+    }
+
+    private void exportEdition(android.net.Uri tree) {
+        String t = backupTitle;
+        if (t == null || backupWorking) return;
+        backupWorking = true; backupDone = 0; backupTotal = 1;
+        saveMessage = L.t("جارٍ التصدير…", "Exporting…");
+        build();
+        Saves.Profile p = backupProfile();
+        String version = versionName();
+        new Thread(() -> {
+            String m;
+            try {
+                Object[] r = SaveExport.exportEdition(this, tree, p, t, version, (done, total, name) -> runOnUiThread(() -> {
+                    backupDone = done; backupTotal = total;
+                    saveMessage = L.t("جارٍ التصدير ", "Exporting ") + done + " / " + total + ": " + name;
+                    if (current.equals("saves")) build();
+                }));
+                SaveBackup.Manifest man = (SaveBackup.Manifest) r[1];
+                long bytes = 0;
+                for (SaveBackup.Item i : man.items) bytes += i.size;
+                m = L.t("تم تصدير حفظ النسخة ", "Exported the ") + editionName(t) + L.t(": ", " save: ") + man.items.size() + L.t(" ملف (", " files (") + Saves.human(bytes)
+                  + L.t(") إلى المجلد الجديد ", ") to the new folder ") + r[0] + L.t(". طابقت كل نسخة أصلها (SHA-256)، ولم يُغيَّر الحفظ.", ". Every copy matched its original (SHA-256); the save was not changed.");
+            } catch (Exception e) {
+                m = L.t("خطأ: توقف التصدير: ", "Error: the export stopped: ") + e.getMessage()
+                  + L.t(". لم يُغيَّر الحفظ. المجلد الناقص (إن وُجد) بلا CTR-port-backup.txt فلن يُستعاد، ويمكن حذفه.", ". The save was not changed. A partial folder (if any) has no CTR-port-backup.txt, so it can never be restored; it can be deleted.");
+            }
+            final String msg = m;
+            runOnUiThread(() -> { backupWorking = false; saveMessage = msg; build(); });
+        }, "save-export").start();
+    }
+
+    private void restorePicked(android.net.Uri tree) {
+        String t = backupTitle;
+        if (t == null || backupWorking) return;
+        backupWorking = true; backupDone = 0; backupTotal = 1;
+        saveMessage = L.t("جارٍ فحص النسخة…", "Checking the backup…");
+        build();
+        new Thread(() -> {
+            SaveBackup.Check k = SaveExport.checkBackup(this, tree, t);
+            runOnUiThread(() -> { backupWorking = false; saveMessage = null; build(); showBackup(t, k); });
+        }, "save-check").start();
+    }
+
+    /** The checked backup: refused with its reasons, or its details and a last question before anything changes. */
+    private void showBackup(String t, SaveBackup.Check k) {
+        SaveBackup.Manifest m = k.manifest;
+        StringBuilder s = new StringBuilder();
+        if (m != null) {
+            s.append(L.t("التاريخ: ", "Date: ")).append(L.ltr(m.exported)).append('\n')
+             .append(L.t("النسخة: ", "Edition: ")).append(GameInfo.regionName(m.title)).append(" (").append(m.title).append(")\n")
+             .append(L.t("إصدار التطبيق: ", "App version: ")).append(m.appVersion.isEmpty() ? "?" : L.ltr(m.appVersion)).append('\n')
+             .append(L.t("الملفات: ", "Files: ")).append(m.items.size()).append(L.t(" (منها للحفظ نفسه ", " (for the save itself: ")).append(m.saveFiles()).append(")\n");
+        }
+        if (!k.ok()) {
+            s.append(L.t("الحالة: مرفوضة", "Status: refused")).append('\n');
+            for (int i = 0; i < Math.min(8, k.problems.size()); ++i) s.append("• ").append(k.problems.get(i)).append('\n');
+            if (k.problems.size() > 8) s.append("… ").append(k.problems.size() - 8).append('\n');
+            s.append(L.t("لم يتغير شيء.", "Nothing was changed."));
+            saveMessage = L.t("خطأ: النسخة مرفوضة: ", "Error: the backup was refused: ") + k.problems.get(0);
+            new AlertDialog.Builder(this).setTitle(L.t("لا يمكن استعادة هذه النسخة", "This backup cannot be restored")).setMessage(s.toString())
+                .setPositiveButton(L.t("حسنًا", "OK"), null).show();
+            build();
+            return;
+        }
+        s.append(L.t("الحالة: سليمة (تطابقت كل البصمات)", "Status: valid (every fingerprint matched)")).append("\n\n")
+         .append(L.t("سيحلّ هذا الحفظ محل حفظ النسخة ", "This save will replace the current ")).append(editionName(t))
+         .append(L.t(" الحالي. يُحفظ الحالي أولًا نسخةً احتياطية يدوية تظهر في هذه الصفحة.", " save. The current one is first backed up as a manual backup, shown on this page."));
+        new AlertDialog.Builder(this).setTitle(L.t("استعادة الحفظ؟", "Restore this save?")).setMessage(s.toString())
+            .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> SaveBackup.deleteTree(SaveExport.staging(this)))
+            .setPositiveButton(L.t("استعادة", "Restore"), (d, w) -> restoreNow(t, m)).show();
+    }
+
+    private void restoreNow(String t, SaveBackup.Manifest m) {
+        if (backupWorking) return;
+        backupWorking = true;
+        saveMessage = L.t("جارٍ الاستعادة…", "Restoring…");
+        build();
+        Saves.Profile p = backupProfile();
+        new Thread(() -> {
+            String msg;
+            try {
+                SaveBackup.Restored r = SaveExport.restoreChecked(this, p, t, m);
+                StringBuilder names = new StringBuilder();
+                for (File f : r.safety) names.append(names.length() == 0 ? "" : ", ").append(f.getName());
+                msg = L.t("استُعيد حفظ النسخة ", "Restored the ") + editionName(t) + L.t(" وتُحقّق منه (", " save and checked it (") + r.files + L.t(" ملف). ", " files). ")
+                    + (names.length() == 0 ? L.t("لم يكن هناك حفظ سابق.", "There was no previous save.") : L.t("الحفظ السابق في النسخة اليدوية: ", "The previous save is in the manual backup: ") + names);
+            } catch (Exception e) {
+                msg = L.t("خطأ: لم تتم الاستعادة: ", "Error: the restore did not happen: ") + e.getMessage() + L.t(". حفظك السابق باقٍ.", ". Your previous save is unchanged.");
+            }
+            final String fm = msg;
+            runOnUiThread(() -> { backupWorking = false; saveMessage = fm; build(); });
+        }, "save-restore").start();
     }
 
     // ================================ DLC ================================
@@ -1555,7 +1695,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                     try {
                         String s = Mods.gameSha(this);
                         String want = "";
-                        try { want = new org.json.JSONObject(new String(Files.readAllBytes(new File(getExternalFilesDir(null), "graphics/graphics.json").toPath()), StandardCharsets.UTF_8)).optString("eboot_sha256"); }
+                        try { want = new org.json.JSONObject(new String(Files.readAllBytes(new File(new File(getExternalFilesDir(null), Mods.graphicsFolder(GameInfo.read(this).title)), "graphics.json").toPath()), StandardCharsets.UTF_8)).optString("eboot_sha256"); }
                         catch (Exception ignored) { }
                         m = "SHA-256: " + s + "\n" + (want.isEmpty() ? L.t("لا توجد ملفات دقة لمقارنتها", "No resolution files to compare with") : want.equalsIgnoreCase(s) ? L.t("يطابق ملفات الدقة والمودات", "Matches the resolution files and mods") : L.t("لا يطابق ملفات الدقة (صُنعت لملف آخر)", "Does not match the resolution files (made for another file)"));
                     } catch (Exception e) { m = L.t("تعذر: ", "Failed: ") + e.getMessage(); }
@@ -1828,6 +1968,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         super.onActivityResult(request, result, data);
         if ((request == PICK_GAME || request == PICK_BOOT || request == PICK_GAME_US || request == PICK_GAME_EU) && result == RESULT_OK && data != null && data.getData() != null) { picked(request, data.getData()); return; }
         if (request == EXPORT_SAVES) { if (result == RESULT_OK && data != null && data.getData() != null) exportSaves(data.getData()); return; }
+        if (request == EXPORT_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) exportEdition(data.getData()); return; }
+        if (request == RESTORE_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) restorePicked(data.getData()); return; }
         if (request != PICK_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
         driverMessage = L.t("جارٍ الفحص…", "Checking…");
         build();
@@ -1843,7 +1985,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     /** Saves -> a picked folder (SaveExport), on a thread, with progress in the Saves page. */
     private static volatile boolean exporting;
     private void exportSaves(android.net.Uri tree) {
-        if (exporting) return;
+        if (exporting || backupWorking) return;
         exporting = true;
         saveMessage = L.t("جارٍ التصدير…", "Exporting…");
         build();

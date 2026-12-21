@@ -1,0 +1,160 @@
+# Data snapshots, 2026-12-21 (sha256 first 16, size, path under the app's external files folder)
+## diff baseline (00:45) -> after US session (01:02)
+1c1
+< ## 2026-12-21 00:45:30 package
+---
+> ## 2026-12-21 01:02:29 package
+72c72
+< 31d5d6e23d1fb29b 585 settings/app.properties
+---
+> 2b0da4f33d5467a3 585 settings/app.properties
+74c74,75
+< 0d178da34d08ab88 65 settings/controls/active.properties
+---
+> 9b9cde537a59f160 65 settings/controls/active.properties
+> f4e95fe6a85bec41 650 settings/controls/custom1.properties
+90c91
+< 163d7333d6199c71 7340032 trials/t1/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+---
+> 4b11bab2070285b9 7340032 trials/t1/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+94,96d94
+< d99db6bae22a8932 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/data/SYS-DATA.sav
+< 85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/meta/icon0.png
+< 071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/meta/param.bin
+108a107,109
+> 163d7333d6199c71 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261221-005154/data/SYS-DATA.sav
+> 85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261221-005154/meta/icon0.png
+> 071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261221-005154/meta/param.bin
+## baseline
+## 2026-12-21 00:45:30 package
+    versionCode=9 minSdk=30 targetSdk=35
+    lastUpdateTime=2026-12-20 17:14:43
+      firstInstallTime=2026-12-13 05:22:35
+d5d65555e10074e8f858ecdf6c1793cd6c2d2480056dd002fd3312338aac7819
+## data (sha256 size path)
+ad704633b73b46e1 174 graphics/graphics.json
+99290d9dd9374719 24 graphics/render-1440.bin
+1562b76fc3ca8a3c 62 graphics/render-2160.bin
+b17f1726237f247c 82 graphics/render-480.bin
+e8dc3712982766e6 82 graphics/render-720.bin
+32227adabbbd105d 162 mods/broken-test/mod.json
+d68454af7d400235 9 mods/broken-test/patches.bin
+c31a8fe7d739cb4b 512 mods/fps60/mod.json
+812e90cea144f96e 578 mods/unlock-everything/mod.json
+8ea07695b141e787 577 mods/unlock-everything/patches.bin
+85971d81bff1090d 74852 progress-test/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+4e5395aa05e12d4e 1328 progress-test/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+99f9e132fddb1b86 7340032 progress-test/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+e6c1df90ec147290 1328 progress-test/savedata_backups/1/CUSA13795/savedata0-20261214-170542/meta/param.bin
+85971d81bff1090d 74852 progress-unlock/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+071063593e67d1f5 1328 progress-unlock/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+c2ae501d9baf5a25 7340032 progress-unlock/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+8f5e830c278db72f 1328 progress-unlock/savedata_backups/1/CUSA13795/savedata0-20261214-175242/meta/param.bin
+44ad628e42341494 7340032 progress-unlock/savedata_backups/1/CUSA13795/savedata0-20261214-180142/data/SYS-DATA.sav
+85971d81bff1090d 74852 progress-unlock/savedata_backups/1/CUSA13795/savedata0-20261214-180142/meta/icon0.png
+071063593e67d1f5 1328 progress-unlock/savedata_backups/1/CUSA13795/savedata0-20261214-180142/meta/param.bin
+f3efc85559aade61 14 progress-unlock/trophies/CUSA13795/unlocked.txt
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-004909/data/SYS-DATA.sav
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-004909/meta/icon0.png
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-004909/meta/param.bin
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-004958/data/SYS-DATA.sav
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-004958/meta/icon0.png
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-004958/meta/param.bin
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-004959/data/SYS-DATA.sav
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-004959/meta/icon0.png
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-004959/meta/param.bin
+ 7340032 save-backups/main/CUSA13795/savedata0-20261217-005001/data/SYS-DATA.sav
+ 74852 save-backups/main/CUSA13795/savedata0-20261217-005001/meta/icon0.png
+ 1328 save-backups/main/CUSA13795/savedata0-20261217-005001/meta/param.bin
+273d0e7ded50aa14 7340032 save-backups/mods-unlock-everything/CUSA13795/savedata0-20261217-004956/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/mods-unlock-everything/CUSA13795/savedata0-20261217-004956/meta/icon0.png
+071063593e67d1f5 1328 save-backups/mods-unlock-everything/CUSA13795/savedata0-20261217-004956/meta/param.bin
+5ef578dfb6429386 7340032 save-backups/test/CUSA13795/savedata0-20261215-024958/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/test/CUSA13795/savedata0-20261215-024958/meta/icon0.png
+071063593e67d1f5 1328 save-backups/test/CUSA13795/savedata0-20261215-024958/meta/param.bin
+5ef578dfb6429386 7340032 save-backups/test/CUSA13795/savedata0-20261215-025046/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/test/CUSA13795/savedata0-20261215-025046/meta/icon0.png
+071063593e67d1f5 1328 save-backups/test/CUSA13795/savedata0-20261215-025046/meta/param.bin
+e4efb16cf6a333bb 7340032 save-backups/test/CUSA13795/savedata0-20261215-025114/data/SYS-DATA.sav
+85971d81bff1090d 74852 save-backups/test/CUSA13795/savedata0-20261215-025114/meta/icon0.png
+071063593e67d1f5 1328 save-backups/test/CUSA13795/savedata0-20261215-025114/meta/param.bin
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+413bd0ab0c852257 7340032 saves/mods-unlock-everything/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+8f61e67a2a818016 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261215-182204/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261215-182204/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261215-182204/meta/param.bin
+273d0e7ded50aa14 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031022/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031022/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031022/meta/param.bin
+33cb3bf2f2972804 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031203/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031203/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-031203/meta/param.bin
+46211186c525a138 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-173731/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-173731/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261217-173731/meta/param.bin
+f44cefad682c591b 7340032 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261220-143843/data/SYS-DATA.sav
+85971d81bff1090d 74852 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261220-143843/meta/icon0.png
+071063593e67d1f5 1328 saves/mods-unlock-everything/savedata_backups/1/CUSA13795/savedata0-20261220-143843/meta/param.bin
+971bde3bcda2153e 28 saves/mods-unlock-everything/trophies/CUSA13795/unlocked.txt
+31d5d6e23d1fb29b 585 settings/app.properties
+a073398071f40158 70 settings/bbport.ini
+0d178da34d08ab88 65 settings/controls/active.properties
+d9de3ace04f233a7 72 settings/display.properties
+6491e8bba54372ab 65 settings/driver.properties
+1770c096494077e2 226 settings/eboot.sha256
+1293b18f2540dcdd 69 settings/graphics.properties
+3cbb2f60e429c47f 70 settings/mods.properties
+85971d81bff1090d 74852 trial-backups/progress-unlock-20261214/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+071063593e67d1f5 1328 trial-backups/progress-unlock-20261214/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+c2ae501d9baf5a25 7340032 trial-backups/progress-unlock-20261214/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+8f5e830c278db72f 1328 trial-backups/progress-unlock-20261214/savedata_backups/1/CUSA13795/savedata0-20261214-175242/meta/param.bin
+44ad628e42341494 7340032 trial-backups/progress-unlock-20261214/savedata_backups/1/CUSA13795/savedata0-20261214-180142/data/SYS-DATA.sav
+85971d81bff1090d 74852 trial-backups/progress-unlock-20261214/savedata_backups/1/CUSA13795/savedata0-20261214-180142/meta/icon0.png
+071063593e67d1f5 1328 trial-backups/progress-unlock-20261214/savedata_backups/1/CUSA13795/savedata0-20261214-180142/meta/param.bin
+f3efc85559aade61 14 trial-backups/progress-unlock-20261214/trophies/CUSA13795/unlocked.txt
+85971d81bff1090d 74852 trials/t1/savedata/1/CUSA13795/savedata0.sce_sys/icon0.png
+071063593e67d1f5 1328 trials/t1/savedata/1/CUSA13795/savedata0.sce_sys/param.bin
+163d7333d6199c71 7340032 trials/t1/savedata/1/CUSA13795/savedata0/SYS-DATA.sav
+85971d81bff1090d 74852 trials/t1/savedata/1/CUSA13795/savedata1.sce_sys/icon0.png
+7725c5721ec9cb29 1328 trials/t1/savedata/1/CUSA13795/savedata1.sce_sys/param.bin
+f9cc74fc7db3c43b 153600 trials/t1/savedata/1/CUSA13795/savedata1/SYS-DATA.sav
+d99db6bae22a8932 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/data/SYS-DATA.sav
+85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/meta/icon0.png
+071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-133033/meta/param.bin
+46d88b098241c031 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-134541/data/SYS-DATA.sav
+85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-134541/meta/icon0.png
+071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-134541/meta/param.bin
+596785933667e371 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-140302/data/SYS-DATA.sav
+85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-140302/meta/icon0.png
+071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-140302/meta/param.bin
+cb4ab7ad294a8c08 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-142134/data/SYS-DATA.sav
+85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-142134/meta/icon0.png
+071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-142134/meta/param.bin
+251fc403f6583a92 7340032 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-144209/data/SYS-DATA.sav
+85971d81bff1090d 74852 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-144209/meta/icon0.png
+071063593e67d1f5 1328 trials/t1/savedata_backups/1/CUSA13795/savedata0-20261216-144209/meta/param.bin
+57997d2cfd010b85 1328 trials/t1/savedata_backups/1/CUSA13795/savedata1-20261215-133756/meta/param.bin
+5f166636c83ec0e7 42 trials/t1/trophies/CUSA13795/unlocked.txt
+## game folders
+game files=708 bytes=23151364699 newest=0
+game-CUSA14876 files=708 bytes=23777818884 newest=0
+boot files=7 bytes=65168808 newest=0
+boot-CUSA14876 files=3 bytes=65167393 newest=0
+a12aefe380e8607e
+39d716b70a299b25
+## direct folder
+archives
+build.xml
+cachenonce.txt
+chunks.igx
+dlog
+eboot.bin
+ghosts
+icons
+memoryconfiguration.igz
+sce_discmap.plt
+files=708 bytes=23777839364
+39d716b70a299b25
+ls: /sdcard/game: No such file or directory
+ls: /sdcard/game/CTR-Port*: No such file or directory

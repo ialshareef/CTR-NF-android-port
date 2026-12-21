@@ -2,11 +2,14 @@
 
     python3 tools/mods/make_packages.py EBOOT.BIN OUT_DIR [--octr ~/Projects/octr-android]
 
-EBOOT.BIN is the user's decrypted game/eboot.bin (USA 1.21, CUSA13795). OUT_DIR gets:
+EBOOT.BIN is the user's decrypted game/eboot.bin, 1.21. For the USA edition (CUSA13795) OUT_DIR gets:
     mods/unlock-everything/{mod.json,patches.bin}   Camiloop's "Unlock Everything" (OCTR patches/CrashTeamRacingUnlockAll.xml)
     mods/fps60/mod.json                             the 60 FPS setting of OCTR's GPU library (no byte writes)
     graphics/{graphics.json,render-480.bin,render-720.bin,render-1440.bin,render-2160.bin}
-Then push OUT_DIR/mods and OUT_DIR/graphics to the app's external files folder (tools/mods/README.md).
+For the European edition (CUSA14876, its param.sfo beside the executable) only the resolution files, in their own folder:
+    graphics-CUSA14876/{graphics.json,render-480.bin,render-720.bin,render-1440.bin,render-2160.bin}
+(the same patch sites found by OCTR's code signatures, 0x10 lower: analysis/EU_720P_INVESTIGATION.md; no mods).
+Then push OUT_DIR/mods and OUT_DIR/graphics* to the app's external files folder (tools/mods/README.md).
 Every write is checked by OCTR's scripts/patches.py against this executable; a patch that does not match is left out
 and the tool stops. Nothing from the game is stored in the packages besides the patch bytes themselves.
 """
@@ -26,13 +29,14 @@ def main():
     sys.path.insert(0, str(a.octr / 'scripts'))
     import prepare, patches  # OCTR's own tools
 
-    # The packages are for the USA edition's addresses: stop on another edition (Europe, CUSA14876) when its
-    # param.sfo is beside the executable. The strict check below would refuse its bytes anyway.
+    # The edition from its param.sfo beside the executable (none: the USA edition, as before). The mods are written
+    # for the USA edition's addresses; the European edition gets only the resolution files, whose patch sites OCTR
+    # finds by code signature (each must match exactly once, or the strict check below stops the tool).
     sfo_path = a.eboot.parent / 'sce_sys/param.sfo'
-    if sfo_path.is_file():
-        title = prepare.sfo(sfo_path.read_bytes()).get('TITLE_ID')
-        if title != 'CUSA13795':
-            sys.exit(f'{title}: these packages are for the USA edition (CUSA13795) only')
+    title = prepare.sfo(sfo_path.read_bytes()).get('TITLE_ID') if sfo_path.is_file() else 'CUSA13795'
+    if title not in ('CUSA13795', 'CUSA14876'):
+        sys.exit(f'{title}: these packages are for the USA (CUSA13795) and European (CUSA14876) editions only')
+    europe = title == 'CUSA14876'
     source = prepare.read_game_file(a.eboot)
     sha = hashlib.sha256(source).hexdigest()
     elf = prepare.parse_self(source)[0]
@@ -50,6 +54,11 @@ def main():
         path.parent.mkdir(parents=True, exist_ok=True)
         patches.write_blob(path.parent, writes)
         (path.parent / 'patches.bin').rename(path) if path.name != 'patches.bin' else None
+
+    if europe:
+        graphics_files(a.out / 'graphics-CUSA14876', title, sha, compile_, blob, patches)
+        print(f'Built the European resolution files for eboot {sha[:16]}… in {a.out}')
+        return
 
     found = patches.all_external_patches([a.octr / 'patches'], patches.APP_VERSION, patches.TITLE_ID)
     unlock = patches.external_selection(found, None, {'patch_unlock_all': '1'})
@@ -70,14 +79,19 @@ def main():
         'game': {'title': 'CUSA13795', 'version': '01.21'}, 'settings': {'patch_60fps': '1'},
         'env': {'BB_VBLANK_HZ': '480'}, 'save': 'none'}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
-    graphics = a.out / 'graphics'
+    graphics_files(a.out / 'graphics', title, sha, compile_, blob, patches)
+    print(f'Built packages for eboot {sha[:16]}… in {a.out}')
+
+
+def graphics_files(graphics, title, sha, compile_, blob, patches):
+    """The render-resolution files and graphics.json (the app takes them only for this edition and this exact
+    executable: port/app/Mods.java graphicsFilesProblem)."""
     for res in ('480', '720', '1440', '2160'):
         selection = patches.render_patches({'render_res': res})
         # 1440p is the PS4 Pro path's own scale: no write, only BB_NEO=1 (an empty file says the size is ready).
         blob(graphics / f'render-{res}.bin', compile_(selection, f'render {res}p') if selection else [])
-    (graphics / 'graphics.json').write_text(json.dumps({'format': 1, 'eboot_sha256': sha,
+    (graphics / 'graphics.json').write_text(json.dumps({'format': 1, 'title': title, 'eboot_sha256': sha,
                                                         'resolutions': ['480', '720', '1080', '1440', '2160']}, indent=2) + '\n')
-    print(f'Built packages for eboot {sha[:16]}… in {a.out}')
 
 
 if __name__ == '__main__':
