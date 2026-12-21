@@ -120,6 +120,8 @@ Connected gamepads | 已连接的手柄 | 已連接的手把 | Manettes connect�
 Connected | 已连接 | 已連接 | Connecté | Verbunden | Collegato | 接続済み | 연결됨 | Połączono | Ligado | Подключено | Conectado
 Paused | 已暂停 | 已暫停 | En pause | Pausiert | In pausa | 一時停止中 | 일시 정지됨 | Wstrzymano | Em pausa | Пауза | En pausa
 Status | 状态 | 狀態 | État | Status | Stato | 状態 | 상태 | Stan | Estado | Состояние | Estado
+Status: | 状态: | 狀態: | État : | Status: | Stato: | 状態: | 상태: | Stan: | Estado: | Состояние: | Estado:
+Author: | 作者: | 作者: | Auteur : | Autor: | Autore: | 作者: | 제작자: | Autor: | Autor: | Автор: | Autor:
 Device | 设备 | 裝置 | Appareil | Gerät | Dispositivo | デバイス | 기기 | Urządzenie | Dispositivo | Устройство | Dispositivo
 Battery | 电池 | 電池 | Batterie | Akku | Batteria | バッテリー | 배터리 | Bateria | Bateria | Батарея | Batería
 Thermal | 温度 | 溫度 | Température | Temperatur | Temperatura | 温度 | 온도 | Temperatura | Temperatura | Температура | Temperatura

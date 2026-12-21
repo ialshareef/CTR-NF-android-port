@@ -8,17 +8,17 @@ The app shows **643** distinct texts: 478 short labels (buttons, titles, setting
 |---|---|---|---|---|
 | Arabic العربية (right to left) | 643 of 643 (100%) | 478 of 478 | 165 of 165 | Complete, in the code |
 | English | 643 of 643 (100%) | 478 of 478 | 165 of 165 | Complete, in the code; the fallback for every other language |
-| Chinese (Simplified) 简体中文 | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Chinese (Traditional) 繁體中文 | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| French Français | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| German Deutsch | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Italian Italiano | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Japanese 日本語 | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Korean 한국어 | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Polish Polski | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Portuguese Português | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Russian Русский | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Spanish Español | 178 of 643 (28%) | 178 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Chinese (Simplified) 简体中文 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Chinese (Traditional) 繁體中文 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| French Français | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| German Deutsch | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Italian Italiano | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Japanese 日本語 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Korean 한국어 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Polish Polski | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Portuguese Português | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Russian Русский | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Spanish Español | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
 
 ## What is translated, and why the rest is not
 
@@ -33,7 +33,7 @@ Stale rows (a key the code no longer shows): **0**
 
 The same list for all eleven (each has the same rows). Labels first, then longer texts; \n marks a line break.
 
-### Labels (300)
+### Labels (298)
 
 - `"` — Drivers.java:185
 - `" did not work (` — Game.java:252
@@ -81,7 +81,6 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `An earlier copy did not finish in files/` — Launcher.java:1062
 - `Another save operation is running` — SaveExport.java:143
 - `App version:` — Launcher.java:1559
-- `Author:` — Launcher.java:2062
 - `Available:` — Launcher.java:461
 - `Backup saved:` — Launcher.java:1445
 - `Boot file missing:` — GameInfo.java:164
@@ -96,7 +95,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Cannot read the copy` — SaveExport.java:121
 - `Cannot replace` — Saves.java:133
 - `Cannot write to` — SaveExport.java:112
-- `Changes nothing` — Mods.java:311
+- `Changes nothing` — Mods.java:335
 - `Check unavailable now:` — Launcher.java:499
 - `Checked once the fingerprint is computed` — Launcher.java:1264
 - `Checking the backup…` — Launcher.java:1544
@@ -146,7 +145,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Fix it: pick the folder again…` — Launcher.java:992
 - `Folder` — Launcher.java:1268
 - `Folder:` — Launcher.java:1958
-- `For another game or version` — Mods.java:288
+- `For another game or version` — Mods.java:312
 - `For this edition` — Launcher.java:1293
 - `From:` — Launcher.java:1938
 - `Full` — Launcher.java:1613
@@ -182,7 +181,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Missing file:` — SaveBackup.java:248
 - `Missing or unreadable (` — Launcher.java:1620
 - `Missing:` — Launcher.java:1078
-- `Mod format` — Mods.java:284
+- `Mod format` — Mods.java:308
 - `Mod save` — Saves.java:49
 - `No crashes recorded` — Launcher.java:1715
 - `No folder is kept for this edition` — GameFolder.java:130
@@ -226,10 +225,9 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Restoring…` — Launcher.java:1584
 - `Save folder` — Launcher.java:680
 - `Saved to Android/data/` — Launcher.java:1675
-- `Setting not allowed:` — Mods.java:294
+- `Setting not allowed:` — Mods.java:318
 - `Source and build (SOURCE)` — Launcher.java:1747
 - `State` — Launcher.java:1284
-- `Status:` — Launcher.java:2064
 - `Status: refused` — Launcher.java:1563
 - `Test folder` — Saves.java:46
 - `Test:` — Launcher.java:680
@@ -245,7 +243,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `The file is incomplete (` — Updater.java:219
 - `The file is not a valid APK.` — Updater.java:256
 - `The folder could not be read` — GameFolder.java:271
-- `The folder name does not match id` — Mods.java:285
+- `The folder name does not match id` — Mods.java:309
 - `The game folder could not be read:` — Launcher.java:773
 - `The package is another app (` — Updater.java:257
 - `The package's signature cannot be read.` — Updater.java:267
@@ -278,7 +276,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Update available:` — Launcher.java:460
 - `Update check unavailable now (` — Launcher.java:731
 - `Use this game from its folder (no copy)` — Launcher.java:1087
-- `Variable not allowed:` — Mods.java:299
+- `Variable not allowed:` — Mods.java:323
 - `\u201d?` — Launcher.java:2039
 - `a copy inside the app: files/` — Launcher.java:994
 - `added "` — Launcher.java:1978
@@ -299,7 +297,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `graphics.json: unsupported format` — Mods.java:128
 - `has a save` — Launcher.java:1493
 - `in place of save` — Launcher.java:1451
-- `is not supported (supported:` — Mods.java:284
+- `is not supported (supported:` — Mods.java:308
 - `is not supported: 01.21 is needed` — GameFolder.java:159
 - `its original folder:` — Launcher.java:988
 - `missing:` — SaveBackup.java:350
@@ -315,11 +313,11 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `of` — Launcher.java:665
 - `older backups.` — Launcher.java:1459
 - `p, motion blur` — Launcher.java:1849
-- `patch: patches.bin only` — Mods.java:306
+- `patch: patches.bin only` — Mods.java:330
 - `refused` — Launcher.java:676
 - `save and checked it (` — Launcher.java:1593
 - `save:` — Launcher.java:1529
-- `save: none or separate` — Mods.java:291
+- `save: none or separate` — Mods.java:315
 - `target` — Indicators.java:173
 - `the chosen folder itself` — Launcher.java:1075
 - `the zip has no driver library` — Drivers.java:134
@@ -396,7 +394,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the two editions' saves never mix, and restore copies only within the same edition and slot.` — Launcher.java:1422
 - `First run since the phone started: figures of the storage itself` — Launcher.java:1154
 - `Fit / Maintain Aspect Ratio (default) — the whole picture in its own 16:9 shape, black bars at the sides` — Launcher.java:1863
-- `For the USA edition (CUSA13795) only; your game is` — Mods.java:290
+- `For the USA edition (CUSA13795) only; your game is` — Mods.java:314
 - `Fullscreen is always on: system bars hidden and the camera area used. Custom resolution is the rendering resolution under Graphics.` — Launcher.java:1920
 - `Game: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Settings → Performance.` — Indicators.java:279
 - `GitHub refused the request for now (rate limit). Try again later.` — Updater.java:86
@@ -412,7 +410,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `It uses a separate save file and does not touch your save.` — Launcher.java:2041
 - `Licences and source: Tools → Licences and source.` — Launcher.java:536
 - `Limits on this device (white / orange / red):` — Indicators.java:272
-- `Made for another executable than your game's` — Mods.java:308
+- `Made for another executable than your game's` — Mods.java:332
 - `More than one copy found: choose one in Game setup` — GameInfo.java:155
 - `Move them apart or make them smaller before saving:` — ControlsEditor.java:245
 - `No CTR-port-backup.txt: this is an export from an older version, or one that did not finish` — SaveBackup.java:232

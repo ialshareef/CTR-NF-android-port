@@ -30,7 +30,7 @@
  folder: 	label	Launcher.java:897
  in place of save 	label	Launcher.java:1451
  is not applied: the files decide saves and patches)	text	GameInfo.java:134
- is not supported (supported: 	label	Mods.java:284
+ is not supported (supported: 	label	Mods.java:308
  is not supported: 01.21 is needed	label	GameFolder.java:159
  is not supported: 01.21 is needed (merge update 1.21 on a computer).	text	Launcher.java:1080
  of 	label	Launcher.java:665 Launcher.java:1647 Launcher.java:1648
@@ -163,7 +163,7 @@ Cannot write to 	label	SaveExport.java:112 SaveExport.java:162 SaveExport.java:2
 Change region…	label	Launcher.java:660
 Change the European folder…	label	Launcher.java:951
 Change the USA folder…	label	Launcher.java:951
-Changes nothing	label	Mods.java:311
+Changes nothing	label	Mods.java:335
 Check	label	Launcher.java:1263
 Check for Updates	label	Launcher.java:500
 Check for updates when the app opens	label	Launcher.java:522
@@ -268,8 +268,8 @@ Fix it: Game setup	label	Launcher.java:725
 Fix it: pick the folder again…	label	Launcher.java:992
 Folder	label	Launcher.java:1268
 Folder: 	label	Launcher.java:1958
-For another game or version	label	Mods.java:288
-For the USA edition (CUSA13795) only; your game is 	text	Mods.java:290
+For another game or version	label	Mods.java:312
+For the USA edition (CUSA13795) only; your game is 	text	Mods.java:314
 For this edition	label	Launcher.java:1293
 Found	label	Launcher.java:1076
 Frame pacing	label	Launcher.java:679 Launcher.java:2075
@@ -332,7 +332,7 @@ Links	label	Launcher.java:533
 Logs	label	Launcher.java:1708
 Looking through the folder…	label	Launcher.java:825
 Made for another copy: not used	label	Launcher.java:1266
-Made for another executable than your game's	text	Mods.java:308
+Made for another executable than your game's	text	Mods.java:332
 Made from this game's executable	label	Launcher.java:1263
 Main save	label	Saves.java:47
 Manage drivers (Settings → GPU driver)	label	Launcher.java:1725
@@ -344,7 +344,7 @@ Missing	label	Launcher.java:1261 Launcher.java:1682 Launcher.java:1687
 Missing file: 	label	SaveBackup.java:248
 Missing or unreadable (	label	Launcher.java:1620
 Missing: 	label	Launcher.java:1078 Launcher.java:1770
-Mod format 	label	Mods.java:284
+Mod format 	label	Mods.java:308
 Mod save 	label	Saves.java:49
 Mods	label	Launcher.java:57 Launcher.java:676 Launcher.java:2026
 More than one copy found: choose one in Game setup	text	GameInfo.java:155
@@ -458,7 +458,7 @@ Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 
 Saves	label	Launcher.java:57
 Saves and their backups are in folders a computer cannot read directly. "Export saves" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose, 	text	Launcher.java:1426
 Second: 	label	ControlsEditor.java:197
-Setting not allowed: 	label	Mods.java:294
+Setting not allowed: 	label	Mods.java:318
 Settings	label	Launcher.java:57
 Shader cache	label	Launcher.java:1728
 Show	label	ControlsEditor.java:161
@@ -507,7 +507,7 @@ The folder could not be read	label	GameFolder.java:271
 The folder holds more than one copy of the 	text	Launcher.java:881
 The folder is read where it is, never copied or changed (read-only permission).	text	Launcher.java:989
 The folder is too large: choose the backup folder itself	text	SaveExport.java:203
-The folder name does not match id	label	Mods.java:285
+The folder name does not match id	label	Mods.java:309
 The game folder could not be read: 	label	Launcher.java:773
 The game folder is no longer there (moved or deleted)	text	GameFolder.java:207
 The game folder is no longer there (moved or deleted) or cannot be reached	text	GameFolder.java:211
@@ -582,7 +582,7 @@ Update available: 	label	Launcher.java:460 Launcher.java:728
 Update check unavailable now (	label	Launcher.java:731
 Use this game from its folder (no copy)	label	Launcher.java:1087
 Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.	text	Launcher.java:2063
-Variable not allowed: 	label	Mods.java:299
+Variable not allowed: 	label	Mods.java:323
 Version	label	Launcher.java:657 Launcher.java:999
 Version 	label	GameFolder.java:159 GameInfo.java:161 Launcher.java:322
 Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again.	text	Launcher.java:1001
@@ -630,9 +630,9 @@ off	label	Launcher.java:1849
 on	label	Launcher.java:1849
 only to check for and download app updates. So there is no online play option here.	text	Launcher.java:1340
 p, motion blur 	label	Launcher.java:1849
-patch: patches.bin only	label	Mods.java:306
+patch: patches.bin only	label	Mods.java:330
 recommended: 	label	Launcher.java:945
-save: none or separate	label	Mods.java:291
+save: none or separate	label	Mods.java:315
 sce_sys/param.sfo is missing or unreadable	text	GameFolder.java:314 GameInfo.java:158
 severe	label	Indicators.java:262
 shutdown	label	Indicators.java:262
