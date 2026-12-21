@@ -185,3 +185,31 @@ splitting memory areas.
   - Short, focused tests: 480p at 60 vs 480p at 30, to separate frame rate from resolution.
   - The same at a 45 FPS limit, to see whether it depends on load.
   - Turnip's own hang reports (`TU_DEBUG` options) or a newer Mesa release.
+
+## GPU hang study, part 1 (short races, test save, Balance, each 4 minutes after cooling to 36 °C)
+**Question:** do the device losses come from 480p itself, or from the higher frame rate and GPU load?
+
+| Race | Setting | FPS | p99 frame | Device lost |
+|---|---|---|---|---|
+| r30_1 | 480p, 30 FPS (custom preset) | 30.00 | 36.0 ms | no |
+| r30_2 | 480p, 30 FPS (custom preset) | 29.99 | 35.8 ms | no |
+| r45_1 | 60 FPS preset, limit 45 (`BB_FPS_LIMIT=45`) | 44.68 | 29.7 ms | no |
+
+- **Tally so far:**
+  - 480p at 60 FPS: 2 losses in 6 races (about 16 minutes of racing).
+  - 480p at 30 and 45 FPS: none in about 11 minutes.
+  - 720p at 30 FPS: none in this phase or the earlier 60-minute runs.
+- **Reading:** the 30 FPS data points to load (frame rate and GPU busy time), not to 480p rendering. At 30 FPS the GPU
+  idles for most of each frame.
+  - The sample is still small: with losses about once per 8 minutes at 60 FPS, 11 clean minutes are suggestive,
+    not proof.
+- **Long stalls are not a warning sign of a hang:**
+  - Every race, at 30 and at 60 FPS, has 4–6 frames of 200–400 ms (plus one of 1.3 s and one of 2.0 s), with the
+    GPU thread idle.
+  - They occur at the same rate whether a loss follows or not, so they are something else (likely loading or
+    scene changes) and are not counted as hangs.
+- **Next experiment (queued):** 60 FPS with Turnip's concurrent binning turned off (`BB_ENV_TU_DEBUG=nocb`).
+  - Concurrent binning lets this GPU generation bin the next render pass while drawing the current one. It is on by
+    default in Turnip 26.3, and it is the driver feature most exposed to timing under full load.
+  - If it removes the losses, the preset can turn it off for itself alone.
+- The 45 FPS limit is a candidate middle step: 44.7 FPS steady, p99 29.7 ms, skin +4 °C.

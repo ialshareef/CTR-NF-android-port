@@ -73,3 +73,27 @@ stab1: 181 s race | FPS avg 56.72 min 22.2 | s<29 2% s<55 23%
   top threads (avg % of a core): shadPS4:GpuComm 48, liboctr.so 32, bb:DrawRec 29, igCommandStream 27, JQ Worker 0x100 12, JQ Worker 0x40  12
   skin 42.1 -> 39.3 C (max 46.8) | lost 0 | thermal status max 0
 
+## r30_1 (GPU hang study: 480p custom at 30 FPS)
+r30_1 | BB_PERF=1 BB_PERF_NAME=r30_1 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 48 windows avg 30.00 min 29.8 | worst-frame avg 39.5 max 70.7 ms | 8.31 us/draw | ended: ended with code 137  | end thermal 0 skin 41.1 battery 361
+r30_1: 215 s race | FPS avg 30.00 min 29.9 | s<29 0% s<55 100%
+  frames 6470: median 33.3 ms, p95 34.3, p99 36.0, max 50 | >20ms 100.0% >34ms 7.6% >50ms 0.00%
+  GPU 542 MHz (max 903), busy 74.0% | game CPU 229% | draws 35644/s | stage_a 9.9 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 30, liboctr.so 29, bb:DrawRec 27, FMOD mixer thre 21, igCommandStream 15, bb:VkRecorder 0
+  skin 40.6 -> 41.1 C (max 41.1) | lost 0 | thermal status max 0
+
+## r30_2 (GPU hang study: 480p custom at 30 FPS)
+r30_2 | BB_PERF=1 BB_PERF_NAME=r30_2 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 48 windows avg 29.99 min 29.7 | worst-frame avg 39.5 max 88.1 ms | 8.03 us/draw | ended: ended with code 137  | end thermal 0 skin 41 battery 359
+r30_2: 215 s race | FPS avg 29.99 min 28.3 | s<29 0% s<55 100%
+  frames 6411: median 33.3 ms, p95 34.1, p99 35.8, max 88 | >20ms 100.0% >34ms 6.0% >50ms 0.02%
+  GPU 542 MHz (max 903), busy 73.9% | game CPU 227% | draws 36021/s | stage_a 9.6 ms/frame
+  top threads (avg % of a core): liboctr.so 29, shadPS4:GpuComm 29, bb:DrawRec 27, FMOD mixer thre 21, igCommandStream 15, bb:VkRecorder 0
+  skin 40.5 -> 41.0 C (max 41.0) | lost 0 | thermal status max 0
+
+## r45_1 (GPU hang study: fps60 preset with BB_FPS_LIMIT=45)
+r45_1 | BB_PERF=1 BB_PERF_NAME=r45_1 BB_PROGRESS_DIR=files/trials/t1 BB_FPS_LIMIT=45 | lost 0 | 48 windows avg 44.71 min 43.3 | worst-frame avg 34.2 max 52.1 ms | 7.10 us/draw | ended: ended with code 137  | end thermal 0 skin 44.9 battery 378
+r45_1: 216 s race | FPS avg 44.68 min 40.1 | s<29 0% s<55 100%
+  frames 9648: median 22.2 ms, p95 23.0, p99 29.7, max 52 | >20ms 98.8% >34ms 0.7% >50ms 0.02%
+  GPU 735 MHz (max 903), busy 83.5% | game CPU 277% | draws 53063/s | stage_a 8.4 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 38, liboctr.so 36, bb:DrawRec 32, igCommandStream 17, FMOD mixer thre 15, bb:VkRecorder 3
+  skin 41.1 -> 45.0 C (max 45.0) | lost 0 | thermal status max 0
+
