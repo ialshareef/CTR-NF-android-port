@@ -1,0 +1,32 @@
+## base720
+base720 | BB_PERF=1 BB_PERF_NAME=base720 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 29.69 min 22.4 | worst-frame avg 78.7 max 1303.0 ms | 10.15 us/draw | ended: ended with code 137  | end thermal 0 skin 37.5 battery 309
+base720: 157 s race | FPS avg 29.85 min 13.5 | s<29 3% s<55 100%
+  frames 4590: median 33.3 ms, p95 34.3, p99 37.5, max 1303 | >20ms 100.0% >34ms 7.0% >50ms 0.17%
+  GPU 679 MHz (max 903), busy 79.2% | game CPU 234% | draws 35526/s | stage_a 11.0 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 33, liboctr.so 30, bb:DrawRec 26, FMOD mixer thre 21, igCommandStream 15, bb:VkRecorder 0
+  skin 35.5 -> 37.5 C (max 37.7) | lost 0 | thermal status max 0
+
+## p60720
+p60720 | BB_PERF=1 BB_PERF_NAME=p60720 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 44.47 min 29.3 | worst-frame avg 40.6 max 122.0 ms | 19.92 us/draw | ended: ended with code 137  | end thermal 0 skin 47.6 battery 369
+p60720: 158 s race | FPS avg 45.05 min 26.8 | s<29 1% s<55 100%
+  frames 7041: median 20.4 ms, p95 31.0, p99 32.7, max 122 | >20ms 62.3% >34ms 0.4% >50ms 0.07%
+  GPU 903 MHz (max 903), busy 98.2% | game CPU 330% | draws 50124/s | stage_a 21.4 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 97, liboctr.so 40, bb:DrawRec 33, igCommandStream 20, FMOD mixer thre 19, bb:VkRecorder 0
+  skin 40.8 -> 47.5 C (max 47.5) | lost 0 | thermal status max 0
+
+## p60480
+p60480 | BB_PERF=1 BB_PERF_NAME=p60480 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 58.98 min 52.6 | worst-frame avg 38.0 max 115.5 ms | 9.04 us/draw | ended: ended with code 137  | end thermal 0 skin 48.3 battery 388
+p60480: 158 s race | FPS avg 59.26 min 48.5 | s<29 0% s<55 3%
+  frames 9219: median 16.7 ms, p95 17.8, p99 22.2, max 83 | >20ms 2.9% >34ms 0.2% >50ms 0.04%
+  GPU 903 MHz (max 903), busy 94.0% | game CPU 359% | draws 71197/s | stage_a 10.6 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 64, liboctr.so 48, bb:DrawRec 43, igCommandStream 24, bb:VkRecorder 16, FMOD mixer thre 3
+  skin 41.5 -> 48.4 C (max 48.4) | lost 0 | thermal status max 0
+
+## nofsr480
+nofsr480 | BB_PERF=1 BB_PERF_NAME=nofsr480 BB_PROGRESS_DIR=files/trials/t1 BB_FSR3=0 | lost 0 | 36 windows avg 57.47 min 35.5 | worst-frame avg 93.2 max 1998.4 ms | 8.10 us/draw | ended: ended with code 137  | end thermal 0 skin 47 battery 386
+nofsr480: 158 s race | FPS avg 57.78 min 19.0 | s<29 1% s<55 19%
+  frames 8827: median 16.7 ms, p95 20.4, p99 30.5, max 1998 | >20ms 5.8% >34ms 0.6% >50ms 0.05%
+  GPU 888 MHz (max 903), busy 88.3% | game CPU 336% | draws 67478/s | stage_a 9.3 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 54, liboctr.so 46, bb:DrawRec 40, igCommandStream 22, bb:VkRecorder 15, FMOD mixer thre 5
+  skin 41.8 -> 47.1 C (max 47.1) | lost 0 | thermal status max 0
+
