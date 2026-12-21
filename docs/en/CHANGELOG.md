@@ -2,7 +2,10 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
-## Unreleased (next beta)
+## 0.9.2-beta (2026-12-21), public beta (community testing build)
+
+**This is a community testing build, not a stable release.** It installs over 0.9.1-beta; settings, saves, mods and
+game setup are kept. Only the launcher's Mods page changed; the game, its native libraries and the icon are as in 0.9.1-beta.
 
 **Mods page**
 - Mod descriptions follow the interface language: English for every language but Arabic, Arabic for Arabic. Packages
@@ -12,6 +15,11 @@
   `_unlockAll` no longer jump around.
 - More space between mods, so a mod's status line ("Invalid — …") no longer looks like part of the next mod.
 - The 60 FPS description no longer names an internal report file.
+
+**Tested**
+- Offline (automated tests): the description choice and text direction (10 new checks; 2,623 launcher checks in all).
+  Not yet tried on a phone in this build. Existing mod packages keep their one (Arabic) description until they are made
+  again with the new `tools/mods/make_packages.py`.
 
 ## 0.9.1-beta (2026-12-21), public beta (community testing build)
 
