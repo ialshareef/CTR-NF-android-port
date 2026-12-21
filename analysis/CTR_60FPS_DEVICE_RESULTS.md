@@ -96,3 +96,47 @@ planned and never ran.
   - a 10-minute 480p/60 heat run;
   - race-clock correctness at 60 (test B3 of the feasibility report);
   - the European edition at 60.
+
+## Addendum (same day): stutters at 30 FPS
+Three more 3-minute races at the default (720p Performance, 30 FPS), same setup.
+- `sites720`: with the fault-site diagnostic `BB_FAULT_SITES=1 BB_SLOW_ITEMS=1`.
+- `uffd720`: with `BB_UFFD=1`, which turned out to be the same as the default (see 3).
+
+**1. What reaches the screen** (the game's own "Frame pacing" lines, 32 windows of 5 s each):
+
+| Run | Late frames (over 1.5× the median) | Worst window p99 |
+|---|---|---|
+| base720 | 9 | 55.9 ms |
+| sites720 | 6 | 48.7 ms |
+| uffd720 | 6 | 57.3 ms |
+
+- That is about one late frame every 20–25 s, each a single frame of about 50 ms (one missed refresh).
+- Median 33.33 ms, spread usually 0.4–3 ms.
+- The 45–1300 ms "frames" in `frame_times.csv` are times on the GPU command thread. Buffering hides most of them.
+
+**2. Two causes of the long GPU-thread frames:**
+- **A — GPU waits, most of the on-screen hitches.**
+  - Two or three frames in a row wait 30–50 ms for the GPU, about every 15–30 s.
+  - The GPU thread spends 20–80 ms of kernel time in the first of them.
+  - The per-second GPU clock does not drop at those moments (578–720 MHz, as around them).
+- **B — slow memory protection.**
+  - Write tracking re-protects guest pages with `mprotect`. In the bad frames 16–32 calls take 36–163 ms, about
+    2 ms each instead of microseconds, so the kernel's memory-map lock is contended.
+  - The fault handlers then spend 60–260 ms (`page_manager.cpp` signal path → `Rasterizer::OnWriteFault`).
+  - About 86 write faults/s, steady, mostly from one game function (+0x1472624, called from +0x3dc7dd) writing
+    one GPU-visible region.
+
+**3. Fix tried:** userfaultfd write protection (`BB_UFFD=1`, already in the code). It changes protection without
+splitting memory areas.
+- This phone's kernel refuses it (`uffdio_api call failed: Invalid argument`), and the app falls back to signals.
+  So the run is another baseline.
+- **Not usable on this phone; nothing changed.**
+
+**4. Status:**
+- **No fix found that can be measured on this phone without root.** Both causes are inside the kernel and driver
+  (kernel time, lock contention), and kernel profiling (`simpleperf`, perf events) is refused from adb on this phone.
+- The stutters are already rare and short at 30 FPS.
+- Possible next steps, each needing its own measurement:
+  - fewer re-protects for the region that +0x1472624 writes (for example, leave a region that is rewritten every
+    frame unprotected and upload it each frame instead);
+  - reducing kernel work on the GPU thread in the type-A frames, once something can attribute that kernel time.

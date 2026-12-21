@@ -30,3 +30,22 @@ nofsr480: 158 s race | FPS avg 57.78 min 19.0 | s<29 1% s<55 19%
   top threads (avg % of a core): shadPS4:GpuComm 54, liboctr.so 46, bb:DrawRec 40, igCommandStream 22, bb:VkRecorder 15, FMOD mixer thre 5
   skin 41.8 -> 47.1 C (max 47.1) | lost 0 | thermal status max 0
 
+## sites720
+sites720 | BB_PERF=1 BB_PERF_NAME=sites720 BB_PROGRESS_DIR=files/trials/t1 BB_FAULT_SITES=1 BB_SLOW_ITEMS=1 | lost 0 | 36 windows avg 29.95 min 29.6 | worst-frame avg 42.4 max 91.1 ms | 8.36 us/draw | ended: ended with code 137  | end thermal 0 skin 42.4 battery 367
+sites720: 158 s race | FPS avg 29.96 min 28.0 | s<29 2% s<55 100%
+  frames 4656: median 33.3 ms, p95 34.3, p99 37.2, max 52 | >20ms 100.0% >34ms 7.6% >50ms 0.13%
+  GPU 668 MHz (max 903), busy 78.5% | game CPU 231% | draws 35812/s | stage_a 10.1 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 30, liboctr.so 30, bb:DrawRec 26, FMOD mixer thre 21, igCommandStream 15
+  skin 41.0 -> 42.5 C (max 42.5) | lost 0 | thermal status max 0
+on-screen pacing: 6 frames over 1.5x median in 32 windows
+
+## uffd720
+uffd720 | BB_PERF=1 BB_PERF_NAME=uffd720 BB_PROGRESS_DIR=files/trials/t1 BB_UFFD=1 | lost 0 | 36 windows avg 29.96 min 29.6 | worst-frame avg 40.4 max 62.8 ms | 9.24 us/draw | ended: ended with code 137  | end thermal 0 skin 42.6 battery 368
+uffd720: 158 s race | FPS avg 29.95 min 27.6 | s<29 2% s<55 100%
+  frames 4616: median 33.3 ms, p95 34.5, p99 37.0, max 63 | >20ms 100.0% >34ms 8.9% >50ms 0.13%
+  GPU 688 MHz (max 903), busy 80.5% | game CPU 231% | draws 35655/s | stage_a 11.4 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 33, liboctr.so 29, bb:DrawRec 26, FMOD mixer thre 21, igCommandStream 15, bb:Present 0
+  skin 41.2 -> 42.8 C (max 42.8) | lost 0 | thermal status max 0
+on-screen pacing: 6 frames over 1.5x median in 32 windows
+
+base720 on-screen pacing: 9 frames over 1.5x median in 32 windows
