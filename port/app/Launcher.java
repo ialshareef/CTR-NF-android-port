@@ -668,7 +668,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("تعريف الرسوم", "GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.status + ")",
                    d == null || d.status.equals("ok") ? good : warn);
             String res = Mods.resolution(gr), why = Mods.resolutionProblem(this, res);
-            status(L.t("الرسوم", "Graphics"), gr.getProperty("preset", "balanced") + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")),
+            status(L.t("الرسوم", "Graphics"), gr.getProperty("preset", "balanced") + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")) + (Mods.fps60(gr) && Mods.fps60Problem(GameInfo.read(this).usa(), why) == null ? " · 60 FPS" : ""),
                    why == null ? good : warn);
             status(L.t("العرض", "Display"), Display.describe(Mods.load(Display.state(this))), good);
             int on = 0, broken = 0;
@@ -1820,12 +1820,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         String[] labels = {L.t("الأداء — تصيير 720p، دون ضبابية الحركة (أبرد: سخونة أقل بنحو 70%)", "Performance — 720p rendering, no motion blur (coolest: about 70% less heat)"),
                            L.t("موفّر — تصيير 900p مكبَّرًا بـ FSR 1 إلى 1080p (سخونة أقل بنحو 35%، و1.9 واط أقل)", "Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)"),
                            L.t("متوازن — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Balanced — 1080p, the game's own setting (default)"),
-                           L.t("جودة — 1440p (مسار PS4 Pro)", "Quality — 1440p (PS4 Pro path)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"), L.t("مخصص", "Custom")};
+                           L.t("جودة — 1440p (مسار PS4 Pro)", "Quality — 1440p (PS4 Pro path)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
+                           L.t("‏60 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
+                           L.t("مخصص", "Custom")};
         RadioGroup presets = new RadioGroup(this);
         for (int i = 0; i < Mods.PRESETS.length; ++i) {
             RadioButton r = radio(presets, 100 + i, labels[i], Mods.PRESETS[i].equals(preset));
-            String res = i == 0 ? "720" : i == 1 ? "900" : i == 3 ? "1440" : i == 4 ? "2160" : null;
+            String res = i == 0 ? "720" : i == 1 ? "900" : i == 3 ? "1440" : i == 4 ? "2160" : i == 5 ? "480" : null;
             String why = res == null ? null : Mods.resolutionProblem(this, res);
+            if (Mods.PRESETS[i].equals("fps60")) why = Mods.fps60Problem(GameInfo.read(this).usa(), why);
             if (why != null) { r.setEnabled(false); r.setText(labels[i] + L.t("\n  غير متاح: ", "\n  Not available: ") + why); }
         }
         presets.setOnCheckedChangeListener((grp, id) -> act(() -> { g.setProperty("preset", Mods.PRESETS[id - 100]); saveGraphics(g); }));
@@ -1847,6 +1850,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             page.addView(blur);
         }
         text(L.t("الحالي: تصيير ", "Now: rendering ") + Mods.resolution(g) + L.t("p، ضبابية الحركة ", "p, motion blur ") + (Mods.motionBlur(g) ? L.t("تعمل", "on") : L.t("متوقفة", "off"))
+             + (Mods.fps60(g) ? L.t("، حد الإطارات 60 (يرتفع الحِمل والحرارة؛ عُد إلى الأداء للعب الطويل)", ", frame limit 60 (more load and heat; go back to Performance for long play)") : "")
              + L.t(".\nالإخراج: 1920×1080 حتى 1080p، و3840×2160 فوقها. طريقة وضعه على الشاشة في قسم العرض.\n", ".\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.\n")
              + L.t("غير متاح في هذه النسخة: جودة الخامات، الظلال، تنعيم الحواف، الترشيح، وجودة المؤثرات (الأسباب في التقرير).", "Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report)."), 13, grey);
         button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));

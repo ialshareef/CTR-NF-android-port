@@ -49,3 +49,19 @@ uffd720: 158 s race | FPS avg 29.95 min 27.6 | s<29 2% s<55 100%
 on-screen pacing: 6 frames over 1.5x median in 32 windows
 
 base720 on-screen pacing: 9 frames over 1.5x median in 32 windows
+## preset60 (Graphics preset fps60, no mods)
+preset60 | BB_PERF=1 BB_PERF_NAME=preset60 BB_PROGRESS_DIR=files/trials/t1 | lost 2 | 36 windows avg 57.44 min 45.6 | worst-frame avg 68.8 max 395.2 ms | 16.85 us/draw | ended: ended with code 23  | end thermal 0 skin 40 battery 366
+preset60: 159 s race | FPS avg 57.26 min 31.4 | s<29 0% s<55 18%
+  frames 8835: median 16.7 ms, p95 22.1, p99 28.9, max 395 | >20ms 6.7% >34ms 0.6% >50ms 0.20%
+  GPU 796 MHz (max 903), busy 89.1% | game CPU 345% | draws 50815/s | stage_a 10.6 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 56, liboctr.so 37, bb:DrawRec 33, igCommandStream 21, JQ Worker 0x40  10, JQ Worker 0x100 10
+  skin 40.3 -> 40.5 C (max 45.7) | lost 0 | thermal status max 0
+
+## preset60b (Graphics preset fps60, no mods)
+preset60b | BB_PERF=1 BB_PERF_NAME=preset60b BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 59.18 min 52.6 | worst-frame avg 33.6 max 71.2 ms | 8.83 us/draw | ended: ended with code 137  | end thermal 0 skin 49.1 battery 395
+preset60b: 158 s race | FPS avg 59.34 min 45.1 | s<29 0% s<55 3%
+  frames 9268: median 16.7 ms, p95 17.7, p99 22.9, max 64 | >20ms 2.4% >34ms 0.2% >50ms 0.02%
+  GPU 902 MHz (max 903), busy 93.6% | game CPU 349% | draws 69468/s | stage_a 9.9 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 61, liboctr.so 47, bb:DrawRec 42, igCommandStream 23, bb:VkRecorder 17, FMOD mixer thre 3
+  skin 42.1 -> 48.9 C (max 48.9) | lost 0 | thermal status max 0
+

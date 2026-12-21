@@ -40,6 +40,19 @@ public class ModTextTest {
         check(!Mods.arabicText(en), "English text is left to right");
         check(!Mods.arabicText("") && !Mods.arabicText("60 FPS 33–35"), "empty, numbers and dashes: left to right");
 
+        // The 60 FPS preset (0.9.5): 480p, no motion blur; the limit lifted only on the USA edition with 480p available.
+        java.util.Properties g = new java.util.Properties();
+        g.setProperty("preset", "fps60");
+        check(Mods.resolution(g).equals("480") && !Mods.motionBlur(g) && Mods.fps60(g), "fps60 preset: 480p, no motion blur, 60 FPS");
+        check(java.util.Arrays.asList(Mods.PRESETS).indexOf("fps60") == Mods.PRESETS.length - 2, "fps60 listed just before Custom");
+        check(Mods.fps60Problem(true, null) == null, "fps60 on the USA edition with 480p: limit lifted");
+        check(Mods.fps60Problem(false, null) != null, "fps60 on the European edition: left out");
+        check("no 480p file".equals(Mods.fps60Problem(true, "no 480p file")), "fps60 without the 480p file: left out, with the reason");
+        g.setProperty("preset", "performance");
+        check(!Mods.fps60(g) && Mods.resolution(g).equals("720"), "performance preset unchanged: 720p, 30 FPS");
+        g.setProperty("preset", "custom"); g.setProperty("render_res", "480");
+        check(!Mods.fps60(g), "custom 480p alone does not lift the limit (the fps60 mod does)");
+
         System.out.println("ModTextTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

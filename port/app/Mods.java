@@ -45,7 +45,7 @@ final class Mods {
      *  480 (custom only): the scene size the reference Android port uses with its 60 FPS default
      *  (analysis/CTR_60FPS_FEASIBILITY_INVESTIGATION.md); not measured on this phone yet. */
     static final String[] RESOLUTIONS = {"480", "720", "900", "1080", "1440", "2160"};
-    static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "custom"};
+    static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "fps60", "custom"};
 
     static final class Mod {
         String id, name = "", description = "", descriptionAr = "", version = "", author = "", save = "none", patchSha = "";
@@ -101,6 +101,7 @@ final class Mods {
             case "efficient": return "900";
             case "quality": return "1440";
             case "ultra": return "2160";
+            case "fps60": return "480";
             case "custom": return Arrays.asList(RESOLUTIONS).contains(g.getProperty("render_res")) ? g.getProperty("render_res") : "1080";
             default: return "1080";
         }
@@ -108,10 +109,21 @@ final class Mods {
 
     static boolean motionBlur(Properties g) {
         switch (g.getProperty("preset", "balanced")) {
-            case "performance": return false;
+            case "performance": case "fps60": return false;
             case "custom": return !"0".equals(g.getProperty("motion_blur"));
             default: return true;
         }
+    }
+
+    /** The 60 FPS preset: 480p, no motion blur and the game's 30 FPS limit lifted. 480p is the resolution at which this
+     *  phone holds 60 (59.3 FPS in a race; 720p reaches about 45), at a cost of heat (about 3.5 times faster warming;
+     *  analysis/CTR_60FPS_DEVICE_RESULTS.md). The limit is lifted only with 480p available, on the USA edition. */
+    static boolean fps60(Properties g) { return "fps60".equals(g.getProperty("preset")); }
+
+    /** Why the 60 FPS preset cannot lift the limit, or null: the edition (tested on the USA one only), then 480p. */
+    static String fps60Problem(boolean usa, String resolutionProblem) {
+        if (!usa) return L.t("‏60 FPS مختبر على النسخة الأمريكية فقط", "60 FPS is tested on the USA edition only");
+        return resolutionProblem;
     }
 
     /** The folder of an edition's resolution files, made by tools/mods/make_packages.py from that edition's own
@@ -367,6 +379,11 @@ final class Mods {
             boolean usa = GameInfo.read(c).usa();
             if (!motionBlur(g) && !usa) log.accept("A| graphics: motion blur patch is for the USA edition only, left out");
             if (!motionBlur(g) && usa) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
+            if (fps60(g)) { // the same two values as the fps60 mod (tools/mods/make_packages.py), so the two never conflict
+                String why = fps60Problem(usa, problem);
+                if (why != null) log.accept("A| graphics: 60 FPS left out (" + why + "), the game keeps its 30 FPS limit");
+                else { ini.put("patch_60fps", "1"); iniOwner.put("patch_60fps", "graphics"); p.env.put("BB_VBLANK_HZ", "480"); }
+            }
             p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (motionBlur(g) ? "on" : "off"));
 
             List<String> accepted = new ArrayList<>();

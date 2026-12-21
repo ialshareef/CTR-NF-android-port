@@ -2,23 +2,23 @@
 
 Made by `tools/i18n/report.py` from the code (`L.t` calls) and `port/app/i18n/strings.txt`. Do not edit by hand.
 
-The app shows **643** distinct texts: 478 short labels (buttons, titles, settings names, states) and 165 longer texts (instructions, explanations, error messages).
+The app shows **646** distinct texts: 479 short labels (buttons, titles, settings names, states) and 167 longer texts (instructions, explanations, error messages).
 
 | Language | Translated | Labels | Longer texts | Status |
 |---|---|---|---|---|
-| Arabic العربية (right to left) | 643 of 643 (100%) | 478 of 478 | 165 of 165 | Complete, in the code |
-| English | 643 of 643 (100%) | 478 of 478 | 165 of 165 | Complete, in the code; the fallback for every other language |
-| Chinese (Simplified) 简体中文 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Chinese (Traditional) 繁體中文 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| French Français | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| German Deutsch | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Italian Italiano | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Japanese 日本語 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Korean 한국어 | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Polish Polski | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Portuguese Português | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Russian Русский | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
-| Spanish Español | 180 of 643 (28%) | 180 of 478 | 0 of 165 | Partial: AI-drafted, not reviewed by a native speaker |
+| Arabic العربية (right to left) | 646 of 646 (100%) | 479 of 479 | 167 of 167 | Complete, in the code |
+| English | 646 of 646 (100%) | 479 of 479 | 167 of 167 | Complete, in the code; the fallback for every other language |
+| Chinese (Simplified) 简体中文 | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Chinese (Traditional) 繁體中文 | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| French Français | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| German Deutsch | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Italian Italiano | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Japanese 日本語 | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Korean 한국어 | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Polish Polski | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Portuguese Português | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Russian Русский | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
+| Spanish Español | 180 of 646 (28%) | 180 of 479 | 0 of 167 | Partial: AI-drafted, not reviewed by a native speaker |
 
 ## What is translated, and why the rest is not
 
@@ -33,12 +33,12 @@ Stale rows (a key the code no longer shows): **0**
 
 The same list for all eleven (each has the same rows). Labels first, then longer texts; \n marks a line break.
 
-### Labels (298)
+### Labels (299)
 
 - `"` — Drivers.java:185
 - `" did not work (` — Game.java:252
 - `(app crashes)` — Launcher.java:1715
-- `(changed)` — Launcher.java:2015
+- `(changed)` — Launcher.java:2019
 - `(feedback and bugs)` — Launcher.java:535
 - `(for the save itself:` — Launcher.java:1560
 - `(none published for this release)` — Launcher.java:564
@@ -51,7 +51,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `(system's first limit` — Indicators.java:123
 - `) is not in the chosen folder` — Launcher.java:879
 - `) to the new folder` — Launcher.java:1530
-- `) — default, tested` — Launcher.java:1933
+- `) — default, tested` — Launcher.java:1937
 - `), not the` — SaveBackup.java:241
 - `): choose the region manually` — GameInfo.java:160
 - `,` — Launcher.java:676
@@ -60,6 +60,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `, free` — Importer.java:171
 - `, signature and version number.` — Launcher.java:565
 - `, this phone has` — Drivers.java:141
+- `60 FPS is tested on the USA edition only` — Mods.java:125
 - `: added "` — Drivers.java:185
 - `: its size changed while it was read` — SaveBackup.java:136
 - `: more than one copy.` — Launcher.java:912
@@ -70,14 +71,14 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `? Saves are not touched.` — Launcher.java:1734
 - `? The current one is backed up first.` — Launcher.java:1451
 - `A file not in the manifest:` — SaveBackup.java:245
-- `Add a driver from a file (.zip or .so)…` — Launcher.java:1947
+- `Add a driver from a file (.zip or .so)…` — Launcher.java:1951
 - `Add the game first` — Launcher.java:854
 - `Add-on` — Launcher.java:1617
 - `After access to the folder is fixed.` — Launcher.java:1235
 - `After the game is added.` — Launcher.java:1233
 - `Allow installing the update` — Launcher.java:583
 - `Already exists:` — SaveBackup.java:384
-- `Also writes a measurement session to` — Launcher.java:2095
+- `Also writes a measurement session to` — Launcher.java:2099
 - `An earlier copy did not finish in files/` — Launcher.java:1062
 - `Another save operation is running` — SaveExport.java:143
 - `App version:` — Launcher.java:1559
@@ -95,7 +96,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Cannot read the copy` — SaveExport.java:121
 - `Cannot replace` — Saves.java:133
 - `Cannot write to` — SaveExport.java:112
-- `Changes nothing` — Mods.java:335
+- `Changes nothing` — Mods.java:347
 - `Check unavailable now:` — Launcher.java:499
 - `Checked once the fingerprint is computed` — Launcher.java:1264
 - `Checking the backup…` — Launcher.java:1544
@@ -113,12 +114,12 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Could not start the install:` — Launcher.java:591
 - `Could not start the program` — MainActivity.java:154
 - `Created under another name:` — SaveExport.java:220
-- `Custom ratio W:H` — Launcher.java:1887
+- `Custom ratio W:H` — Launcher.java:1891
 - `Date:` — Launcher.java:1557
 - `Delete` — Launcher.java:1734
-- `Delete the chosen driver:` — Launcher.java:1961
+- `Delete the chosen driver:` — Launcher.java:1965
 - `Detected now:` — Launcher.java:690
-- `Device:` — Launcher.java:1928
+- `Device:` — Launcher.java:1932
 - `Diagnostics` — Launcher.java:1666
 - `Download and install` — Launcher.java:505
 - `Download cancelled.` — Updater.java:213
@@ -137,23 +138,23 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Export and restore a save` — Launcher.java:1477
 - `Export diagnostics report` — Launcher.java:1668
 - `Exported the` — Launcher.java:1529
-- `Exported:` — Launcher.java:1999
+- `Exported:` — Launcher.java:2003
 - `Exporting` — Launcher.java:1523
 - `Failed:` — Launcher.java:1701
 - `File check` — Launcher.java:1680
 - `Files:` — Launcher.java:1560
 - `Fix it: pick the folder again…` — Launcher.java:992
 - `Folder` — Launcher.java:1268
-- `Folder:` — Launcher.java:1958
-- `For another game or version` — Mods.java:312
+- `Folder:` — Launcher.java:1962
+- `For another game or version` — Mods.java:324
 - `For this edition` — Launcher.java:1293
-- `From:` — Launcher.java:1938
+- `From:` — Launcher.java:1942
 - `Full` — Launcher.java:1613
 - `GPL-2.0 licence text` — Launcher.java:1746
 - `Game copied:` — Importer.java:200
 - `Game edition` — Launcher.java:1613
 - `Import / Restore Save (` — Launcher.java:1496
-- `Import everything in the drivers folder` — Launcher.java:1954
+- `Import everything in the drivers folder` — Launcher.java:1958
 - `Incomplete` — Launcher.java:1688
 - `Install failed:` — Launcher.java:610
 - `Install failed: not enough storage.` — Launcher.java:607
@@ -164,7 +165,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Invalid or repeated path:` — SaveBackup.java:199
 - `Invalid size:` — SaveBackup.java:198
 - `Invalid value:` — SaveBackup.java:192
-- `Invalid —` — Launcher.java:2064
+- `Invalid —` — Launcher.java:2068
 - `Kept as the` — Launcher.java:897
 - `Last button:` — Launcher.java:1404
 - `Licence texts of bundled libraries` — Launcher.java:1748
@@ -181,20 +182,20 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Missing file:` — SaveBackup.java:248
 - `Missing or unreadable (` — Launcher.java:1620
 - `Missing:` — Launcher.java:1078
-- `Mod format` — Mods.java:308
+- `Mod format` — Mods.java:320
 - `Mod save` — Saves.java:49
 - `No crashes recorded` — Launcher.java:1715
 - `No folder is kept for this edition` — GameFolder.java:130
 - `No game added yet: open Game setup` — GameInfo.java:156
 - `No internet connection.` — Updater.java:127
 - `No log yet (` — Launcher.java:791
-- `No mods in` — Launcher.java:2028
+- `No mods in` — Launcher.java:2032
 - `No published release has an APK.` — Updater.java:156
 - `No resolution files to compare with` — Launcher.java:1700
 - `Not a CTR port backup file` — SaveBackup.java:170
 - `Not a known CTR Nitro-Fueled edition:` — GameFolder.java:158
 - `Not available in the Android version` — Launcher.java:1337
-- `Not available:` — Launcher.java:1829
+- `Not available:` — Launcher.java:1832
 - `Not built yet` — Launcher.java:1293
 - `Not detected — choose the region` — GameInfo.java:136
 - `Not done: close the game first` — Launcher.java:1104
@@ -203,13 +204,13 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Not in the folder:` — Importer.java:216
 - `Not kept:` — Launcher.java:921
 - `Not there` — Launcher.java:1266
-- `Not tried yet` — Launcher.java:1937
+- `Not tried yet` — Launcher.java:1941
 - `Nothing was changed.` — Launcher.java:1566
 - `Now press the gamepad button for` — Launcher.java:1364
-- `Now: rendering` — Launcher.java:1849
+- `Now: rendering` — Launcher.java:1852
 - `Optional: copy it into the app…` — Launcher.java:1094
 - `Original folder (through the app):` — Launcher.java:1168
-- `Picture size (Zoom):` — Launcher.java:1901
+- `Picture size (Zoom):` — Launcher.java:1905
 - `Points` — Launcher.java:1648
 - `Present` — Launcher.java:1261
 - `Put backup` — Launcher.java:1451
@@ -218,14 +219,14 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Ready (480p to 2160p)` — Launcher.java:1284
 - `Region not detected (` — GameInfo.java:160
 - `Restore` — Launcher.java:1578
-- `Restore default display` — Launcher.java:1921
-- `Restore default graphics settings` — Launcher.java:1852
+- `Restore default display` — Launcher.java:1925
+- `Restore default graphics settings` — Launcher.java:1856
 - `Restore this save?` — Launcher.java:1576
 - `Restored the` — Launcher.java:1593
 - `Restoring…` — Launcher.java:1584
 - `Save folder` — Launcher.java:680
 - `Saved to Android/data/` — Launcher.java:1675
-- `Setting not allowed:` — Mods.java:318
+- `Setting not allowed:` — Mods.java:330
 - `Source and build (SOURCE)` — Launcher.java:1747
 - `State` — Launcher.java:1284
 - `Status: refused` — Launcher.java:1563
@@ -243,7 +244,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `The file is incomplete (` — Updater.java:219
 - `The file is not a valid APK.` — Updater.java:256
 - `The folder could not be read` — GameFolder.java:271
-- `The folder name does not match id` — Mods.java:309
+- `The folder name does not match id` — Mods.java:321
 - `The game folder could not be read:` — Launcher.java:773
 - `The package is another app (` — Updater.java:257
 - `The package's signature cannot be read.` — Updater.java:267
@@ -252,7 +253,7 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `The program stopped` — Game.java:289
 - `The program stopped itself on an error` — Game.java:288
 - `The program stopped on a memory error` — Game.java:287
-- `The resolution files are damaged:` — Mods.java:155
+- `The resolution files are damaged:` — Mods.java:167
 - `The safety backup is incomplete:` — SaveBackup.java:296
 - `The update is installed.` — Launcher.java:605
 - `The version needs a newer Android (API` — Updater.java:265
@@ -264,8 +265,8 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `This save will replace the current` — Launcher.java:1574
 - `This version needs Android API` — Updater.java:184
 - `Trial` — Launcher.java:1613
-- `Turn on \u201c` — Launcher.java:2039
-- `Type a ratio like 19:9 (1 to 100)` — Launcher.java:1893
+- `Turn on \u201c` — Launcher.java:2043
+- `Type a ratio like 19:9 (1 to 100)` — Launcher.java:1897
 - `USA 1.21 (the tested one)` — Launcher.java:1250
 - `Ultra — 2160p (experimental, very heavy)` — Launcher.java:1823
 - `Unknown edition:` — SaveBackup.java:119
@@ -276,10 +277,10 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Update available:` — Launcher.java:460
 - `Update check unavailable now (` — Launcher.java:731
 - `Use this game from its folder (no copy)` — Launcher.java:1087
-- `Variable not allowed:` — Mods.java:323
-- `\u201d?` — Launcher.java:2039
+- `Variable not allowed:` — Mods.java:335
+- `\u201d?` — Launcher.java:2043
 - `a copy inside the app: files/` — Launcher.java:994
-- `added "` — Launcher.java:1978
+- `added "` — Launcher.java:1982
 - `already added as "` — Drivers.java:151
 - `and` — Launcher.java:1459
 - `and copied to the clipboard.` — Launcher.java:1675
@@ -294,10 +295,10 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `files,` — Importer.java:200
 - `folder:` — Launcher.java:897
 - `folders nested too deep` — GameFolder.java:267
-- `graphics.json: unsupported format` — Mods.java:128
+- `graphics.json: unsupported format` — Mods.java:140
 - `has a save` — Launcher.java:1493
 - `in place of save` — Launcher.java:1451
-- `is not supported (supported:` — Mods.java:308
+- `is not supported (supported:` — Mods.java:320
 - `is not supported: 01.21 is needed` — GameFolder.java:159
 - `its original folder:` — Launcher.java:988
 - `missing:` — SaveBackup.java:350
@@ -308,16 +309,16 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `not a 64-bit little-endian library` — Drivers.java:199
 - `not a library (no ELF header)` — Drivers.java:197
 - `not a shared library` — Drivers.java:200
-- `not added:` — Launcher.java:1979
+- `not added:` — Launcher.java:1983
 - `not for 64-bit ARM (machine` — Drivers.java:201
 - `of` — Launcher.java:665
 - `older backups.` — Launcher.java:1459
-- `p, motion blur` — Launcher.java:1849
-- `patch: patches.bin only` — Mods.java:330
+- `p, motion blur` — Launcher.java:1852
+- `patch: patches.bin only` — Mods.java:342
 - `refused` — Launcher.java:676
 - `save and checked it (` — Launcher.java:1593
 - `save:` — Launcher.java:1529
-- `save: none or separate` — Mods.java:315
+- `save: none or separate` — Mods.java:327
 - `target` — Indicators.java:173
 - `the chosen folder itself` — Launcher.java:1075
 - `the zip has no driver library` — Drivers.java:134
@@ -334,21 +335,22 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `— experimental, tested on one phone` — Launcher.java:658
 - `— found:` — Launcher.java:880
 
-### Longer texts (165)
+### Longer texts (167)
 
 - `"Import / Restore Save" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round.` — Launcher.java:1480
-- `% — makes the picture smaller to keep it off the screen's rounded edges` — Launcher.java:1901
+- `% — makes the picture smaller to keep it off the screen's rounded edges` — Launcher.java:1905
 - `(no internal copy of this edition to compare with)` — Launcher.java:1170
 - `(the content itself is inside the game) and needs no other files.` — Launcher.java:1624
 - `(the folder is very large: choose one closer to the game)` — Launcher.java:840
 - `). An older version is not installed as an update.` — Updater.java:261
 - `). The app went back to the bundled driver for the next start.` — Game.java:252
-- `.\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.` — Launcher.java:1850
+- `, frame limit 60 (more load and heat; go back to Performance for long play)` — Launcher.java:1853
+- `.\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.` — Launcher.java:1854
 - `. Choose what to play in "Edition folders".` — Launcher.java:920
-- `. Every copy matched its original (SHA-256); the list is in SHA256SUMS.txt. No save was changed.` — Launcher.java:2000
+- `. Every copy matched its original (SHA-256); the list is in SHA256SUMS.txt. No save was changed.` — Launcher.java:2004
 - `. Every copy matched its original (SHA-256); the save was not changed.` — Launcher.java:1530
 - `. It may take 10 to 30 minutes; it can be stopped and continued, even after the app is closed.` — Launcher.java:1097
-- `. No save was changed; the partial folder can be deleted.` — Launcher.java:2002
+- `. No save was changed; the partial folder can be deleted.` — Launcher.java:2006
 - `. Nothing was changed.` — Launcher.java:886
 - `. The save was not changed. A partial folder (if any) has no CTR-port-backup.txt, so it can never be restored; it can be deleted.` — Launcher.java:1533
 - `. Your previous save is unchanged.` — Launcher.java:1596
@@ -360,16 +362,17 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `4. Resolution and mod files (optional)` — Launcher.java:1281
 - `5. GPU driver` — Launcher.java:1286
 - `6. Shader cache` — Launcher.java:1290
+- `60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)` — Launcher.java:1824
 - `: the copy does not match the original (SHA-256)` — SaveBackup.java:138
 - `; it only helps if the original folder is on a slow card or you will delete it. The original folder is only read and does not change. Free space:` — Launcher.java:1096
 - `A copy is not normally needed: the game runs from its folder. An internal copy takes about 23 GB more, in files/` — Launcher.java:1095
-- `A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed.` — Launcher.java:1963
+- `A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed.` — Launcher.java:1967
 - `A manual choice is used only when the files do not say which edition they are. Each edition's saves stay in its own folder, and one edition's patches are never applied to the other.` — Launcher.java:690
-- `A ratio other than 16:9 changes the picture's shape (stretched or squeezed), because the game always draws 16:9.` — Launcher.java:1899
+- `A ratio other than 16:9 changes the picture's shape (stretched or squeezed), because the game always draws 16:9.` — Launcher.java:1903
 - `An open-source project that runs your own copy of the game on Android. The app contains no game file.` — Launcher.java:490
 - `Android asks you to allow this app to install apps, once. Turn on "Allow from this source" on the next screen, then come back and tap "Install the downloaded file".` — Launcher.java:584
 - `Are you sure you want to exit the game? Any save in progress is finished first.` — MainActivity.java:246
-- `At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits.` — Launcher.java:2087
+- `At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits.` — Launcher.java:2091
 - `Automatic from the game files (recommended)` — Launcher.java:687
 - `Available: every offline mode (Adventure, single race, cups, challenges).` — Launcher.java:1341
 - `Balanced — 1080p, the game's own setting (default)` — Launcher.java:1822
@@ -382,35 +385,35 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `Choose what to play (each edition keeps its own saves):` — Launcher.java:1011
 - `Compute eboot.bin's fingerprint (SHA-256) and match it against the mods` — Launcher.java:1689
 - `Copy stopped. Press Continue to finish it later.` — Importer.java:176
-- `Crashes at start on this phone (memory error in the LegalScreen thread)` — Mods.java:142
-- `Crop to Fill (Fill Screen) — fills the screen in its own shape; the extra at the top and bottom is cut off` — Launcher.java:1865
-- `Custom Aspect Ratio — the whole picture in the shape you choose` — Launcher.java:1867
+- `Crashes at start on this phone (memory error in the LegalScreen thread)` — Mods.java:154
+- `Crop to Fill (Fill Screen) — fills the screen in its own shape; the extra at the top and bottom is cut off` — Launcher.java:1869
+- `Custom Aspect Ratio — the whole picture in the shape you choose` — Launcher.java:1871
 - `Damaged file (size or SHA-256 does not match):` — SaveBackup.java:257
-- `Detailed measurement panel (FPS, CPU, GPU, temperature)` — Launcher.java:2090
-- `Device indicators while playing (FPS, temperature, memory)` — Launcher.java:2082
-- `Display — how the picture is placed on the screen` — Launcher.java:1858
+- `Detailed measurement panel (FPS, CPU, GPU, temperature)` — Launcher.java:2094
+- `Device indicators while playing (FPS, temperature, memory)` — Launcher.java:2086
+- `Display — how the picture is placed on the screen` — Launcher.java:1862
 - `Does not match the resolution files (made for another file)` — Launcher.java:1700
 - `Each mod is tied to the game's version and region and your executable's SHA-256. The current mods are for the USA edition 1.21,` — Launcher.java:1411
 - `Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the two editions' saves never mix, and restore copies only within the same edition and slot.` — Launcher.java:1422
 - `First run since the phone started: figures of the storage itself` — Launcher.java:1154
-- `Fit / Maintain Aspect Ratio (default) — the whole picture in its own 16:9 shape, black bars at the sides` — Launcher.java:1863
-- `For the USA edition (CUSA13795) only; your game is` — Mods.java:314
-- `Fullscreen is always on: system bars hidden and the camera area used. Custom resolution is the rendering resolution under Graphics.` — Launcher.java:1920
+- `Fit / Maintain Aspect Ratio (default) — the whole picture in its own 16:9 shape, black bars at the sides` — Launcher.java:1867
+- `For the USA edition (CUSA13795) only; your game is` — Mods.java:326
+- `Fullscreen is always on: system bars hidden and the camera area used. Custom resolution is the rendering resolution under Graphics.` — Launcher.java:1924
 - `Game: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Settings → Performance.` — Indicators.java:279
 - `GitHub refused the request for now (rate limit). Try again later.` — Updater.java:86
 - `Graphics — rendering resolution in the game` — Launcher.java:1817
-- `If no picture appears within 60 seconds or the game ends before the first picture, the driver is marked "failed" and the app goes back to the bundled one by itself.` — Launcher.java:1964
+- `If no picture appears within 60 seconds or the game ends before the first picture, the driver is marked "failed" and the app goes back to the bundled one by itself.` — Launcher.java:1968
 - `If the original folder is no longer there, choose the game folder again: the copy goes on without copying again what is done.` — Launcher.java:1070
-- `In the editor: touch a button to choose it and drag it; change its size, opacity and visibility; "Spacing" spreads a group (face buttons, D-pad).` — Launcher.java:2020
+- `In the editor: touch a button to choose it and drag it; change its size, opacity and visibility; "Spacing" spreads a group (face buttons, D-pad).` — Launcher.java:2024
 - `Install failed: it conflicts with the installed app (signature or version).` — Launcher.java:609
 - `Install failed: the package is not compatible with this phone.` — Launcher.java:608
-- `Integer Scaling — a whole multiple of the picture's pixels (1× on this screen), no fractional scaling` — Launcher.java:1866
-- `It changes neither the rendering resolution nor performance: only the picture's place and size. It applies the next time the game screen opens.` — Launcher.java:1859
+- `Integer Scaling — a whole multiple of the picture's pixels (1× on this screen), no fractional scaling` — Launcher.java:1870
+- `It changes neither the rendering resolution nor performance: only the picture's place and size. It applies the next time the game screen opens.` — Launcher.java:1863
 - `It is built while you play and kept per edition: in the first races the picture may pause briefly when a new effect first appears, then less. It is rebuilt by itself if an app update changes its format. Delete it (Tools) only if graphics look wrong after a driver change.` — Launcher.java:1296
-- `It uses a separate save file and does not touch your save.` — Launcher.java:2041
+- `It uses a separate save file and does not touch your save.` — Launcher.java:2045
 - `Licences and source: Tools → Licences and source.` — Launcher.java:536
 - `Limits on this device (white / orange / red):` — Indicators.java:272
-- `Made for another executable than your game's` — Mods.java:332
+- `Made for another executable than your game's` — Mods.java:344
 - `More than one copy found: choose one in Game setup` — GameInfo.java:155
 - `Move them apart or make them smaller before saving:` — ControlsEditor.java:245
 - `No CTR-port-backup.txt: this is an export from an older version, or one that did not finish` — SaveBackup.java:232
@@ -418,28 +421,28 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `No game found yet. Choose the game folder (the one with eboot.bin and the sce_sys folder) or any folder above it: the app looks inside, and the folder's name does not matter.` — Launcher.java:1005
 - `No gamepad connected. Connect a Bluetooth or USB (OTG) gamepad and it shows up here.` — Launcher.java:1350
 - `No record with them (copied by hand): used as they are` — Launcher.java:1265
-- `Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report).` — Launcher.java:1851
+- `Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report).` — Launcher.java:1855
 - `Not one of the known CTR Nitro-Fueled editions (CUSA13795 USA, CUSA14876 Europe).` — Launcher.java:1079
 - `Not the first run since the phone started: the memory cache may help (for cold figures: restart the phone, then measure before playing)` — Launcher.java:1155
 - `OCTR Nitro-Fueled makes these three files from your executable. The app cannot make them on the phone yet (OCTR's tools are written in Python and are not in the app), so a computer is needed once:` — Launcher.java:1270
-- `On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter.` — Launcher.java:2080
+- `On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter.` — Launcher.java:2084
 - `One button sends either of two buttons, such as ✕ while racing and ▼ for a sharp turn. The ⇄ switch chooses which:\n\n• Tap to toggle: a tap flips the function, and it stays until the next tap.\n• Hold to switch: the second function while a finger is on ⇄.\n\nThe button shows the function it sends now (amber while it is the second one). A touch keeps its function until the finger lifts, so no button stays down. The pause menu or leaving the app goes back to the default function. Drag ⇄ to place it.` — ControlsEditor.java:181
 - `Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge,` — Launcher.java:1338
-- `Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden.` — Launcher.java:2021
+- `Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden.` — Launcher.java:2025
 - `Performance — 720p rendering, no motion blur (coolest: about 70% less heat)` — Launcher.java:1820
 - `Permission to read the game folder was lost` — GameFolder.java:204
 - `Press any button or move a stick on the gamepad:` — Launcher.java:1357
-- `Preview in this phone's screen shape (the circle shows any stretch; the white frame is the picture's edge):` — Launcher.java:1917
+- `Preview in this phone's screen shape (the circle shows any stretch; the white frame is the picture's edge):` — Launcher.java:1921
 - `Recommended layout (in internal storage, with a file manager):` — Launcher.java:933
-- `Restore the chosen layout to its original form` — Launcher.java:2019
+- `Restore the chosen layout to its original form` — Launcher.java:2023
 - `Restored. The previous save is in:` — Launcher.java:1453
-- `Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted.` — Launcher.java:2101
+- `Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted.` — Launcher.java:2105
 - `Runs your own copy of the game (PS4) on Android through OCTR, FEX and shadPS4` — Launcher.java:651
 - `Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)` — Launcher.java:1821
 - `Saves and their backups are in folders a computer cannot read directly. "Export saves" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose,` — Launcher.java:1426
 - `Speeds up loading and races after the first time. Delete it only if wrong graphics appear after a driver update; the first start after that is slower.` — Launcher.java:1732
 - `Status: valid (every fingerprint matched)` — Launcher.java:1573
-- `Stretch — fills the whole screen; the picture's shape changes (stretched sideways)` — Launcher.java:1864
+- `Stretch — fills the whole screen; the picture's shape changes (stretched sideways)` — Launcher.java:1868
 - `Test mode: these buttons act on the test folder only.` — Launcher.java:1482
 - `The European edition is accepted as experimental: it is tested on one phone only. Resolution patches apply to it only from files made from its own executable (graphics-CUSA14876); the motion-blur patch and mods (written for the USA edition's addresses) are not applied.` — Launcher.java:733
 - `The SHA-256 does not match the published one: the file is damaged or not the original. Not installed.` — Updater.java:224
@@ -469,20 +472,20 @@ The same list for all eleven (each has the same rows). Labels first, then longer
 - `The package's signature differs from the installed app's: Android would refuse it over this app, and it may not come from the project. Not installed.` — Updater.java:274
 - `The previous save is in the manual backup:` — Launcher.java:1594
 - `The report: device, driver, settings, file status and the last 150 log lines. It contains no name, no game files and no saves.` — Launcher.java:1677
-- `The resolution files are not prepared yet (tools/mods/make_packages.py)` — Mods.java:153
-- `The resolution files were made for another edition` — Mods.java:129
-- `The resolution files were made for another executable` — Mods.java:130
-- `The resolution patches are for the USA and European editions only` — Mods.java:127
+- `The resolution files are not prepared yet (tools/mods/make_packages.py)` — Mods.java:165
+- `The resolution files were made for another edition` — Mods.java:141
+- `The resolution files were made for another executable` — Mods.java:142
+- `The resolution patches are for the USA and European editions only` — Mods.java:139
 - `The restored save does not match the backup; the previous save is back:` — SaveBackup.java:322
 - `The staged copy does not match the backup:` — SaveBackup.java:282
-- `The stock Qualcomm driver is not listed: it loses the device (device lost) in this game.` — Launcher.java:1965
+- `The stock Qualcomm driver is not listed: it loses the device (device lost) in this game.` — Launcher.java:1969
 - `This folder is not a CTR port backup (no CTR-port-backup.txt)` — SaveBackup.java:233
 - `This is the Vulkan shader cache, made on the phone by itself. It is not the boot files (step 3, made on a computer), nor FEX's JIT disk cache (off by default, nothing to do).` — Launcher.java:1294
 - `This is the game in use, from its original folder.` — Launcher.java:1086
 - `This list comes from boot/content.bin, which OCTR makes on the PC. To add DLC you own: put its packages (.pkg) in the DLC folder` — Launcher.java:1622
-- `This mod changes the game while it runs, and stays on until you turn it off.` — Launcher.java:2040
+- `This mod changes the game while it runs, and stays on until you turn it off.` — Launcher.java:2044
 - `Touch a PS4 button below, then press the gamepad button you want for it.` — Launcher.java:1363
-- `Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.` — Launcher.java:2063
+- `Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.` — Launcher.java:2067
 - `Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again.` — Launcher.java:1001
 - `Without them the game runs at 1080p. They are made on a computer: tools/mods/make_packages.py (installation guide).` — Launcher.java:1285
 - `Your earlier folder was kept as its edition's folder. You can go on using it, or choose folders in the new layout: the earlier one stays until a new one is checked.` — Launcher.java:939

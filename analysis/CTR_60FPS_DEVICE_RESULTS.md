@@ -140,3 +140,29 @@ splitting memory areas.
   - fewer re-protects for the region that +0x1472624 writes (for example, leave a region that is rewritten every
     frame unprotected and upload it each frame instead);
   - reducing kernel work on the GPU thread in the type-A frames, once something can attribute that kernel time.
+
+## Addendum: the "60 FPS (480p)" preset (0.9.5-beta test build)
+**What changed**
+- `port/app/Mods.java`: new graphics preset `fps60`.
+  - Selects 480p and turns motion blur off.
+  - Lifts the 30 FPS limit with the same two values as the fps60 mod (`patch_60fps=1`, `BB_VBLANK_HZ=480`), so the
+    preset and the mod never conflict.
+  - The limit is lifted only on the USA edition with the 480p file available (`Mods.fps60Problem`). Otherwise the
+    game keeps 30 FPS and the log says why.
+- `port/app/Launcher.java`: the option sits under Graphics, just above Custom.
+  - Its label warns about heat and possible GPU errors.
+  - It is greyed out on the European edition.
+  - The "Now:" line and the Play page show "60 FPS" when it applies.
+- `tests/launcher/ModTextTest.java`: 7 new checks (25/0). `tools/i18n`: catalog regenerated.
+- **Defaults unchanged:** 720p Performance at 30 FPS stays the default; the user's choice was not changed.
+
+**Phone results (USA, test save, Balance, two 3-minute races with the preset itself)**
+- `preset60b`: 59.34 FPS, 97% of seconds at 55 or more, p99 22.9 ms, GPU 94% at 902 MHz, skin +6.8 °C.
+- `preset60`: **device lost** after about 2 minutes of racing (`GetRenderFrame: Assertion Failed`, game ended with
+  code 23).
+  - The GPU stuck on an ordinary indexed draw (vs 27d8ed17 / ps 0ca69979) that it had just finished several times.
+    This is a GPU or driver hang, not a preset error: the settings were the same as `p60480`, which ran clean.
+- **Stability at 480p/60:** 1 device loss in 5 races (about 13 minutes of racing), plus one 2-second GPU stall in
+  `nofsr480`. At 30 FPS none has been seen in this phase or in the earlier 60-minute runs.
+- **Recommendation:** keep the preset opt-in and labelled experimental. Do not make it a default. A longer
+  stability study at 60 FPS is needed before calling it stable.
