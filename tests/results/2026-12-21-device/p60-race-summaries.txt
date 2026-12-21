@@ -65,3 +65,11 @@ preset60b: 158 s race | FPS avg 59.34 min 45.1 | s<29 0% s<55 3%
   top threads (avg % of a core): shadPS4:GpuComm 61, liboctr.so 47, bb:DrawRec 42, igCommandStream 23, bb:VkRecorder 17, FMOD mixer thre 3
   skin 42.1 -> 48.9 C (max 48.9) | lost 0 | thermal status max 0
 
+## stab1 (final smoke test, Graphics preset fps60, 4-minute race)
+stab1 | BB_PERF=1 BB_PERF_NAME=stab1 BB_PROGRESS_DIR=files/trials/t1 | lost 1 | 38 windows avg 56.84 min 29.9 | worst-frame avg 71.4 max 393.2 ms | 25.37 us/draw | ended: ended with code 23  | end thermal 0 skin 39 battery 368
+stab1: 181 s race | FPS avg 56.72 min 22.2 | s<29 2% s<55 23%
+  frames 10975: median 16.7 ms, p95 21.0, p99 34.4, max 393 | >20ms 7.9% >34ms 1.1% >50ms 0.19%
+  GPU 729 MHz (max 903), busy 85.0% | game CPU 336% | draws 40039/s | stage_a 8.8 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 48, liboctr.so 32, bb:DrawRec 29, igCommandStream 27, JQ Worker 0x100 12, JQ Worker 0x40  12
+  skin 42.1 -> 39.3 C (max 46.8) | lost 0 | thermal status max 0
+

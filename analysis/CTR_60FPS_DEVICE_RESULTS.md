@@ -166,3 +166,22 @@ splitting memory areas.
   `nofsr480`. At 30 FPS none has been seen in this phase or in the earlier 60-minute runs.
 - **Recommendation:** keep the preset opt-in and labelled experimental. Do not make it a default. A longer
   stability study at 60 FPS is needed before calling it stable.
+
+## Final smoke test before the planned 0.9.5-beta release: **device lost again; release not published**
+- `stab1`, the preset in a 4-minute race (test save, Balance, cooled to 36 °C first): the game ended with code 23
+  (`Device lost while waiting for a submission`) after about 3 minutes, at 56.7 FPS on average until then.
+- The GPU stuck on another ordinary indexed draw (vs c92b968b / ps 146cf55d, 456 indices, in an 853×480 pass).
+  It is a different site from the first loss (vs 27d8ed17 / ps 0ca69979), and neither appears in the earlier hang
+  reports.
+- **Tally at 480p / 60 FPS on this phone:** 2 device losses in 6 races (about 16 minutes of racing), plus one 2-second
+  GPU stall. At 30 FPS: no loss in this phase (five races) nor in the earlier 60-minute runs.
+- **Decision (user's instruction for this case):**
+  - The 0.9.5-beta prerelease stays unpublished.
+  - The preset code (commit 1670dda) is on `main` but in no released APK.
+  - Defaults are unchanged.
+  - The user's settings were restored and checked after the run.
+- **Next:** find what makes the GPU hang under sustained 60 FPS load before any release that offers it. The hang
+  sites change, which points to the driver or GPU under load rather than one shader.
+  - Short, focused tests: 480p at 60 vs 480p at 30, to separate frame rate from resolution.
+  - The same at a 45 FPS limit, to see whether it depends on load.
+  - Turnip's own hang reports (`TU_DEBUG` options) or a newer Mesa release.
