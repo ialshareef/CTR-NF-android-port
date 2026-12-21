@@ -213,3 +213,37 @@ splitting memory areas.
     default in Turnip 26.3, and it is the driver feature most exposed to timing under full load.
   - If it removes the losses, the preset can turn it off for itself alone.
 - The 45 FPS limit is a candidate middle step: 44.7 FPS steady, p99 29.7 ms, skin +4 °C.
+
+## GPU hang study, part 2: concurrent binning off (`TU_DEBUG=nocb`, confirmed in the driver log)
+
+| Race | FPS | Device lost | Note |
+|---|---|---|---|
+| nocb1 | 59.08 | no | skin 35.1 → 44.3 °C |
+| nocb2 | 49.6 (15 s) | **yes, 15 s into the race** | GPU 294 MHz, 63% busy, skin 35 °C; stuck on a 3-vertex full-screen draw (vs 1e884e25 / ps e2fbfd6b) |
+| nocb3 | 57.14 | no | skin 38.8 → 48.3 °C |
+
+**Concurrent binning is ruled out:** turning it off did not stop the losses.
+
+**The nocb2 loss also weakens the load-and-heat explanation:**
+- It came 15 seconds in, on a cool phone, at a low GPU clock and 63% busy.
+- What all three losses share is the 60 FPS mode itself, not a high load: the game's 60 FPS patch plus vblank at
+  480 Hz.
+
+**Totals:**
+
+| Setting | Device losses |
+|---|---|
+| 60 FPS mode | 3 in 9 races (about 25 minutes) |
+| 30 FPS at 480p | none in 2 races |
+| 45 FPS limit (also vblank 480 Hz, 60 FPS patch) | none in 1 race |
+| 720p at 30 FPS | none |
+
+The three stuck draws are all different and ordinary (a 3-vertex full-screen pass; indexed draws of 456 and 1374
+indices). This fits a synchronisation problem, such as a missing wait between frames or a buffer reused while the
+GPU still reads it, that shows up when frames overlap more tightly. It does not fit one bad shader.
+
+**Next experiment:** separate the two parts of the 60 FPS mode.
+1. The 60 FPS patch with vblank at 60 Hz (frame limit 60, no 480 Hz ticks).
+2. Vblank at 480 Hz with a 30 FPS limit and no patch.
+
+Then the frames-in-flight and buffer-reuse paths in the GPU library for whichever part triggers it.
