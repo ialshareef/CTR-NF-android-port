@@ -2,12 +2,9 @@
 \n\nA manual choice is used only when the files do not say which edition they are. Each edition's saves stay in its own folder, and one edition's patches are never applied to the other.	text	Launcher.java:690
 \n  From: 	text	Launcher.java:1938
 \n  Not available: 	text	Launcher.java:1829
-\nAuthor: 	text	Launcher.java:2050
 \nGame: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Settings → Performance.	text	Indicators.java:279
 \nIt uses a separate save file and does not touch your save.	text	Launcher.java:2041
 \nLast button: 	text	Launcher.java:1404
-\nStatus: 	text	Launcher.java:2052
-\nUses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.	text	Launcher.java:2051
   Button Toggle:	label	ControlsEditor.java:171
   Run log (game.log)	label	Launcher.java:735
   Touch a control  	label	ControlsEditor.java:153
@@ -33,7 +30,7 @@
  folder: 	label	Launcher.java:897
  in place of save 	label	Launcher.java:1451
  is not applied: the files decide saves and patches)	text	GameInfo.java:134
- is not supported (supported: 	label	Mods.java:269
+ is not supported (supported: 	label	Mods.java:284
  is not supported: 01.21 is needed	label	GameFolder.java:159
  is not supported: 01.21 is needed (merge update 1.21 on a computer).	text	Launcher.java:1080
  of 	label	Launcher.java:665 Launcher.java:1647 Launcher.java:1648
@@ -124,14 +121,15 @@ After access to the folder is fixed.	label	Launcher.java:1235
 After the game is added.	label	Launcher.java:1233 Launcher.java:1260
 Allow installing the update	label	Launcher.java:583
 Already exists: 	label	SaveBackup.java:384
-Also writes a measurement session to 	label	Launcher.java:2082
+Also writes a measurement session to 	label	Launcher.java:2095
 An earlier copy did not finish in files/	label	Launcher.java:1062
 An open-source project that runs your own copy of the game on Android. The app contains no game file.	text	Launcher.java:490
 Android asks you to allow this app to install apps, once. Turn on "Allow from this source" on the next screen, then come back and tap "Install the downloaded file".	text	Launcher.java:584
 Another save operation is running	label	SaveExport.java:143 SaveExport.java:174 SaveExport.java:195
 App version: 	label	Launcher.java:1559
 Are you sure you want to exit the game? Any save in progress is finished first.	text	MainActivity.java:246
-At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits.	text	Launcher.java:2074
+At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits.	text	Launcher.java:2087
+Author: 	label	Launcher.java:2062
 Automatic from the game files (recommended)	text	Launcher.java:687
 Available: 	label	Launcher.java:461
 Available: every offline mode (Adventure, single race, cups, challenges).	text	Launcher.java:1341
@@ -165,7 +163,7 @@ Cannot write to 	label	SaveExport.java:112 SaveExport.java:162 SaveExport.java:2
 Change region…	label	Launcher.java:660
 Change the European folder…	label	Launcher.java:951
 Change the USA folder…	label	Launcher.java:951
-Changes nothing	label	Mods.java:296
+Changes nothing	label	Mods.java:311
 Check	label	Launcher.java:1263
 Check for Updates	label	Launcher.java:500
 Check for updates when the app opens	label	Launcher.java:522
@@ -217,11 +215,11 @@ Defaults	label	Launcher.java:59
 Delete 	label	Launcher.java:1734
 Delete shader cache	label	Launcher.java:1734 Launcher.java:1734
 Delete the chosen driver: 	label	Launcher.java:1961
-Detailed measurement panel (FPS, CPU, GPU, temperature)	text	Launcher.java:2077
+Detailed measurement panel (FPS, CPU, GPU, temperature)	text	Launcher.java:2090
 Detected now: 	label	Launcher.java:690
 Device	label	Indicators.java:216 Launcher.java:1722
 Device (surface sensor)	label	Indicators.java:274
-Device indicators while playing (FPS, temperature, memory)	text	Launcher.java:2069
+Device indicators while playing (FPS, temperature, memory)	text	Launcher.java:2082
 Device: 	label	Launcher.java:1928
 Diagnostics	label	Launcher.java:1666
 Display	label	Launcher.java:59 Launcher.java:673
@@ -270,11 +268,11 @@ Fix it: Game setup	label	Launcher.java:725
 Fix it: pick the folder again…	label	Launcher.java:992
 Folder	label	Launcher.java:1268
 Folder: 	label	Launcher.java:1958
-For another game or version	label	Mods.java:273
-For the USA edition (CUSA13795) only; your game is 	text	Mods.java:275
+For another game or version	label	Mods.java:288
+For the USA edition (CUSA13795) only; your game is 	text	Mods.java:290
 For this edition	label	Launcher.java:1293
 Found	label	Launcher.java:1076
-Frame pacing	label	Launcher.java:679 Launcher.java:2062
+Frame pacing	label	Launcher.java:679 Launcher.java:2075
 Full	label	Launcher.java:1613
 Fullscreen is always on: system bars hidden and the camera area used. Custom resolution is the rendering resolution under Graphics.	text	Launcher.java:1920
 GPL-2.0 licence text	label	Launcher.java:1746
@@ -318,7 +316,7 @@ Invalid line in the file: 	label	SaveBackup.java:196
 Invalid or repeated path: 	label	SaveBackup.java:199
 Invalid size: 	label	SaveBackup.java:198
 Invalid value: 	label	SaveBackup.java:192
-Invalid — 	label	Launcher.java:2052
+Invalid — 	label	Launcher.java:2064
 It changes neither the rendering resolution nor performance: only the picture's place and size. It applies the next time the game screen opens.	text	Launcher.java:1859
 It is built while you play and kept per edition: in the first races the picture may pause briefly when a new effect first appears, then less. It is rebuilt by itself if an app update changes its format. Delete it (Tools) only if graphics look wrong after a driver change.	text	Launcher.java:1296
 Kept as the 	label	Launcher.java:897
@@ -334,7 +332,7 @@ Links	label	Launcher.java:533
 Logs	label	Launcher.java:1708
 Looking through the folder…	label	Launcher.java:825
 Made for another copy: not used	label	Launcher.java:1266
-Made for another executable than your game's	text	Mods.java:293
+Made for another executable than your game's	text	Mods.java:308
 Made from this game's executable	label	Launcher.java:1263
 Main save	label	Saves.java:47
 Manage drivers (Settings → GPU driver)	label	Launcher.java:1725
@@ -346,14 +344,14 @@ Missing	label	Launcher.java:1261 Launcher.java:1682 Launcher.java:1687
 Missing file: 	label	SaveBackup.java:248
 Missing or unreadable (	label	Launcher.java:1620
 Missing: 	label	Launcher.java:1078 Launcher.java:1770
-Mod format 	label	Mods.java:269
+Mod format 	label	Mods.java:284
 Mod save 	label	Saves.java:49
 Mods	label	Launcher.java:57 Launcher.java:676 Launcher.java:2026
 More than one copy found: choose one in Game setup	text	GameInfo.java:155
 Motion blur	label	Launcher.java:1843
 Move them apart or make them smaller before saving:\n	text	ControlsEditor.java:245
 Needs setup	label	Launcher.java:811
-No	label	Launcher.java:423 Launcher.java:2090 MainActivity.java:247
+No	label	Launcher.java:423 Launcher.java:2103 MainActivity.java:247
 No 	label	Mods.java:149
 No CTR-port-backup.txt: this is an export from an older version, or one that did not finish	text	SaveBackup.java:232
 No backups.	label	Launcher.java:1447
@@ -398,9 +396,9 @@ Now press the gamepad button for 	label	Launcher.java:1364
 Now: rendering 	label	Launcher.java:1849
 OCTR Nitro-Fueled makes these three files from your executable. The app cannot make them on the phone yet (OCTR's tools are written in Python and are not in the app), so a computer is needed once:	text	Launcher.java:1270
 OK	label	ControlsEditor.java:189 ControlsEditor.java:245 ControlsEditor.java:252
-Off	label	ControlsEditor.java:195 Launcher.java:679 Launcher.java:2052
+Off	label	ControlsEditor.java:195 Launcher.java:679 Launcher.java:2064
 On	label	ControlsEditor.java:195 Launcher.java:679 Launcher.java:1937
-On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter.	text	Launcher.java:2067
+On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter.	text	Launcher.java:2080
 One button sends either of two buttons, such as ✕ while racing and ▼ for a sharp turn. The ⇄ switch chooses which:\n\n• Tap to toggle: a tap flips the function, and it stays until the next tap.\n• Hold to switch: the second function while a finger is on ⇄.\n\nThe button shows the function it sends now (amber while it is the second one). A touch keeps its function until the finger lifts, so no button stays down. The pause menu or leaving the app goes back to the default function. Drag ⇄ to place it.	text	ControlsEditor.java:181
 Online	label	Launcher.java:57
 Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, 	text	Launcher.java:1338
@@ -413,7 +411,7 @@ Original folder: 	label	Launcher.java:1013 Launcher.java:1015
 Overall	label	Launcher.java:652 Launcher.java:971
 Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden.	text	Launcher.java:2021
 Paused	label	MainActivity.java:233
-Performance	label	Launcher.java:59 Launcher.java:2060
+Performance	label	Launcher.java:59 Launcher.java:2073
 Performance — 720p rendering, no motion blur (coolest: about 70% less heat)	text	Launcher.java:1820
 Permission to read the game folder was lost	text	GameFolder.java:204 GameFolder.java:209
 Picture size (Zoom): 	label	Launcher.java:1901 Launcher.java:1910
@@ -437,9 +435,9 @@ Remap buttons	label	Launcher.java:1362
 Reset	label	ControlsEditor.java:60
 Restart	label	MainActivity.java:320
 Restore	label	Launcher.java:1578
-Restore Defaults	label	Launcher.java:2087
-Restore all default settings	label	Launcher.java:2089
-Restore all settings to their defaults?	label	Launcher.java:2090
+Restore Defaults	label	Launcher.java:2100
+Restore all default settings	label	Launcher.java:2102
+Restore all settings to their defaults?	label	Launcher.java:2103
 Restore default buttons	label	Launcher.java:1375
 Restore default display	label	Launcher.java:1921
 Restore default graphics settings	label	Launcher.java:1852
@@ -449,7 +447,7 @@ Restore this save?	label	Launcher.java:1576
 Restore: 	label	Launcher.java:1450
 Restored the 	label	Launcher.java:1593
 Restored. The previous save is in: 	text	Launcher.java:1453
-Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted.	text	Launcher.java:2088
+Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted.	text	Launcher.java:2101
 Restoring…	label	Launcher.java:1584
 Runs from	label	Launcher.java:988 Launcher.java:994
 Runs your own copy of the game (PS4) on Android through OCTR, FEX and shadPS4	text	Launcher.java:651
@@ -460,7 +458,7 @@ Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 
 Saves	label	Launcher.java:57
 Saves and their backups are in folders a computer cannot read directly. "Export saves" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose, 	text	Launcher.java:1426
 Second: 	label	ControlsEditor.java:197
-Setting not allowed: 	label	Mods.java:279
+Setting not allowed: 	label	Mods.java:294
 Settings	label	Launcher.java:57
 Shader cache	label	Launcher.java:1728
 Show	label	ControlsEditor.java:161
@@ -471,6 +469,7 @@ Spacing	label	ControlsEditor.java:69
 Speeds up loading and races after the first time. Delete it only if wrong graphics appear after a driver update; the first start after that is slower.	text	Launcher.java:1732
 State	label	Launcher.java:1284
 Status	label	Launcher.java:1724
+Status: 	label	Launcher.java:2064
 Status: refused	label	Launcher.java:1563
 Status: valid (every fingerprint matched)	text	Launcher.java:1573
 Stop (can continue later)	label	Launcher.java:1041
@@ -508,7 +507,7 @@ The folder could not be read	label	GameFolder.java:271
 The folder holds more than one copy of the 	text	Launcher.java:881
 The folder is read where it is, never copied or changed (read-only permission).	text	Launcher.java:989
 The folder is too large: choose the backup folder itself	text	SaveExport.java:203
-The folder name does not match id	label	Mods.java:270
+The folder name does not match id	label	Mods.java:285
 The game folder could not be read: 	label	Launcher.java:773
 The game folder is no longer there (moved or deleted)	text	GameFolder.java:207
 The game folder is no longer there (moved or deleted) or cannot be reached	text	GameFolder.java:211
@@ -559,7 +558,7 @@ Touch a PS4 button below, then press the gamepad button you want for it.	text	La
 Touch controls	label	Launcher.java:59 Launcher.java:2011
 Touch: 	label	Launcher.java:678
 Trial	label	Launcher.java:1613
-Turn off all mods	label	Launcher.java:2055
+Turn off all mods	label	Launcher.java:2068
 Turn on	label	Launcher.java:2042
 Turn on \\u201c	label	Launcher.java:2039
 Type a ratio like 19:9 (1 to 100)	label	Launcher.java:1893
@@ -582,14 +581,15 @@ Update Status	label	Launcher.java:498 Launcher.java:499
 Update available: 	label	Launcher.java:460 Launcher.java:728
 Update check unavailable now (	label	Launcher.java:731
 Use this game from its folder (no copy)	label	Launcher.java:1087
-Variable not allowed: 	label	Mods.java:284
+Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.	text	Launcher.java:2063
+Variable not allowed: 	label	Mods.java:299
 Version	label	Launcher.java:657 Launcher.java:999
 Version 	label	GameFolder.java:159 GameInfo.java:161 Launcher.java:322
 Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again.	text	Launcher.java:1001
 What the colours mean	label	Indicators.java:281
 Why? (Game setup)	label	Launcher.java:725
 Without them the game runs at 1080p. They are made on a computer: tools/mods/make_packages.py (installation guide).	text	Launcher.java:1285
-Yes	label	Launcher.java:424 Launcher.java:2091 MainActivity.java:247
+Yes	label	Launcher.java:424 Launcher.java:2104 MainActivity.java:247
 Your earlier folder was kept as its edition's folder. You can go on using it, or choose folders in the new layout: the earlier one stays until a new one is checked.	text	Launcher.java:939
 Your game	label	Launcher.java:1410
 Your save stays inside the app and is used as usual. "Export Save" copies one edition's save and its backups to a folder you choose on the phone, inside a new folder CTR-port-Save-Backup-<date> with a list of SHA-256 fingerprints. 	text	Launcher.java:1478
@@ -630,9 +630,9 @@ off	label	Launcher.java:1849
 on	label	Launcher.java:1849
 only to check for and download app updates. So there is no online play option here.	text	Launcher.java:1340
 p, motion blur 	label	Launcher.java:1849
-patch: patches.bin only	label	Mods.java:291
+patch: patches.bin only	label	Mods.java:306
 recommended: 	label	Launcher.java:945
-save: none or separate	label	Mods.java:276
+save: none or separate	label	Mods.java:291
 sce_sys/param.sfo is missing or unreadable	text	GameFolder.java:314 GameInfo.java:158
 severe	label	Indicators.java:262
 shutdown	label	Indicators.java:262

@@ -66,16 +66,21 @@ def main():
     blob(mod / 'patches.bin', compile_(unlock, 'Unlock Everything'))
     (mod / 'mod.json').write_text(json.dumps({
         'format': 1, 'id': 'unlock-everything', 'name': 'Unlock Everything', 'version': '1.0', 'author': 'Camiloop',
-        'description': 'يفتح كل الشخصيات والمحتوى: كل فحص لعلامة _unlockAll في اللعبة يرى أنها مفعّلة (علامة نسخ العرض). '
-                       '24 تعديلًا في كود اللعبة أثناء التشغيل.',
+        # description: English (every interface language but Arabic); description_ar: Arabic (port/app/Mods.java).
+        'description': "Unlocks every character and all content: every check of the game's _unlockAll flag (a demo-build "
+                       'flag) sees it as on. 24 changes to the game\'s code while it runs.',
+        'description_ar': 'يفتح كل الشخصيات والمحتوى: كل فحص لعلامة \u2066_unlockAll\u2069 في اللعبة يرى أنها مفعّلة '
+                          '(علامة نسخ العرض). 24 تعديلًا في كود اللعبة أثناء التشغيل.',
         'game': game, 'patch': 'patches.bin', 'save': 'separate'}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
     fps = a.out / 'mods/fps60'
     fps.mkdir(parents=True, exist_ok=True)
     (fps / 'mod.json').write_text(json.dumps({
         'format': 1, 'id': 'fps60', 'name': '60 FPS', 'version': '1.0', 'author': 'illusion (OCTR GPU library)',
-        'description': 'يرفع حد الإطارات من 30 إلى 60. على هذا الهاتف بدقة 1080p: القوائم 60، والسباق نحو 33–35 مع حرارة أعلى '
-                       '(analysis/CTR_GAME_PATCHES_TEST.md). بدقة أقل لم يُقَس بعد. تجريبي.',
+        'description': 'Raises the frame limit from 30 to 60. On the test phone at 1080p: menus at 60 FPS, races about 33–35 '
+                       'FPS, with more heat. Not measured at lower resolutions yet. Experimental.',
+        'description_ar': 'يرفع حد الإطارات من 30 إلى 60. على هاتف الاختبار بدقة 1080p: القوائم 60 إطارًا، والسباق نحو 33–35 '
+                          'إطارًا مع حرارة أعلى. لم يُقَس بدقة أقل بعد. تجريبي.',
         'game': {'title': 'CUSA13795', 'version': '01.21'}, 'settings': {'patch_60fps': '1'},
         'env': {'BB_VBLANK_HZ': '480'}, 'save': 'none'}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 

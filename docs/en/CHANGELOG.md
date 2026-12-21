@@ -2,6 +2,17 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## Unreleased (next beta)
+
+**Mods page**
+- Mod descriptions follow the interface language: English for every language but Arabic, Arabic for Arabic. Packages
+  made with the new `tools/mods/make_packages.py` carry both (`description` and `description_ar`); older packages keep
+  showing their one description.
+- An Arabic description stays right to left even when the interface is English, so punctuation and Latin words such as
+  `_unlockAll` no longer jump around.
+- More space between mods, so a mod's status line ("Invalid — …") no longer looks like part of the next mod.
+- The 60 FPS description no longer names an internal report file.
+
 ## 0.9.1-beta (2026-12-21), public beta (community testing build)
 
 **This is a community testing build, not a stable release.** It installs over 0.9.0-beta; settings, saves, mods and

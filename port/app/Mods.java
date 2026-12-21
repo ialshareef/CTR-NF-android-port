@@ -48,7 +48,7 @@ final class Mods {
     static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "custom"};
 
     static final class Mod {
-        String id, name = "", description = "", version = "", author = "", save = "none", patchSha = "";
+        String id, name = "", description = "", descriptionAr = "", version = "", author = "", save = "none", patchSha = "";
         File dir, patch;
         final Map<String, String> settings = new TreeMap<>(), env = new TreeMap<>();
         final List<String> conflicts = new ArrayList<>();
@@ -245,6 +245,20 @@ final class Mods {
 
     // ---- packages ----
 
+    /** The description to show: description_ar for the Arabic interface, description (English) for every other language;
+     *  a package with only one of them shows that one (older packages, made before 0.9.2, have Arabic in description). */
+    static String description(String english, String arabic, boolean arabicUi) {
+        if (arabicUi) return arabic.isEmpty() ? english : arabic;
+        return english.isEmpty() ? arabic : english;
+    }
+
+    /** True if the text holds Arabic letters: shown right to left whatever the interface language. */
+    static boolean arabicText(String s) {
+        for (int i = 0; i < s.length(); ++i) { char ch = s.charAt(i); if (ch >= 0x0600 && ch <= 0x06FF) return true; }
+        return false;
+    }
+
+
     static List<Mod> list(Context c) {
         List<Mod> mods = new ArrayList<>();
         File[] dirs = new File(root(c), "mods").listFiles(File::isDirectory);
@@ -263,6 +277,7 @@ final class Mods {
                 JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "mod.json").toPath()), StandardCharsets.UTF_8));
                 m.name = j.optString("name", m.id);
                 m.description = j.optString("description");
+                m.descriptionAr = j.optString("description_ar");
                 m.version = j.optString("version");
                 m.author = j.optString("author");
                 m.save = j.optString("save", "none");

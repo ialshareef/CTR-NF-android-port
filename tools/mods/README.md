@@ -39,7 +39,9 @@ uses the files only for the executable whose SHA-256 is in their `graphics.json`
 {
   "format": 1,
   "id": "unlock-everything",            // = folder name, [a-z0-9_-]
-  "name": "Unlock Everything", "version": "1.0", "author": "...", "description": "...",
+  "name": "Unlock Everything", "version": "1.0", "author": "...",
+  "description": "...",                 // English: shown for every interface language but Arabic
+  "description_ar": "...",              // optional, Arabic: shown for the Arabic interface (from 0.9.2)
   "game": {"title": "CUSA13795", "version": "01.21", "eboot_sha256": "<sha256 of game/eboot.bin>"},
   "patch": "patches.bin",               // optional: the loader's BBPATCH2 byte writes
   "settings": {"patch_60fps": "1"},     // optional: allowed bbport.ini keys only

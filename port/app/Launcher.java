@@ -2045,12 +2045,25 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 ask.setCanceledOnTouchOutside(false);
                 ask.show();
             });
+            s.setPadding(0, dp(14), 0, 0); // space above each mod, so a mod's status line never reads as the next mod's
             page.addView(s);
-            StringBuilder d = new StringBuilder(m.description);
-            if (!m.author.isEmpty()) d.append(L.t("\nالمؤلف: ", "\nAuthor: ")).append(m.author);
-            if (m.save.equals("separate")) d.append(L.t("\nيستعمل ملف حفظ منفصلًا (saves/mods-…)، ولا يمس حفظك الأصلي. أول مرة تظهر اتفاقية الترخيص فيه.", "\nUses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time."));
-            d.append(L.t("\nالحالة: ", "\nStatus: ")).append(m.problem != null ? L.t("غير صالح — ", "Invalid — ") + m.problem : m.enabled ? L.t("مفعّل", "On") : L.t("متوقف", "Off"));
-            text(d.toString(), 13, m.problem != null ? warn : grey);
+            // The description in the interface's language (description_ar for Arabic, description for the rest), laid
+            // out in its own direction: an Arabic text keeps right to left even in an English page (older packages).
+            String about = Mods.description(m.description, m.descriptionAr, L.ar());
+            if (!about.isEmpty()) {
+                TextView a = text(about, 13, grey);
+                boolean rtl = Mods.arabicText(about);
+                a.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+                a.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+                a.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+                a.setPadding(0, dp(2), 0, 0);
+            }
+            StringBuilder d = new StringBuilder();
+            if (!m.author.isEmpty()) d.append(L.t("المؤلف: ", "Author: ")).append(m.author).append('\n');
+            if (m.save.equals("separate")) d.append(L.t("يستعمل ملف حفظ منفصلًا (saves/mods-…)، ولا يمس حفظك الأصلي. أول مرة تظهر اتفاقية الترخيص فيه.", "Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.")).append('\n');
+            d.append(L.t("الحالة: ", "Status: ")).append(m.problem != null ? L.t("غير صالح — ", "Invalid — ") + m.problem : m.enabled ? L.t("مفعّل", "On") : L.t("متوقف", "Off"));
+            TextView st = text(d.toString(), 13, m.problem != null ? warn : grey);
+            st.setPadding(0, dp(2), 0, dp(8));
         }
         button(L.t("إيقاف كل المودات", "Turn off all mods"), v -> act(io(() -> { Mods.disableAll(this); build(); })));
     }
