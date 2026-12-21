@@ -324,8 +324,14 @@ It is likely to do with flips arriving on many more vblank ticks, at a different
   removes the hang.
 - It is not proven for long sessions: no race ran longer than 4 minutes, and heat stops longer play.
 
-**Frame rate:** 58.3–59.7 FPS on average, with 1–10% of seconds below 55 FPS. vbc3's single low second is a
-one-off stall, of the kind seen in every race at 30 FPS too.
+**Frame rate:** 58.3–59.7 FPS on average, with 1–10% of seconds below 55 FPS.
+
+**vbc3's low second is not a GPU stall:**
+- Its worst frame was 3.7 s. The log shows the app being paused and resumed (`A| paused` / `A| continued`) at that
+  moment, so this was Android briefly taking focus away; the game waits while paused.
+- The earlier 1.3 s (base720, 30 FPS) and 2.0 s (nofsr480) freezes fall on the same kind of extra pause.
+- Every run has one pause at its start; vbc3, base720 and nofsr480 have a second one.
+- Multi-second freezes in these test runs are therefore pauses, not GPU problems.
 
 **Heat:** about +7 °C per 2.6 minutes of racing. A session from a cool phone reaches the 52 °C stop in roughly
 4–5 minutes.
