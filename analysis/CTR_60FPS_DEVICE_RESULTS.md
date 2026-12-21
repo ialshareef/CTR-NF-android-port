@@ -282,3 +282,28 @@ in five. The change is better on every measure so far, but it is not proof of st
 It is likely to do with flips arriving on many more vblank ticks, at a different point relative to the GPU's work.
 
 **Not tested:** real driving at 60 Hz vblank, the race clock (B3), the European edition.
+
+## More races with the preset at vblank 60 Hz (3-minute races, 2026-12-22)
+
+| Race | FPS (min) | p99 frame | Skin | Device lost |
+|---|---|---|---|---|
+| vb60_1 | 59.68 (55.3) | 21.4 ms | 39.4 → 47.4 °C | no |
+| vb60_2 | 58.32 (17.7) | 27.9 ms | 43.8 → 50.7 °C | no |
+| vb60_3–5 | 15–19 | 60–92 ms | flat | no; **invalid** |
+
+**Why races 3–5 don't count:**
+- The phone's battery had run down to 1%: USB charging could not keep up with 60 FPS load across the session.
+- The system then capped the GPU at 231 MHz (out of 903), so these races do not test 60 FPS.
+- They do show the game keeps running at a very low GPU clock (15–19 FPS) without a crash.
+
+**Valid tally at vblank 60 Hz:**
+- 0 device losses in 6 races, about 19 minutes of racing.
+- At 480 Hz: 3 losses in 9 races.
+- At the old rate, six clean races would happen by chance about one time in eleven.
+
+**Still pending:**
+1. More races on a charged phone.
+2. Real driving.
+3. The race clock at 60 FPS.
+
+**Note for testers:** 60 FPS drains the battery faster than a USB charger refills it.

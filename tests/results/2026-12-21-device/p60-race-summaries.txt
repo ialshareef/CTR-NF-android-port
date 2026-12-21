@@ -177,3 +177,43 @@ vb60: 215 s race | FPS avg 57.82 min 42.9 | s<29 0% s<55 14%
   top threads (avg % of a core): shadPS4:GpuComm 69, liboctr.so 47, bb:DrawRec 43, igCommandStream 24, bb:VkRecorder 16, FMOD mixer thre 4
   skin 42.5 -> 52.2 C (max 52.2) | lost 0 | thermal status max 0
 
+## vb60_1 (fps60 preset, vblank 60 Hz, 3-minute race)
+vb60_1 | BB_PERF=1 BB_PERF_NAME=vb60_1 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 59.52 min 57.2 | worst-frame avg 39.5 max 137.1 ms | 8.72 us/draw | ended: ended with code 137  | end thermal 0 skin 47.7 battery 383
+vb60_1: 158 s race | FPS avg 59.68 min 55.3 | s<29 0% s<55 0%
+  frames 9265: median 16.7 ms, p95 17.7, p99 21.4, max 70 | >20ms 1.5% >34ms 0.1% >50ms 0.02%
+  GPU 903 MHz (max 903), busy 93.4% | game CPU 352% | draws 70049/s | stage_a 9.8 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 60, liboctr.so 48, bb:DrawRec 42, igCommandStream 23, bb:VkRecorder 17, FMOD mixer thre 3
+  skin 39.4 -> 47.4 C (max 47.4) | lost 0 | thermal status max 0
+
+## vb60_2 (fps60 preset, vblank 60 Hz, 3-minute race)
+vb60_2 | BB_PERF=1 BB_PERF_NAME=vb60_2 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 58.45 min 52.1 | worst-frame avg 42.7 max 122.0 ms | 9.42 us/draw | ended: ended with code 137  | end thermal 0 skin 50.5 battery 418
+vb60_2: 158 s race | FPS avg 58.32 min 17.7 | s<29 1% s<55 6%
+  frames 9037: median 16.7 ms, p95 18.4, p99 27.9, max 122 | >20ms 2.9% >34ms 0.7% >50ms 0.46%
+  GPU 883 MHz (max 903), busy 93.9% | game CPU 357% | draws 70463/s | stage_a 11.0 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 66, liboctr.so 48, bb:DrawRec 43, igCommandStream 23, bb:VkRecorder 16, FMOD mixer thre 4
+  skin 43.8 -> 50.7 C (max 50.7) | lost 0 | thermal status max 0
+
+## vb60_3 (fps60 preset, vblank 60 Hz, 3-minute race; INVALID: battery near 1%, GPU capped at 231 MHz)
+vb60_3 | BB_PERF=1 BB_PERF_NAME=vb60_3 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 18.73 min 2.6 | worst-frame avg 546.6 max 17076.8 ms | 33.28 us/draw | ended: ended with code 137  | end thermal 0 skin 39.4 battery 355
+vb60_3: 142 s race | FPS avg 19.17 min 1.5 | s<29 100% s<55 100%
+  frames 2513: median 51.1 ms, p95 58.4, p99 76.0, max 17077 | >20ms 100.0% >34ms 99.8% >50ms 59.49%
+  GPU 231 MHz (max 231), busy 98.5% | game CPU 224% | draws 28368/s | stage_a 49.4 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 95, bb:DrawRec 21, FMOD mixer thre 18, liboctr.so 14, igCommandStream 11, JQ Worker 0x20  0
+  skin 39.5 -> 39.5 C (max 39.5) | lost 0 | thermal status max 0
+
+## vb60_4 (fps60 preset, vblank 60 Hz, 3-minute race; INVALID: battery near 1%, GPU capped at 231 MHz)
+vb60_4 | BB_PERF=1 BB_PERF_NAME=vb60_4 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 18.56 min 18.2 | worst-frame avg 62.2 max 106.2 ms | 33.30 us/draw | ended: ended with code 137  | end thermal 0 skin 39.4 battery 352
+vb60_4: 157 s race | FPS avg 18.53 min 17.2 | s<29 100% s<55 100%
+  frames 2707: median 53.9 ms, p95 57.9, p99 60.1, max 106 | >20ms 100.0% >34ms 100.0% >50ms 94.68%
+  GPU 231 MHz (max 231), busy 98.8% | game CPU 221% | draws 28861/s | stage_a 51.9 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 96, bb:DrawRec 21, FMOD mixer thre 18, liboctr.so 14, igCommandStream 11, JQ Worker 0x80  0
+  skin 39.3 -> 39.5 C (max 39.5) | lost 0 | thermal status max 0
+
+## vb60_5 (fps60 preset, vblank 60 Hz, 3-minute race; INVALID: battery near 1%, GPU capped at 231 MHz)
+vb60_5 | BB_PERF=1 BB_PERF_NAME=vb60_5 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 36 windows avg 15.55 min 11.1 | worst-frame avg 74.4 max 98.4 ms | 40.34 us/draw | ended: ended with code 137  | end thermal 0 skin 39.2 battery 351
+vb60_5: 158 s race | FPS avg 15.30 min 10.9 | s<29 100% s<55 100%
+  frames 2212: median 67.7 ms, p95 74.1, p99 92.2, max 98 | >20ms 100.0% >34ms 99.9% >50ms 99.59%
+  GPU 231 MHz (max 231), busy 99.0% | game CPU 209% | draws 23816/s | stage_a 64.3 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 97, FMOD mixer thre 18, bb:DrawRec 18, liboctr.so 12, igCommandStream 10, bb:VkRecorder 0
+  skin 39.1 -> 39.3 C (max 39.3) | lost 0 | thermal status max 0
+
