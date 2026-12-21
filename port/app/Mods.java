@@ -252,6 +252,28 @@ final class Mods {
         return english.isEmpty() ? arabic : english;
     }
 
+    /** The two descriptions of the packages tools/mods/make_packages.py makes, for packages made before 0.9.2 (Arabic only
+     *  in description, no description_ar): {english, arabic} by id and version, or null. Kept in step with the script. */
+    static String[] knownDescription(String id, String version) {
+        if (!"1.0".equals(version)) return null;
+        switch (id) {
+            case "unlock-everything": return new String[] {
+                "Unlocks every character and all content: every check of the game's _unlockAll flag (a demo-build flag) sees it as on. 24 changes to the game's code while it runs.",
+                "يفتح كل الشخصيات والمحتوى: كل فحص لعلامة \u2066_unlockAll\u2069 في اللعبة يرى أنها مفعّلة (علامة نسخ العرض). 24 تعديلًا في كود اللعبة أثناء التشغيل." };
+            case "fps60": return new String[] {
+                "Raises the frame limit from 30 to 60. On the test phone at 1080p: menus at 60 FPS, races about 33–35 FPS, with more heat. Not measured at lower resolutions yet. Experimental.",
+                "يرفع حد الإطارات من 30 إلى 60. على هاتف الاختبار بدقة 1080p: القوائم 60 إطارًا، والسباق نحو 33–35 إطارًا مع حرارة أعلى. لم يُقَس بدقة أقل بعد. تجريبي." };
+            default: return null;
+        }
+    }
+
+    /** An older package of a known mod (Arabic only in description) gets both texts from knownDescription; any other
+     *  package keeps what it says. Returns {description, description_ar}. */
+    static String[] descriptions(String id, String version, String description, String descriptionAr) {
+        String[] known = descriptionAr.isEmpty() && arabicText(description) ? knownDescription(id, version) : null;
+        return known != null ? known : new String[] {description, descriptionAr};
+    }
+
     /** True if the text holds Arabic letters: shown right to left whatever the interface language. */
     static boolean arabicText(String s) {
         for (int i = 0; i < s.length(); ++i) { char ch = s.charAt(i); if (ch >= 0x0600 && ch <= 0x06FF) return true; }
@@ -278,6 +300,8 @@ final class Mods {
                 m.name = j.optString("name", m.id);
                 m.description = j.optString("description");
                 m.descriptionAr = j.optString("description_ar");
+                String[] texts = descriptions(m.id, j.optString("version"), m.description, m.descriptionAr); // older packages: both languages
+                m.description = texts[0]; m.descriptionAr = texts[1];
                 m.version = j.optString("version");
                 m.author = j.optString("author");
                 m.save = j.optString("save", "none");

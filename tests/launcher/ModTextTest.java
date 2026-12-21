@@ -18,6 +18,23 @@ public class ModTextTest {
         check(Mods.description("", ar, false).equals(ar), "only description_ar: shown in any language");
         check(Mods.description("", "", false).isEmpty() && Mods.description("", "", true).isEmpty(), "no description: nothing");
 
+        // Packages made before 0.9.2 (Arabic only in description) of the two known mods get both texts from the app.
+        String oldFps = "يرفع حد الإطارات من 30 إلى 60. على هذا الهاتف بدقة 1080p (analysis/CTR_GAME_PATCHES_TEST.md). تجريبي.";
+        String[] fps = Mods.descriptions("fps60", "1.0", oldFps, "");
+        check(fps[0].startsWith("Raises the frame limit") && !Mods.arabicText(fps[0]), "older fps60: English description from the app");
+        check(Mods.arabicText(fps[1]) && !fps[1].contains("analysis/"), "older fps60: Arabic description without the report path");
+        check(Mods.description(fps[0], fps[1], false).startsWith("Raises"), "older fps60 in English interface: English");
+        String[] un = Mods.descriptions("unlock-everything", "1.0", "يفتح كل الشخصيات والمحتوى", "");
+        check(un[0].startsWith("Unlocks every character") && Mods.arabicText(un[1]), "older unlock-everything: both texts from the app");
+        String[] fresh = Mods.descriptions("fps60", "1.0", en, ar);
+        check(fresh[0].equals(en) && fresh[1].equals(ar), "new package (both texts): kept as it is");
+        String[] english = Mods.descriptions("fps60", "1.0", en, "");
+        check(english[0].equals(en) && english[1].isEmpty(), "package with an English description only: kept");
+        String[] other = Mods.descriptions("someone-elses", "1.0", ar, "");
+        check(other[0].equals(ar), "unknown mod with an Arabic description: kept");
+        String[] later = Mods.descriptions("fps60", "2.0", ar, "");
+        check(later[0].equals(ar), "another version of a known mod: not replaced");
+
         check(Mods.arabicText(ar), "Arabic text is right to left");
         check(Mods.arabicText("كل فحص لعلامة _unlockAll"), "Arabic with a Latin word is right to left");
         check(!Mods.arabicText(en), "English text is left to right");
