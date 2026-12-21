@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Post a GitHub Release announcement to Discord as an embed.
+
+Reads the release from the GitHub event payload (GITHUB_EVENT_PATH) and
+sends one message to the webhook in DISCORD_RELEASE_WEBHOOK.
+
+Everything shown comes from the release itself: name, tag, prerelease flag,
+publication date, notes and assets. Nothing is invented.
+
+Environment:
+  GITHUB_EVENT_PATH         event JSON (a "release" object at top level)
+  GITHUB_REPOSITORY         owner/name, used for links
+  GITHUB_SERVER_URL         default https://github.com
+  DISCORD_RELEASE_WEBHOOK   webhook URL (secret; never printed)
+  DISCORD_INVITE_URL        optional community invite shown in the embed
+  DRY_RUN=1                 print the payload instead of sending
+  TEST_LABEL=1              mark the message as an integration test
+Only the Python standard library is used.
+"""
+
+import calendar
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+PROJECT = "CTR port"
+NOTES_LIMIT = 1500          # characters of release notes in the embed
+HTTP_TIMEOUT = 20           # seconds per request
+MAX_429_RETRIES = 3         # only rate limits are retried: nothing was posted
+
+COLOR_STABLE = 0x2ECC71     # green
+COLOR_BETA = 0xF5A623       # CTR port orange
+COLOR_PRE = 0x8E5CF7        # purple
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def fail(msg):
+    print(f"::error::{msg}", flush=True)
+    sys.exit(1)
+
+
+BETA_RE = re.compile(r"(^|[^a-z])beta([^a-z]|$)")
+
+
+def release_type(rel):
+    """Beta if the tag says beta (or a pre-release's name does), Pre-release
+    for other pre-releases, otherwise Stable. A stable release whose title only
+    mentions the word beta stays Stable."""
+    tag = (rel.get("tag_name") or "").lower()
+    name = (rel.get("name") or "").lower()
+    if BETA_RE.search(tag) or (rel.get("prerelease") and BETA_RE.search(name)):
+        return "Beta", "🧪", COLOR_BETA
+    if rel.get("prerelease"):
+        return "Pre-release", "🔬", COLOR_PRE
+    return "Stable", "✅", COLOR_STABLE
+
+
+def pick_apk(assets):
+    """Return the best APK asset, or None.
+
+    Only fully uploaded assets count. Prefers a release build over
+    debug/unsigned/test builds (as whole words, so "latest" is not "test"),
+    then the largest."""
+    apks = [a for a in assets
+            if a.get("state", "uploaded") == "uploaded"
+            and a.get("browser_download_url")
+            and (a.get("name", "").lower().endswith(".apk")
+                 or a.get("content_type") == "application/vnd.android.package-archive")]
+    if not apks:
+        return None, 0
+
+    def rank(a):
+        words = set(re.split(r"[^a-z0-9]+", a["name"].lower()))
+        penalty = len(words & {"debug", "unsigned", "test"})
+        return (penalty, -int(a.get("size") or 0))
+
+    apks.sort(key=rank)
+    return apks[0], len(apks)
+
+
+def pick_source(assets, server, repo, tag):
+    for a in assets:
+        n = a.get("name", "").lower()
+        if "source" in n and re.search(r"\.(tar\.(xz|gz|bz2|zst)|tgz|zip)$", n):
+            return a["browser_download_url"], a["name"]
+    quoted = urllib.parse.quote(tag, safe="")
+    return f"{server}/{repo}/archive/refs/tags/{quoted}.zip", "Source code (zip)"
+
+
+def summarize_notes(body, url):
+    """Make the release notes fit an embed without inventing anything."""
+    text = (body or "").replace("\r\n", "\n")
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    lines = []
+    for line in text.split("\n"):
+        # Headings become bold lines: they read the same on every client.
+        m = re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if m:
+            line = f"**{m.group(1)}**"
+        # Images do not render inside embed text.
+        line = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", line)
+        lines.append(line.rstrip())
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    # Never let release notes ping anyone.
+    text = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
+    if not text:
+        return "_No release notes were provided. See the release page for details._"
+    if len(text) <= NOTES_LIMIT:
+        return text
+    cut = text[:NOTES_LIMIT]
+    nl = cut.rfind("\n")
+    if nl > NOTES_LIMIT // 2:
+        cut = cut[:nl]
+    return cut.rstrip() + f"\n\n…[Read the full release notes]({url})"
+
+
+def human_size(n):
+    n = float(n or 0)
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+
+
+def build_payload(rel, repo, server, invite, test_label):
+    tag = rel.get("tag_name") or ""
+    name = (rel.get("name") or "").strip() or tag
+    url = rel.get("html_url") or f"{server}/{repo}/releases/tag/{tag}"
+    published = rel.get("published_at") or rel.get("created_at")
+    rtype, remoji, color = release_type(rel)
+    assets = rel.get("assets") or []
+    apk, apk_count = pick_apk(assets)
+    src_url, src_name = pick_source(assets, server, repo, tag)
+
+    title = f"🚀 {PROJECT} {tag} released!"
+    if test_label:
+        title = "[TEST] " + title
+
+    date_value = "Unknown"
+    if published:
+        try:
+            ts = calendar.timegm(time.strptime(published, "%Y-%m-%dT%H:%M:%SZ"))
+            date_value = f"<t:{ts}:D>"
+        except ValueError:
+            date_value = published
+
+    if apk:
+        dl = f"[{apk['name']}]({apk['browser_download_url']}) · {human_size(apk.get('size'))}"
+        if apk_count > 1:
+            dl += f"\n{apk_count - 1} more APK file(s) on the release page."
+    else:
+        dl = f"No APK is attached to this release yet. Check the [release page]({url})."
+
+    fields = [
+        {"name": "📦 Version", "value": f"`{tag}`", "inline": True},
+        {"name": f"{remoji} Release type", "value": rtype, "inline": True},
+        {"name": "📅 Published", "value": date_value, "inline": True},
+        {"name": "📥 Download APK", "value": dl, "inline": False},
+        {"name": "🔗 Links", "value":
+            f"[Full release notes]({url}) · [{src_name}]({src_url}) · "
+            f"[Report a bug]({server}/{repo}/issues)", "inline": False},
+    ]
+    if invite:
+        fields.append({"name": "💬 Community", "value": invite, "inline": False})
+
+    description = f"**{name}**\nA new version of {PROJECT} is now available!\n\n" \
+                  f"**What's new**\n{summarize_notes(rel.get('body'), url)}"
+
+    embed = {
+        "title": title[:256],
+        "url": url,
+        "color": color,
+        "description": description[:4096],
+        "fields": fields,
+        "footer": {"text": "CTR port is an unofficial project, not affiliated with "
+                           "Activision or Beenox. Game files are never provided."},
+    }
+    if published:
+        embed["timestamp"] = published
+
+    # Discord rejects embeds over 6000 characters in total: shorten the notes.
+    def total(e):
+        return (len(e["title"]) + len(e["description"]) + len(e["footer"]["text"])
+                + sum(len(f["name"]) + len(f["value"]) for f in e["fields"]))
+    over = total(embed) - 5900
+    if over > 0:
+        embed["description"] = embed["description"][:max(200, len(embed["description"]) - over - 60)] \
+            + f"…\n[Read the full release notes]({url})"
+
+    content = f"🚀 **{PROJECT} {tag}** is out ({rtype})."
+    if test_label:
+        content = ("🧪 **Integration test — not a new release.** This checks the "
+                   "automatic release announcements using the existing release data.")
+
+    buttons = []
+    if apk:
+        buttons.append({"type": 2, "style": 5, "label": "Download APK",
+                        "url": apk["browser_download_url"]})
+    buttons.append({"type": 2, "style": 5, "label": "Release notes", "url": url})
+
+    return {
+        "username": "CTR port Release Bot",
+        "content": content,
+        "embeds": [embed],
+        "components": [{"type": 1, "components": buttons}],
+        "allowed_mentions": {"parse": []},
+    }
+
+
+def post(webhook, payload, with_components):
+    query = {"wait": "true"}
+    if with_components:
+        query["with_components"] = "true"
+    sep = "&" if "?" in webhook else "?"
+    url = webhook + sep + urllib.parse.urlencode(query)
+    body = dict(payload)
+    if not with_components:
+        body.pop("components", None)
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST", headers={
+        "Content-Type": "application/json",
+        "User-Agent": "ctr-port-release-announcer (GitHub Actions)",
+    })
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        return resp.status, resp.read().decode("utf-8", "replace")
+
+
+def send(webhook, payload):
+    """Send once. Retry only when Discord says nothing was posted."""
+    with_components = True
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            status, text = post(webhook, payload, with_components)
+            msg = json.loads(text) if text else {}
+            log(f"Discord accepted the message (HTTP {status}, message id {msg.get('id', '?')}).")
+            return
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:500]
+            if e.code == 429 and attempt <= MAX_429_RETRIES:
+                try:
+                    wait = float(json.loads(detail).get("retry_after", 2))
+                except ValueError:
+                    wait = 2.0
+                log(f"Rate limited by Discord; retrying in {wait:.1f}s.")
+                time.sleep(min(wait, 30))
+                continue
+            if e.code == 400 and with_components:
+                # Rejected before posting: send again without the buttons.
+                log(f"Discord rejected the buttons (HTTP 400: {detail}); sending without them.")
+                with_components = False
+                continue
+            if e.code in (401, 404):
+                fail(f"Discord returned HTTP {e.code}: the webhook in DISCORD_RELEASE_WEBHOOK "
+                     "is invalid or was deleted. Create a new one and update the secret.")
+            fail(f"Discord returned HTTP {e.code}: {detail}")
+        except urllib.error.URLError as e:
+            # The request may or may not have reached Discord: do not resend.
+            fail(f"Could not reach Discord ({e.reason}). Not retrying, to avoid a duplicate "
+                 "announcement. Check the channel before re-running this job.")
+        except TimeoutError:
+            fail("Discord did not answer in time. Not retrying, to avoid a duplicate "
+                 "announcement. Check the channel before re-running this job.")
+
+
+def main():
+    event_path = os.environ.get("GITHUB_EVENT_PATH")
+    if not event_path or not os.path.exists(event_path):
+        fail("GITHUB_EVENT_PATH is missing.")
+    with open(event_path, encoding="utf-8") as f:
+        event = json.load(f)
+    rel = event.get("release")
+    if not rel:
+        fail("The event has no release object.")
+    if rel.get("draft"):
+        log("Release is a draft; nothing to announce.")
+        return
+
+    repo = os.environ.get("GITHUB_REPOSITORY") or (event.get("repository") or {}).get("full_name", "")
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
+    invite = os.environ.get("DISCORD_INVITE_URL", "").strip()
+    test_label = os.environ.get("TEST_LABEL") == "1"
+    payload = build_payload(rel, repo, server, invite, test_label)
+
+    apk = next((b["url"] for b in payload["components"][0]["components"]
+                if b["label"] == "Download APK"), None)
+    log(f"Release: {rel.get('tag_name')} | type: {release_type(rel)[0]} | "
+        f"APK: {apk or 'none attached'}")
+
+    if os.environ.get("DRY_RUN") == "1":
+        log("DRY_RUN=1, not sending. Payload:")
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+
+    webhook = os.environ.get("DISCORD_RELEASE_WEBHOOK", "").strip()
+    if not webhook:
+        fail("The DISCORD_RELEASE_WEBHOOK secret is not set. Add it under "
+             "Settings > Secrets and variables > Actions.")
+    if not re.match(r"^https://(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)/api/webhooks/", webhook):
+        fail("DISCORD_RELEASE_WEBHOOK does not look like a Discord webhook URL.")
+    send(webhook, payload)
+
+
+if __name__ == "__main__":
+    main()

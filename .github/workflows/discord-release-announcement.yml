@@ -1,0 +1,65 @@
+name: Discord release announcement
+
+# Posts one announcement to the CTR port Community #announcements channel
+# when a GitHub Release is published (stable, beta or pre-release).
+# Editing, deleting or unpublishing a release does not trigger it.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# One run per release at a time; a second run for the same release waits.
+concurrency:
+  group: discord-release-${{ github.event.release.id }}
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    if: github.event.release.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the announcement script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # Re-running this job after a successful post must not post again.
+      - name: Check whether this release was already announced
+        id: sent
+        uses: actions/cache/restore@v4
+        with:
+          path: .announced
+          key: discord-announced-${{ github.event.release.id }}
+          lookup-only: true
+
+      - name: Post the announcement to Discord
+        if: steps.sent.outputs.cache-hit != 'true'
+        env:
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          DISCORD_INVITE_URL: https://discord.gg/XZSWypEPZ7
+        run: python3 .github/scripts/discord_release_announce.py
+
+      - name: Remember that this release was announced
+        if: steps.sent.outputs.cache-hit != 'true'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p .announced
+          printf "%s\n" "$TAG" > .announced/tag
+
+      - name: Save the announced marker
+        if: steps.sent.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .announced
+          key: discord-announced-${{ github.event.release.id }}
+
+      - name: Skip (already announced)
+        if: steps.sent.outputs.cache-hit == 'true'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: echo "Release $TAG was already announced; not posting again."
