@@ -281,3 +281,44 @@ hot_2: 159 s race | FPS avg 29.88 min 26.3 | s<29 6% s<55 100%
   top threads (avg % of a core): shadPS4:GpuComm 32, liboctr.so 29, bb:DrawRec 27, FMOD mixer thre 21, igCommandStream 13, bb:VkRecorder 2
   skin 40.8 -> 42.4 C (max 42.4) | lost 0 | thermal status max 0
 
+
+## clk_2 (30 FPS pacing, clocks traced: Performance 720p)
+clk_2 | BB_PERF=1 BB_PERF_NAME=clk_2 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 30 windows avg 29.94 min 29.3 | worst-frame avg 43.5 max 65.0 ms | 8.18 us/draw | ended: ended with code 137  | end thermal 0 skin 36 battery 291
+clk_2: 130 s race | FPS avg 29.93 min 26.4 | s<29 2% s<55 100%
+  frames 3712: median 33.3 ms, p95 34.2, p99 36.7, max 62 | >20ms 100.0% >34ms 7.1% >50ms 0.16%
+  GPU 684 MHz (max 903), busy 78.8% | game CPU 230% | draws 37325/s | stage_a 9.7 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 30, liboctr.so 30, bb:DrawRec 26, FMOD mixer thre 21, igCommandStream 16, Network PostUpd 0
+  skin 33.8 -> 35.9 C (max 35.9) | lost 0 | thermal status max 0
+
+## ns_1 (30 FPS pacing, clocks traced: Performance 720p)
+ns_1 | BB_PERF=1 BB_PERF_NAME=ns_1 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 30 windows avg 29.90 min 29.3 | worst-frame avg 45.9 max 71.8 ms | 8.76 us/draw | ended: ended with code 137  | end thermal 0 skin 38.2 battery 317
+ns_1: 130 s race | FPS avg 29.90 min 27.5 | s<29 6% s<55 100%
+  frames 3745: median 33.3 ms, p95 34.5, p99 42.1, max 69 | >20ms 99.9% >34ms 8.3% >50ms 0.37%
+  GPU 689 MHz (max 903), busy 79.2% | game CPU 231% | draws 36186/s | stage_a 10.5 ms/frame
+  top threads (avg % of a core): shadPS4:GpuComm 32, liboctr.so 30, bb:DrawRec 26, FMOD mixer thre 21, igCommandStream 16
+  skin 36.5 -> 38.2 C (max 38.2) | lost 0 | thermal status max 0
+
+## ns_2 (30 FPS pacing, clocks traced: Performance 720p)
+ns_2 | BB_PERF=1 BB_PERF_NAME=ns_2 BB_PROGRESS_DIR=files/trials/t1 | lost 0 | 30 windows avg 30.00 min 30.0 | worst-frame avg 41.8 max 61.7 ms | 7.63 us/draw | ended: ended with code 137  | end thermal 0 skin 39.9 battery 338
+ns_2: 131 s race | FPS avg 30.00 min 29.7 | s<29 0% s<55 100%
+  frames 3712: median 33.3 ms, p95 34.5, p99 38.7, max 47 | >20ms 99.9% >34ms 8.8% >50ms 0.00%
+  GPU 654 MHz (max 834), busy 77.9% | game CPU 231% | draws 36393/s | stage_a 9.2 ms/frame
+  top threads (avg % of a core): liboctr.so 30, shadPS4:GpuComm 27, bb:DrawRec 26, FMOD mixer thre 21, igCommandStream 15
+  skin 39.6 -> 39.8 C (max 39.8) | lost 0 | thermal status max 0
+
+## sudden GPU clock drops (tests/perf/gpu-clock/drops.py)
+clk_2: 3882 frames, GPU clock steps of one level 348, sudden drops 4: 8.7s 720->310, 25.8s 680->310, 88.1s 629->310, 88.8s 903->310
+  late >=38 ms: 43 | GPU-wait late 18, of them in a drop window 18 (window covers 1.0% of frames) | other late 25, in window 0
+  >=50 ms: 7, in a drop window 6
+  start of the first GPU-wait frame relative to the drop, ms: [-23, -62, -59, -2] | ms to climb back to the old clock: [165, 184, 180, 236]
+  GPU-wait clusters with a drop: 4, late frames each [3, 6, 5, 4]
+ns_1: 3849 frames, GPU clock steps of one level 414, sudden drops 7: 0.5s 903->310, 28.4s 680->310, 44.5s 629->310, 51.3s 629->310, 67.2s 720->310, 105.8s 680->310, 108.9s 720->310
+  late >=38 ms: 78 | GPU-wait late 37, of them in a drop window 35 (window covers 1.8% of frames) | other late 41, in window 0
+  >=50 ms: 15, in a drop window 14
+  start of the first GPU-wait frame relative to the drop, ms: [-43, -65, -49, -58, -73, -37, -106] | ms to climb back to the old clock: [323, 166, 80, 154, 124, 94, 223]
+  GPU-wait clusters with a drop: 7, late frames each [6, 6, 4, 4, 4, 5, 6]
+  GPU-wait clusters without a drop: 2, late frames each [1, 1]
+ns_2: 3853 frames, GPU clock steps of one level 329, sudden drops 0: 
+  late >=38 ms: 50 | GPU-wait late 0, of them in a drop window 0 (window covers 0.0% of frames) | other late 50, in window 0
+  >=50 ms: 1, in a drop window 0
+  start of the first GPU-wait frame relative to the drop, ms: [] | ms to climb back to the old clock: []

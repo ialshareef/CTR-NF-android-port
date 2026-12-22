@@ -374,3 +374,47 @@ It is likely to do with flips arriving on many more vblank ticks, at a different
   background work or GPU clock changes.
 - **Next step:** record the GPU clock and the CPU core frequencies around each late frame, to see whether the hitches
   line up with frequency changes. This is measurement only and needs no root.
+
+## 30 FPS frame pacing: clocks around late frames (2026-12-22)
+
+**Method:** Android's own Perfetto tracer over adb, no root. It records every GPU and CPU clock change and every thread
+switch for 130 s of a race. The game's frame log was lined up with it to 0.3 ms (94–100% of irregular frames match a
+wake-up of the present thread). Performance 720p, 30 FPS, test save. Scripts: `tests/perf/gpu-clock/`.
+
+**Runs:** 5 races, 3 valid. In clk_1 and clk_3 the phone was switched to another app, so they have no usable race data.
+
+| Race | Sudden GPU clock drops | Late frames with a GPU wait | of them in a drop window | Late frames on screen | FPS |
+|---|---|---|---|---|---|
+| clk_2 | 4 | 18 | 18 | 3 | 29.93 |
+| ns_1 (no screenshots) | 7 | 37 | 35 | 8 | 29.90 |
+| ns_2 (no screenshots) | 0 | 0 | 0 | 0 | 30.00 |
+
+- Late: 38 ms or more in the game's frame log. Drop window: 80 ms before to 320 ms after a drop; together 1–2% of the
+  frames. On screen: over 1.5 times the median, from the app's "Frame pacing" lines.
+
+**Result: the visible stutter comes with sudden GPU clock drops.**
+- Normally the clock moves one step at a time (about 1,090 such changes in the three races), even when going idle.
+- 11 times it fell from 629–903 MHz straight to 310 MHz in the middle of a race, then took 80–320 ms to climb back.
+- Each drop came with 3–6 late frames in a row. 53 of the 55 GPU-wait late frames and 20 of the 23 frames of 50 ms or
+  more are in these windows.
+- The race without a drop had no GPU-wait late frame, and none late on screen.
+
+**What it is not:**
+- **CPU clocks or scheduling:** CPU speed, game CPU time and time waiting for a core are about the same in late and
+  normal frames. No CPU frequency limit was changed during the races.
+- **The test tool's screenshots:** suspected, because in clk_2 the drops were near them. ns_1 had none and 7 drops.
+- **Heat:** skin 34–40 °C, thermal status 0. The changes are made by an ordinary kernel worker, as the normal ones are.
+
+**Not settled: what starts it.**
+- The first long GPU wait begins 2–106 ms *before* the recorded drop, in all 11 cases. So a stall probably comes first,
+  the kernel's clock control reacts by dropping the clock, and the slow climb turns one stall into 3–6 late frames.
+- The events that would show the stall itself (kgsl) need root.
+
+**Other late frames:** 116 more were 38 ms or more with no GPU wait and no clock drop. ns_2 had 50
+of these and still showed no late frame on screen.
+
+**Limits:** three races on one track, with the kart standing at the start; the tracer itself takes some CPU.
+
+**Next step:** ask the GPU driver for a minimum clock while the game runs (a per-app performance constraint in the
+kgsl interface; whether this phone accepts it without root is untested). Compare drops, late frames and heat in short
+races. It would raise GPU power use, so it must stay off by default until measured.

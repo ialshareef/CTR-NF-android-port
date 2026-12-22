@@ -71,3 +71,14 @@ files already set up in the app (none are in this repository).
   a screenshot inside each step. Same thermal gates; stops if the phone is locked or the app is not in front.
   Verified on the phone: cross accelerates, square brakes, `lx=0` / `lx=255` steer left / right.
 - `thermal.sh`: tests B (5 min), C (10 min), D (20 min), monitored, each from skin under 40 C.
+
+## GPU and CPU clocks around late frames (`gpu-clock/`)
+Uses Android's own `perfetto` as the shell user: no root, nothing installed. The kgsl events are not readable by the
+shell, but `power/gpu_frequency`, `power/cpu_frequency` and `sched_switch` are. Needs Python 3 only.
+1. During a `BB_PERF=1` race: `adb shell perfetto --txt -c - -o /data/misc/perfetto-traces/x.pftrace < trace.cfg` (130 s,
+   about 300 MB), then `adb pull` it and remove it from the phone.
+2. `python3 extract.py x.pftrace x.pkl`
+3. `python3 align.py x.pkl frame_times.csv STARTED` (`STARTED`: `started` of `session_info.json` as epoch seconds). The
+   `shadPS4:Present` row gives the frame log's offset in ms (0.3 ms bins); a good match is above 0.9.
+4. `python3 drops.py NAME x.pkl frame_times.csv STARTED OFFSET_S` (late frames against sudden GPU clock drops) and
+   `python3 late.py x.pkl frame_times.csv STARTED OFFSET_S` (clocks and scheduling, late against normal frames).
