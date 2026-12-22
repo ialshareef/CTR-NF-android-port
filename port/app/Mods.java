@@ -27,7 +27,8 @@ import org.json.JSONObject;
  *  external files folder, next to the user's game files and never in the APK:
  *    mods/ID/mod.json (+ patches.bin)        a package, made on the PC by tools/mods/make_packages.py
  *    graphics/graphics.json, render-RES.bin  the render resolutions, from the same tool
- *    settings/mods.properties                which mods are on (ID=1)
+ *    mods-CUSA14876/, graphics-CUSA14876/    the same two for the European edition, from its own executable
+ *    settings/mods.properties                which mods are on (ID=1); mods-CUSA14876.properties: the European edition's
  *    settings/graphics.properties            the quality preset and its custom values
  *    settings/bbport.ini                     written at each start for the GPU library (BB_CONFIG), when needed
  *    saves/mods-IDS/                         the progress of sessions with mods that change saves
@@ -37,7 +38,7 @@ import org.json.JSONObject;
  *  settings and environment values from short allow-lists. */
 final class Mods {
     static final int FORMAT = 1;
-    static final String TITLE = "CUSA13795", APP_VERSION = "01.21";
+    static final String APP_VERSION = "01.21";
     /** Settings a mod may set in bbport.ini, and environment values it may set (nothing that reaches files or code). */
     static final Set<String> SETTING_KEYS = Set.of("patch_60fps", "patch_no_motion_blur", "fps_limit");
     static final Set<String> ENV_KEYS = Set.of("BB_VBLANK_HZ");
@@ -81,7 +82,9 @@ final class Mods {
         if (!tmp.renameTo(f)) { Files.copy(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); tmp.delete(); }
     }
 
-    static File modsState(Context c) { return new File(settingsDir(c), "mods.properties"); }
+    /** Which mods are on is kept per edition: a mod turned on for one edition is not on for the other. */
+    static String modsStateName(String title) { return GameInfo.EUROPE.equals(title) ? "mods-" + GameInfo.EUROPE + ".properties" : "mods.properties"; }
+    static File modsState(Context c) { return new File(settingsDir(c), modsStateName(GameInfo.read(c).title)); }
     static File graphicsState(Context c) { return new File(settingsDir(c), "graphics.properties"); }
 
     static void setEnabled(Context c, String id, boolean on) throws Exception {
@@ -91,6 +94,13 @@ final class Mods {
     }
 
     static void disableAll(Context c) throws Exception { store(modsState(c), new Properties()); }
+    /** Restore Defaults: the mods of both editions, whichever is in use (no file is made for an edition without one). */
+    static void disableAllEditions(Context c) throws Exception {
+        for (String t : GameFolder.EDITIONS) {
+            File f = new File(settingsDir(c), modsStateName(t));
+            if (f.isFile() || t.equals(GameInfo.USA)) store(f, new Properties());
+        }
+    }
 
     // ---- graphics ----
 
@@ -120,10 +130,18 @@ final class Mods {
      *  analysis/CTR_60FPS_DEVICE_RESULTS.md). The limit is lifted only with 480p available, on the USA edition. */
     static boolean fps60(Properties g) { return "fps60".equals(g.getProperty("preset")); }
 
-    /** Why the 60 FPS preset cannot lift the limit, or null: the edition (tested on the USA one only), then 480p. */
+    /** Why the 60 FPS preset cannot lift the limit, or null: the edition, then 480p. European edition: the patch works, but
+     *  2 of 8 test sessions ended with a GPU error, and driving above 30 FPS is not proven right (analysis/EU_PARITY.md). */
     static String fps60Problem(boolean usa, String resolutionProblem) {
-        if (!usa) return L.t("‏60 FPS مختبر على النسخة الأمريكية فقط", "60 FPS is tested on the USA edition only");
+        if (!usa) return L.t("‏60 FPS غير معتمد للنسخة الأوروبية: توقفت اللعبة بخطأ في معالج الرسوم أثناء الاختبار", "60 FPS is not approved for the European edition: in testing the game stopped with a GPU error");
         return resolutionProblem;
+    }
+
+    /** Why motion blur cannot be turned off, or null. It is no change to the game's code: the GPU library swaps the
+     *  blur pixel shaders (known by their hash) for ones without blur. Both editions 1.21 draw with the same shader
+     *  (d027e2eb), and the switch was seen working in a race on each (analysis/EU_PARITY.md). */
+    static String motionBlurProblem(String title) {
+        return GameFolder.known(title) ? null : L.t("إيقاف ضبابية الحركة للنسختين الأمريكية والأوروبية فقط", "Turning motion blur off is for the USA and European editions only");
     }
 
     /** The folder of an edition's resolution files, made by tools/mods/make_packages.py from that edition's own
@@ -293,15 +311,45 @@ final class Mods {
     }
 
 
+    /** The folder of an edition's mods: mods/ for the USA edition (as before), mods-CUSA14876/ for the European one, so
+     *  both editions can have a mod of the same id, each made from its own executable. */
+    static String modsFolder(String title) { return GameInfo.EUROPE.equals(title) ? "mods-" + GameInfo.EUROPE : "mods"; }
+
+    /** The mod folders to list for an edition: its own, then those of the other folder whose id it does not have. Those
+     *  are only shown, with the reason they cannot be used: what a mod is for is decided by its mod.json, not its place. */
+    static List<File> modDirs(File root, String title) {
+        List<File> out = new ArrayList<>();
+        Set<String> ids = new java.util.HashSet<>();
+        String own = modsFolder(title);
+        for (String folder : new String[] {own, own.equals("mods") ? "mods-" + GameInfo.EUROPE : "mods"}) {
+            File[] dirs = new File(root, folder).listFiles(File::isDirectory);
+            if (dirs == null) continue;
+            Arrays.sort(dirs);
+            for (File d : dirs) if (ids.add(d.getName())) out.add(d);
+        }
+        return out;
+    }
+
+    /** Why a mod made for modTitle/modVersion and the executable modSha cannot be used with this game, or null. A mod is
+     *  for one edition (its byte writes are at that executable's addresses) and is never applied to another. A mod with
+     *  byte writes (patched) must also name the exact executable. */
+    static String modGameProblem(String modTitle, String modVersion, String modSha, boolean patched, String gameTitle, String gameSha) {
+        if (!GameFolder.known(modTitle) || !APP_VERSION.equals(modVersion)) return L.t("للعبة أو إصدار آخر", "For another game or version");
+        if (!modTitle.equals(gameTitle))
+            return (modTitle.equals(GameInfo.USA) ? L.t("للنسخة الأمريكية (CUSA13795) فقط، ولعبتك ", "For the USA edition (CUSA13795) only; your game is ")
+                                                  : L.t("للنسخة الأوروبية (CUSA14876) فقط، ولعبتك ", "For the European edition (CUSA14876) only; your game is "))
+                + GameInfo.regionName(gameTitle) + " (" + gameTitle + ")";
+        if (patched && (modSha.isEmpty() || !modSha.equalsIgnoreCase(gameSha))) return L.t("صُنع لملف تشغيل آخر غير ملف لعبتك", "Made for another executable than your game's");
+        return null;
+    }
+
     static List<Mod> list(Context c) {
         List<Mod> mods = new ArrayList<>();
-        File[] dirs = new File(root(c), "mods").listFiles(File::isDirectory);
-        if (dirs == null) return mods;
-        Arrays.sort(dirs);
+        final String gameTitle = GameInfo.read(c).title;
+        List<File> dirs = modDirs(root(c), gameTitle);
         Properties on = load(modsState(c));
         String sha;
         try { sha = gameSha(c); } catch (Exception e) { sha = ""; }
-        final String gameTitle = GameInfo.read(c).title;
         for (File dir : dirs) {
             Mod m = new Mod();
             m.id = dir.getName();
@@ -320,10 +368,10 @@ final class Mods {
                 if (j.optInt("format") != FORMAT) throw new Exception(L.t("صيغة المود ", "Mod format ") + j.optInt("format") + L.t(" غير مدعومة (المدعومة ", " is not supported (supported: ") + FORMAT + ")");
                 if (!m.id.matches("[a-z0-9][a-z0-9_-]{0,39}") || !m.id.equals(j.optString("id"))) throw new Exception(L.t("اسم المجلد لا يطابق id", "The folder name does not match id"));
                 JSONObject game = j.optJSONObject("game");
-                if (game == null || !TITLE.equals(game.optString("title")) || !APP_VERSION.equals(game.optString("version")))
-                    throw new Exception(L.t("للعبة أو إصدار آخر", "For another game or version"));
-                if (!TITLE.equals(gameTitle)) // a mod names the USA edition; never applied to another one's executable
-                    throw new Exception(L.t("للنسخة الأمريكية (CUSA13795) فقط، ولعبتك ", "For the USA edition (CUSA13795) only; your game is ") + GameInfo.regionName(gameTitle) + " (" + gameTitle + ")");
+                String patch = j.optString("patch");
+                String wrong = game == null ? L.t("للعبة أو إصدار آخر", "For another game or version")
+                    : modGameProblem(game.optString("title"), game.optString("version"), game.optString("eboot_sha256"), !patch.isEmpty(), gameTitle, sha);
+                if (wrong != null) throw new Exception(wrong);
                 if (!m.save.equals("none") && !m.save.equals("separate")) throw new Exception(L.t("save: none أو separate", "save: none or separate"));
                 JSONObject s = j.optJSONObject("settings");
                 if (s != null) for (String k : iterable(s.keys())) {
@@ -337,11 +385,9 @@ final class Mods {
                 }
                 JSONArray cs = j.optJSONArray("conflicts");
                 if (cs != null) for (int i = 0; i < cs.length(); ++i) m.conflicts.add(cs.getString(i));
-                String patch = j.optString("patch");
                 if (!patch.isEmpty()) {
                     if (!patch.equals("patches.bin")) throw new Exception(L.t("patch: patches.bin فقط", "patch: patches.bin only"));
                     m.patch = new File(dir, patch);
-                    if (!game.optString("eboot_sha256").equalsIgnoreCase(sha)) throw new Exception(L.t("صُنع لملف تشغيل آخر غير ملف لعبتك", "Made for another executable than your game's"));
                     readPatch(m.patch);
                 }
                 if (m.patch == null && m.settings.isEmpty() && m.env.isEmpty()) throw new Exception(L.t("لا يغيّر شيئًا", "Changes nothing"));
@@ -376,9 +422,12 @@ final class Mods {
                 p.env.put("BB_NEO", "1"); // the game's PS4 Pro path takes the render scale (docs/sacredfire/13-resolution.md)
                 if (res.equals("2160")) p.env.put("BB_DMEM_MB", "7168"); // the larger GPU heap of native 4K
             }
-            boolean usa = GameInfo.read(c).usa();
-            if (!motionBlur(g) && !usa) log.accept("A| graphics: motion blur patch is for the USA edition only, left out");
-            if (!motionBlur(g) && usa) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
+            boolean usa = GameInfo.read(c).usa(), blur = motionBlur(g);
+            if (!blur) {
+                String why = motionBlurProblem(GameInfo.read(c).title);
+                if (why == null) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
+                else { blur = true; log.accept("A| graphics: motion blur stays on (" + why + ")"); }
+            }
             if (fps60(g)) { // the fps60 mod's game patch (tools/mods/make_packages.py), the same value, so the two never conflict
                 String why = fps60Problem(usa, problem);
                 if (why != null) log.accept("A| graphics: 60 FPS left out (" + why + "), the game keeps its 30 FPS limit");
@@ -386,7 +435,7 @@ final class Mods {
                 // frame rate held better (analysis/CTR_60FPS_DEVICE_RESULTS.md, GPU hang study). The mod, if also on, sets 480.
                 else { ini.put("patch_60fps", "1"); iniOwner.put("patch_60fps", "graphics"); p.env.put("BB_VBLANK_HZ", "60"); }
             }
-            p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (motionBlur(g) ? "on" : "off"));
+            p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (blur ? "on" : "off"));
 
             List<String> accepted = new ArrayList<>();
             boolean separate = false;

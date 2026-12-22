@@ -23,7 +23,9 @@ runs.
 | Executable (`eboot.bin`) | the one OCTR and this port were developed and tested on | a different build, with different code addresses |
 | OCTR (PC) | supported | marked experimental by OCTR itself |
 | Resolution patches | available (compiled for the USA executable's exact bytes) | from 0.9.1-beta: made from **your own** European executable (`graphics-CUSA14876/`, see below); without them 1080p |
-| No-motion-blur, mods | available | **not applied**: the app refuses them and names the reason |
+| Motion blur off | available | from 0.9.6-beta (0.9.5-beta and earlier leave blur on) |
+| Mods | available (`mods/`) | from 0.9.6-beta: *Unlock Everything*, made from **your own** European executable (`mods-CUSA14876/`). A mod made for one edition is always refused on the other |
+| 60 FPS | experimental, opt-in | **not available**: 2 of 8 test sessions stopped with a GPU error, and the kart does not drive quite the same as at 30 FPS |
 | Saves | `savedata/1/CUSA13795/` | `savedata/1/CUSA14876/`, kept separate, never converted |
 | Trophies | `trophies/CUSA13795/` | `trophies/CUSA14876/` |
 | Boot files | from OCTR PC run on the USA copy | must come from OCTR PC run on the **European** copy |
@@ -37,5 +39,6 @@ Tested so far on one phone only. Boot files must come from OCTR (PC) run on the 
    `eboot.bin` with its `sce_sys/param.sfo` beside it, and copy the folder `graphics-CUSA14876/` it makes into
    `Android/data/dev.ctrnf.testapp/files/` ([details](../../tools/mods/README.md)). The app uses these files only for the exact
    executable they were made from.
-3. Mods and the motion-blur patch stay USA-only.
+3. For mods (0.9.6-beta or newer): the same command also makes `mods-CUSA14876/`; copy it to the same place. Never copy USA
+   mods for the European edition: the app refuses them.
 4. Report what happens with the [feedback form](BETA_TESTING.md#feedback-form), including `game.log`.

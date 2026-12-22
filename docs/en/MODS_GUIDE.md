@@ -35,9 +35,14 @@ code or data.
 
 ## Regions
 
-The current mods are written for the **USA edition 1.21 (CUSA13795)**. On the European edition (CUSA14876, accepted as
-experimental), mods are never applied, and neither are the resolution and motion-blur patches: its addresses are
-different. The Mods page says so when your game is not the USA 1.21 edition.
+Each mod is made for one edition and is refused on the other: the two executables have different addresses.
+
+| Edition | Folder | Mods |
+|---|---|---|
+| USA 1.21 (CUSA13795) | `mods/` | Unlock Everything, 60 FPS (experimental) |
+| Europe 1.21 (CUSA14876), from 0.9.6-beta | `mods-CUSA14876/` | Unlock Everything |
+
+Each edition keeps its own on/off choices. In 0.9.5-beta and earlier no mod is applied to the European edition.
 
 ## Saves
 

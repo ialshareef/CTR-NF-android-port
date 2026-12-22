@@ -24,7 +24,7 @@ described in [section 6](#6-advanced-reference-folder-layout).
 | Android | 11 or newer, 64-bit |
 | Storage | The game (22 GB) stays where you keep it; the app adds the boot files (62 MB) and the shader cache (grows while you play). An optional copy into the app takes another 22 GB; the app checks the space first. |
 | Computer | Once, for the boot files (OCTR Nitro-Fueled for PC, or this repository's `tools/prepare/prepare_boot.py` with an OCTR checkout). Optional for copying the game (USB cable and `adb`). |
-| Your game | PS4 *CTR Nitro-Fueled*, update **1.21** merged. USA **CUSA13795**: supported. Europe **CUSA14876**: accepted, experimental and untested ([details](SUPPORTED_VERSIONS.md)). |
+| Your game | PS4 *CTR Nitro-Fueled*, update **1.21** merged. USA **CUSA13795**: supported. Europe **CUSA14876**: experimental, tested on one phone ([details](SUPPORTED_VERSIONS.md)). |
 | Cooling | The game is heavy. At 1080p the phone's surface warms about 2 °C per minute; for long sessions use **Performance 720p** or **Saver 900p**. |
 
 ## 1. Install the app

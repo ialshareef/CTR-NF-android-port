@@ -10,15 +10,15 @@ and Mesa Turnip on Vulkan.
 > update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
 > Beenox or Sony.
 
-## Status (0.9.5-beta, 2026-12-22)
+## Status (0.9.6-beta, 2026-12-22)
 
-The app is called **CTR port** on your phone. **0.9.5-beta is a community testing build**, not a stable release.
+The app is called **CTR port** on your phone. **0.9.6-beta is a community testing build**, not a stable release.
 
 | | |
 |---|---|
 | Runs | Adventure, races and menus, at a steady **30 FPS** in races (the game's own target); an experimental, opt-in **60 FPS** option (480p, USA edition, short sessions: heat) |
 | Tested on | REDMAGIC 9 Pro (Snapdragon 8 Gen 3, Adreno 750, Android 16) only. Other phones are not tested yet: [tell us](docs/en/BETA_TESTING.md) |
-| Game version | USA CUSA13795 v1.21: **supported**. Europe CUSA14876 v1.21: **experimental** (tested on one phone; 720p with files made from your own executable) ([details](docs/en/SUPPORTED_VERSIONS.md)) |
+| Game version | USA CUSA13795 v1.21: **supported**. Europe CUSA14876 v1.21: **experimental** (tested on one phone; resolutions and the Unlock Everything mod with files made from your own executable; no 60 FPS) ([details](docs/en/SUPPORTED_VERSIONS.md)) |
 | Controls | Touch (editable layouts) and Bluetooth/USB gamepads |
 | Online | Not available on Android (the app uses the internet only to check for app updates) |
 | Languages | 13: Arabic (right to left), Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish. Arabic and English are complete; the others are partial ([report](tools/i18n/REPORT.md)) |

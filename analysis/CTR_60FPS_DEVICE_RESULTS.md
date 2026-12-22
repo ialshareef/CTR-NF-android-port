@@ -418,3 +418,39 @@ of these and still showed no late frame on screen.
 **Next step:** ask the GPU driver for a minimum clock while the game runs (a per-app performance constraint in the
 kgsl interface; whether this phone accepts it without root is untested). Compare drops, late frames and heat in short
 races. It would raise GPU power use, so it must stay off by default until measured.
+
+## 30 FPS frame pacing: asking the driver for a higher clock (2026-12-22)
+
+**Method:** a test copy of Turnip 26.3.2 with a switch that is off by default (`TU_KGSL_CLOCK_BOOST`). It uses the kernel's
+own per-app power request; no root and no system change. 150 s races, Performance 720p, 30 FPS, test save, same tracer.
+This kernel accepts only "minimum" and "maximum": a floor in between (such as 50%) is refused with `Invalid argument`.
+
+| Race | Request | Sudden drops | GPU-wait late frames | Mean GPU clock | Skin | Battery current |
+|---|---|---|---|---|---|---|
+| clk_2 | none | 4 | 18 | 684 MHz | 33.8 → 35.9 °C | −483 mA |
+| ns_1 | none | 7 | 37 | 689 MHz | 36.5 → 38.2 °C | −500 mA |
+| ns_2 | none | 0 | 0 | – | 39.6 → 39.8 °C | −449 mA |
+| on_1 | refused by the kernel, so none | 1 | 3 | 646 MHz | 36.9 → 38.3 °C | −436 mA |
+| ctl_1 | none (logging only) | 6 | 24 | 681 MHz | 39.6 → 40.5 °C | −482 mA |
+| ctl_2 | none (logging only) | 1 | 2 | 615 MHz | 40.7 → 40.9 °C | −401 mA |
+| boost_1 | highest for 300 ms when work is over 35 ms old | 8 | 16 | 704 MHz | 40.8 → 42.1 °C | −509 mA |
+| boost_2 | the same | 0 | 1 | 607 MHz | 40.4 → 39.9 °C | −394 mA |
+| max_1 | highest all the time | 0 | 0 | 903 MHz | 41.0 → 42.1 °C | −540 mA |
+| max_2 | highest all the time | 0 | 0 | 898 MHz | 41.1 → 42.1 °C | −543 mA |
+
+**Result:**
+- **Highest clock all the time removes the drops and every GPU-wait late frame** (2 of 2 races), for roughly 40–140 mA
+  more battery current and about 1 °C in 2 minutes. Long sessions were not measured.
+- **The short boost does not work:** one race had 8 drops, the most of all, and the other none. By the time work is
+  35 ms old the drop is already under way.
+- Races without any request vary from 0 to 7 drops, so a single race proves nothing either way.
+- No device loss, thermal status 0 in every race.
+
+**Status:** test build only; not in the app. A possible opt-in "steady GPU clock" switch needs a longer heat run first.
+
+## European edition, same setup (2026-12-22): 2 GPU losses in 8 sessions
+
+At 480p and vblank 60 Hz the European edition lost the GPU in 2 of 8 sessions, so the 10 clean USA races above are weaker
+evidence of stability than they looked. A 30-against-60 driving comparison also showed the kart falling behind after wall
+contact. The corrections OCTR has for more than 30 FPS are not in the Android build for either edition.
+Details: [EU_PARITY.md](EU_PARITY.md).

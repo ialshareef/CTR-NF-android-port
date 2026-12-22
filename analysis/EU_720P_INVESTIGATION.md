@@ -59,6 +59,6 @@ Test APK `0.9.0-beta-eu720-test` (`b584ff83…`, release key, never published) i
 - Afterwards the public 0.9.0-beta was reinstalled and the pushed files removed.
 
 ## What is not proven yet
-- 900p ("Saver", the 720p patch with a different constant) and 480p on EU: not tested on the phone.
+- 900p and 480p on EU: since tested on the phone (2026-12-22, `analysis/EU_PARITY.md`).
 - A long EU session at 720p; a human-driven race (these runs only accelerated).
 - 2160p stays refused on both editions (crash at start on this phone).

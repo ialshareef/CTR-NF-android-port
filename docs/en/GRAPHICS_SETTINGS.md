@@ -13,14 +13,15 @@ Two separate things, both under **Settings**:
 | Performance | 720p | coolest, for long sessions or hot rooms |
 | Saver | 900p | upscaled to 1080p with FSR 1 |
 | **Balanced** (default) | 1080p | the game's own resolution |
-| Quality | 1440p | sharper, warmer |
+| Quality | 1440p | sharper, but very slow: 19 FPS in a race on the test phone (European edition; not measured on the USA edition), and hot |
 | Ultra | 2160p | sharpest, warmest; check the indicators |
 | Custom | your values | |
 
 - **Motion blur** can be turned off.
 - Lowering quality is never required. It is there for heat and battery.
 - Resolutions other than 1080p need the `render-*.bin` files made by `tools/mods/make_packages.py` from your own game.
-- On the European edition they are not applied (USA addresses).
+- The European edition uses its own files, `graphics-CUSA14876/`, made the same way from its own executable. Turning motion
+  blur off works on it from 0.9.6-beta; 60 FPS is not available on it.
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.
 - The game runs at its own **30 FPS** cap. 60 FPS needs the experimental 60 FPS mod.
 

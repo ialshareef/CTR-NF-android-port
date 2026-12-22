@@ -1,6 +1,6 @@
 # late.py PKL FRAME_CSV STARTED OFFSET_S : clocks and scheduling per frame, late vs normal
 import sys,pickle,csv,bisect,collections,statistics as S
-D=pickle.load(open(sys.argv[1],'rb')); base=float(sys.argv[3])*1e9-D['off']+float(sys.argv[4])*1e9
+D=pickle.load(open(sys.argv[1],'rb')); D['gf']=D['gf'] or [(D['sw'][0][0],903000)]; base=float(sys.argv[3])*1e9-D['off']+float(sys.argv[4])*1e9
 pid=[p[1] for p,v in D['names'].items() if isinstance(p,tuple) and v and 'octr' in v[0]][-1]
 R=list(csv.DictReader(open(sys.argv[2]))); t0=max(D['gf'][0][0],D['sw'][0][0]); t1=D['sw'][-1][0]
 FR=[(base+float(r['t_s'])*1e9,float(r['frame_ms']),r) for r in R]

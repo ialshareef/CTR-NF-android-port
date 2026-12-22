@@ -730,7 +730,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         } else if (ur != null && ur.error != null)
             text(L.t("التحقق من التحديثات غير متاح الآن (", "Update check unavailable now (") + ur.error + ")", 12, grey);
         if (GameInfo.EUROPE.equals(g.title))
-            text(L.t("النسخة الأوروبية مقبولة تجريبيًا: اختُبرت على هاتف واحد فقط. رقع الدقة تُطبَّق عليها فقط من ملفات صُنعت من ملفها التنفيذي نفسه (graphics-CUSA14876)، أما رقعة ضبابية الحركة والمودات (المكتوبة لعناوين النسخة الأمريكية) فلا تُطبَّق.", "The European edition is accepted as experimental: it is tested on one phone only. Resolution patches apply to it only from files made from its own executable (graphics-CUSA14876); the motion-blur patch and mods (written for the USA edition's addresses) are not applied."), 13, warn);
+            text(L.t("النسخة الأوروبية تجريبية: اختُبرت على هاتف واحد فقط. تدعم اختيار دقة التصيير وإيقاف ضبابية الحركة والمودات المصنوعة لها (مجلد \u2066mods-CUSA14876\u2069). الملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is experimental: tested on one phone only. It has the rendering resolutions, motion blur off, and mods made for it (folder mods-CUSA14876). Files made for the USA edition are never applied to it."), 13, warn);
         panel(() -> {
             TextView head = text((logOpen ? "▾" : "▸") + L.t("  سجل التشغيل (game.log)", "  Run log (game.log)"), 16, white);
             head.setOnClickListener(v -> { logOpen = !logOpen; build(); });
@@ -1408,8 +1408,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void modsPage(GameInfo g) {
         panel(() -> {
             status(L.t("لعبتك", "Your game"), GameInfo.regionName(g.title) + " " + g.version + " (" + (g.title.isEmpty() ? "?" : g.title) + ")", g.usa() ? good : warn);
-            text(L.t("كل مود مربوط بإصدار اللعبة ومنطقتها وبصمة SHA-256 لملف تشغيلك. المودات الحالية للنسخة الأمريكية 1.21، ", "Each mod is tied to the game's version and region and your executable's SHA-256. The current mods are for the USA edition 1.21, ")
-                 + L.t("ويرفض التطبيق أي مود لا يطابق لعبتك ويذكر السبب. لا يغيّر أي مود ملفات اللعبة، والمود الذي يغيّر التقدم يستعمل حفظًا منفصلًا.", "and the app refuses any mod that does not match your game and says why. No mod changes the game files, and a mod that changes progress uses a separate save."), 13, grey);
+            text(L.t("كل مود مربوط بنسخة اللعبة (الأمريكية أو الأوروبية) وإصدارها وبصمة SHA-256 لملف تشغيلك. مودات نسختك في المجلد ", "Each mod is tied to the game's edition (USA or European), its version and your executable's SHA-256. Your edition's mods are in the folder ")
+                 + L.ltr(Mods.modsFolder(g.title)) + L.t("، ولكل نسخة اختياراتها. ", ", and each edition keeps its own choices. ")
+                 + L.t("ويرفض التطبيق أي مود لا يطابق لعبتك ويذكر السبب. لا يغيّر أي مود ملفات اللعبة، والمود الذي يغيّر التقدم يستعمل حفظًا منفصلًا.", "The app refuses any mod that does not match your game and says why. No mod changes the game files, and a mod that changes progress uses a separate save."), 13, grey);
         });
         mods();
     }
@@ -1820,7 +1821,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         String[] labels = {L.t("الأداء — تصيير 720p، دون ضبابية الحركة (أبرد: سخونة أقل بنحو 70%)", "Performance — 720p rendering, no motion blur (coolest: about 70% less heat)"),
                            L.t("موفّر — تصيير 900p مكبَّرًا بـ FSR 1 إلى 1080p (سخونة أقل بنحو 35%، و1.9 واط أقل)", "Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)"),
                            L.t("متوازن — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Balanced — 1080p, the game's own setting (default)"),
-                           L.t("جودة — 1440p (مسار PS4 Pro)", "Quality — 1440p (PS4 Pro path)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
+                           L.t("جودة — 1440p (مسار PS4 Pro؛ بطيء جدًا: نحو 19 إطارًا في سباق على هاتف الاختبار، النسخة الأوروبية)", "Quality — 1440p (PS4 Pro path; very slow: about 19 FPS in a race on the test phone, European edition)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
                            L.t("‏60 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
                            L.t("مخصص", "Custom")};
         RadioGroup presets = new RadioGroup(this);
@@ -2029,7 +2030,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void mods() {
         section(L.t("المودات (Mods)", "Mods"));
         List<Mods.Mod> mods = Mods.list(this);
-        if (mods.isEmpty()) text(L.t("لا توجد مودات في ", "No mods in ") + Mods.root(this) + "/mods", 14, grey);
+        if (mods.isEmpty()) text(L.t("لا توجد مودات في ", "No mods in ") + Mods.root(this) + "/" + Mods.modsFolder(GameInfo.read(this).title), 14, grey);
         for (Mods.Mod m : mods) {
             Switch s = new Switch(this);
             s.setText(m.name + (m.version.isEmpty() ? "" : "  v" + m.version));
@@ -2065,7 +2066,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             StringBuilder d = new StringBuilder();
             if (!m.author.isEmpty()) d.append(L.t("المؤلف: ", "Author: ")).append(m.author).append('\n');
             if (m.save.equals("separate")) d.append(L.t("يستعمل ملف حفظ منفصلًا (saves/mods-…)، ولا يمس حفظك الأصلي. أول مرة تظهر اتفاقية الترخيص فيه.", "Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.")).append('\n');
-            d.append(L.t("الحالة: ", "Status: ")).append(m.problem != null ? L.t("غير صالح — ", "Invalid — ") + m.problem : m.enabled ? L.t("مفعّل", "On") : L.t("متوقف", "Off"));
+            d.append(L.t("الحالة: ", "Status: ")).append(m.problem != null ? L.t("غير متاح — ", "Not available — ") + m.problem : m.enabled ? L.t("مفعّل", "On") : L.t("متوقف", "Off"));
             TextView st = text(d.toString(), 13, m.problem != null ? warn : grey);
             st.setPadding(0, dp(2), 0, dp(8));
         }
@@ -2111,7 +2112,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 Properties kept = new Properties(); // the interface language is a choice, not a setting to reset
                 kept.setProperty("lang", L.code());
                 Mods.store(appState(this), kept);
-                Mods.disableAll(this);
+                Mods.disableAllEditions(this);
                 for (String id : Controls.LAYOUTS) Controls.reset(this, id);
                 Controls.setActive(this, "default");
                 Gamepad.reset(this);

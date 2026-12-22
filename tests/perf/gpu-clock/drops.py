@@ -1,6 +1,6 @@
 # drops.py NAME PKL CSV STARTED OFF : share of late frames tied to sudden GPU clock drops, and the order of events
 import sys,pickle,csv,statistics as S
-n=sys.argv[1]; D=pickle.load(open(sys.argv[2],'rb')); base=float(sys.argv[4])*1e9-D['off']+float(sys.argv[5])*1e9
+n=sys.argv[1]; D=pickle.load(open(sys.argv[2],'rb')); D['gf']=D['gf'] or [(D['sw'][0][0],903000)]; base=float(sys.argv[4])*1e9-D['off']+float(sys.argv[5])*1e9
 G=D['gf']; t0=max(G[0][0],D['sw'][0][0]); t1=D['sw'][-1][0]; lv=[231,310,366,422,500,578,629,680,720,770,834,903]
 F=[(base+float(r['t_s'])*1e9,float(r['frame_ms']),float(r['tick_wait_ms']),float(r['kernel_ms'])) for r in csv.DictReader(open(sys.argv[3]))]
 F=[f for f in F if t0+5e7<f[0]<t1]
