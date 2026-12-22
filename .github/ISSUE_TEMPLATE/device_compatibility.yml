@@ -1,0 +1,107 @@
+name: Device compatibility report / تقرير توافق جهاز
+description: Tell us how the game runs on your phone, whether it works or not. / أخبرنا كيف تعمل اللعبة على هاتفك، سواء عملت أم لا.
+title: "[Device] "
+labels: ["device compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only one phone has been tested so far (REDMAGIC 9 Pro), so every report helps, **including "it works"**.
+        Do not attach game files, saves or anything personal. If the phone gets very hot, stop playing.
+
+        لم يُختبر حتى الآن إلا هاتف واحد (REDMAGIC 9 Pro)، فكل تقرير مفيد، **حتى لو كان «تعمل»**. لا ترفق ملفات اللعبة ولا
+        الحفظ ولا أي شيء شخصي. إن سخن الهاتف كثيرًا فتوقف عن اللعب.
+  - type: input
+    id: device
+    attributes:
+      label: Phone model / طراز الهاتف
+      placeholder: e.g. Samsung Galaxy S24 Ultra
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: Chip and GPU / المعالج ووحدة الرسوم
+      placeholder: e.g. Snapdragon 8 Gen 2 / Adreno 740
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: RAM / الذاكرة العشوائية
+      placeholder: e.g. 12 GB
+  - type: input
+    id: android
+    attributes:
+      label: Android version / إصدار Android
+      placeholder: e.g. Android 15
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App version (About page) / إصدار التطبيق (صفحة «حول»)
+      placeholder: e.g. 0.9.5-beta
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Turnip driver version (Settings → GPU driver) / إصدار تعريف Turnip (الإعدادات ← تعريف الرسوم)
+      placeholder: e.g. bundled Turnip (Mesa 26.3.2), or the name of the driver you imported
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Game edition / نسخة اللعبة
+      options:
+        - USA CUSA13795 v1.21
+        - Europe CUSA14876 v1.21 (experimental)
+        - Other / not detected
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How far it gets / إلى أين تصل اللعبة
+      options:
+        - Races are playable / السباقات قابلة للعب
+        - Races start, with problems / تبدأ السباقات مع مشكلات
+        - Menus only / القوائم فقط
+        - Black screen or closes at start / شاشة سوداء أو إغلاق عند البدء
+        - The app does not open / التطبيق لا يفتح
+    validations:
+      required: true
+  - type: input
+    id: preset
+    attributes:
+      label: Graphics preset / إعداد الرسوم
+      placeholder: e.g. Performance 720p
+    validations:
+      required: true
+  - type: textarea
+    id: performance
+    attributes:
+      label: FPS, heat and play time / الإطارات والحرارة ومدة اللعب
+      placeholder: e.g. 30 FPS in Crash Cove, 15 minutes, phone warm but not hot
+  - type: textarea
+    id: problems
+    attributes:
+      label: Graphics, sound or control problems / مشكلات في الصورة أو الصوت أو التحكم
+      placeholder: Write "none" if everything looks right
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / السجلات
+      description: |
+        Needed if the game does not work: **Tools → Export diagnostic report**, or **Tools → Logs → Copy game.log**.
+        Attach them as files. The logs contain no name or account.
+        مطلوبة إن لم تعمل اللعبة: «الأدوات ← تصدير تقرير التشخيص»، أو السجل من «الأدوات ← السجلات». أرفقها ملفات.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending / قبل الإرسال
+      options:
+        - label: I use my own legal copy of the game, and I attached no game files, saves or personal data. / أستعمل نسختي القانونية من اللعبة، ولم أرفق ملفات لعبة ولا حفظًا ولا بيانات شخصية.
+          required: true
