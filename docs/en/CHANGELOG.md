@@ -57,9 +57,9 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
   check of the game screen on the phone). The panel covers the race timer and some of the racers' pictures.
 - The settings fix: automated tests only.
 - Languages: seen on the phone in Traditional Chinese (all pages) and in part in Arabic, German, French, Portuguese,
-  Russian and Japanese, on earlier builds of this release. Italian, Korean, Polish, Spanish and Simplified Chinese, the
-  messages over the game, and the changes for large fonts and narrow screens: only measured on a computer, with the
-  phone's own fonts, not seen on a phone.
+  Russian and Japanese, on earlier builds of this release. Italian, Korean, Polish, Spanish and Simplified Chinese: the
+  main pages seen with this APK, upright and sideways. The messages over the game and the change for narrow screens:
+  only measured on a computer, with the phone's own fonts, not seen on a phone.
 - On the REDMAGIC 9 Pro, with test saves, on an earlier test build without the "While playing" changes: switching
   editions, the mod and motion-blur switches, and PLAY. European races: 720p 29.9 FPS, 900p 28.9 FPS. USA 720p race (on
   0.9.5 code): 30.0 FPS. Not tested: long European sessions, other phones.
