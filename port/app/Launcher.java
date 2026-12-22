@@ -309,6 +309,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             TextView t = new TextView(this);
             t.setText(labels ? PAGE_ICONS[i] + "   " + pageNames()[i] : PAGE_ICONS[i]);
             t.setTextSize(labels ? 14 : 18);
+            if (labels) for (int sp = 13; sp >= 10 && t.getPaint().measureText(t.getText().toString()) > dp((wide() ? 180 : 250) - 36); --sp) t.setTextSize(sp); // the name stays beside its icon
             t.setTextColor(p.equals(current) ? Color.BLACK : white);
             t.setGravity(labels ? Gravity.CENTER_VERTICAL | Gravity.START : Gravity.CENTER);
             t.setPadding(dp(10), dp(8), dp(10), dp(8));
@@ -658,7 +659,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         // the setup page by itself while no game is found or one must be chosen (first start), or when opened from Play
         if (setupOpen || !g.where.state.isEmpty()) { setupPage(g); return; }
         LinearLayout outer = page, left = null;
-        if (wide()) { // status on one side, PLAY and the log on the other
+        // two columns where the status values get 110 dp or more; a narrower screen has them one under the other
+        if (wide() && (getResources().getConfiguration().screenWidthDp - (navOpen ? 180 : 56) - 50) * .6f - 182 >= 110) { // status on one side, PLAY and the log on the other
             LinearLayout two = new LinearLayout(this);
             two.setOrientation(LinearLayout.HORIZONTAL);
             left = new LinearLayout(this); left.setOrientation(LinearLayout.VERTICAL);

@@ -19,6 +19,9 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **Languages**
 - Long words and page titles are no longer cut in the middle, and the second line of an achievement or a status name
   starts under the first. In Arabic, folder names and file types inside brackets are in the right order.
+- With a large font size or on a narrow screen: the message shown when the game stops has a line of its own above its
+  buttons, page names in the menu stay on one line, and the Play page's columns go one under the other when there is
+  little room.
 - **Every text of the app is now in the language you choose**, in all 13 languages: instructions, explanations, error
   messages, trophy descriptions, and the names and descriptions of the project's own mods. Before, eleven languages
   showed these in English. AI-drafted, not yet reviewed by native speakers: corrections are welcome.
@@ -50,7 +53,11 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
   2.1 seconds after continuing; 30.0 FPS on average in the race without a pause; accelerating and steering by touch, and
   the ☰ button under the panel, work. Not confirmed inside a race: L1, L2 and L3 under the panel (they passed a separate
   check of the game screen on the phone). The panel covers the race timer and some of the racers' pictures.
-- The settings fix and the new translations: automated tests only, not on a phone.
+- The settings fix: automated tests only.
+- Languages: seen on the phone in Traditional Chinese (all pages) and in part in Arabic, German, French, Portuguese,
+  Russian and Japanese, on earlier builds of this release. Italian, Korean, Polish, Spanish and Simplified Chinese, the
+  messages over the game, and the changes for large fonts and narrow screens: only measured on a computer, with the
+  phone's own fonts, not seen on a phone.
 - On the REDMAGIC 9 Pro, with test saves, on an earlier test build without the "While playing" changes: switching
   editions, the mod and motion-blur switches, and PLAY. European races: 720p 29.9 FPS, 900p 28.9 FPS. USA 720p race (on
   0.9.5 code): 30.0 FPS. Not tested: long European sessions, other phones.
@@ -75,6 +82,8 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 - يذكر خيار 1440p الآن مدى بطئه: 19 إطارًا في سباق على هاتف الاختبار (قيس على النسخة الأوروبية).
 
 **اللغات**
+- لم تعد الكلمات الطويلة وعناوين الصفحات تنقطع في وسطها. ومع الخط الكبير أو الشاشة الضيقة: لرسالة توقف اللعبة سطر خاص فوق
+  أزرارها، وتبقى أسماء الصفحات في القائمة على سطر واحد، ويصير عمودا صفحة اللعب أحدهما تحت الآخر عند ضيق المكان.
 - **تظهر كل نصوص التطبيق الآن باللغة التي تختارها**، في اللغات الثلاث عشرة كلها: التعليمات والشروح ورسائل الخطأ وأوصاف
   الجوائز، وأسماء مودات المشروع وأوصافها. كانت إحدى عشرة لغة تعرضها بالإنجليزية. صاغها الذكاء الاصطناعي ولم يراجعها متحدثون
   أصليون بعد، والتصحيحات مرحَّب بها.
@@ -103,7 +112,10 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
   و2.1 ثانية بعد المتابعة، و30.0 إطارًا في المتوسط في السباق الذي لم يُوقَف. يعمل التسارع والتوجيه باللمس وزر ☰ تحت
   اللوحة. لم يتأكد داخل السباق عمل L1 وL2 وL3 تحت اللوحة (نجحت في فحص منفصل لشاشة اللعبة على الهاتف). تغطي اللوحة مؤقت
   السباق وصور بعض المتسابقين.
-- إصلاح الإعدادات والترجمات الجديدة باختبارات آلية فقط، ولم يُجرَّبا على هاتف.
+- إصلاح الإعدادات: باختبارات آلية فقط.
+- اللغات: شوهدت على الهاتف بالصينية التقليدية (كل الصفحات)، وجزئيًا بالعربية والألمانية والفرنسية والبرتغالية والروسية
+  واليابانية، ببناءات سابقة لهذا الإصدار. أما الإيطالية والكورية والبولندية والإسبانية والصينية المبسطة، والرسائل فوق
+  اللعبة، وتغييرات الخط الكبير والشاشة الضيقة، فقيست على الكمبيوتر فقط بخطوط الهاتف نفسه، ولم تُشاهد على هاتف.
 - على REDMAGIC 9 Pro بحفظ اختباري، وعلى نسخة اختبار سابقة دون تغييرات «أثناء اللعب»: التبديل بين النسختين، ومفتاحا المود
   وضبابية الحركة، وPLAY. سباقات أوروبية: 720p ‏29.9 إطارًا، و900p ‏28.9 إطارًا. سباق أمريكي 720p (بكود 0.9.5): 30.0 إطارًا.
   لم يُختبر: الجلسات الأوروبية الطويلة، والهواتف الأخرى.

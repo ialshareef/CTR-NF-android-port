@@ -64,14 +64,14 @@ public class PanelLayoutTest {
         for (int[] d : screens) for (float scale : new float[] {1, 1.3f}) for (String lang : new String[] {"en", "ar", "zh-Hans", "zh-Hant", "fr", "de", "it", "ja", "ko", "pl", "pt", "ru", "es"}) for (boolean detail : new boolean[] {false, true}) {
             use(lang);
             PanelLayout.Screen s = screen(d[0], d[1], d[2] / 100f, scale, true);
-            List<PanelLayout.Row> rows = rows(detail, null), paused = rows(detail, L.t("إيقاف مؤقت", "Paused"));
+            List<PanelLayout.Row> rows = rows(detail, null), paused = rows(detail, L.t("إيقاف مؤقت", "Paused")), stalled = rows(detail, L.t("لا تصل إطارات جديدة", "No new frames"));
             PanelLayout.Fit f = PanelLayout.fit(s, rows, FONT);
             String where = d[0] + "x" + d[1] + " " + lang + (detail ? " detailed" : " compact") + " at " + scale;
             float before = 0;
             for (int step = 0; step < 3; ++step) {
                 float px = f.size(s, step);
                 String w = where + " size " + step + " (" + px / s.density + " dp)";
-                for (List<PanelLayout.Row> r : java.util.Arrays.asList(rows, paused)) {
+                for (List<PanelLayout.Row> r : java.util.Arrays.asList(rows, paused, stalled)) {
                     String text = PanelLayout.flow(r, FONT, px, f.textWidth(s));
                     int high = s.dp(PanelLayout.TOP) + FONT.height(text, px, f.textWidth(s)) + s.dp(f.graph);
                     check(f.top + high <= s.height - s.dp(PanelLayout.MARGIN), w + ": the last line is on the screen: " + (f.top + high));

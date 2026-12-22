@@ -64,9 +64,11 @@ final class L {
     static synchronized void init(Context c) {
         if (loaded) return;
         String stored = Mods.load(Launcher.appState(c)).getProperty("lang", "");
-        use(c, lang(stored) != null ? stored : fromPhone(Locale.getDefault()));
+        use(c, choose(stored, Locale.getDefault()));
         loaded = true;
     }
+    /** The language the person chose, always; the phone's only while none was chosen (a new install). */
+    static String choose(String stored, Locale phone) { return lang(stored) != null ? stored : fromPhone(phone); }
     /** The phone's language as one of ours: Chinese by script (or region), else the language itself, else English. */
     static String fromPhone(Locale p) {
         String l = p.getLanguage();

@@ -104,6 +104,19 @@ public class I18nTest {
         check(L.fromPhone(Locale.forLanguageTag("pt-BR")).equals("pt"), "phone pt-BR -> pt");
         check(L.fromPhone(Locale.forLanguageTag("tr-TR")).equals("en") && L.fromPhone(Locale.forLanguageTag("hi-IN")).equals("en"), "phone in another language -> English");
 
+        // ---- the person's choice wins over the phone's language; nothing but a Traditional Chinese phone starts in zh-Hant ----
+        String[] phones = {"en-US", "ar-SA", "zh-TW", "zh-CN", "ko-KR", "it-IT", "tr-TR"};
+        for (L.Lang x : L.LANGUAGES) for (String p : phones)
+            check(L.choose(x.code, Locale.forLanguageTag(p)).equals(x.code), "saved " + x.code + " kept on a " + p + " phone");
+        for (String none : new String[] {"", "xx"}) for (String p : phones)
+            check(L.choose(none, Locale.forLanguageTag(p)).equals(L.fromPhone(Locale.forLanguageTag(p))), "no choice (" + none + "): the phone's " + p);
+        for (Locale p : Locale.getAvailableLocales()) {
+            boolean traditional = p.getLanguage().equals("zh") && (p.getScript().equals("Hant") || p.getScript().isEmpty() && java.util.Arrays.asList("TW", "HK", "MO").contains(p.getCountry()));
+            check(L.choose("", p).equals("zh-Hant") == traditional, "new install on " + p + ": Traditional Chinese only for a phone set to it");
+        }
+        String restore = new String(Files.readAllBytes(new File(app, "Launcher.java").toPath()), StandardCharsets.UTF_8);
+        check(restore.contains("kept.setProperty(\"lang\", L.code());") && restore.contains("Mods.store(appState(this), kept);"), "Restore Defaults keeps the language");
+
         // ---- the table ----
         File table = new File(app, "i18n/strings.txt");
         check(table.isFile(), "port/app/i18n/strings.txt exists");

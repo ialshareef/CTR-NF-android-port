@@ -349,12 +349,14 @@ public final class MainActivity extends Activity {
         panel.setBackgroundColor(0xff101418);
         int edge = (int) (24 * getResources().getDisplayMetrics().density);
         panel.setPadding(edge * 2, edge / 2, edge * 2, edge / 2);
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView head = new TextView(this);
+        TextView head = new TextView(this); // above the buttons: beside them a long-worded language had no room for it
         head.setText(title);
         head.setTextSize(20);
-        bar.addView(head, new LinearLayout.LayoutParams(0, -2, 1));
+        head.setTextDirection(L.ar() ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        head.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        panel.setLayoutDirection(L.direction());
+        panel.addView(head);
+        LinearLayout bar = new LinearLayout(this);
         bar.addView(button(L.t("نسخ السجل", "Copy log"), v -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("game.log", log))));
         bar.addView(button(L.t("إعادة التشغيل", "Restart"), v -> start(getIntent().getStringExtra("mode")))); // the same start again (was the test program)
         bar.addView(button(L.t("إغلاق", "Close"), v -> finish()));
@@ -365,6 +367,7 @@ public final class MainActivity extends Activity {
         text.setTypeface(Typeface.MONOSPACE);
         text.setTextDirection(View.TEXT_DIRECTION_LTR);
         ScrollView scroll = new ScrollView(this);
+        scroll.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // the log is English in every language
         scroll.addView(text);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
