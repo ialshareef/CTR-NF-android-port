@@ -28,13 +28,14 @@
 
 ## لقطات الشاشة
 
-| اللعب | إعدادات الرسوم |
-|---|---|
-| ![صفحة اللعب في تطبيق CTR port على Android: ملفات اللعبة والنسخة وملفات الإقلاع جاهزة](analysis/screenshots/launcher-0.7/play-landscape.png) | ![إعدادات الرسوم وفيها دقات 720p و900p و1080p](analysis/screenshots/launcher-0.7/settings-landscape.png) |
-| **يد التحكم** | **الحفظ** |
-| ![صفحة يد التحكم عبر Bluetooth وUSB](analysis/screenshots/launcher-0.7/gamepad-landscape.png) | ![صفحة الحفظ: مجلد منفصل لكل نسخة وزر للنسخ الاحتياطي](analysis/screenshots/launcher-0.7/saves-landscape.png) |
+![سباق على هاتف الاختبار: أزرار اللمس ومؤشرات الجهاز ولوحة القياس فوق اللعبة](analysis/screenshots/launcher-0.9.6/race.jpg)
 
-واجهة التطبيق بالعربية من الإصدار 0.7-beta. شكل الإصدارات الأحدث مختلف، وهي متاحة بالإنجليزية أيضًا.
+| اللعب | إعدادات الرسوم | يد التحكم | الحفظ |
+|---|---|---|---|
+| ![صفحة اللعب: ملفات اللعبة والنسخة وملفات الإقلاع والتعريف جاهزة](analysis/screenshots/launcher-0.9.6/play-ar.png) | ![إعدادات الرسوم: دقات التصيير، والمختار «الأداء» 720p](analysis/screenshots/launcher-0.9.6/graphics-ar.png) | ![صفحة يد التحكم: الأيدي المتصلة واختبار الأزرار وتخصيصها](analysis/screenshots/launcher-0.9.6/gamepad-ar.png) | ![صفحة الحفظ: نسخ الحفظ خارج الهاتف وتصديره واستعادته](analysis/screenshots/launcher-0.9.6/saves-ar.png) |
+
+الإصدار 0.9.6-beta على هاتف REDMAGIC 9 Pro. السباق بدقة 720p و30 إطارًا، ولوحة القياس الاختيارية ظاهرة أعلى اليسار. التُقطت
+صورة السباق وواجهة التطبيق بالإنجليزية.
 
 ## النسخ المدعومة
 

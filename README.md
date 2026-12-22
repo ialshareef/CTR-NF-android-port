@@ -26,13 +26,13 @@ the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
 ## Screenshots
 
-| Play | Graphics settings |
-|---|---|
-| ![CTR port launcher on Android, Play page: game files, edition and boot files are ready](analysis/screenshots/launcher-0.7/play-landscape.png) | ![Graphics settings with the 720p, 900p and 1080p render resolutions](analysis/screenshots/launcher-0.7/settings-landscape.png) |
-| **Gamepad** | **Saves** |
-| ![Gamepad page for Bluetooth and USB controllers](analysis/screenshots/launcher-0.7/gamepad-landscape.png) | ![Saves page with a separate save folder per edition and a backup button](analysis/screenshots/launcher-0.7/saves-landscape.png) |
+![A race on the test phone: touch controls, device indicators and the measurement panel over the game](analysis/screenshots/launcher-0.9.6/race.jpg)
 
-The launcher in Arabic, from version 0.7-beta. Newer versions look different and are also available in English.
+| Play | Graphics settings | Gamepad | Saves |
+|---|---|---|---|
+| ![Play page: game files, edition, boot files and driver are ready](analysis/screenshots/launcher-0.9.6/play-en.png) | ![Graphics settings: rendering resolutions, with 720p Performance selected](analysis/screenshots/launcher-0.9.6/graphics-en.png) | ![Gamepad page: connected gamepads, button test and remapping](analysis/screenshots/launcher-0.9.6/gamepad-en.png) | ![Saves page: copy saves off the phone, export and restore](analysis/screenshots/launcher-0.9.6/saves-en.png) |
+
+Version 0.9.6-beta on a REDMAGIC 9 Pro. The race runs at 720p and 30 FPS, with the optional measurement panel on (top left).
 
 ## Supported versions
 
