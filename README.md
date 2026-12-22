@@ -1,39 +1,132 @@
-# CTR Nitro-Fueled on Android
+# CTR Nitro-Fueled on Android (CTR port)
 
 **English** · [العربية](README_AR.md)
 
-An open-source project that runs **your own PS4 copy** of *Crash Team Racing Nitro-Fueled* on Android phones. It brings
-the [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) PC loader to ARM64, with the FEX JIT, the shadPS4 renderer
-and Mesa Turnip on Vulkan.
+[![Latest release](https://img.shields.io/github/v/release/ialshareef/CTR-NF-android-port?include_prereleases&label=latest%20beta)](https://github.com/ialshareef/CTR-NF-android-port/releases)
+[![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](docs/en/INSTALLATION.md#requirements)
+[![Architecture: ARM64](https://img.shields.io/badge/arch-ARM64-0091BD)](docs/en/INSTALLATION.md#requirements)
+[![GPU: Adreno 7xx](https://img.shields.io/badge/GPU-Adreno%207xx-BC0024)](docs/en/INSTALLATION.md#requirements)
+[![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
 
-> **Public beta.** The game itself is not included. You need your own legal dump of the game (PS4, USA, **CUSA13795**,
-> update **1.21**). Nothing in this project downloads game files. This project is not affiliated with Activision,
-> Beenox or Sony.
+**CTR port** is an open-source Android app that runs **your own PS4 copy** of *Crash Team Racing Nitro-Fueled* (USA or
+Europe, version 1.21) on Snapdragon phones. It is made for this one game; it is not a general PS4 emulator.
 
-## Status (0.9.5-beta, 2026-12-22)
+It is not a native rewrite of the game either. The app translates the game's x86-64 code to ARM64 with **FEX**, and draws
+its PS4 graphics through **Vulkan** with the **shadPS4** renderer and the **Mesa Turnip** driver. The loader comes from
+the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
-The app is called **CTR port** on your phone. **0.9.5-beta is a community testing build**, not a stable release.
+> **Public beta, tested on one phone model. The game is not included.** You need your own legal dump of the PS4 game with
+> update **1.21**, and a computer once to prepare it. Nothing in this project downloads game files. This project is not
+> affiliated with Activision, Beenox or Sony.
 
-| | |
+**[Download](https://github.com/ialshareef/CTR-NF-android-port/releases)** ·
+[Installation](#installation) · [Supported versions](#supported-versions) · [Features](#features) ·
+[Performance](#performance-and-limitations) · [Troubleshooting](#troubleshooting) · [Documentation](#documentation) ·
+[Credits](#credits-and-licence)
+
+## Screenshots
+
+| Play | Graphics settings |
 |---|---|
-| Runs | Adventure, races and menus, at a steady **30 FPS** in races (the game's own target); an experimental, opt-in **60 FPS** option (480p, USA edition, short sessions: heat) |
-| Tested on | REDMAGIC 9 Pro (Snapdragon 8 Gen 3, Adreno 750, Android 16) only. Other phones are not tested yet: [tell us](docs/en/BETA_TESTING.md) |
-| Game version | USA CUSA13795 v1.21: **supported**. Europe CUSA14876 v1.21: **experimental** (tested on one phone; 720p with files made from your own executable) ([details](docs/en/SUPPORTED_VERSIONS.md)) |
-| Controls | Touch (editable layouts) and Bluetooth/USB gamepads |
-| Online | Not available on Android (the app uses the internet only to check for app updates) |
-| Languages | 13: Arabic (right to left), Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish. Arabic and English are complete; the others are partial ([report](tools/i18n/REPORT.md)) |
-| Feedback | [Bug report](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=bug_report.yml) · [Crash or performance](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=crash_performance.yml) · [Feature request](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml) |
+| ![CTR port launcher on Android, Play page: game files, edition and boot files are ready](analysis/screenshots/launcher-0.7/play-landscape.png) | ![Graphics settings with the 720p, 900p and 1080p render resolutions](analysis/screenshots/launcher-0.7/settings-landscape.png) |
+| **Gamepad** | **Saves** |
+| ![Gamepad page for Bluetooth and USB controllers](analysis/screenshots/launcher-0.7/gamepad-landscape.png) | ![Saves page with a separate save folder per edition and a backup button](analysis/screenshots/launcher-0.7/saves-landscape.png) |
 
-## Quick Start — Three Steps
+The launcher in Arabic, from version 0.7-beta. Newer versions look different and are also available in English.
 
-1. Install the APK from [Releases](https://github.com/ialshareef/CTR-NF-android-port/releases) and open the app.
-2. **Game setup → Add Game: choose its folder…**: pick your own copy (the folder with `eboot.bin` and `sce_sys`, or
-   any folder above it). The app finds it and checks the edition and version. **The game runs from that folder:
-   nothing is copied and the folder is only read** (a copy into the app is optional).
-3. **Import the boot files**, then press **PLAY**. The three boot files are made from your game by OCTR Nitro-Fueled
-   **on a computer, once** (the phone cannot make them yet): [how](docs/en/INSTALLATION.md#3-boot-files-on-a-computer-once).
+## Supported versions
 
-Recommended layout for your copies: `game/CTR-Port/US` and `game/CTR-Port/EU` (**Game setup → Edition folders**). Details and the computer-only way are in the [installation guide](docs/en/INSTALLATION.md).
+| Edition | Title ID | Version | Status |
+|---|---|---|---|
+| **USA** | CUSA13795 | 1.21 | **Supported** |
+| **Europe** | CUSA14876 | 1.21 | **Experimental:** no 60 FPS; resolutions other than 1080p need files made from your own executable |
+| Any other edition or version | | | Refused, with the reason shown |
+
+| Phone | Status |
+|---|---|
+| REDMAGIC 9 Pro (Snapdragon 8 Gen 3, Adreno 750, Android 16) | **Tested.** The only phone tested so far |
+| Other Snapdragon phones with Adreno 7xx, Android 11 or newer | Not tested: [tell us how it runs](docs/en/BETA_TESTING.md) |
+| Mali, PowerVR and other GPUs | Not expected to work with the bundled Turnip driver |
+
+Details: [supported versions](docs/en/SUPPORTED_VERSIONS.md).
+
+## Installation
+
+1. **Install the APK** from [Releases](https://github.com/ialshareef/CTR-NF-android-port/releases) and open the app.
+2. **Game setup → Add Game: choose its folder…**: pick your own copy (the folder with `eboot.bin` and `sce_sys`, or any
+   folder above it). The app checks the edition and version. **The game runs from that folder: nothing is copied and the
+   folder is only read** (a copy into the app is optional).
+3. **Import the boot files**, then press **PLAY**. These three files are made from your game by OCTR Nitro-Fueled **on a
+   computer, once** (the phone cannot make them yet): [how](docs/en/INSTALLATION.md#3-boot-files-on-a-computer-once).
+
+The game takes about 22 GB. Full steps, requirements and the folder layout for two editions are in the
+[installation guide](docs/en/INSTALLATION.md).
+
+**Updating:** use **About → Check for Updates**, or install the new APK over the old one. The in-app update downloads only
+from this repository's releases, checks the SHA-256 and the signature, and asks before installing. If you download by hand,
+compare the APK with `SHA256SUMS.txt`. **Don't uninstall first:** uninstalling deletes the saves and game files inside
+the app's folder.
+
+## Features
+
+**Verified on the test phone**
+
+- Adventure, races and menus, offline, at **30 FPS** (the game's own limit) with the USA edition.
+- Play from your own game folder, without copying it.
+- Touch controls with editable layouts.
+- Performance preset (720p) and Saver (900p, upscaled to 1080p); motion blur can be turned off (USA edition).
+- Display modes for long screens: fit, stretch, crop, integer and custom aspect ratio.
+- Separate saves for each edition, with backups inside the app.
+- The bundled Mesa Turnip driver.
+
+**Experimental**
+
+| Feature | What to know |
+|---|---|
+| 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable |
+| European edition | Runs, with fewer tests than the USA edition. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
+| 1440p and 2160p | Very slow: 1440p ran at 19 FPS in a race (European edition) |
+| Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
+| Importing another Turnip driver | The app goes back to the bundled driver if the imported one fails at start |
+
+**Also in the app:** the *Unlock Everything* mod with its own separate save, and 13 interface languages (Arabic and English are complete, the others are [partial](tools/i18n/REPORT.md)).
+
+**Not available:** online play. The app uses the internet only to check for and download its own updates.
+
+## Performance and limitations
+
+All figures are from one REDMAGIC 9 Pro; other phones will differ.
+
+| Setting | Measured in races |
+|---|---|
+| 720p, USA edition | 30.0 FPS |
+| 720p, European edition | 29.9 FPS |
+| 900p, European edition | 28.9 FPS |
+| 480p with the experimental 60 FPS option, USA edition | 58.3–59.7 FPS on average, in races of 3–4 minutes |
+
+- **Heat is the main limit.** For long sessions choose **Performance (720p)** in Settings → Graphics; a new install starts
+  at 1080p. At 1080p the phone's surface warmed by about 2 °C per minute.
+- **60 FPS:** the surface reached 52 °C after about 4–5 minutes. An earlier version of the option stopped with a GPU error
+  in 3 of 9 races; the current one had 10 races without it, which is good evidence but not proof.
+- Short pauses are normal in the first races, while the shader cache is being built.
+- Resolutions other than 1080p, and mods, need files made once from your own game with
+  [`tools/mods`](tools/mods/README.md).
+
+More: [graphics settings](docs/en/GRAPHICS_SETTINGS.md).
+
+## Troubleshooting
+
+| Problem | First thing to try |
+|---|---|
+| PLAY is grey | Press **Fix it: Game setup**; the button also says why |
+| The game is not found | Choose the folder that holds **both** `eboot.bin` and `sce_sys` |
+| Black screen after PLAY | Wait about 40 seconds the first time. If it stays black, go back to the bundled GPU driver |
+| Hot phone or falling FPS | Choose Performance (720p) or Saver (900p) and take off the case |
+
+More problems and fixes are in the [troubleshooting guide](docs/en/TROUBLESHOOTING.md). Still stuck?
+[Report a bug](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=bug_report.yml) ·
+[Crash or performance](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=crash_performance.yml) ·
+[Request a feature](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml)
 
 ## Documentation
 
@@ -52,15 +145,23 @@ Recommended layout for your copies: `game/CTR-Port/US` and `game/CTR-Port/EU` (*
 | [Project overview](docs/en/PROJECT_OVERVIEW.md) | How it works, architecture, reports |
 | [Signing](docs/en/SIGNING.md) | How releases are signed and updated |
 
-## Download
+## Credits and licence
 
-Get the APK from [Releases](https://github.com/ialshareef/CTR-NF-android-port/releases) and check it against
-`SHA256SUMS.txt`. From 0.8-beta the app can check for updates itself (**About → Check for Updates**): it downloads only
-from this repository's releases, checks the SHA-256 and the signature, and asks before installing. To update by hand, install over your current version. **Don't uninstall first:** uninstalling deletes the
-game files and saves inside the app's folder.
+This project stands on the work of others:
 
-## Licence and source
+- [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC), the PC loader this app is based on. It comes from
+  [CTR-NitroFueled-PC](https://github.com/GetLostIn/CTR-NitroFueled-PC) and
+  SacredFire by T3CHNOLOG1C.
+- [Bloodborne-Android](https://github.com/ducvd89/Bloodborne-Android) 1.2.0: the CPU bridge and the Android presentation
+  path.
+- [FEX](https://github.com/FEX-Emu/FEX): x86-64 to ARM64 translation.
+- [shadPS4](https://github.com/shadps4-emu/shadPS4): the PS4 graphics renderer, as used in OCTR.
+- [Mesa](https://gitlab.freedesktop.org/mesa/mesa) Turnip: the Vulkan driver for Adreno.
+- Camiloop: the *Unlock Everything* mod.
 
-The project is licensed under [GPL-2.0-or-later](LICENSE). The libraries in the APK and their licences are listed in
+The project is licensed under [GPL-2.0-or-later](LICENSE). Every library in the APK and its licence is listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Each release includes the complete corresponding source as a
 `-source.tar.xz` archive; [SOURCE.md](SOURCE.md) explains how to build it.
+
+*Crash Team Racing*, *Nitro-Fueled* and *PlayStation* are trademarks of their owners, named here only to identify the game
+this software runs.
