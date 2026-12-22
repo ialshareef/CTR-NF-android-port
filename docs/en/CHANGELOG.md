@@ -18,12 +18,34 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **Both editions**
 - The 1440p choice now says how slow it is: 19 FPS in a race on the test phone (measured on the European edition).
 
+**While playing**
+- **Quick settings:** swipe inward from the right edge for touch controls, device indicators, the measurement panel and the
+  volume, without stopping the game.
+- **Measurement panel** (Settings → Performance, off by default): small and fixed at the top left, with a live graph of the
+  real frame times. Touch controls under it still work.
+- **FPS indicator:** N/A while the game is paused, then the speed counted from the first frames after you continue.
+- Two parts of the app can no longer overwrite each other's settings, and each settings change is written to
+  `settings-changes.log` with its time and source.
+
 **Know this about the 60 FPS option on the USA edition**
 - It is unchanged and still opt-in, but the European tests used the same settings, so the GPU error may happen there too.
   The kart may also behave slightly differently than at 30 FPS. The recommended setting stays Performance (720p, 30 FPS).
 
 **Tested**
-- On the REDMAGIC 9 Pro, with test saves, on a test build with the same launcher code except the 1440p text: switching
+- The quick settings, the panel (English and Arabic) and the N/A while paused: on the REDMAGIC 9 Pro, on earlier test builds.
+- FPS after a pause, on the same phone (USA edition, 720p, test save): N/A for the whole of all six pauses. In the five
+  where the game was then left running, the number was back in a picture taken 1.2 to 2 seconds after continuing (about
+  10 seconds before): three times on the title screen (30 or 31), twice in a race (29 and 30). The graph went on without
+  counting the pause as a drop, and started empty after a game restart.
+- That test build showed 58 FPS for a moment while the game was starting. Those were black frames from before the game's
+  first picture, not its speed; this release does not count them. Checked with this release's APK on the same phone: "…"
+  while starting, then 30, with no false number in 64 pictures.
+- The same APK in two short races (USA edition, 720p, test save): N/A in three pauses, 30 again in pictures taken 1.5 to
+  2.1 seconds after continuing; 30.0 FPS on average in the race without a pause; accelerating and steering by touch, and
+  the ☰ button under the panel, work. Not confirmed inside a race: L1, L2 and L3 under the panel (they passed a separate
+  check of the game screen on the phone). The panel covers the race timer and some of the racers' pictures.
+- The settings fix: automated tests only, not on a phone.
+- On the REDMAGIC 9 Pro, with test saves, on an earlier test build without the "While playing" changes: switching
   editions, the mod and motion-blur switches, and PLAY. European races: 720p 29.9 FPS, 900p 28.9 FPS. USA 720p race (on
   0.9.5 code): 30.0 FPS. Not tested: long European sessions, other phones.
 

@@ -60,6 +60,8 @@ final class Mods {
 
     /** What one start of the game gets. */
     static final class Plan {
+        String renderResolution = "1080"; // the render resolution asked for, in lines
+        int fpsLimit = 30;                // the game's own, or 60 with the 60 FPS patch
         final Map<String, String> env = new LinkedHashMap<>();
         File patches;
         final List<String> applied = new ArrayList<>();
@@ -70,16 +72,42 @@ final class Mods {
 
     // ---- stored choices ----
 
+    /** A settings file as it was read, so that store() can tell what was changed since. */
+    private static final class Read extends Properties {
+        final transient File file; final transient Properties was = new Properties();
+        Read(File f) { file = f.getAbsoluteFile(); }
+    }
     static Properties load(File f) {
-        Properties p = new Properties();
+        Read p = new Read(f);
         if (f.isFile()) try (InputStream in = new FileInputStream(f)) { p.load(in); } catch (Exception e) { /* defaults */ }
+        p.was.putAll(p);
         return p;
     }
 
-    static void store(File f, Properties p) throws Exception {
+    /** Settings read with load() and changed: only the changed keys are written, over what the file holds now. Two
+     *  screens or threads that had read the same file then cannot put each other's settings back. Settings made any
+     *  other way (Restore Defaults), or whose file is gone, are written whole. */
+    static synchronized void store(File f, Properties p) throws Exception {
+        Properties before = load(f);
+        if (f.isFile() && p instanceof Read && ((Read) p).file.equals(f.getAbsoluteFile())) {
+            Properties was = ((Read) p).was, now = new Properties();
+            now.putAll(before);
+            for (String k : was.stringPropertyNames()) if (!p.containsKey(k)) now.remove(k);
+            for (String k : p.stringPropertyNames()) if (!p.getProperty(k).equals(was.getProperty(k))) now.setProperty(k, p.getProperty(k));
+            p.clear();
+            p.putAll(now);
+            was.clear();
+            was.putAll(now);
+        }
         File tmp = new File(f.getPath() + ".tmp");
         try (OutputStream out = new FileOutputStream(tmp)) { p.store(out, "CTR test app"); }
         if (!tmp.renameTo(f)) { Files.copy(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); tmp.delete(); }
+        SettingsLog.stored(f, before, p);
+    }
+    /** Notes settings that something other than the app changed since it last wrote them (SettingsLog). */
+    static void lookAtSettings(Context c) {
+        File[] files = settingsDir(c).listFiles((d, n) -> n.endsWith(".properties"));
+        if (files != null) for (File f : files) SettingsLog.look(f);
     }
 
     /** Which mods are on is kept per edition: a mod turned on for one edition is not on for the other. */
@@ -414,6 +442,7 @@ final class Mods {
             String res = resolution(g);
             String problem = resolutionProblem(c, res);
             if (problem != null) { log.accept("A| graphics: " + res + "p not available (" + problem + "), using 1080p"); res = "1080"; }
+            p.renderResolution = res;
             if (!res.equals("1080")) {
                 List<Write> r = renderPatch(c, res);
                 writesBase = base;
@@ -465,6 +494,7 @@ final class Mods {
                 p.patches = new File(c.getFilesDir(), "run-patches.bin");
                 writePatch(p.patches, writesBase, writes);
             }
+            if ("1".equals(ini.get("patch_60fps"))) p.fpsLimit = 60;
             if (!ini.isEmpty()) {
                 File f = new File(settingsDir(c), "bbport.ini");
                 StringBuilder s = new StringBuilder("# written by the app at each start (Mods.java)\n");

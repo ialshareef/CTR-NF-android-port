@@ -2,99 +2,230 @@ package dev.ctrnf.testapp;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import java.util.Map;
 
 /** The monitor's panel over the picture (BB_PERF=1; BB_PERF_OVERLAY=0 leaves it out). A plain Android view drawn
- *  by the app's own UI thread once a second: nothing is added to the game's Vulkan work.
- *  Drag: move. Tap: short or detailed. Double tap: hide to a small "perf" tag (tap the tag to show it again).
+ *  by the app's own UI thread, looked at four times a second and redrawn when a reading changed: nothing is added to the game's Vulkan work.
+ *  At the top left, over some touch controls but beside the indicators; its lines, text size and place follow the
+ *  screen and the system's font scale so that no line is cut off (PanelLayout). It takes no finger
+ *  itself (watch): every finger goes on to the controls. Tap: short or detailed. Double tap: hide to a small "perf" tag (tap the tag to show it again).
  *  Long press: text size (3 steps). adb: --es command "overlay on|off|short|detail". */
 final class PerfOverlay extends TextView {
-    private static final String NA = "N/A";
+    private static final String NA = PanelLayout.NA;
     private final Monitor monitor;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean detail, hidden;
     private int size = 1;
-    private float downX, downY, startX, startY;
-    private boolean dragged;
+    private boolean watching;
+    private final FrameGraph.Smooth fps = new FrameGraph.Smooth();
+    private long lastFpsTick;
+    private final Paint graphPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path graphPath = new Path();
+    private int dp(float n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private final GestureDetector gestures;
+    interface Under { boolean control(float x, float y); }
+    /** Whether a touch control lies at this point of the screen, under the panel. */
+    Under under = (x, y) -> false;
+    /** The part at the top of the screen to leave free (the indicators and the button over them), or null. */
+    java.util.function.Supplier<android.view.View> free = () -> null;
+    private int freeLeft, freeBottom;
+    private PanelLayout.Screen screen;
+    private PanelLayout.Fit fit;
+    private boolean fitDetail;
+    private String fitLanguage;
+    private final android.text.TextPaint measure = new android.text.TextPaint();
+    private final PanelLayout.Font font = new PanelLayout.Font() {
+        @Override public float width(String t, float px) { measure.setTextSize(px); return measure.measureText(t); }
+        @Override public int height(String t, float px, int width) {
+            measure.setTextSize(px);
+            return android.text.StaticLayout.Builder.obtain(t, 0, t.length(), measure, width).setUseLineSpacingFromFallbacks(true).build().getHeight();
+        }
+    };
+    private String shown = "";
+    private float[] shownFrames;
+    private boolean shownStalled;
 
     PerfOverlay(Context c, Monitor m) {
         super(c);
         monitor = m;
         setTypeface(Typeface.MONOSPACE);
         setTextColor(0xffe8f0e8);
-        setBackgroundColor(0x99000000);
-        int pad = (int) (4 * getResources().getDisplayMetrics().density);
-        setPadding(pad * 2, pad, pad * 2, pad);
-        setTextDirection(TEXT_DIRECTION_LTR);
-        applySize();
+        android.graphics.drawable.GradientDrawable panel = new android.graphics.drawable.GradientDrawable();
+        panel.setColor(0xe60c1116);
+        panel.setCornerRadius(dp(4));
+        panel.setStroke(Math.max(1, dp(1)), 0xff52616b);
+        setBackground(panel);
+        measure.set(getPaint());
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
-        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+        lp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+        lp.leftMargin = dp(8);
+        lp.topMargin = dp(8);
         setLayoutParams(lp);
         gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onSingleTapConfirmed(MotionEvent e) { if (hidden) hidden = false; else detail = !detail; refresh(); return true; }
             @Override public boolean onDoubleTap(MotionEvent e) { hidden = !hidden; refresh(); return true; }
-            @Override public void onLongPress(MotionEvent e) { if (!dragged) { size = (size + 1) % 3; applySize(); } }
+            @Override public void onLongPress(MotionEvent e) { size = (size + 1) % 3; refresh(); }
         });
-        ui.post(this::tick);
     }
-    private void applySize() { setTextSize(new float[] {7, 9, 12}[size]); }
 
     void command(String what) {
         switch (what) {
             case "on": hidden = false; setVisibility(VISIBLE); break;
             case "off": setVisibility(GONE); break;
-            case "short": detail = false; hidden = false; break;
-            case "detail": detail = true; hidden = false; break;
+            case "short": detail = false; hidden = false; setVisibility(VISIBLE); break;
+            case "detail": detail = true; hidden = false; setVisibility(VISIBLE); break;
         }
         refresh();
     }
 
-    @Override public boolean onTouchEvent(MotionEvent e) {
-        gestures.onTouchEvent(e);
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); startX = getTranslationX(); startY = getTranslationY(); dragged = false; break;
-            case MotionEvent.ACTION_MOVE:
-                float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                if (Math.abs(dx) + Math.abs(dy) > 20) dragged = true;
-                if (dragged) { setTranslationX(startX + dx); setTranslationY(startY + dy); }
-                break;
+    /** Sees each touch of the screen before the views get it. One finger that lands on the panel, and not on a control
+     *  under it, may tap, double tap or hold; a second finger ends that. */
+    void watch(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            float x = e.getX(), y = e.getY();
+            watching = getVisibility() == VISIBLE && x >= getLeft() && x < getRight() && y >= getTop() && y < getBottom() && !under.control(x, y);
         }
-        return true; // touches on the panel do not reach the buttons under it
+        if (!watching) return;
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            MotionEvent end = MotionEvent.obtain(e);
+            end.setAction(MotionEvent.ACTION_CANCEL);
+            gestures.onTouchEvent(end);
+            end.recycle();
+            watching = false;
+        } else gestures.onTouchEvent(e);
     }
+    @Override public boolean onTouchEvent(MotionEvent e) { return false; }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ui.post(this::tick);
+    }
+    @Override protected void onDetachedFromWindow() {
+        ui.removeCallbacksAndMessages(null);
+        super.onDetachedFromWindow();
+    }
     private void tick() {
-        refresh();
-        if (getParent() != null || !isAttachedToWindow()) ui.postDelayed(this::tick, 1000);
+        if (getVisibility() == VISIBLE) refresh();
+        if (isAttachedToWindow()) ui.postDelayed(this::tick, 250);
     }
     private String g(String k) { String v = monitor.now.get(k); return v == null ? NA : v; }
 
-    private void refresh() {
-        if (hidden) { setText("perf"); return; }
-        Map<String, String> n = monitor.now;
-        String temp = g("hottest");
-        if (!detail) {
-            setText("FPS " + g("fps") + " | " + g("frame_ms") + "ms | CPU " + g("game_cpu") + "% | GPU " + g("gpu_mhz") + "MHz " + g("gpu_busy")
-                + "% | cpu-* " + g("cpu_zones") + "C | kgsl " + g("kgsl_temp") + "C | bat " + g("battery_c") + "C | RSS " + g("rss_mb") + "MB");
-            return;
+    /** Only this number is smoothed, and only upward (FrameGraph.Smooth). Drops and graph data remain raw. */
+    private String fpsText() {
+        long now = android.os.SystemClock.uptimeMillis();
+        long elapsed = lastFpsTick == 0 ? 250 : now - lastFpsTick;
+        lastFpsTick = now;
+        if (monitor.paused() || monitor.stalled()) { fps.reset(); return NA; }
+        try {
+            float real = Float.parseFloat(g("fps"));
+            if (!Float.isFinite(real) || real < 0) throw new NumberFormatException();
+            return String.format(java.util.Locale.US, "%.1f", fps.next(real, elapsed));
+        } catch (NumberFormatException e) { fps.reset(); return NA; }
+    }
+
+    /** Each frame's time, oldest left. The bright line is the time a frame should take; a slow frame has an orange
+     *  bar, a drop (3 times the target or more) a red one up to the top. Grey: no new frames are coming. */
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        if (hidden) return;
+        float left = dp(28), right = getWidth() - dp(9);
+        float top = getHeight() - dp((fit == null ? PanelLayout.GRAPH : fit.graph) - 9), bottom = getHeight() - dp(9);
+        if (right <= left || bottom <= top) return;
+        float target = FrameGraph.target(monitor.fpsLimit), scale = (bottom - top) / FrameGraph.top(target);
+        graphPaint.setStyle(Paint.Style.FILL);
+        graphPaint.setTextSize(dp(9));
+        for (int k = 0; k <= 3; ++k) {
+            float y = bottom - scale * target * k;
+            graphPaint.setStrokeWidth(dp(1));
+            graphPaint.setColor(k == 1 ? 0xffc0cbd3 : 0xff54626c);
+            canvas.drawLine(left, y, right, y, graphPaint);
+            if (k == 2) continue;
+            graphPaint.setColor(0xffc0cbd3);
+            canvas.drawText(String.valueOf(Math.round(target * k)), dp(8), y + dp(k == 3 ? 7 : k == 0 ? 0 : 3), graphPaint);
         }
-        StringBuilder s = new StringBuilder();
-        s.append("FPS ").append(g("fps")).append("  frame avg ").append(g("frame_ms")).append(" ms, max ").append(g("frame_ms_max")).append(" ms\n");
-        s.append("pacing ").append(g("pacing")).append('\n');
-        s.append("CPU MHz ").append(g("cpu_mhz")).append("  gov ").append(g("cpu_governor")).append("  use ").append(g("cpu_use")).append("%\n");
-        s.append("game ").append(g("game_cpu")).append("% of a core; threads ").append(g("threads")).append('\n');
-        s.append("GPU ").append(g("gpu_mhz")).append(" MHz, busy ").append(g("gpu_busy")).append("%, draws/frame ").append(g("draws_frame")).append('\n');
-        s.append("thermal status ").append(g("thermal_status")).append(", headroom ").append(g("headroom")).append(", battery ").append(g("battery_c")).append(" C\n");
-        s.append("zones (raw names): cpu-* max ").append(g("cpu_zones")).append(" C, gpuss-* max ").append(g("gpuss_zones")).append(" C, skin-msm-therm ").append(g("skin"))
-         .append(" C; kgsl temp ").append(g("kgsl_temp")).append(" C; hottest ").append(temp).append('\n');
-        s.append("RSS ").append(g("rss_mb")).append(" MB, PSS ").append(g("pss_mb")).append(" MB, Vulkan ").append(g("vulkan_mb")).append(" MB, RAM ").append(g("ram")).append('\n');
-        s.append("session ").append(monitor.dir.getName());
-        setText(s);
+        float[] frames = monitor.recentFrames();
+        boolean stalled = monitor.stalled();
+        graphPath.reset();
+        boolean started = false;
+        graphPaint.setStrokeWidth(dp(2));
+        for (int i = 0; i < frames.length; ++i) {
+            int level = FrameGraph.level(frames[i], target);
+            if (level == FrameGraph.UNKNOWN) { started = false; continue; }
+            float x = right - (right - left) * (frames.length - 1 - i) / (FrameGraph.FRAMES - 1);
+            float y = Math.max(top, bottom - scale * frames[i]);
+            if (level != FrameGraph.GOOD) {
+                graphPaint.setColor(level == FrameGraph.DROP ? Indicators.RED : Indicators.ORANGE);
+                canvas.drawLine(x, bottom, x, y, graphPaint);
+            }
+            if (!started) { graphPath.moveTo(x, y); started = true; } else graphPath.lineTo(x, y);
+        }
+        graphPaint.setStyle(Paint.Style.STROKE);
+        graphPaint.setStrokeWidth(dp(1));
+        graphPaint.setColor(stalled ? 0xff8a949c : 0xff63dfbd);
+        canvas.drawPath(graphPath, graphPaint);
+    }
+
+    /** The screen as it is now: its size, the font scale and what is to stay free at the top. */
+    private PanelLayout.Screen screen(android.view.View parent) {
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        android.view.View keep = free.get();
+        if (keep == null || keep.getVisibility() != VISIBLE) freeLeft = freeBottom = 0;
+        else if (keep.getWidth() > 0) { // 0: just made, its place is known at the next look
+            freeLeft = PanelLayout.steady(freeLeft, keep.getLeft(), dp(24), true);
+            freeBottom = PanelLayout.steady(freeBottom, keep.getBottom(), dp(24), false);
+        }
+        float[] sizes = new float[3];
+        for (int i = 0; i < 3; ++i) sizes[i] = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, PanelLayout.SIZES[i], m);
+        return new PanelLayout.Screen(parent.getWidth(), parent.getHeight(), m.density, sizes, freeLeft, freeBottom);
+    }
+
+    private void refresh() {
+        if (!(getParent() instanceof android.view.View)) return;
+        android.view.View parent = (android.view.View) getParent();
+        if (parent.getWidth() == 0 || parent.getHeight() == 0) return; // not laid out yet
+        boolean rtl = L.direction() == LAYOUT_DIRECTION_RTL;
+        setTextDirection(rtl ? TEXT_DIRECTION_RTL : TEXT_DIRECTION_LTR);
+        setGravity(rtl ? android.view.Gravity.RIGHT : android.view.Gravity.LEFT);
+        float target = FrameGraph.target(monitor.fpsLimit);
+        String state = monitor.paused() ? L.t("إيقاف مؤقت", "Paused") : monitor.stalled() ? L.t("لا تصل إطارات جديدة", "No new frames") : null;
+        java.util.List<PanelLayout.Row> rows = PanelLayout.rows(detail, monitor.now::get, hidden ? NA : fpsText(), monitor.dir.getName(),
+            PanelLayout.caption(new FrameGraph(monitor.recentFrames(), target), target, state));
+        PanelLayout.Screen now = screen(parent);
+        if (fit == null || !now.equals(screen) || detail != fitDetail || !L.code().equals(fitLanguage)) {
+            fit = PanelLayout.fit(now, rows, font);
+            screen = now;
+            fitDetail = detail;
+            fitLanguage = L.code();
+        } else if (!hidden) PanelLayout.keep(fit, now, rows, font);
+        float px = fit.size(now, size);
+        if (getTextSize() != px) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
+        if (getMaxWidth() != fit.maxWidth) setMaxWidth(fit.maxWidth);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
+        if (lp.topMargin != fit.top) { lp.topMargin = fit.top; setLayoutParams(lp); }
+        if (hidden) { room(dp(4)); show("perf"); return; }
+        room(dp(fit.graph));
+        show(PanelLayout.flow(rows, font, px, fit.textWidth(now)));
+    }
+    /** Room under the text (the graph's). TextView.setPadding draws again even when nothing changes. */
+    private void room(int below) { if (getPaddingBottom() != below || getPaddingLeft() != dp(8)) setPadding(dp(8), dp(4), dp(8), below); }
+    /** Lays out and draws again only for a new text or new frames. */
+    private void show(String text) {
+        float[] frames = monitor.recentFrames();
+        boolean stalled = monitor.stalled();
+        if (frames != shownFrames || stalled != shownStalled) invalidate();
+        shownFrames = frames;
+        shownStalled = stalled;
+        if (text.equals(shown)) return;
+        shown = text;
+        setText(text);
     }
 }

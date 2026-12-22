@@ -1,7 +1,6 @@
 package dev.ctrnf.testapp;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -34,6 +33,29 @@ public final class MainActivity extends Activity {
     private boolean visible, focused, menu;
     private SurfaceView surface;
     private PerfOverlay overlay;
+    private QuickPanel quick;
+
+    private void saveSetting(String key, String value) {
+        java.util.Properties app = Mods.load(Launcher.appState(this));
+        app.setProperty(key, value);
+        try { Mods.store(Launcher.appState(this), app); } catch (Exception ignored) { }
+    }
+
+    /** What the quick panel (QuickPanel.java) reads and changes while the game runs. */
+    private final class QuickHost implements QuickPanel.Host {
+        @Override public boolean ready() { return !menu && !exiting && ending == null && Game.current != null && Game.current.running(); }
+        @Override public void toggleTouch() { touchButton.performClick(); }
+        @Override public boolean indicators() { return indicators != null; }
+        @Override public void indicators(boolean on) {
+            saveSetting("stats", on ? "1" : "0");
+            if (indicators != null) { indicators.stop(); indicators = null; bar = null; }
+            root.removeView(top);
+            addTop();
+        }
+        @Override public PerfOverlay overlay() { return overlay; }
+        @Override public float volume() { return Game.current == null ? 1 : Game.current.volume(); }
+        @Override public void volume(float v) { if (Game.current != null) Game.current.volume(v); }
+    }
 
     /** The performance monitor's panel and screenshots, when the game runs with BB_PERF=1 (BB_PERF_OVERLAY=0: no panel). */
     private void attachMonitor() {
@@ -45,12 +67,15 @@ public final class MainActivity extends Activity {
         String mode = getIntent().getStringExtra("mode");
         if (mode != null && mode.contains("BB_PERF_OVERLAY=0")) return;
         overlay = new PerfOverlay(this, game.monitor);
+        overlay.under = controls::hits;
+        overlay.free = () -> top;
         root.addView(overlay);
     }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Launcher.keepCrashes(this);
+        Mods.lookAtSettings(this);
         L.init(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
@@ -62,6 +87,7 @@ public final class MainActivity extends Activity {
         root.addView(view);
         root.addView(controls);
         addTop();
+        quick = new QuickPanel(this, root, controls, new QuickHost());
         setContentView(root);
         // The presenter (present/bbpresent-pacing.patch) reads the app's environment: frame pacing (on unless the
         // mode words say BB_PRESENT_PACING=0; read once, when it first starts) and the display mode (Display.java;
@@ -130,7 +156,7 @@ public final class MainActivity extends Activity {
         }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.topMargin = dp(4);
-        root.addView(top, lp);
+        root.addView(top, root.indexOfChild(controls) + 1, lp); // under the measurement panel, also when it is made again
     }
     private void showTouchButton() {
         boolean hidden = controls.touchHidden();
@@ -145,7 +171,9 @@ public final class MainActivity extends Activity {
         controls.setVisibility(View.VISIBLE);
         if (top != null) top.setVisibility(View.VISIBLE);
         try {
+            float volume = Game.current == null ? 1 : Game.current.volume(); // "Restart" keeps the volume
             Game.current = new Game(this, mode == null ? "play" : mode);
+            Game.current.volume(volume);
             Game.current.whenEnded(this::showEnd);
             apply();
             attachMonitor();
@@ -187,7 +215,8 @@ public final class MainActivity extends Activity {
         if (exiting) return; // the game runs on until it is ended
         final boolean away = !visible || !focused || menu;
         if (away) controls.release();
-        if (Game.current != null) Game.current.pause(away);
+        if (Game.current != null) Game.current.pause(away, menu ? "a menu of the app is open" : !visible ? "the game screen left the front" : !focused ? "another window took the focus" : "the game screen is in front");
+        if (indicators != null) indicators.paused();
     }
     @Override protected void onResume() {
         super.onResume();
@@ -207,7 +236,14 @@ public final class MainActivity extends Activity {
         c.hide(WindowInsets.Type.systemBars());
     }
 
-    @Override public void onBackPressed() { showMenu(); }
+    @Override public void onBackPressed() { if (quick.isOpen()) quick.close(); else showMenu(); }
+
+    /** The measurement panel only looks on: every finger goes to the controls, also one that lands on the panel. */
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        SettingsLog.touched(this, e);
+        if (overlay != null && !menu && !exiting && ending == null) overlay.watch(e);
+        return super.dispatchTouchEvent(e);
+    }
 
     /** A controller (Gamepad.java) plays as the pad while the game screen is in front and no dialog has the keys. */
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
@@ -226,11 +262,12 @@ public final class MainActivity extends Activity {
     private void showMenu() {
         if (Game.current == null || !Game.current.running()) { finish(); return; }
         if (menu || exiting) return;
+        quick.close();
         menu = true;
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), "Exit Game"};
         final int[] chosen = {0};
-        new AlertDialog.Builder(this).setTitle(L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
+        new Popup(this).setTitle(L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
             .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
                 if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
                 if (chosen[0] == 2) { confirmExit(); return; }
@@ -243,7 +280,7 @@ public final class MainActivity extends Activity {
     private void confirmExit() {
         menu = true;
         apply();
-        new AlertDialog.Builder(this).setTitle("Exit Game").setMessage(L.t("هل تريد الخروج من اللعبة؟ يُنتظر انتهاء أي حفظ قبل الإغلاق.", "Are you sure you want to exit the game? Any save in progress is finished first."))
+        new Popup(this).setTitle("Exit Game").setMessage(L.t("هل تريد الخروج من اللعبة؟ يُنتظر انتهاء أي حفظ قبل الإغلاق.", "Are you sure you want to exit the game? Any save in progress is finished first."))
             .setPositiveButton(L.t("نعم", "Yes"), (d, w) -> exitGame()).setNegativeButton(L.t("لا", "No"), null)
             .setOnDismissListener(d -> { menu = false; if (!exiting) apply(); }).show();
     }
@@ -261,10 +298,11 @@ public final class MainActivity extends Activity {
         final Game game = Game.current;
         if (game == null || !game.running()) { toLauncher(); return; }
         exiting = true;
+        quick.close();
         controls.release();
         controls.setVisibility(View.GONE);
         if (top != null) top.setVisibility(View.GONE);
-        game.pause(false);
+        game.pause(false, "Exit Game: a save may finish");
         TextView note = new TextView(this);
         note.setText(L.t("جارٍ الخروج… ينتظر انتهاء أي حفظ", "Exiting… waiting for any save to finish"));
         note.setTextSize(18);
@@ -302,6 +340,7 @@ public final class MainActivity extends Activity {
         showEnd((g.driverNote != null ? g.driverNote + "\n" : "") + g.meaning() + " (" + g.code + ")", g.shownLog());
     }
     private void showEnd(String title, String log) {
+        quick.close();
         controls.setVisibility(View.GONE);
         if (top != null) top.setVisibility(View.GONE);
         if (ending != null) root.removeView(ending);

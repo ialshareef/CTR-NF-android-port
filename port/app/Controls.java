@@ -180,6 +180,9 @@ final class Controls extends View {
         layout.y[i] = 1 - cy / h;
     }
 
+    /** Whether a finger landing here would press a control. */
+    boolean hits(float x, float y) { return find(x, y) != NONE; }
+
     private int find(float x, float y) {
         if (touchHidden && !editing) return !layout.hidden[MENU] && Math.hypot(x - px(MENU), y - py(MENU)) < pr(MENU) * 1.25 ? MENU : NONE;
         for (int s = 0; s < 2; ++s) {

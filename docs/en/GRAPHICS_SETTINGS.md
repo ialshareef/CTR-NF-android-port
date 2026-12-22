@@ -58,7 +58,42 @@ The number's colour:
 - **orange**: nearing a limit;
 - **red**: at a limit.
 
-N/A means that sensor cannot be read on your device: nothing is guessed. Limits come from your own phone's thermal
+N/A means that sensor cannot be read on your device: nothing is guessed. FPS also shows N/A while the game is paused; after you continue, the number
+comes back once about a second of new frames has been counted. While the game starts it shows "…". Limits come from your own phone's thermal
 trip points, so they differ between devices. Tap the chips for the exact limits.
 
 Turn them off in **Settings → Performance**. When orange or red stays on, lower the preset (Saver or Performance).
+
+## Measurement panel and frame-time graph
+
+**Settings → Performance → Detailed measurement panel** turns it on or off (off by default). It takes effect the next
+time the game starts, and also writes a session file to `perf/`.
+
+- Tap: compact or detailed. Double-tap: shrink to a small tag. Hold: text size.
+- The panel stays at the left, beside the device indicators. Touch controls under it (L1, L2, L3, ☰) are covered but still
+  work.
+- It follows your phone's font size. When the detailed view does not fit at the size you chose, its text gets smaller so
+  that every line stays visible.
+- The graph shows the real time of each of the last 240 frames (about 8 seconds at 30 FPS), from the game's own frame
+  log. It updates about once a second. Higher is slower; the bright line is the target (33 ms at 30 FPS, 17 ms at 60 FPS).
+- **Orange bar**: a slow frame (1.4 times the target or more). **Red bar**: a severe drop (3 times or more). The line above
+  counts them and gives the worst frame. **Grey line**: no new frames are arriving (loading or paused).
+- *Resolution* is what you chose. *Measured* is the size the engine itself reported when it first drew the scene
+  (N/A until then). Above 1080p or below it, the picture is then scaled for the screen.
+- N/A means there is no reading. The time the game is paused is not counted as a drop.
+
+## Quick settings while playing
+
+Swipe inward from the **right edge**, away from the touch buttons. The game goes on, and a stick or button you hold
+stays held. Close it with **Close** or Back. With gesture navigation, Android's Back swipe works from the left edge
+only during the game.
+
+Start the swipe above the very bottom of the screen. A swipe that starts there is Android's own Home gesture, and
+the phone may show "Swipe up again". The game is not affected.
+
+Every settings change is written to `settings-changes.log` in the app's folder on the phone, with the time and what
+made it. Use it when a setting changed and you do not know why.
+
+| Changes at once | Needs a game restart | Needs the app closed and opened |
+|---|---|---|
+| game volume (until the game is closed), touch controls, device indicators, view of the measurement panel | resolution, motion blur, 60 FPS, mods, display mode, GPU driver, measurement panel on/off | frame pacing |

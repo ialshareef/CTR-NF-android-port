@@ -1,7 +1,6 @@
 package dev.ctrnf.testapp;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -32,6 +31,7 @@ public final class ControlsEditor extends Activity {
     private FrameLayout.LayoutParams barPlace;
     private float[][] spaceBase; // the group's places when the spacing slider was taken
 
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle state) {
         L.init(this);
         super.onCreate(state);
@@ -177,7 +177,7 @@ public final class ControlsEditor extends Activity {
         tMode = small("", v -> { ButtonToggle b = pad.layout.toggle; b.mode = ButtonToggle.TAP.equals(b.mode) ? ButtonToggle.HOLD : ButtonToggle.TAP; b.reset(); toggleShown(); });
         tDefault = small("", v -> { ButtonToggle b = pad.layout.toggle; b.startSecondary = !b.startSecondary; b.reset(); toggleShown(); });
         for (Button b : new Button[] {tOn, tMain, tSecond, tMode, tDefault}) r.addView(b);
-        r.addView(small("?", v -> new AlertDialog.Builder(this).setTitle(L.t("زر بوظيفتين", "Button Toggle"))
+        r.addView(small("?", v -> new Popup(this).setTitle(L.t("زر بوظيفتين", "Button Toggle"))
             .setMessage(L.t("زر واحد يرسل أحد زرين، مثل ✕ أثناء السباق و▼ للانعطاف الحاد. زر التبديل ⇄ يختار الوظيفة:\n\n"
                 + "• اللمس للتبديل: لمسة تبدّل الوظيفة وتبقى حتى لمسة أخرى.\n• الضغط المستمر: الوظيفة الثانية ما دام إصبعك على ⇄.\n\n"
                 + "الزر يعرض الوظيفة الحالية (بالكهرماني عندما تكون الثانية). الوظيفة تثبت عند لمس الزر حتى ترفع إصبعك، فلا يبقى زر مضغوطًا. "
@@ -206,7 +206,7 @@ public final class ControlsEditor extends Activity {
         ButtonToggle b = pad.layout.toggle;
         String[] items = new String[ButtonToggle.BUTTONS];
         for (int i = 0; i < items.length; ++i) items[i] = label(i) + "  (" + Controls.CONTROLS[i].name + ")";
-        new AlertDialog.Builder(this).setTitle(main ? L.t("الزر الذي يحمل الوظيفتين", "The button with two functions") : L.t("الوظيفة الثانية", "The second function"))
+        new Popup(this).setTitle(main ? L.t("الزر الذي يحمل الوظيفتين", "The button with two functions") : L.t("الوظيفة الثانية", "The second function"))
             .setSingleChoiceItems(items, main ? b.primary : b.secondary, (d, w) -> {
                 d.dismiss();
                 if (main) { if (w == b.secondary) b.secondary = b.primary; b.primary = w; }
@@ -241,7 +241,7 @@ public final class ControlsEditor extends Activity {
         if (!hits.isEmpty()) {
             StringBuilder s = new StringBuilder();
             for (int[] p : hits) s.append(Controls.CONTROLS[p[0]].name).append(" / ").append(Controls.CONTROLS[p[1]].name).append('\n');
-            new AlertDialog.Builder(this).setTitle(L.t("أزرار متداخلة (بالأحمر)", "Controls overlap (red)"))
+            new Popup(this).setTitle(L.t("أزرار متداخلة (بالأحمر)", "Controls overlap (red)"))
                 .setMessage(L.t("أبعدها عن بعض أو صغّرها قبل الحفظ:\n", "Move them apart or make them smaller before saving:\n") + s).setPositiveButton(L.t("حسنًا", "OK"), null).show();
             return;
         }
@@ -249,7 +249,7 @@ public final class ControlsEditor extends Activity {
             Controls.save(this, id, pad.layout);
             Controls.setActive(this, id);
         } catch (Exception e) {
-            new AlertDialog.Builder(this).setTitle(L.t("لم يُحفظ", "Not saved")).setMessage(String.valueOf(e)).setPositiveButton(L.t("حسنًا", "OK"), null).show();
+            new Popup(this).setTitle(L.t("لم يُحفظ", "Not saved")).setMessage(String.valueOf(e)).setPositiveButton(L.t("حسنًا", "OK"), null).show();
             return;
         }
         finish();

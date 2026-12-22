@@ -19,6 +19,12 @@ final class Sound {
     private volatile AudioTrack track;
     private volatile boolean running = true;
     private boolean paused;
+    private float volume = 1f; // of this start of the game: 0 to 1, over the phone's own volume
+    synchronized float volume() { return volume; }
+    synchronized void volume(float v) {
+        volume = Math.max(0f, Math.min(1f, v));
+        if (track != null) track.setVolume(volume);
+    }
 
     Sound(File fifo, Consumer<String> log) throws Exception {
         this.fifo = fifo;
@@ -56,7 +62,7 @@ final class Sound {
                 .setAudioFormat(new AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
                 .setBufferSizeInBytes(Math.max(least, RATE * FRAME / 20)).setTransferMode(AudioTrack.MODE_STREAM)
                 .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
-            synchronized (this) { track = t; if (!paused) t.play(); }
+            synchronized (this) { track = t; t.setVolume(volume); if (!paused) t.play(); }
             byte[] buffer = new byte[4096];
             int held = 0, loudest = 0, crossings = 0, last = 0, underruns = 0;
             long frames = 0, silent = 0, counted = 0;

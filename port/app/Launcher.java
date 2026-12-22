@@ -105,6 +105,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         keepCrashes(this);
+        Mods.lookAtSettings(this);
         L.init(this);
         testProgress = getIntent().getStringExtra("progress");
         // For screenshots by adb in both shapes without touching the phone's settings: "orientation" portrait|landscape.
@@ -126,6 +127,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         out.putString("tab", tab);
         if (navChoice != null) out.putBoolean("nav", navChoice);
     }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
     @Override protected void onResume() {
         super.onResume();
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(this, null);
@@ -273,7 +275,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             names[i] = x.label() + (x.code.equals("ar") || x.code.equals("en") ? "" : L.t("  · جزئية", "  · partial"));
             if (x.code.equals(L.code())) at = i;
         }
-        new AlertDialog.Builder(this).setTitle(L.t("اللغة", "Language"))
+        new Popup(this).setTitle(L.t("اللغة", "Language"))
             .setSingleChoiceItems(names, at, (d, w) -> {
                 d.dismiss();
                 String to = L.LANGUAGES.get(w).code;
@@ -420,7 +422,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private interface Job { void run() throws Exception; }
     private Runnable io(Job j) { return () -> { try { j.run(); } catch (Exception e) { throw new RuntimeException(e.getMessage(), e); } }; }
     private void confirm(String title, String message, Runnable yes) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton(L.t("لا", "No"), null)
+        new Popup(this).setTitle(title).setMessage(message).setNegativeButton(L.t("لا", "No"), null)
             .setPositiveButton(L.t("نعم", "Yes"), (d, w) -> act(yes)).show();
     }
 
@@ -457,7 +459,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     private void offer(Updater.Release rel) {
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channel() + ")"))
+        AlertDialog dialog = new Popup(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channel() + ")"))
             .setMessage(L.t("المثبت الآن: ", "Installed: ") + L.ltr(Updater.installedName(this)) + "\n" + L.t("المتاح: ", "Available: ") + L.ltr(rel.versionName
                 + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "")) + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
             .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "about"; build(); startDownload(rel); })
@@ -479,7 +481,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         t.setPadding(dp(20), dp(10), dp(20), dp(10));
         ScrollView s = new ScrollView(this);
         s.addView(t);
-        new AlertDialog.Builder(this).setTitle(rel.name).setView(s).setPositiveButton(L.t("إغلاق", "Close"), null)
+        new Popup(this).setTitle(rel.name).setView(s).setPositiveButton(L.t("إغلاق", "Close"), null)
             .setNeutralButton("GitHub", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(rel.url)))).show();
     }
 
@@ -580,7 +582,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void installNow(File apk) {
         try {
             if (!Updater.install(this, apk)) {
-                new AlertDialog.Builder(this).setTitle(L.t("السماح بتثبيت التحديث", "Allow installing the update"))
+                new Popup(this).setTitle(L.t("السماح بتثبيت التحديث", "Allow installing the update"))
                     .setMessage(L.t("يطلب Android أن تسمح لهذا التطبيق بتثبيت التطبيقات مرة واحدة. فعّل «السماح من هذا المصدر» في الصفحة التالية، ثم ارجع واضغط «تثبيت الملف المنزَّل».",
                         "Android asks you to allow this app to install apps, once. Turn on \"Allow from this source\" on the next screen, then come back and tap \"Install the downloaded file\"."))
                     .setPositiveButton(L.t("فتح الإعدادات", "Open settings"), (d, w) -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -690,7 +692,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         note.setText(L.t("الاكتشاف الحالي: ", "Detected now: ") + g.regionLine() + L.t("\n\nالاختيار اليدوي يُستعمل فقط عندما لا تحدد الملفات نسختها. حفظ كل نسخة في مجلدها، ولا تُطبق رقع نسخة على الأخرى.",
             "\n\nA manual choice is used only when the files do not say which edition they are. Each edition's saves stay in its own folder, and one edition's patches are never applied to the other."));
         note.setPadding(dp(22), dp(8), dp(22), 0);
-        new AlertDialog.Builder(this).setTitle(L.t("منطقة اللعبة", "Game region")).setView(note)
+        new Popup(this).setTitle(L.t("منطقة اللعبة", "Game region")).setView(note)
             .setSingleChoiceItems(names, Math.max(0, at), (d, w) -> {
                 d.dismiss();
                 act(io(() -> { Properties app = Mods.load(appState(this)); app.setProperty("region", keys[w]); Mods.store(appState(this), app); build(); }));
@@ -1566,7 +1568,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (k.problems.size() > 8) s.append("… ").append(k.problems.size() - 8).append('\n');
             s.append(L.t("لم يتغير شيء.", "Nothing was changed."));
             saveMessage = L.t("خطأ: النسخة مرفوضة: ", "Error: the backup was refused: ") + k.problems.get(0);
-            new AlertDialog.Builder(this).setTitle(L.t("لا يمكن استعادة هذه النسخة", "This backup cannot be restored")).setMessage(s.toString())
+            new Popup(this).setTitle(L.t("لا يمكن استعادة هذه النسخة", "This backup cannot be restored")).setMessage(s.toString())
                 .setPositiveButton(L.t("حسنًا", "OK"), null).show();
             build();
             return;
@@ -1574,7 +1576,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         s.append(L.t("الحالة: سليمة (تطابقت كل البصمات)", "Status: valid (every fingerprint matched)")).append("\n\n")
          .append(L.t("سيحلّ هذا الحفظ محل حفظ النسخة ", "This save will replace the current ")).append(editionName(t))
          .append(L.t(" الحالي. يُحفظ الحالي أولًا نسخةً احتياطية يدوية تظهر في هذه الصفحة.", " save. The current one is first backed up as a manual backup, shown on this page."));
-        new AlertDialog.Builder(this).setTitle(L.t("استعادة الحفظ؟", "Restore this save?")).setMessage(s.toString())
+        new Popup(this).setTitle(L.t("استعادة الحفظ؟", "Restore this save?")).setMessage(s.toString())
             .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> SaveBackup.deleteTree(SaveExport.staging(this)))
             .setPositiveButton(L.t("استعادة", "Restore"), (d, w) -> restoreNow(t, m)).show();
     }
@@ -1780,7 +1782,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         t.setPadding(dp(16), dp(8), dp(16), dp(8));
         ScrollView s = new ScrollView(this);
         s.addView(t);
-        new AlertDialog.Builder(this).setTitle(title).setView(s).setPositiveButton(L.t("إغلاق", "Close"), null).show();
+        new Popup(this).setTitle(title).setView(s).setPositiveButton(L.t("إغلاق", "Close"), null).show();
     }
     private static String magic(File f) {
         try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
@@ -2041,7 +2043,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             s.setOnCheckedChangeListener((v, on) -> {
                 if (!steady()) { build(); return; }                                  // moved under the finger: put the switch back
                 if (!on) { act(io(() -> { Mods.setEnabled(this, m.id, false); build(); })); return; } // turning off needs no question
-                AlertDialog ask = new AlertDialog.Builder(this).setTitle(L.t("تفعيل «", "Turn on \u201c") + m.name + L.t("»؟", "\u201d?"))
+                AlertDialog ask = new Popup(this).setTitle(L.t("تفعيل «", "Turn on \u201c") + m.name + L.t("»؟", "\u201d?"))
                     .setMessage(L.t("يغيّر هذا المود اللعبة أثناء التشغيل، ويبقى مفعّلًا حتى توقفه.", "This mod changes the game while it runs, and stays on until you turn it off.")
                         + (m.save.equals("separate") ? L.t("\nيستعمل ملف حفظ منفصلًا ولا يمس حفظك.", "\nIt uses a separate save file and does not touch your save.") : ""))
                     .setPositiveButton(L.t("تفعيل", "Turn on"), (d, w) -> act(io(() -> { Mods.setEnabled(this, m.id, true); build(); })))
@@ -2097,6 +2099,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         perf.setChecked(app.getProperty("perf", "0").equals("1"));
         perf.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("perf", on ? "1" : "0"); Mods.store(appState(this), app); build(); })));
         page.addView(perf);
+        text(L.t("يبدأ تفعيل اللوحة أو إيقافها هنا مع تشغيل اللعبة التالي. المس اللوحة للتبديل بين العرض المختصر والتفصيلي، والمسها مرتين لتصغيرها إلى شارة، واضغط مطولًا لتغيير حجم النص. الرسم يعرض الزمن الحقيقي لكل إطار من آخر 240 إطارًا، والأعلى أبطأ: البرتقالي إطار بطيء، والأحمر هبوط شديد (3 أضعاف الزمن المستهدف أو أكثر)، والرمادي يعني أن لا إطارات جديدة تصل.",
+            "Turning the panel on or off here takes effect the next time the game starts. Tap the panel to switch between compact and detailed, double-tap to shrink it to a tag, hold it to change the text size. The graph shows the real time of each of the last 240 frames, higher is slower: orange is a slow frame, red a severe drop (3 times the target time or more), grey means no new frames are arriving."), 12, grey);
+        text(L.t("القائمة السريعة أثناء اللعب: اسحب من الحافة اليمنى إلى الداخل، بعيدًا عن الأزرار. تغيّر فورًا مستوى الصوت وأزرار اللمس ومؤشرات الجهاز وعرض لوحة القياس. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتحتاج إعادة تشغيل اللعبة، وانتظام الإطارات يحتاج إغلاق التطبيق كاملًا ثم فتحه.",
+            "Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again."), 12, grey);
         text(L.t("تكتب أيضًا جلسة قياس في ", "Also writes a measurement session to ") + new File(Mods.root(this), "perf") + ".", 12, grey);
     }
 
@@ -2104,7 +2110,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void defaults() {
         section(L.t("استعادة الافتراضي (Restore Defaults)", "Restore Defaults"));
         text(L.t("يعيد الرسوم والعرض وأزرار اللمس (كل التخطيطات) وأزرار يد التحكم والتعريف المدمج والأداء، ويوقف المودات. لا يحذف ملفات الحفظ ولا التعريفات المضافة ولا المودات.", "Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted."), 12, grey);
-        button(L.t("استعادة كل الإعدادات الافتراضية", "Restore all default settings"), v -> new AlertDialog.Builder(this).setTitle("Restore Defaults")
+        button(L.t("استعادة كل الإعدادات الافتراضية", "Restore all default settings"), v -> new Popup(this).setTitle("Restore Defaults")
             .setMessage(L.t("إعادة كل الإعدادات إلى الافتراضي؟", "Restore all settings to their defaults?")).setNegativeButton(L.t("لا", "No"), null)
             .setPositiveButton(L.t("نعم", "Yes"), (dlg, w) -> act(io(() -> {
                 Mods.store(Mods.graphicsState(this), new Properties());

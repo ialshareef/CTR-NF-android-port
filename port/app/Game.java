@@ -31,11 +31,18 @@ final class Game {
     private final Sound sound;
     private final Handler main = new Handler(Looper.getMainLooper());
     private long logged;
-    private boolean stopped, ended;
+    private volatile boolean ended;
+    private volatile boolean stopped;
+    /** The app holds the game still (a menu, another app in front). */
+    boolean paused() { return stopped; }
     private Runnable onEnd;
     private volatile String lastPad = "";
     /** The game's frame rate from its own "Frame stats" line (-1 before the first one): the indicators show it. */
     volatile float fps = -1;
+    private volatile boolean spansPause;
+    /** The game has drawn frames of its own (its first "Frame stats" line). Before that the picture is kept alive with
+     *  black frames, 60 a second, which are no speed of the game's. */
+    volatile boolean drawing;
     int pid() { return pid; }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
@@ -139,6 +146,7 @@ final class Game {
             if (!java.util.Arrays.asList(words).contains("MODS=0")) {
                 Mods.Plan plan = Mods.plan(c, this::line);
                 env.putAll(plan.env);
+                if (monitor != null) { monitor.now.put("render_setting", plan.renderResolution + "p"); monitor.fpsLimit = plan.fpsLimit; }
                 if (plan.patches != null) { b.command().add("--patches"); b.command().add(plan.patches.getPath()); }
             }
             for (int i = 1; i < words.length; ++i) {
@@ -193,7 +201,9 @@ final class Game {
         if (s.startsWith("P| ")) lastPad = s;
         if (s.startsWith("Frame stats: ")) { // "Frame stats: 30.0 FPS, ..."
             int e = s.indexOf(" FPS");
-            if (e > 13) try { fps = Float.parseFloat(s.substring(13, e)); } catch (NumberFormatException ignored) { }
+            drawing = true;
+            if (spansPause) { spansPause = false; fps = -1; } // its few seconds hold the pause: not the game's speed
+            else if (e > 13) try { fps = Float.parseFloat(s.substring(13, e)); } catch (NumberFormatException ignored) { }
         }
         if (s.startsWith("GPU: ") && s.contains("Vulkan 1.") && gpuLine == null) gpuLine = s.substring(5); // the device line
         if (s.startsWith("STOP: ") || s.startsWith("Vulkan: ") && (s.contains("cannot") || s.contains("rejected") || s.contains("exports none") || s.contains("no ")))
@@ -263,16 +273,23 @@ final class Game {
     }
 
     // ---- the activity, on the main thread ----
+    void volume(float v) { sound.volume(v); }
+    float volume() { return sound.volume(); }
+
     void whenEnded(Runnable r) { onEnd = r; if (ended && r != null) r.run(); }
     boolean running() { return !ended; }
 
     /** Stops or continues the whole program, sound first: what is still in the pipe is not played into the silence. */
-    void pause(boolean on) {
+    /** why: for the monitor's events and the game's log. */
+    void pause(boolean on, String why) {
         if (ended || on == stopped) return;
         stopped = on;
+        spansPause = true;
+        fps = -1; // the speed before the pause is not the speed now
+        if (monitor != null) monitor.pause(on, why);
         sound.pause(on);
         if (pid > 0) android.os.Process.sendSignal(pid, on ? SIGSTOP : SIGCONT);
-        line(on ? "A| paused" : "A| continued");
+        line((on ? "A| paused: " : "A| continued: ") + why);
     }
     void kill() {
         if (ended) return;

@@ -90,6 +90,9 @@ At the top centre of the game screen:
 - below it, the **device indicators**. See [Graphics settings](GRAPHICS_SETTINGS.md#reading-the-device-indicators) and
   [Touch controls](TOUCH_CONTROLS.md).
 
+A swipe inward from the right edge opens the
+[quick settings](GRAPHICS_SETTINGS.md#quick-settings-while-playing) without stopping the game.
+
 ## Settings
 
 | Tab | What it changes |

@@ -16,12 +16,34 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **Both editions**
 - The 1440p choice now says how slow it is: 19 FPS in a race on the test phone (measured on the European edition).
 
+**While playing**
+- **Quick settings:** swipe inward from the right edge for touch controls, device indicators, the measurement panel and the
+  volume, without stopping the game.
+- **Measurement panel** (Settings → Performance, off by default): small and fixed at the top left, with a live graph of the
+  real frame times. Touch controls under it still work.
+- **FPS indicator:** N/A while the game is paused, then the speed counted from the first frames after you continue.
+- Two parts of the app can no longer overwrite each other's settings, and each settings change is written to
+  `settings-changes.log` with its time and source.
+
 **Know this about the 60 FPS option on the USA edition**
 - It is unchanged and still opt-in, but the European tests used the same settings, so the GPU error may happen there too.
   The kart may also behave slightly differently than at 30 FPS. The recommended setting stays Performance (720p, 30 FPS).
 
 **Tested**
-- On the REDMAGIC 9 Pro, with test saves, on a test build with the same launcher code except the 1440p text: switching
+- The quick settings, the panel (English and Arabic) and the N/A while paused: on the REDMAGIC 9 Pro, on earlier test builds.
+- FPS after a pause, on the same phone (USA edition, 720p, test save): N/A for the whole of all six pauses. In the five
+  where the game was then left running, the number was back in a picture taken 1.2 to 2 seconds after continuing (about
+  10 seconds before): three times on the title screen (30 or 31), twice in a race (29 and 30). The graph went on without
+  counting the pause as a drop, and started empty after a game restart.
+- That test build showed 58 FPS for a moment while the game was starting. Those were black frames from before the game's
+  first picture, not its speed; this release does not count them. Checked with this release's APK on the same phone: "…"
+  while starting, then 30, with no false number in 64 pictures.
+- The same APK in two short races (USA edition, 720p, test save): N/A in three pauses, 30 again in pictures taken 1.5 to
+  2.1 seconds after continuing; 30.0 FPS on average in the race without a pause; accelerating and steering by touch, and
+  the ☰ button under the panel, work. Not confirmed inside a race: L1, L2 and L3 under the panel (they passed a separate
+  check of the game screen on the phone). The panel covers the race timer and some of the racers' pictures.
+- The settings fix: automated tests only, not on a phone.
+- On the REDMAGIC 9 Pro, with test saves, on an earlier test build without the "While playing" changes: switching
   editions, the mod and motion-blur switches, and PLAY. European races: 720p 29.9 FPS, 900p 28.9 FPS. USA 720p race (on
   0.9.5 code): 30.0 FPS. Not tested: long European sessions, other phones.
 
@@ -44,12 +66,31 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **النسختان**
 - يذكر خيار 1440p الآن مدى بطئه: 19 إطارًا في سباق على هاتف الاختبار (قيس على النسخة الأوروبية).
 
+**أثناء اللعب**
+- **القائمة السريعة:** اسحب من الحافة اليمنى إلى الداخل للوصول إلى أزرار اللمس ومؤشرات الجهاز ولوحة القياس ومستوى الصوت،
+  دون إيقاف اللعبة.
+- **لوحة القياس** (الإعدادات ← الأداء، متوقفة افتراضيًا): صغيرة وثابتة أعلى اليسار، مع رسم حي لأزمنة الإطارات الحقيقية.
+  تبقى أزرار اللمس التي تحتها تعمل.
+- **مؤشر FPS:** يعرض N/A أثناء الإيقاف المؤقت، ثم السرعة المحسوبة من أول الإطارات بعد المتابعة.
+- لم يعد جزءان من التطبيق يكتب أحدهما فوق إعدادات الآخر، ويُسجَّل كل تغيير في `settings-changes.log` مع وقته ومصدره.
+
 **تنبيه عن خيار 60 إطارًا في النسخة الأمريكية**
 - لم يتغير وما زال اختياريًا، لكن الاختبارات الأوروبية استعملت الإعدادات نفسها، فقد يحدث خطأ معالج الرسوم فيها أيضًا. وقد
   يختلف سلوك السيارة قليلًا عنه عند 30 إطارًا. يبقى الإعداد الموصى به «الأداء» (720p، ‏30 إطارًا).
 
 **ما اختُبر**
-- على REDMAGIC 9 Pro بحفظ اختباري، وعلى نسخة اختبار بكود الواجهة نفسه عدا نص 1440p: التبديل بين النسختين، ومفتاحا المود
+- القائمة السريعة واللوحة (بالعربية والإنجليزية) وN/A أثناء الإيقاف: على REDMAGIC 9 Pro بنسخ اختبار سابقة. 
+- ‏FPS بعد الإيقاف، على الهاتف نفسه (النسخة الأمريكية، 720p، حفظ اختباري): بقي N/A طوال 6 مرات إيقاف. وفي المرات الخمس
+  التي تُركت فيها اللعبة تكمل، ظهر الرقم في لقطة بين 1.2 وثانيتين بعد المتابعة (نحو 10 ثوانٍ سابقًا): 3 مرات في شاشة البداية
+  (30 أو 31)، ومرتين في سباق (29 و30). تابع الرسم دون أن يحسب الإيقاف هبوطًا، وبدأ فارغًا بعد إعادة تشغيل اللعبة.
+- عرضت نسخة الاختبار تلك 58 إطارًا للحظة أثناء بدء اللعبة. كانت إطارات سوداء تسبق أول صورة للعبة، وليست سرعتها، ولا
+  يحسبها هذا الإصدار. فُحص ذلك بملف APK لهذا الإصدار على الهاتف نفسه: «…» أثناء البدء ثم 30، دون رقم خاطئ في 64 لقطة.
+- الملف نفسه في سباقين قصيرين (النسخة الأمريكية، 720p، حفظ اختباري): N/A في 3 مرات إيقاف، وعودة 30 في لقطات بين 1.5
+  و2.1 ثانية بعد المتابعة، و30.0 إطارًا في المتوسط في السباق الذي لم يُوقَف. يعمل التسارع والتوجيه باللمس وزر ☰ تحت
+  اللوحة. لم يتأكد داخل السباق عمل L1 وL2 وL3 تحت اللوحة (نجحت في فحص منفصل لشاشة اللعبة على الهاتف). تغطي اللوحة مؤقت
+  السباق وصور بعض المتسابقين.
+- إصلاح الإعدادات باختبارات آلية فقط، ولم يُجرَّب على هاتف.
+- على REDMAGIC 9 Pro بحفظ اختباري، وعلى نسخة اختبار سابقة دون تغييرات «أثناء اللعب»: التبديل بين النسختين، ومفتاحا المود
   وضبابية الحركة، وPLAY. سباقات أوروبية: 720p ‏29.9 إطارًا، و900p ‏28.9 إطارًا. سباق أمريكي 720p (بكود 0.9.5): 30.0 إطارًا.
   لم يُختبر: الجلسات الأوروبية الطويلة، والهواتف الأخرى.
 

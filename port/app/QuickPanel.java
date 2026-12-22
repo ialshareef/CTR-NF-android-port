@@ -1,0 +1,134 @@
+package dev.ctrnf.testapp;
+
+import android.content.Context;
+import android.graphics.Rect;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import java.util.Collections;
+
+/** The quick settings over the running game, opened by a swipe inward from the right edge. The game goes on.
+ *  Android sends each finger to the view it landed on (split touches), so the edge and the panel are views of their
+ *  own and take only their own finger: a stick or button held by another finger stays held. The edge leaves a finger
+ *  that lands on a touch control to that control. */
+final class QuickPanel {
+    interface Host {
+        boolean ready(); // the game runs and no menu is open
+        void toggleTouch();
+        boolean indicators();
+        void indicators(boolean on);
+        PerfOverlay overlay(); // null: the game was started without the measurement panel
+        float volume();
+        void volume(float v);
+    }
+
+    /** Width of the strip that starts the swipe, and of the part of the edge where Android's own back swipe is off. */
+    static final int EDGE = 16, NO_BACK = 48;
+    private final Context context;
+    private final FrameLayout root;
+    private final Controls controls;
+    private final Host host;
+    private ScrollView panel;
+
+    QuickPanel(Context c, FrameLayout root, Controls controls, Host host) {
+        context = c;
+        this.root = root;
+        this.controls = controls;
+        this.host = host;
+        root.addView(new Edge(c), new FrameLayout.LayoutParams(dp(EDGE), -1, Gravity.RIGHT));
+        // With gesture navigation the same swipe is Android's Back, which would open the pause menu. Back still works
+        // from the left edge.
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+            root.setSystemGestureExclusionRects(Collections.singletonList(new Rect(r - l - dp(NO_BACK), 0, r - l, b - t))));
+    }
+    private int dp(float v) { return Math.round(v * context.getResources().getDisplayMetrics().density); }
+
+    private final class Edge extends View {
+        private final EdgeSwipe swipe = new EdgeSwipe(dp(45), dp(90));
+        Edge(Context c) { super(c); }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            float x = e.getX() + getLeft(), y = e.getY() + getTop();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (panel != null || !host.ready() || controls.hits(x, y)) return false; // goes to the view below
+                    swipe.down(x, y);
+                    break;
+                case MotionEvent.ACTION_MOVE: if (swipe.move(x, y)) open(); break;
+                case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: swipe.end(); break;
+            }
+            return true;
+        }
+    }
+
+    boolean isOpen() { return panel != null; }
+    void close() {
+        if (panel == null) return;
+        root.removeView(panel);
+        panel = null;
+    }
+
+    private void label(LinearLayout box, String text, int size) {
+        TextView t = new TextView(context);
+        t.setText(text);
+        t.setTextColor(0xffffffff);
+        t.setTextSize(size);
+        t.setPadding(dp(12), dp(10), dp(12), dp(6));
+        box.addView(t);
+    }
+    private void button(LinearLayout box, String text, Runnable action) {
+        Button b = new Button(context);
+        b.setAllCaps(false);
+        b.setText(text);
+        b.setOnClickListener(v -> { close(); action.run(); });
+        box.addView(b);
+    }
+
+    void open() {
+        if (panel != null || !host.ready()) return;
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(L.direction());
+        int right = dp(8);
+        WindowInsets insets = root.getRootWindowInsets();
+        if (insets != null) right += insets.getInsets(WindowInsets.Type.displayCutout()).right;
+        box.setPadding(dp(8), dp(8), right, dp(8));
+        label(box, L.t("القائمة السريعة", "Quick settings"), 16);
+        button(box, L.t("إغلاق", "Close"), () -> {});
+        label(box, L.t("مستوى صوت اللعبة", "Game volume"), 14);
+        SeekBar volume = new SeekBar(context);
+        volume.setMax(100);
+        volume.setProgress(Math.round(host.volume() * 100));
+        volume.setContentDescription(L.t("مستوى صوت اللعبة", "Game volume"));
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean user) { if (user) host.volume(value / 100f); }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        box.addView(volume);
+        button(box, controls.touchHidden() ? L.t("إظهار أزرار اللمس", "Show touch controls") : L.t("إخفاء أزرار اللمس", "Hide touch controls"), host::toggleTouch);
+        boolean on = host.indicators();
+        button(box, on ? L.t("إخفاء مؤشرات الجهاز", "Hide device indicators") : L.t("إظهار مؤشرات الجهاز", "Show device indicators"), () -> host.indicators(!on));
+        PerfOverlay overlay = host.overlay();
+        if (overlay != null) {
+            button(box, L.t("لوحة القياس: عرض مختصر", "Measurement panel: compact"), () -> overlay.command("short"));
+            button(box, L.t("لوحة القياس: عرض تفصيلي", "Measurement panel: detailed"), () -> overlay.command("detail"));
+            if (overlay.getVisibility() == View.VISIBLE) button(box, L.t("إخفاء لوحة القياس", "Hide measurement panel"), () -> overlay.command("off"));
+        } else label(box, L.t("لوحة القياس ورسم زمن الإطار: فعّلها من الإعدادات ← الأداء، ثم أعد تشغيل اللعبة.",
+            "Measurement panel and frame-time graph: turn it on in Settings → Performance, then restart the game."), 12);
+        label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من الإعدادات قبل تشغيل اللعبة.",
+            "These change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver are changed in Settings before starting the game."), 12);
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(0xee18212b);
+        scroll.setClickable(true); // a finger on the panel presses nothing under it
+        scroll.addView(box);
+        panel = scroll;
+        root.addView(scroll, new FrameLayout.LayoutParams(Math.min(dp(280), root.getWidth() / 2), -1, Gravity.RIGHT));
+    }
+}

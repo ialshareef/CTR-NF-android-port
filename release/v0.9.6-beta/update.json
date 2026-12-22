@@ -3,8 +3,8 @@
   "versionName": "0.9.6-beta",
   "channel": "beta",
   "apk": "CTR-NF-Android-0.9.6-beta.apk",
-  "sha256": "e7befec30448c0dac43db772230fa6ef64d636bbe70de0bddb6228edc6545de2",
-  "size": 9730835,
+  "sha256": "37d63d9cab0b7fc9ff4a6a1afcc3af55a94a7df685e38934428502e94f4d1e7f",
+  "size": 9747219,
   "minSdk": 30,
   "notes": "https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v0.9.6-beta"
 }

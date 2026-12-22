@@ -95,6 +95,35 @@ def pick_source(assets, server, repo, tag):
     return f"{server}/{repo}/archive/refs/tags/{quoted}.zip", "Source code (zip)"
 
 
+HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
+# The sections worth reading in a chat message; the rest is on the release page.
+SECTIONS = ("what's new", "install")
+
+
+def english_part(body):
+    """The notes up to the first top-level heading with Arabic letters:
+    announcements are in English only. Notes with nothing before it stay whole."""
+    lines = (body or "").replace("\r\n", "\n").split("\n")
+    for i, line in enumerate(lines):
+        m = HEADING_RE.match(line)
+        if m and len(m.group(1)) <= 2 and re.search(r"[\u0621-\u064a]", m.group(2)):
+            return "\n".join(lines[:i]) if "".join(lines[:i]).strip() else "\n".join(lines)
+    return "\n".join(lines)
+
+
+def main_sections(text):
+    """Only the sections in SECTIONS, or the whole text if it has none of them."""
+    kept, keep = [], False
+    for line in text.split("\n"):
+        m = HEADING_RE.match(line)
+        if m:
+            title = m.group(2).replace("\u2019", "'")
+            keep = title.strip().lower() in SECTIONS
+        if keep:
+            kept.append(line)
+    return "\n".join(kept) if kept else text
+
+
 def summarize_notes(body, url):
     """Make the release notes fit an embed without inventing anything."""
     text = (body or "").replace("\r\n", "\n")
@@ -172,7 +201,7 @@ def build_payload(rel, repo, server, invite, test_label):
         fields.append({"name": "💬 Community", "value": invite, "inline": False})
 
     description = f"**{name}**\nA new version of {PROJECT} is now available!\n\n" \
-                  f"**What's new**\n{summarize_notes(rel.get('body'), url)}"
+                  f"{summarize_notes(main_sections(english_part(rel.get('body'))), url)}"
 
     embed = {
         "title": title[:256],
@@ -181,7 +210,8 @@ def build_payload(rel, repo, server, invite, test_label):
         "description": description[:4096],
         "fields": fields,
         "footer": {"text": "CTR port is an unofficial project, not affiliated with "
-                           "Activision or Beenox. Game files are never provided."},
+                           "Activision, Beenox or Sony. You need your own legal copy: "
+                           "game files are never provided."},
     }
     if published:
         embed["timestamp"] = published

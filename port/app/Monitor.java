@@ -66,6 +66,22 @@ final class Monitor {
 
     // Session statistics.
     private final List<Float> frameMs = new ArrayList<>(); // every flip's frame time (sampler thread)
+    private volatile float[] recentFrames = new float[0]; // the last FrameGraph.FRAMES of them, for the panel's graph
+    private volatile long lastFramesNs;
+    volatile int fpsLimit = 30;
+    private final FrameGraph.Pauses pauses = new FrameGraph.Pauses();
+    private volatile boolean paused;
+    private long pausedNs;
+    boolean paused() { return paused; }
+    /** The app stops or continues the game (main thread). */
+    void pause(boolean on, String why) {
+        if (on) pausedNs = System.nanoTime(); else if (paused) pauses.add((System.nanoTime() - pausedNs) / 1e6f, System.nanoTime() / 1000000L);
+        paused = on;
+        event(on ? "paused" : "continued", why);
+    }
+    float[] recentFrames() { return recentFrames; }
+    /** No new frame in the log for a while (loading, paused, stalled). The log comes in batches of about a second. */
+    boolean stalled() { return paused || System.nanoTime() - lastFramesNs > (2500 + intervalMs) * 1000000L; }
     private long frameLogOffset;
     private String frameLogTail = "";
     private int cores;
@@ -111,6 +127,7 @@ final class Monitor {
         for (int i = 0; i < cores; ++i) max.append(i == 0 ? "" : " ").append(read("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq"));
         info.put("cpu_max_khz", max.toString());
         info.put("game_pid", String.valueOf(pid));
+        info.put("render_setting", now.getOrDefault("render_setting", NA));
         probe();
         perf.println(header());
         thermal.println("t_s,thermal_status,headroom_10s," + String.join(",", thermalNames()) + ",battery_c");
@@ -213,9 +230,11 @@ final class Monitor {
         row.append(fmt(t())).append(',').append(frame).append(',').append(scene).append(',').append(fps).append(',')
            .append(n > 0 ? fmt(sum / n) : NA).append(',').append(n > 0 ? fmt(mx) : NA).append(',').append(n)
            .append(',').append(o16).append(',').append(o33).append(',').append(o50).append(',').append(o100);
-        now.put("fps", fps);
-        now.put("frame_ms", n > 0 ? fmt(sum / n) : NA);
-        now.put("frame_ms_max", n > 0 ? fmt(mx) : NA);
+        if (n > 0 || stalled()) { // a sample between two batches keeps the last reading on the panel
+            now.put("fps", fps);
+            now.put("frame_ms", n > 0 ? fmt(sum / n) : NA);
+            now.put("frame_ms_max", n > 0 ? fmt(mx) : NA);
+        }
         // CPU frequencies.
         StringBuilder freqs = new StringBuilder();
         for (int i = 0; i < cores; ++i) {
@@ -306,7 +325,7 @@ final class Monitor {
                 if (deg <= -273) throw new NumberFormatException("absolute zero: the zone reports no valid value");
                 c = fmt(deg);
                 range("tz_" + zoneNames.get(i), deg);
-                if (deg < 150 && (Float.isNaN(hottest) || deg > hottest)) { hottest = deg; hottestName = zoneNames.get(i); }
+                if (deg < 150 && !FrameGraph.noTemperature(zoneNames.get(i)) && (Float.isNaN(hottest) || deg > hottest)) { hottest = deg; hottestName = zoneNames.get(i); }
                 String zn = zoneNames.get(i);
                 if (deg < 150 && zn.startsWith("cpu-") && (Float.isNaN(cpuZones) || deg > cpuZones)) cpuZones = deg;
                 if (deg < 150 && zn.startsWith("gpuss-") && (Float.isNaN(gpussZones) || deg > gpussZones)) gpussZones = deg;
@@ -417,10 +436,19 @@ final class Monitor {
                 if (l.isEmpty() || l.startsWith("t_s")) continue;
                 int a = l.indexOf(','), z = l.indexOf(',', a + 1);
                 if (a < 0 || z < 0) continue;
-                try { float ms = Float.parseFloat(l.substring(a + 1, z)); out.add(ms); } catch (NumberFormatException ignored) { }
+                try { float ms = Float.parseFloat(l.substring(a + 1, z)); if (!pauses.covers(ms, System.nanoTime() / 1000000L)) out.add(ms); } catch (NumberFormatException ignored) { }
             }
         } catch (Exception ignored) { }
-        synchronized (frameMs) { frameMs.addAll(out); }
+        synchronized (frameMs) {
+            frameMs.addAll(out);
+            if (!out.isEmpty()) {
+                int count = Math.min(FrameGraph.FRAMES, frameMs.size());
+                float[] snapshot = new float[count];
+                for (int i = 0; i < count; ++i) snapshot[i] = frameMs.get(frameMs.size() - count + i);
+                recentFrames = snapshot;
+                lastFramesNs = System.nanoTime();
+            }
+        }
         return out;
     }
 
@@ -454,6 +482,9 @@ final class Monitor {
         } else if (s.startsWith("Memory: ")) {
             int v = s.indexOf("Vulkan memory ");
             if (v > 0) { String mb = s.substring(v + 14, s.indexOf(" MiB", v)); now.put("vulkan_mb", mb); try { range("vulkan_mb", Float.parseFloat(mb)); } catch (Exception ignored) { } }
+        } else if (FrameGraph.renderSize(s) != null) {
+            if (s.startsWith("FSR") || !now.containsKey("render_measured")) now.put("render_measured", FrameGraph.renderSize(s));
+            event("render_size", s);
         } else if (s.startsWith("Frame pacing: ")) {
             now.put("pacing", s.substring(14));
         } else if (s.contains("level finished loading") || s.contains("Loading level") || s.startsWith("Scene: ")) {

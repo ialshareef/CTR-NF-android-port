@@ -1,7 +1,6 @@
 package dev.ctrnf.testapp;
 
 import android.app.ActivityManager;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -161,19 +160,63 @@ final class Indicators {
         g.value = String.format(Locale.US, "%.0f°", c);
     }
 
+    /** The FPS chip: N/A while the app holds the game still, "…" until the game has reported its speed. */
+    static void speed(Gauge g, float f, boolean paused) {
+        if (paused || !(f >= 0)) { g.known = false; g.value = paused ? "N/A" : "…"; return; }
+        double target = f > 40 ? 60 : 30; // the game's own cap: 30, or 60 with the 60 FPS mod
+        g.up = new double[] {-(target - 0.5), -(target * 0.9), -(target * 0.67)};
+        g.limits = L.t("الهدف ", "target ") + (int) target;
+        g.update(-f);
+        g.value = String.format(Locale.US, "%.0f", f);
+    }
+    /** The game's own line where there is one; until then (just continued) the frames counted here. */
+    private void speed(Game gm) {
+        float f = gm == null ? -1 : gm.fps;
+        boolean held = gm != null && gm.paused();
+        if (f < 0 && !held && gm != null && gm == counted) f = rate.fps(System.nanoTime());
+        speed(fps, f, held);
+    }
+    /** The game was just stopped, continued or started: the FPS chip follows at once, not at the next reading. */
+    void paused() {
+        if (sampler == null || stopped) return;
+        sampler.post(() -> { rate.reset(); counted = null; speed(Game.current); if (changed != null) ui.post(changed); count(); });
+    }
+
+    // Counting frames (this thread only), and only while the game has no speed of its own to show: some seconds.
+    private final FrameRate rate = new FrameRate();
+    private Game counted;
+    private long shownNs;
+    private final Runnable counting = this::count;
+    /** Whether the frames that reach the app are the game's, and running: not the black ones before its first picture. */
+    static boolean countable(boolean running, boolean paused, boolean drawing) { return running && !paused && drawing; }
+    private void count() {
+        sampler.removeCallbacks(counting);
+        Game gm = Game.current;
+        if (stopped || gm == null || !countable(gm.running(), gm.paused(), gm.drawing)) { rate.reset(); counted = null; return; }
+        if (gm.fps >= 0) { // its own line is there: shown now, and nothing more to count
+            boolean was = counted != null;
+            rate.reset();
+            counted = null;
+            if (was) { speed(gm); if (changed != null) ui.post(changed); }
+            return;
+        }
+        if (gm != counted) { rate.reset(); counted = gm; shownNs = 0; }
+        long now = System.nanoTime();
+        rate.at(ro.cobrabm.fexdroid.BbPresent.framesIfLoaded(), now);
+        if (rate.fps(now) >= 0 && (shownNs == 0 || now - shownNs >= 500000000L)) {
+            shownNs = now;
+            speed(gm);
+            if (changed != null) ui.post(changed);
+        }
+        sampler.postDelayed(counting, rate.moving() ? 8 : 50);
+    }
+
     private void sample() {
         if (stopped) return;
         try {
             Game gm = Game.current;
-            float f = gm == null ? -1 : gm.fps;
-            if (f < 0) { fps.known = false; fps.value = "…"; }
-            else {
-                double target = f > 40 ? 60 : 30; // the game's own cap: 30, or 60 with the 60 FPS mod
-                fps.up = new double[] {-(target - 0.5), -(target * 0.9), -(target * 0.67)};
-                fps.limits = L.t("الهدف ", "target ") + (int) target;
-                fps.update(-f);
-                fps.value = String.format(Locale.US, "%.0f", f);
-            }
+            speed(gm);
+            if (gm != null && gm != counted && gm.fps < 0) count();
             temp(skin, skinZone == null ? Double.NaN : maxOf(java.util.Collections.singletonList(skinZone)));
             temp(cpu, maxOf(cpuZones));
             temp(gpu, maxOf(gpuZones));
@@ -278,7 +321,7 @@ final class Indicators {
             line(s, L.t("RAM (المستعمل من ذاكرة الجهاز)", "RAM (used of the device's memory)"), in.ram.limits);
             s.append(L.t("\nاللعبة: ذاكرة عملية اللعبة نفسها (RSS).\nالحرارة من حساسات النظام بأسمائها، والحدود من نقاط التقييد الحراري للجهاز نفسه (إلا البطارية: حدود الشحن المعتادة). يتغير اللون صعودًا فورًا، ونزولًا بعد هبوط واضح فقط.\nلإيقاف المؤشرات: الإعدادات ← الأداء.",
                 "\nGame: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Settings → Performance."));
-            new AlertDialog.Builder(getContext()).setTitle(L.t("معنى الألوان", "What the colours mean")).setMessage(s).setPositiveButton(L.t("حسنًا", "OK"), null).show();
+            new Popup(getContext()).setTitle(L.t("معنى الألوان", "What the colours mean")).setMessage(s).setPositiveButton(L.t("حسنًا", "OK"), null).show();
         }
         private static void line(StringBuilder s, String name, String limits) {
             s.append("• ").append(name).append(": ").append(limits.isEmpty() ? L.t("لا حدود معروفة (يظهر أبيض)", "no known limits (shown white)") : limits).append('\n');
