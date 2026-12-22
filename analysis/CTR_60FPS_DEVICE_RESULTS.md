@@ -340,3 +340,37 @@ It is likely to do with flips arriving on many more vblank ticks, at a different
 1. Real driving.
 2. The race clock at 60 FPS.
 3. The European edition (the preset is greyed out there).
+
+## 30 FPS frame pacing: "hot pages" tried, not kept (2026-12-22)
+
+**Idea:**
+- Cause B of the 30 FPS stutters is write tracking: protection faults plus slow `mprotect` calls.
+- The GPU library already has an opt-in fix, `BB_HOT_PAGES=1` (`region_manager.h`), and it is in the shipped
+  library.
+- After 2 write faults a page stays writable and is uploaded on each use; the set is rebuilt every 20 s.
+- It is off by default because in another game the set grew to 56 MB.
+
+**Test:** 4 races of 3 minutes, alternated, on the user's setting (Performance, 720p, 30 FPS), test save, battery
+83% → 78%.
+
+| Race | Hot pages | Write faults/s | Hot pages held | Late frames on screen | p99 frame | Stalls > 40 ms |
+|---|---|---|---|---|---|---|
+| base_1 | off | 60 | 0 | 22 | 38.6 ms | 70 |
+| hot_1 | on | 27 | 15–51 | 9 | 35.5 ms | 43 |
+| base_2 | off | 62 | 0 | 6 | 35.5 ms | 33 |
+| hot_2 | on | 29 | 21–78 | 16 | 37.1 ms | 68 |
+
+**Result:**
+- **It works as designed:** write faults are halved, and the set stays small (under 80 pages, about 0.3 MB). Upload
+  cost does not change measurably: stage A 9.8–10.0 ms per frame against 9.3–10.4, and GPU busy 78–79% in both.
+- **Pacing does not improve measurably.** Late frames vary more between identical races (6 to 22) than between the
+  settings.
+- Write faults are therefore not what drives the on-screen hitches at 30 FPS.
+- **Not kept: no change to the app.**
+
+**What this leaves:**
+- Cause A, GPU waits with 20–80 ms of kernel time.
+- The large race-to-race variation, which suggests something outside the game, such as the phone's scheduler,
+  background work or GPU clock changes.
+- **Next step:** record the GPU clock and the CPU core frequencies around each late frame, to see whether the hitches
+  line up with frequency changes. This is measurement only and needs no root.
