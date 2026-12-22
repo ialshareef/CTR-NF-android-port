@@ -38,13 +38,14 @@ final class Updater {
     private static final String DOWNLOADS = "https://github.com/" + REPO + "/releases/download/";
     static final String STATUS_ACTION = "dev.ctrnf.testapp.INSTALL_STATUS";
 
+    static String channelName(boolean pre) { return pre ? L.t("تجريبي", "Beta") : L.t("مستقر", "Stable"); }
     static final class Release {
         String tag, name, notes = "", url, apkName, apkUrl, sumsUrl, infoUrl, sha256;
         String versionName;
         long versionCode = -1, apkSize = -1;
         int minSdk;
         boolean pre;
-        String channel() { return pre ? "Beta" : "Stable"; }
+        String channelName() { return Updater.channelName(pre); }
     }
     static final class Result {
         Release latest;

@@ -232,7 +232,7 @@ final class Game {
         final int c = result;
         main.post(() -> {
             code = c; ended = true;
-            if (driver != null && !driverChecked) driverFailed(vulkanLine != null ? vulkanLine : "the game ended (code " + c + ") before its first picture");
+            if (driver != null && !driverChecked) driverFailed(vulkanLine != null ? vulkanLine : Drivers.ENDED + c);
             if (onEnd != null) onEnd.run();
         });
     }
@@ -249,7 +249,7 @@ final class Game {
         }
         if (!stopped) runningMs += 5000;
         if (runningMs >= 60000) {
-            driverFailed(vulkanLine != null ? vulkanLine : "no picture after 60 s");
+            driverFailed(vulkanLine != null ? vulkanLine : Drivers.NO_PICTURE);
             kill();
             return;
         }
@@ -259,7 +259,7 @@ final class Game {
         driverChecked = true;
         Drivers.mark(context, driver.id, "failed", why, gpuLine);
         try { Drivers.setActive(context, Drivers.BUNDLED); } catch (Exception ignored) { }
-        driverNote = L.t("التعريف \"", "Driver \"") + driver.name + L.t("\" لم يعمل (", "\" did not work (") + why + L.t("). عاد التطبيق إلى التعريف المدمج للتشغيل التالي.", "). The app went back to the bundled driver for the next start.");
+        driverNote = L.t("التعريف \"", "Driver \"") + driver.name + L.t("\" لم يعمل (", "\" did not work (") + Drivers.reason(why) + L.t("). عاد التطبيق إلى التعريف المدمج للتشغيل التالي.", "). The app went back to the bundled driver for the next start.");
         line("A| GPU driver \"" + driver.name + "\" failed: " + why + "; the next start uses the bundled driver");
     }
 

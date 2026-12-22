@@ -9,7 +9,7 @@ public class ModTextTest {
         if (ok) ++passed; else { ++failed; System.out.println("FAIL " + what); }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         String en = "Raises the frame limit from 30 to 60.", ar = "يرفع حد الإطارات من 30 إلى 60.";
         check(Mods.description(en, ar, false).equals(en), "English interface: English description");
         check(Mods.description(en, ar, true).equals(ar), "Arabic interface: Arabic description");
@@ -34,6 +34,22 @@ public class ModTextTest {
         check(other[0].equals(ar), "unknown mod with an Arabic description: kept");
         String[] later = Mods.descriptions("fps60", "2.0", ar, "");
         check(later[0].equals(ar), "another version of a known mod: not replaced");
+
+        // The project's own mods are shown in the interface's language, whichever language it is; someone else's as written.
+        for (L.Lang x : L.LANGUAGES) {
+            java.util.Map<String, String> column = null;
+            if (!x.code.equals("en") && !x.code.equals("ar"))
+                try (java.io.InputStream in = new java.io.FileInputStream(new java.io.File(System.getProperty("ctrnf.app", "port/app"), "i18n/strings.txt"))) { column = L.column(in, x.code); }
+            L.useForTest(x.code, column);
+            for (String id : new String[] {"fps60", "unlock-everything"}) {
+                String[] own = Mods.descriptions(id, "1.0", ar, "");
+                String shown = Mods.about(id, "1.0", own[0], own[1]);
+                check(x.code.equals("en") ? shown.equals(own[0]) : x.code.equals("ar") ? shown.equals(own[1]) : !shown.equals(own[0]) && !shown.equals(own[1]) && !shown.isEmpty(),
+                      x.code + ": " + id + " described in this language");
+            }
+            check(Mods.about("someone-elses", "1.0", en, "").equals(en), x.code + ": another author's mod keeps its own words");
+        }
+        L.useForTest("en", null);
 
         check(Mods.arabicText(ar), "Arabic text is right to left");
         check(Mods.arabicText("كل فحص لعلامة _unlockAll"), "Arabic with a Latin word is right to left");

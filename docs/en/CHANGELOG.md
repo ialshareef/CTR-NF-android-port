@@ -18,6 +18,14 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **Both editions**
 - The 1440p choice now says how slow it is: 19 FPS in a race on the test phone (measured on the European edition).
 
+**Languages**
+- Long words and page titles are no longer cut in the middle, and the second line of an achievement or a status name
+  starts under the first. In Arabic, folder names and file types inside brackets are in the right order.
+- **Every text of the app is now in the language you choose**, in all 13 languages: instructions, explanations, error
+  messages, trophy descriptions, and the names and descriptions of the project's own mods. Before, eleven languages
+  showed these in English. AI-drafted, not yet reviewed by native speakers: corrections are welcome.
+- Still as written: licences, the run log, Android's own messages, the trophies' official names, and other people's mods.
+
 **While playing**
 - **Quick settings:** swipe inward from the right edge for touch controls, device indicators, the measurement panel and the
   volume, without stopping the game.
@@ -38,13 +46,13 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
   10 seconds before): three times on the title screen (30 or 31), twice in a race (29 and 30). The graph went on without
   counting the pause as a drop, and started empty after a game restart.
 - That test build showed 58 FPS for a moment while the game was starting. Those were black frames from before the game's
-  first picture, not its speed; this release does not count them. Checked with this release's APK on the same phone: "…"
+  first picture, not its speed; this release does not count them. Checked with an earlier build of this release, before the translations, on the same phone: "…"
   while starting, then 30, with no false number in 64 pictures.
 - The same APK in two short races (USA edition, 720p, test save): N/A in three pauses, 30 again in pictures taken 1.5 to
   2.1 seconds after continuing; 30.0 FPS on average in the race without a pause; accelerating and steering by touch, and
   the ☰ button under the panel, work. Not confirmed inside a race: L1, L2 and L3 under the panel (they passed a separate
   check of the game screen on the phone). The panel covers the race timer and some of the racers' pictures.
-- The settings fix: automated tests only, not on a phone.
+- The settings fix and the new translations: automated tests only, not on a phone.
 - On the REDMAGIC 9 Pro, with test saves, on an earlier test build without the "While playing" changes: switching
   editions, the mod and motion-blur switches, and PLAY. European races: 720p 29.9 FPS, 900p 28.9 FPS. USA 720p race (on
   0.9.5 code): 30.0 FPS. Not tested: long European sessions, other phones.

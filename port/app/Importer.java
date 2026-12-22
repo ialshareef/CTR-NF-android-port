@@ -116,7 +116,7 @@ final class Importer {
         try (InputStream s = r.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))) {
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[65536];
-            for (int n; (n = s.read(b)) > 0; ) { o.write(b, 0, n); if (o.size() > max) throw new IllegalStateException("too large"); }
+            for (int n; (n = s.read(b)) > 0; ) { o.write(b, 0, n); if (o.size() > max) throw new IllegalStateException(L.t("الملف كبير جدًا", "the file is too large")); }
             return o.toByteArray();
         }
     }
@@ -133,7 +133,7 @@ final class Importer {
         return out;
     }
     private static void list(ContentResolver r, Uri tree, String id, String rel, List<Item> out, int depth) {
-        if (depth > 16) throw new IllegalStateException("folders nested too deep");
+        if (depth > 16) throw new IllegalStateException(L.t("المجلدات متداخلة بعمق زائد", "the folders are nested too deep"));
         for (Entry e : children(r, tree, id)) {
             String p = rel.isEmpty() ? e.name : rel + "/" + e.name;
             if (e.name == null || e.name.contains("..") || e.name.contains("/")) continue;

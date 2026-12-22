@@ -16,6 +16,14 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **Both editions**
 - The 1440p choice now says how slow it is: 19 FPS in a race on the test phone (measured on the European edition).
 
+**Languages**
+- Long words and page titles are no longer cut in the middle, and the second line of an achievement or a status name
+  starts under the first. In Arabic, folder names and file types inside brackets are in the right order.
+- **Every text of the app is now in the language you choose**, in all 13 languages: instructions, explanations, error
+  messages, trophy descriptions, and the names and descriptions of the project's own mods. Before, eleven languages
+  showed these in English. AI-drafted, not yet reviewed by native speakers: corrections are welcome.
+- Still as written: licences, the run log, Android's own messages, the trophies' official names, and other people's mods.
+
 **While playing**
 - **Quick settings:** swipe inward from the right edge for touch controls, device indicators, the measurement panel and the
   volume, without stopping the game.
@@ -36,13 +44,13 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
   10 seconds before): three times on the title screen (30 or 31), twice in a race (29 and 30). The graph went on without
   counting the pause as a drop, and started empty after a game restart.
 - That test build showed 58 FPS for a moment while the game was starting. Those were black frames from before the game's
-  first picture, not its speed; this release does not count them. Checked with this release's APK on the same phone: "…"
+  first picture, not its speed; this release does not count them. Checked with an earlier build of this release, before the translations, on the same phone: "…"
   while starting, then 30, with no false number in 64 pictures.
 - The same APK in two short races (USA edition, 720p, test save): N/A in three pauses, 30 again in pictures taken 1.5 to
   2.1 seconds after continuing; 30.0 FPS on average in the race without a pause; accelerating and steering by touch, and
   the ☰ button under the panel, work. Not confirmed inside a race: L1, L2 and L3 under the panel (they passed a separate
   check of the game screen on the phone). The panel covers the race timer and some of the racers' pictures.
-- The settings fix: automated tests only, not on a phone.
+- The settings fix and the new translations: automated tests only, not on a phone.
 - On the REDMAGIC 9 Pro, with test saves, on an earlier test build without the "While playing" changes: switching
   editions, the mod and motion-blur switches, and PLAY. European races: 720p 29.9 FPS, 900p 28.9 FPS. USA 720p race (on
   0.9.5 code): 30.0 FPS. Not tested: long European sessions, other phones.
@@ -66,6 +74,12 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 **النسختان**
 - يذكر خيار 1440p الآن مدى بطئه: 19 إطارًا في سباق على هاتف الاختبار (قيس على النسخة الأوروبية).
 
+**اللغات**
+- **تظهر كل نصوص التطبيق الآن باللغة التي تختارها**، في اللغات الثلاث عشرة كلها: التعليمات والشروح ورسائل الخطأ وأوصاف
+  الجوائز، وأسماء مودات المشروع وأوصافها. كانت إحدى عشرة لغة تعرضها بالإنجليزية. صاغها الذكاء الاصطناعي ولم يراجعها متحدثون
+  أصليون بعد، والتصحيحات مرحَّب بها.
+- تبقى كما كُتبت: الرخص، وسجل التشغيل، ورسائل Android نفسه، والأسماء الرسمية للجوائز، ومودات الآخرين.
+
 **أثناء اللعب**
 - **القائمة السريعة:** اسحب من الحافة اليمنى إلى الداخل للوصول إلى أزرار اللمس ومؤشرات الجهاز ولوحة القياس ومستوى الصوت،
   دون إيقاف اللعبة.
@@ -84,12 +98,12 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
   التي تُركت فيها اللعبة تكمل، ظهر الرقم في لقطة بين 1.2 وثانيتين بعد المتابعة (نحو 10 ثوانٍ سابقًا): 3 مرات في شاشة البداية
   (30 أو 31)، ومرتين في سباق (29 و30). تابع الرسم دون أن يحسب الإيقاف هبوطًا، وبدأ فارغًا بعد إعادة تشغيل اللعبة.
 - عرضت نسخة الاختبار تلك 58 إطارًا للحظة أثناء بدء اللعبة. كانت إطارات سوداء تسبق أول صورة للعبة، وليست سرعتها، ولا
-  يحسبها هذا الإصدار. فُحص ذلك بملف APK لهذا الإصدار على الهاتف نفسه: «…» أثناء البدء ثم 30، دون رقم خاطئ في 64 لقطة.
+  يحسبها هذا الإصدار. فُحص ذلك ببناء سابق لهذا الإصدار، قبل الترجمات، على الهاتف نفسه: «…» أثناء البدء ثم 30، دون رقم خاطئ في 64 لقطة.
 - الملف نفسه في سباقين قصيرين (النسخة الأمريكية، 720p، حفظ اختباري): N/A في 3 مرات إيقاف، وعودة 30 في لقطات بين 1.5
   و2.1 ثانية بعد المتابعة، و30.0 إطارًا في المتوسط في السباق الذي لم يُوقَف. يعمل التسارع والتوجيه باللمس وزر ☰ تحت
   اللوحة. لم يتأكد داخل السباق عمل L1 وL2 وL3 تحت اللوحة (نجحت في فحص منفصل لشاشة اللعبة على الهاتف). تغطي اللوحة مؤقت
   السباق وصور بعض المتسابقين.
-- إصلاح الإعدادات باختبارات آلية فقط، ولم يُجرَّب على هاتف.
+- إصلاح الإعدادات والترجمات الجديدة باختبارات آلية فقط، ولم يُجرَّبا على هاتف.
 - على REDMAGIC 9 Pro بحفظ اختباري، وعلى نسخة اختبار سابقة دون تغييرات «أثناء اللعب»: التبديل بين النسختين، ومفتاحا المود
   وضبابية الحركة، وPLAY. سباقات أوروبية: 720p ‏29.9 إطارًا، و900p ‏28.9 إطارًا. سباق أمريكي 720p (بكود 0.9.5): 30.0 إطارًا.
   لم يُختبر: الجلسات الأوروبية الطويلة، والهواتف الأخرى.

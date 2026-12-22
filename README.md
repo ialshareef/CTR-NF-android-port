@@ -89,7 +89,7 @@ the app's folder.
 | Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
 | Importing another Turnip driver | The app goes back to the bundled driver if the imported one fails at start |
 
-**Also in the app:** the *Unlock Everything* mod with its own separate save, and 13 interface languages (Arabic and English are complete, the others are [partial](tools/i18n/REPORT.md)).
+**Also in the app:** the *Unlock Everything* mod with its own separate save, and 13 interface languages (Arabic and English are complete; the others are partial up to 0.9.5-beta and [fully translated](tools/i18n/REPORT.md) from 0.9.6-beta, AI-drafted and not yet reviewed by native speakers).
 
 **Not available:** online play. The app uses the internet only to check for and download its own updates.
 

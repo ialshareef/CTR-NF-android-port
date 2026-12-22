@@ -18,8 +18,8 @@ import java.util.regex.Pattern;
 /** The interface languages (L.java and port/app/i18n/strings.txt): the language list (13, native names, sorted by
  *  English name with a locale-independent order), the phone-language default, direction (Arabic RTL, the rest LTR),
  *  the table's format and keys (every key is a text the code shows; every cell filled; punctuation that the code
- *  relies on kept), missing keys falling back to English, spaces that join sentence pieces kept, and the coverage of
- *  each language (printed; tools/i18n/REPORT.md lists the untranslated texts). Run: tests/launcher/run.sh */
+ *  relies on kept, with the numbers, paths and file names), every text the code shows translated in every language,
+ *  a missing key falling back to English, and the spaces that join sentence pieces. Run: tests/launcher/run.sh */
 public class I18nTest {
     static int failed, passed;
     static void check(boolean ok, String what) {
@@ -27,8 +27,18 @@ public class I18nTest {
     }
 
     static final String S = "\"(?:[^\"\\\\]|\\\\.)*\"", ARG = "\\s*" + S + "(?:\\s*\\+\\s*" + S + ")*\\s*";
-    static final Pattern CALL = Pattern.compile("\\bL\\.t\\((" + ARG + "),(" + ARG + ")\\)", Pattern.DOTALL);
+    static final Pattern CALL = Pattern.compile("\\bL\\.(?:t|pair)\\((" + ARG + "),(" + ARG + ")\\)", Pattern.DOTALL);
     static final Pattern LIT = Pattern.compile(S);
+
+    /** What must stay as it is in every language: title IDs, file names and paths, versions, checksums' name, signs. */
+    static final Pattern KEPT = Pattern.compile("CUSA\\d+|[\\w-]+\\.(?:bin|sfo|txt|json|py)\\b|(?:files|saves|boot|trophies)/|SHA-256|_unlockAll|\\d+p\\b|\\d+\\.\\d+|[✕▼⇄☰●]|CTRNF-saves-<date>|CTR-port-Save-Backup-<date>");
+
+    /** The number formats of a text given to String.format: another order or type would stop the app. */
+    static java.util.List<String> specs(String s) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        for (Matcher m = Pattern.compile("%(?:\\.\\d)?[df]|%%").matcher(s); m.find(); ) l.add(m.group());
+        return l;
+    }
 
     static String literal(String arg) {
         StringBuilder b = new StringBuilder();
@@ -108,26 +118,32 @@ public class I18nTest {
             ++rows;
             if (f.length != 12) { ++badRows; System.out.println("  row with " + f.length + " columns: " + line); continue; }
             for (String cell : f) if (cell.trim().isEmpty()) { ++badRows; System.out.println("  empty cell: " + line); break; }
-            if (!keys.add(f[0].trim())) { ++badRows; System.out.println("  duplicate key: " + f[0]); }
-            if (!english.containsKey(f[0].trim())) { ++unknownKeys; System.out.println("  key not shown by the code: " + f[0]); }
+            if (!keys.add(L.unescape(f[0].trim()))) { ++badRows; System.out.println("  duplicate key: " + f[0]); }
+            if (!english.containsKey(L.unescape(f[0].trim()))) { ++unknownKeys; System.out.println("  key not shown by the code: " + f[0]); }
         }
         check(header != null && header.equals("en | zh-Hans | zh-Hant | fr | de | it | ja | ko | pl | pt | ru | es"), "header lists the 11 table languages");
         check(badRows == 0, "every row has 12 filled columns and a unique key");
         check(unknownKeys == 0, "every key is a text the code shows (no stale rows)");
-        check(rows > 150, "more than 150 rows (" + rows + ")");
+        for (String en : english.keySet()) if (!en.isEmpty() && !keys.contains(en)) check(false, "every text the code shows is in the table: " + en);
+        check(rows > 700, "more than 700 rows (" + rows + ")");
 
         System.out.println("  coverage (texts the code shows: " + english.size() + "; Arabic and English complete):");
         for (String code : new String[] {"zh-Hans", "zh-Hant", "fr", "de", "it", "ja", "ko", "pl", "pt", "ru", "es"}) {
             Map<String, String> col;
             try (InputStream in = new FileInputStream(table)) { col = L.column(in, code); }
             check(col.size() == rows, code + ": every row translated (" + col.size() + ")");
-            int labels = 0, labelsDone = 0, nonAscii = 0;
-            for (String en : english.keySet()) if (en.length() <= 40 && !en.contains(". ") && !en.contains("\n")) { ++labels; if (col.containsKey(en)) ++labelsDone; }
+            int nonAscii = 0;
             for (Map.Entry<String, String> e : col.entrySet()) {
                 String k = e.getKey(), v = e.getValue();
                 if (k.endsWith(":")) check(v.endsWith(":") || v.endsWith("："), code + ": keeps the colon of \"" + k + "\"");
                 if (k.endsWith("…")) check(v.endsWith("…"), code + ": keeps the ellipsis of \"" + k + "\"");
                 if (k.contains("(CUSA")) check(v.contains(k.substring(k.indexOf("(CUSA") + 1, k.indexOf("(CUSA") + 10)), code + ": keeps the title ID in \"" + k + "\"");
+                check(specs(k).equals(specs(v)), code + ": the same format codes in the same order in \"" + k + "\"");
+                Matcher token = KEPT.matcher(k);
+                while (token.find()) check(v.contains(token.group()) || v.replace(',', '.').contains(token.group()), code + ": keeps " + token.group() + " of \"" + k + "\"");
+                check(k.split("\n", -1).length == v.split("\n", -1).length, code + ": keeps the line breaks of \"" + k + "\"");
+                if (k.startsWith("Not done")) check(v.startsWith(col.get("Not done")), code + ": \"" + k + "\" begins as \"Not done\"");
+                if (k.startsWith("Error")) check(v.startsWith(col.get("Error")), code + ": \"" + k + "\" begins as \"Error\"");
                 for (char c : v.toCharArray()) if (c > 127) { ++nonAscii; break; }
                 check(!v.contains(" | ") && !v.contains("\uFFFD"), code + ": clean cell for \"" + k + "\"");
             }
@@ -135,8 +151,7 @@ public class I18nTest {
                 check(nonAscii > rows * 0.8, code + ": written in its own script (UTF-8 read correctly)");
             // The code tests a message with startsWith(L.t("لم يتم", "Not done")) when the message began with "Not done: ".
             check(col.get("Not done:").startsWith(col.get("Not done")), code + ": \"Not done:\" begins with \"Not done\"");
-            System.out.println(String.format(Locale.ROOT, "    %-7s %3d of %d texts (%d%%): %d of %d short labels, longer texts in English", code, col.size(), english.size(),
-                                             Math.round(100.0 * col.size() / english.size()), labelsDone, labels));
+            System.out.println(String.format(Locale.ROOT, "    %-7s %3d of %d texts", code, col.size(), rows));
         }
 
         // ---- lookups, fallback and direction ----
@@ -146,6 +161,14 @@ public class I18nTest {
         check(L.t("زر", "Play").equals("Jouer"), "translated");
         check(L.t("زر", "  Button: ").equals("  Bouton : "), "leading and trailing spaces of the English kept around the translation");
         check(L.t("نص", "Not in the table").equals("Not in the table"), "missing key -> English");
+        fr.put("is not applied", ", n'est pas appliqué");
+        check(L.t("نص", " is not applied ").equals(", n'est pas appliqué "), "a piece that begins with a comma stands right after the value before it");
+        fr.put("Touch:", "觸控："); fr.put("(changed)", "（已變更）");
+        check(L.t("نص", "Touch: ").equals("觸控："), "no space after a full-width mark");
+        check(L.t("نص", " (changed) ").equals("（已變更）"), "no space around full-width brackets");
+        fr.put("A first half of a long sentence, said in Chinese, that goes on", "這是一個很長的句子的前半部分，它會在下一段文字中繼續，中間沒有空格");
+        check(!L.t("نص", "A first half of a long sentence, said in Chinese, that goes on ").endsWith(" "), "no space inside a Chinese sentence");
+        check(L.head("Fit / Keep (default) — the whole picture").equals("Fit / Keep") && L.head("Custom").equals("Custom"), "a choice's name alone");
         check(L.t("نص", "").isEmpty(), "empty text stays empty");
         check(!L.ar() && L.en() && L.direction() == android.view.View.LAYOUT_DIRECTION_LTR, "French: left to right");
         Map<String, String> emptyCell = new HashMap<>(); emptyCell.put("Play", "");

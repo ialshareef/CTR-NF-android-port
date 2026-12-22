@@ -52,6 +52,21 @@ final class Display {
         return e;
     }
 
+    /** The modes as the display page lists them, "name — what it does", in the order of MODES. */
+    static String[] modeLabels() {
+        return new String[] {
+            L.t("احتواء مع حفظ النسبة (الافتراضي) — الصورة كاملة بنسبتها الأصلية 16:9، وأشرطة سوداء على الجانبين", "Fit / Maintain Aspect Ratio (default) — the whole picture in its own 16:9 shape, black bars at the sides"),
+            L.t("تمديد — تملأ الشاشة كلها، وتتغير نسبة الصورة (تمدد أفقي)", "Stretch — fills the whole screen; the picture's shape changes (stretched sideways)"),
+            L.t("قص لملء الشاشة — تملأ الشاشة بنسبتها الأصلية، ويُقص الزائد من الأعلى والأسفل", "Crop to Fill (Fill Screen) — fills the screen in its own shape; the extra at the top and bottom is cut off"),
+            L.t("تكبير بعدد صحيح — مضاعف صحيح لبكسلات الصورة (على هذه الشاشة 1×)، دون أي تحجيم كسري", "Integer Scaling — a whole multiple of the picture's pixels (1× on this screen), no fractional scaling"),
+            L.t("نسبة مخصصة — الصورة كاملة بالنسبة التي تختارها", "Custom Aspect Ratio — the whole picture in the shape you choose")};
+    }
+    /** The choice in the interface's language (describe: for the log and the diagnostics). */
+    static String shown(Properties p) {
+        int[] a = aspect(p);
+        return L.head(modeLabels()[java.util.Arrays.asList(MODES).indexOf(mode(p))]) + (mode(p).equals("aspect") ? " " + a[0] + ":" + a[1] : "")
+            + (zoom(p) != 100 ? L.t("، التكبير ", ", zoom ") + zoom(p) + "%" : "");
+    }
     static String describe(Properties p) {
         String m = mode(p);
         int[] a = aspect(p);

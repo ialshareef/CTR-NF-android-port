@@ -1,3 +1,3 @@
-37d63d9cab0b7fc9ff4a6a1afcc3af55a94a7df685e38934428502e94f4d1e7f  CTR-NF-Android-0.9.6-beta.apk
-9b9005588e77811c34575402837ba5dae7fc0182c80fa6ab1e024fd2b4cc947c  CTR-NF-Android-0.9.6-beta-source.tar.xz
-bb836efc73ec1026ea714fbc13c7ae113b47121621c15d9477216f19c5127c0e  update.json
+b299271e0d354d9d745d688861b5fe40139083ad77af99d22e6fed07b89eb9ea  CTR-NF-Android-0.9.6-beta.apk
+2429b6de50adab9cba78eb8a787e060d504ac5496fbdc58dd895511cb3498ee9  CTR-NF-Android-0.9.6-beta-source.tar.xz
+141a04b874cf845ddc7a2441a243925e7992405c644ee9f8091e01306a460f74  update.json

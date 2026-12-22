@@ -265,7 +265,7 @@ public final class MainActivity extends Activity {
         quick.close();
         menu = true;
         apply();
-        String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), "Exit Game"};
+        String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
         final int[] chosen = {0};
         new Popup(this).setTitle(L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
             .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
@@ -280,7 +280,7 @@ public final class MainActivity extends Activity {
     private void confirmExit() {
         menu = true;
         apply();
-        new Popup(this).setTitle("Exit Game").setMessage(L.t("هل تريد الخروج من اللعبة؟ يُنتظر انتهاء أي حفظ قبل الإغلاق.", "Are you sure you want to exit the game? Any save in progress is finished first."))
+        new Popup(this).setTitle(L.t("الخروج من اللعبة", "Exit Game")).setMessage(L.t("هل تريد الخروج من اللعبة؟ يُنتظر انتهاء أي حفظ قبل الإغلاق.", "Are you sure you want to exit the game? Any save in progress is finished first."))
             .setPositiveButton(L.t("نعم", "Yes"), (d, w) -> exitGame()).setNegativeButton(L.t("لا", "No"), null)
             .setOnDismissListener(d -> { menu = false; if (!exiting) apply(); }).show();
     }

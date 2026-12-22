@@ -39,6 +39,8 @@ final class Drivers {
         String id, name, version, source, sha, status, error, gpu, entry;
         File lib;
         boolean ok() { return "ok".equals(status); }
+        /** The status in the interface's language (the stored word stays as it is). */
+        String state() { return ok() ? L.t("يعمل", "works") : "failed".equals(status) ? L.t("فشل", "failed") : L.t("لم يُجرَّب بعد", "Not tried yet"); }
     }
 
     static File dir(Context c) { File d = new File(c.getFilesDir(), "drivers"); d.mkdirs(); return d; }
@@ -104,8 +106,17 @@ final class Drivers {
     static String deviceProblem() {
         String maker = Build.SOC_MANUFACTURER == null ? "" : Build.SOC_MANUFACTURER;
         if (!maker.equalsIgnoreCase("QTI") && !maker.toLowerCase().contains("qualcomm"))
-            return "Turnip drives Qualcomm Adreno GPUs only; this phone's chip is by " + (maker.isEmpty() ? "an unknown maker" : maker);
+            return L.t("يعمل Turnip مع معالجات Qualcomm Adreno فقط، وصانع شريحة هذا الهاتف: ", "Turnip drives Qualcomm Adreno GPUs only; this phone's chip is by ")
+                 + (maker.isEmpty() ? L.t("غير معروف", "an unknown maker") : maker);
         return null;
+    }
+    /** Why an added driver failed, in the interface's language. Game stores its own reasons as these English words, so
+     *  they follow a later change of language; anything else is the graphics library's own line, shown as it is. */
+    static final String NO_PICTURE = "no picture after 60 s", ENDED = "the game ended before its first picture, code ";
+    static String reason(String s) {
+        if (s.equals(NO_PICTURE)) return L.t("لا صورة بعد 60 ثانية", "no picture after 60 s");
+        if (s.startsWith(ENDED)) return L.t("انتهت اللعبة قبل أول صورة، الرمز ", "the game ended before its first picture, code ") + s.substring(ENDED.length());
+        return s;
     }
     static String device() { return Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL + ", Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")"; }
 
@@ -131,7 +142,7 @@ final class Drivers {
             }
             String wanted = meta != null ? meta.optString("libraryName", "") : "";
             if (wanted.isEmpty() && sos.size() == 1) wanted = sos.get(0);
-            if (!files.containsKey(wanted)) throw new Exception(L.t("لا مكتبة تعريف في ملف zip", "the zip has no driver library") + (wanted.isEmpty() ? " (no meta.json and not exactly one .so)" : " named " + wanted));
+            if (!files.containsKey(wanted)) throw new Exception(L.t("لا مكتبة تعريف في ملف zip", "the zip has no driver library") + (wanted.isEmpty() ? L.t(" (لا meta.json، وليس فيه ملف ‎.so واحد بالضبط)", " (no meta.json, and not exactly one .so file)") : ": " + wanted));
             lib = files.get(wanted);
             library = wanted;
             if (meta != null) {
@@ -177,7 +188,7 @@ final class Drivers {
     static List<String> importFolder(Context c) {
         List<String> out = new ArrayList<>();
         File[] fs = dropFolder(c).listFiles();
-        if (fs == null || fs.length == 0) { out.add(L.t("لا يوجد ملف .zip أو .so في ", "no .zip or .so in ") + dropFolder(c)); return out; }
+        if (fs == null || fs.length == 0) { out.add(L.t("لا يوجد ملف \u2066.zip\u2069 أو \u2066.so\u2069 في ", "no .zip or .so in ") + dropFolder(c)); return out; }
         for (File f : fs) {
             if (!f.getName().endsWith(".zip") && !f.getName().endsWith(".so")) continue;
             try (InputStream in = new java.io.FileInputStream(f)) {
@@ -201,7 +212,7 @@ final class Drivers {
         if ((b.getShort(18) & 0xffff) != 183) throw new Exception(L.t("ليست لمعالج ARM 64-بت (machine ", "not for 64-bit ARM (machine ") + (b.getShort(18) & 0xffff) + ")");
         long shoff = b.getLong(0x28);
         int shentsize = b.getShort(0x3a) & 0xffff, shnum = b.getShort(0x3c) & 0xffff;
-        if (shoff <= 0 || shnum == 0 || shoff + (long) shentsize * shnum > f.length) throw new Exception("its symbol table cannot be read (no section headers)");
+        if (shoff <= 0 || shnum == 0 || shoff + (long) shentsize * shnum > f.length) throw new Exception(L.t("تعذرت قراءة جدول رموزها (لا ترويسات أقسام)", "its symbol table cannot be read (no section headers)"));
         Set<String> found = new HashSet<>();
         for (int i = 0; i < shnum; ++i) {
             int sh = (int) (shoff + (long) i * shentsize);

@@ -82,7 +82,7 @@ final class SaveExport {
     }
 
     static Result export(Context c, Uri tree, Progress progress) throws Exception {
-        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (الخروج من اللعبة)", "Close the game first (Exit Game)"));
         List<Entry> files = list(c);
         if (files.isEmpty()) throw new IOException(L.t("لا يوجد حفظ لتصديره", "There is no save to export"));
         ContentResolver cr = c.getContentResolver();
@@ -139,7 +139,7 @@ final class SaveExport {
     /** Exports one edition's save of one progress folder into a new CTR-port-Save-Backup-<date> folder in the picked
      *  folder. Returns the folder's name and the manifest. */
     static Object[] exportEdition(Context c, Uri tree, Saves.Profile p, String title, String appVersion, SaveBackup.Progress progress) throws Exception {
-        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (الخروج من اللعبة)", "Close the game first (Exit Game)"));
         if (!SaveBackup.busy.compareAndSet(false, true)) throw new IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
         try {
             Map<String, File> files = SaveBackup.files(SaveBackup.sources(p.root, Saves.manualDir(c, p, title), p.id, title));
@@ -191,7 +191,7 @@ final class SaveExport {
 
     /** Restores the checked staging folder into the profile's save of this edition (SaveBackup.restore). */
     static SaveBackup.Restored restoreChecked(Context c, Saves.Profile p, String title, SaveBackup.Manifest m) throws Exception {
-        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (الخروج من اللعبة)", "Close the game first (Exit Game)"));
         if (!SaveBackup.busy.compareAndSet(false, true)) throw new IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
         try { return SaveBackup.restore(p.root, Saves.manualDir(c, p, title), title, staging(c), m, new Date()); }
         finally { SaveBackup.busy.set(false); }

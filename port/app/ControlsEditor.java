@@ -53,7 +53,7 @@ public final class ControlsEditor extends Activity {
         LinearLayout row1 = row(), row2 = row(), row3 = row();
         for (int i = 0; i < Controls.LAYOUTS.length; ++i) {
             final int k = i;
-            Button b = small(Controls.LAYOUT_NAMES[i] + (Controls.LAYOUTS[i].equals(id) ? " ●" : ""), v -> switchTo(Controls.LAYOUTS[k]));
+            Button b = small(Controls.layoutName(i) + (Controls.LAYOUTS[i].equals(id) ? " ●" : ""), v -> switchTo(Controls.LAYOUTS[k]));
             row1.addView(b);
         }
         row1.addView(small(L.t("حفظ", "Save"), v -> save()));
@@ -232,7 +232,7 @@ public final class ControlsEditor extends Activity {
     private void recreateBar() { // the layout buttons show which layout is being edited
         LinearLayout row1 = (LinearLayout) ((HorizontalScrollView) bar.getChildAt(0)).getChildAt(0);
         for (int i = 0; i < Controls.LAYOUTS.length; ++i)
-            ((Button) row1.getChildAt(i)).setText(Controls.LAYOUT_NAMES[i] + (Controls.LAYOUTS[i].equals(id) ? " ●" : ""));
+            ((Button) row1.getChildAt(i)).setText(Controls.layoutName(i) + (Controls.LAYOUTS[i].equals(id) ? " ●" : ""));
         selected();
     }
 

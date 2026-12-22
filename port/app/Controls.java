@@ -98,7 +98,9 @@ final class Controls extends View {
 
     // ---- the stored layouts: settings/controls/<id>.properties, the chosen one in settings/controls/active ----
     static final String[] LAYOUTS = {"default", "compact", "custom1", "custom2"};
-    static final String[] LAYOUT_NAMES = {"Default", "Compact", "Custom 1", "Custom 2"};
+    static String layoutName(int i) {
+        return i == 0 ? L.t("الافتراضي", "Default") : i == 1 ? L.t("مدمج", "Compact") : L.t("مخصّص", "Custom") + " " + (i - 1);
+    }
     static File layoutDir(Context c) { File d = new File(Mods.settingsDir(c), "controls"); d.mkdirs(); return d; }
     static String active(Context c) {
         String a = Mods.load(new File(layoutDir(c), "active.properties")).getProperty("layout", "default");

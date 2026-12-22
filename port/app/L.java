@@ -15,12 +15,12 @@ import java.util.Properties;
 
 /** The interface language. Every shown text is written as L.t(arabic, english): Arabic and English are in the code
  *  (both complete, reviewed with the project). The other languages come from assets/i18n/strings.txt (port/app/i18n),
- *  a table keyed by the English text: a text it does not hold is shown in English (the fallback), never empty, so a
- *  missing or partial translation can never hide a screen's meaning.
+ *  a table keyed by the English text that holds every text the app shows (I18nTest). A text it did not hold would be
+ *  shown in English (the fallback), never empty, so a missing translation can never hide a screen's meaning.
  *
  *  Arabic is right to left; every other language left to right. The choice is kept in settings/app.properties
  *  ("lang" = a code of LANGUAGES); without one, the phone's language decides when it is one of them, else English.
- *  The table is read once per process (a few tens of kilobytes); tests/launcher/I18nTest.java checks it. */
+ *  The table is read once per process (a few hundred kilobytes); tests/launcher/I18nTest.java checks it. */
 final class L {
     /** A language: its code (as stored and as the table's column), its English name and its own name. */
     static final class Lang {
@@ -111,12 +111,26 @@ final class L {
         if (table.isEmpty()) return eng;
         return translate(table, eng);
     }
+    /** A text kept in both languages (english, arabic), shown later with t(): written like t(), so that the language
+     *  table and its checks see it. */
+    static String[] pair(String arabic, String eng) { return new String[] {eng, arabic}; }
+    /** The name of a choice listed as "name (note) — what it does". */
+    static String head(String label) { return label.split(" — ")[0].replaceFirst("\\s*[(（].*", "").trim(); }
+    private static final String WIDE = "，。、；：）？！";
+    private static final String CLOSING = ",.，。、；：）)”」？";
     static String translate(Map<String, String> table, String eng) {
         int a = 0, b = eng.length();
         while (a < b && Character.isWhitespace(eng.charAt(a))) ++a;
         while (b > a && Character.isWhitespace(eng.charAt(b - 1))) --b;
         String tr = table.get(eng.substring(a, b));
-        return tr == null || tr.isEmpty() ? eng : eng.substring(0, a) + tr + eng.substring(b);
+        if (tr == null || tr.isEmpty()) return eng;
+        // a piece that begins with a closing mark in this language ("X, …" for "X is …") stands right after the value
+        String lead = CLOSING.indexOf(tr.charAt(0)) >= 0 ? "" : eng.substring(0, a);
+        if (tr.charAt(0) == '（') lead = "";
+        // Chinese and Japanese: no space after a mark (it fills a whole square), nor between two halves of a long sentence
+        char end = tr.charAt(tr.length() - 1);
+        String tail = WIDE.indexOf(end) >= 0 || tr.length() > 25 && end >= 0x3040 && end <= 0x9FFF ? eng.substring(b).replace(" ", "") : eng.substring(b);
+        return lead + tr + tail;
     }
 
     /** One language's column of the table: a header line "en | code | code…", then one row per English text, the

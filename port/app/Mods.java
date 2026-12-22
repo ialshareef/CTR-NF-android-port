@@ -46,6 +46,20 @@ final class Mods {
      *  480 (custom only): the scene size the reference Android port uses with its 60 FPS default
      *  (analysis/CTR_60FPS_FEASIBILITY_INVESTIGATION.md); not measured on this phone yet. */
     static final String[] RESOLUTIONS = {"480", "720", "900", "1080", "1440", "2160"};
+    /** The presets as the graphics page lists them, "name — what it does", in the order of PRESETS. */
+    static String[] presetLabels() {
+        return new String[] {L.t("الأداء — تصيير 720p، دون ضبابية الحركة (أبرد: سخونة أقل بنحو 70%)", "Performance — 720p rendering, no motion blur (coolest: about 70% less heat)"),
+                           L.t("موفّر — تصيير 900p مكبَّرًا بـ FSR 1 إلى 1080p (سخونة أقل بنحو 35%، و1.9 واط أقل)", "Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)"),
+                           L.t("متوازن — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Balanced — 1080p, the game's own setting (default)"),
+                           L.t("جودة — 1440p (مسار PS4 Pro؛ بطيء جدًا: نحو 19 إطارًا في سباق على هاتف الاختبار، النسخة الأوروبية)", "Quality — 1440p (PS4 Pro path; very slow: about 19 FPS in a race on the test phone, European edition)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
+                           L.t("‏60 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
+                           L.t("مخصص", "Custom")};
+    }
+    /** The chosen preset's name alone. */
+    static String presetName(Properties g) {
+        int i = Arrays.asList(PRESETS).indexOf(g.getProperty("preset", "balanced"));
+        return i < 0 ? g.getProperty("preset") : L.head(presetLabels()[i]);
+    }
     static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "fps60", "custom"};
 
     static final class Mod {
@@ -253,36 +267,40 @@ final class Mods {
         List<Write> w = readPatch(new File(dir, "render-720.bin"));
         Write scale = null;
         for (Write x : w) if (x.data.length == 5 && (x.data[0] & 0xff) == 0xb8) scale = x;
-        if (scale == null) throw new Exception("render-720.bin: no scale instruction");
+        if (scale == null) throw damaged("render-720.bin", "no scale instruction");
         ByteBuffer f = ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN);
-        if (Math.abs(f.getFloat() - 720f / 1080f) > 1e-4) throw new Exception("render-720.bin: unexpected scale");
+        if (Math.abs(f.getFloat() - 720f / 1080f) > 1e-4) throw damaged("render-720.bin", "unexpected scale");
         ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN).putFloat(900f / 1080f);
         return w;
     }
 
     static long base;
 
+    /** Said in the interface's language with the file's name; what exactly is wrong with it is the exception's cause. */
+    private static Exception damaged(String file, String why) {
+        return new Exception(L.t("ملف التعديل تالف: ", "The patch file is damaged: ") + file, new Exception(why));
+    }
     static List<Write> readPatch(File f) throws Exception {
-        if (f.length() > (8 << 20)) throw new Exception("patch file too large");
+        if (f.length() > (8 << 20)) throw damaged(f.getName(), "patch file too large");
         ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(f.toPath())).order(ByteOrder.LITTLE_ENDIAN);
         byte[] magic = new byte[8];
-        if (b.remaining() < 24) throw new Exception("short patch file");
+        if (b.remaining() < 24) throw damaged(f.getName(), "short patch file");
         b.get(magic);
-        if (!new String(magic, StandardCharsets.US_ASCII).equals("BBPATCH2")) throw new Exception("not a BBPATCH2 file");
+        if (!new String(magic, StandardCharsets.US_ASCII).equals("BBPATCH2")) throw damaged(f.getName(), "not a BBPATCH2 file");
         base = b.getLong();
         long count = b.getLong();
         List<Write> out = new ArrayList<>();
         for (long i = 0; i < count; ++i) {
-            if (b.remaining() < 16) throw new Exception("truncated patch entry");
+            if (b.remaining() < 16) throw damaged(f.getName(), "truncated patch entry");
             Write w = new Write();
             w.offset = b.getLong();
             long len = b.getLong();
-            if (len <= 0 || len > 4096 || len > b.remaining() || w.offset < 0 || w.offset > (1L << 30)) throw new Exception("bad patch entry");
+            if (len <= 0 || len > 4096 || len > b.remaining() || w.offset < 0 || w.offset > (1L << 30)) throw damaged(f.getName(), "bad patch entry");
             w.data = new byte[(int) len];
             b.get(w.data);
             out.add(w);
         }
-        if (b.hasRemaining()) throw new Exception("trailing data in patch file");
+        if (b.hasRemaining()) throw damaged(f.getName(), "trailing data in patch file");
         return out;
     }
 
@@ -310,17 +328,29 @@ final class Mods {
         return english.isEmpty() ? arabic : english;
     }
 
+    /** The name and the description to show, in the interface's language. The project's own mods are in the language table
+     *  like every other text; a mod made by someone else keeps its author's words (description_ar for Arabic). */
+    static String name(Mod m) {
+        return m.id.equals("unlock-everything") && m.name.equals("Unlock Everything") ? L.t("فتح كل شيء", "Unlock Everything") : m.name;
+    }
+    static String about(Mod m) { return about(m.id, m.version, m.description, m.descriptionAr); }
+    static String about(String id, String version, String english, String arabic) {
+        String[] known = knownDescription(id, version);
+        if (known != null && english.equals(known[0])) return L.t(known[1], known[0]);
+        return description(english, arabic, L.ar());
+    }
+
     /** The two descriptions of the packages tools/mods/make_packages.py makes, for packages made before 0.9.2 (Arabic only
      *  in description, no description_ar): {english, arabic} by id and version, or null. Kept in step with the script. */
     static String[] knownDescription(String id, String version) {
         if (!"1.0".equals(version)) return null;
         switch (id) {
-            case "unlock-everything": return new String[] {
-                "Unlocks every character and all content: every check of the game's _unlockAll flag (a demo-build flag) sees it as on. 24 changes to the game's code while it runs.",
-                "يفتح كل الشخصيات والمحتوى: كل فحص لعلامة \u2066_unlockAll\u2069 في اللعبة يرى أنها مفعّلة (علامة نسخ العرض). 24 تعديلًا في كود اللعبة أثناء التشغيل." };
-            case "fps60": return new String[] {
-                "Raises the frame limit from 30 to 60. On the test phone at 1080p: menus at 60 FPS, races about 33–35 FPS, with more heat. Not measured at lower resolutions yet. Experimental.",
-                "يرفع حد الإطارات من 30 إلى 60. على هاتف الاختبار بدقة 1080p: القوائم 60 إطارًا، والسباق نحو 33–35 إطارًا مع حرارة أعلى. لم يُقَس بدقة أقل بعد. تجريبي." };
+            case "unlock-everything": return L.pair(
+                "يفتح كل الشخصيات والمحتوى: كل فحص لعلامة \u2066_unlockAll\u2069 في اللعبة يرى أنها مفعّلة (علامة نسخ العرض). 24 تعديلًا في كود اللعبة أثناء التشغيل.",
+                "Unlocks every character and all content: every check of the game's _unlockAll flag (a demo-build flag) sees it as on. 24 changes to the game's code while it runs.");
+            case "fps60": return L.pair(
+                "يرفع حد الإطارات من 30 إلى 60. على هاتف الاختبار بدقة 1080p: القوائم 60 إطارًا، والسباق نحو 33–35 إطارًا مع حرارة أعلى. لم يُقَس بدقة أقل بعد. تجريبي.",
+                "Raises the frame limit from 30 to 60. On the test phone at 1080p: menus at 60 FPS, races about 33–35 FPS, with more heat. Not measured at lower resolutions yet. Experimental.");
             default: return null;
         }
     }
@@ -366,7 +396,7 @@ final class Mods {
         if (!modTitle.equals(gameTitle))
             return (modTitle.equals(GameInfo.USA) ? L.t("للنسخة الأمريكية (CUSA13795) فقط، ولعبتك ", "For the USA edition (CUSA13795) only; your game is ")
                                                   : L.t("للنسخة الأوروبية (CUSA14876) فقط، ولعبتك ", "For the European edition (CUSA14876) only; your game is "))
-                + GameInfo.regionName(gameTitle) + " (" + gameTitle + ")";
+                + GameInfo.regionArabic(gameTitle) + " (" + gameTitle + ")";
         if (patched && (modSha.isEmpty() || !modSha.equalsIgnoreCase(gameSha))) return L.t("صُنع لملف تشغيل آخر غير ملف لعبتك", "Made for another executable than your game's");
         return null;
     }

@@ -15,12 +15,13 @@ Korean, Polish, Portuguese, Russian, Spanish.
 - Arabic is laid out right to left; all the others left to right.
 - On first start the app follows the phone's language (English if the phone's language is not in the list). Your choice
   is saved and kept by updates.
-- **Arabic and English are complete.** The other eleven are marked **· partial**: their buttons, page names, states and
-  settings names are translated, but instructions, explanations and error messages are still shown in English until a
-  native speaker has reviewed them. These translations were drafted with an AI assistant: corrections are welcome
+- From 0.9.6-beta **every text of the app is in the language you choose**, including the names and descriptions of the
+  project's own mods. The eleven languages beyond Arabic and English were drafted with an AI assistant and have not been
+  reviewed by native speakers yet: corrections are welcome
   ([feature request](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=feature_request.yml)).
-- Anything not translated appears in English, never blank. The coverage per language is in
-  [tools/i18n/REPORT.md](../../tools/i18n/REPORT.md).
+- These stay as they were written: licences, the run log, messages from Android itself, the trophies' official names, and
+  the name and description of a mod made by someone else. The game has its own language setting.
+- The coverage per language is in [tools/i18n/REPORT.md](../../tools/i18n/REPORT.md).
 
 ## Game setup
 

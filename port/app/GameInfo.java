@@ -42,7 +42,7 @@ final class GameInfo {
         return USA.equals(title) ? "USA" : EUROPE.equals(title) ? "Europe" : "Unknown";
     }
     static String regionArabic(String title) {
-        return USA.equals(title) ? L.t("الأمريكية (USA)", "USA") : EUROPE.equals(title) ? L.t("الأوروبية (Europe)", "Europe") : L.t("غير معروفة", "Unknown");
+        return USA.equals(title) ? L.t("الأمريكية", "USA") : EUROPE.equals(title) ? L.t("الأوروبية", "Europe") : L.t("غير معروفة", "Unknown");
     }
 
     /** Where the game and its boot files are (GameLocator): files/game/ if it is a game, else the folder found or

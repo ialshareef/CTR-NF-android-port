@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The interface texts of the app: every L.t("arabic", "english") in port/app/*.java.
+"""The interface texts of the app: every L.t("arabic", "english") and L.pair(…) in port/app/*.java.
 
 Each argument must be a string literal or literal pieces joined with "+" (the app's own rule: L.java). Prints a
 summary, and with --catalog writes tools/i18n/catalog.tsv (english<TAB>kind<TAB>where), which the translation table
@@ -17,8 +17,8 @@ APP = os.path.join(HERE, "..", "..", "port", "app")
 
 STR = r'"(?:[^"\\]|\\.)*"'
 ARG = rf'\s*{STR}(?:\s*\+\s*{STR})*\s*'
-CALL = re.compile(rf'\bL\.t\(({ARG}),({ARG})\)', re.S)
-ANY = re.compile(r'\bL\.t\(')
+CALL = re.compile(rf'\bL\.(?:t|pair)\(({ARG}),({ARG})\)', re.S)
+ANY = re.compile(r'\bL\.(?:t|pair)\(')
 
 def literal(arg):
     parts = re.findall(STR, arg)

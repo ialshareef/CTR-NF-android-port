@@ -238,8 +238,8 @@ final class SaveBackup {
             Manifest m = parse(b.toString("UTF-8"));
             c.manifest = m;
             if (!m.title.equals(wantTitle))
-                c.problems.add(L.t("النسخة للنسخة ", "The backup is for the ") + GameInfo.regionName(m.title) + " (" + m.title + L.t(")، لا لـ ", "), not the ") + GameInfo.regionName(wantTitle) + " (" + wantTitle + ")");
-            if (m.saveFiles() == 0) c.problems.add(L.t("النسخة لا تحتوي حفظًا (save/)", "The backup holds no save (save/)"));
+                c.problems.add(L.t("النسخة للنسخة ", "The backup is for the ") + GameInfo.regionArabic(m.title) + " (" + m.title + L.t(")، لا لـ ", "), not the ") + GameInfo.regionArabic(wantTitle) + " (" + wantTitle + ")");
+            if (m.saveFiles() == 0) c.problems.add(L.t("النسخة لا تحتوي حفظًا (\u2066save/\u2069)", "The backup holds no save (save/)"));
             Set<String> listed = new TreeSet<>();
             for (Item i : m.items) listed.add(i.path);
             for (String f : all) if (f.startsWith(SAVE + "/") && !listed.contains(f)) c.problems.add(L.t("ملف غير مذكور في القائمة: ", "A file not in the manifest: ") + f);

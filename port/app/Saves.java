@@ -94,7 +94,7 @@ final class Saves {
      *  runs (it may be writing). */
     static File restore(Context c, Profile p, Slot s, Backup b) throws IOException {
         if (!b.title.equals(s.title) || !b.slot.equals(s.name)) throw new IOException(L.t("النسخة لحفظ آخر (", "The backup is for another save (") + b.title + "/" + b.slot + ")");
-        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (Exit Game)", "Close the game first (Exit Game)"));
+        if (Game.current != null && Game.current.running()) throw new IOException(L.t("أغلق اللعبة أولًا (الخروج من اللعبة)", "Close the game first (Exit Game)"));
         File data = new File(b.dir, "data");
         if (!data.isDirectory() || size(data) == 0) throw new IOException(L.t("النسخة فارغة", "The backup is empty"));
         File safety = backup(c, p, s);
