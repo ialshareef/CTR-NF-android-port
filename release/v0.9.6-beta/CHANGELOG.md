@@ -1,6 +1,6 @@
 # Changelog 0.9.6-beta
 
-## 0.9.6-beta (2026-12-22), public beta (community testing build)
+## 0.9.6-beta (2026-12-23), public beta (community testing build)
 
 **This is a community testing build, not a stable release.** It installs over 0.9.5-beta; settings, saves, mods and
 game setup are kept. The game's native libraries are the same as in 0.9.5-beta; only the launcher changed.
@@ -66,7 +66,7 @@ game setup are kept. The game's native libraries are the same as in 0.9.5-beta; 
 
 <div dir="rtl">
 
-## ‏0.9.6-beta (‏2026-12-22)، نسخة تجريبية عامة (للاختبار المجتمعي)
+## ‏0.9.6-beta (‏2026-12-23)، نسخة تجريبية عامة (للاختبار المجتمعي)
 
 **هذه نسخة لاختبار المجتمع، وليست إصدارًا مستقرًا.** تُثبَّت فوق 0.9.5-beta، وتبقى الإعدادات والحفظ والمودات وإعداد اللعبة.
 مكتبات اللعبة نفسها كما في 0.9.5-beta، وتغيّرت واجهة التشغيل فقط.
