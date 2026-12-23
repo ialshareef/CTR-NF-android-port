@@ -4,7 +4,7 @@
 
 | Problem | What to do |
 |---|---|
-| PLAY is grey | The button says why, and **Fix it: Game setup** opens the step to fix. **Tools → File verification** lists every file. |
+| PLAY is grey | The button says why, and **Fix it: Game setup** opens the step to fix. **Settings → Files and shader cache** lists every file. |
 | Game not detected (I copied it, but the app says "No game added yet") | The app looks for a folder holding **both** `eboot.bin` and `sce_sys/param.sfo`, up to three levels inside `Android/data/dev.ctrnf.testapp/files/` (any folder name: `game/`, `game/ctrnf/`, ...). Check that you copied the game folder itself, not an archive or a folder of folders four levels deep, and that the copy finished. Versions up to 0.8.3-beta looked only in `files/game/` itself, so a game in `files/game/ctrnf/` was not found there: move its contents up one level, or use a newer version. |
 | "The game's eboot.bin is not in the game folder" | The folder has `sce_sys` but no `eboot.bin`: the dump is incomplete or the update was not merged into the base game. Copy the merged folder again. |
 | "Boot file missing" | `boot-linked.bin`, `import_names.txt` or `content.bin` is not there. They are made on a computer once: [installation, section 3](INSTALLATION.md#3-boot-files-on-a-computer-once). Then **Game setup → Import boot files from a folder…**. |
@@ -15,23 +15,23 @@
 | "Not done: … is not the European edition" (or USA) when choosing an edition folder | The folder's own files belong to the other edition, another version than 1.21, or no copy or more than one was found. The edition comes from `param.sfo` and the `eboot.bin` fingerprint, not from the folder name. Nothing was changed; choose the folder that holds that edition. |
 | Part of the app is in English after choosing another language | Versions before 0.9.6-beta translated only buttons and names in eleven languages; update the app. Licences, the run log, trophy names and other people's mods stay as written ([details](USER_GUIDE.md#languages)). |
 | The Button Toggle button sends the wrong function | Look at its label and colour: amber means the second function. In **Hold to switch** mode the second function works only while **⇄** is held. A press keeps the function it started with until you lift the finger. Opening the **☰** menu returns it to its **Default**. |
-| PLAY waits a few seconds ("Checking the game folder…") | Before each start the app checks the picked folder and lists it for the emulator. Normally a few seconds. Much longer on a memory card: try **Measure reading speed from the folder** (Tools); if reading from the folder is clearly slower than you can accept, the optional copy into the app is there. |
+| PLAY waits a few seconds ("Checking the game folder…") | Before each start the app checks the picked folder and lists it for the emulator. Normally a few seconds. Much longer on a memory card: try **Measure reading speed from the folder** (Settings → Files and shader cache); if reading from the folder is clearly slower than you can accept, the optional copy into the app is there. |
 | "Not enough storage" (optional copy only) | The copy into the app needs the game's size (about 23 GB) plus 256 MB free. Playing from the picked folder needs no copy. Free space and press **Continue the copy**: what is already copied is kept. |
 | The copy stopped (app closed, phone restarted) | Open Game setup: **Continue the copy** goes on without copying again what is done. If the source folder is gone, pick it again. A folder with `.ctrnf-importing` is never used until complete. |
 | "The resolution files are not prepared yet" | The optional graphics packages are missing: the game runs at 1080p. Make them with `tools/mods/make_packages.py` (USA only). |
 | "Region not detected" | `param.sfo` has a title ID the app does not know. Check that it is CTR Nitro-Fueled, then use **Change region…** on the Play page to choose USA or Europe by hand. |
-| "Update check unavailable" | No internet, or GitHub can't be reached. The game is not affected. Try **About → Check for Updates** later. |
+| "Update check unavailable" | No internet, or GitHub can't be reached. The game is not affected. Try **Settings → Check for Updates** later. |
 | Update: "SHA-256 does not match" or "signature differs" | The download is damaged or not the official file. Nothing was installed. Try again; if it repeats, download from the Releases page and check `SHA256SUMS.txt`. |
 | Update: Android asks to "allow from this source" | Android needs your permission once for this app to install its update. Allow it, come back, tap **Install the downloaded file**. |
-| Black screen after PLAY | The first start takes about 40 s. If it stays black, the end screen shows the reason; press **Copy log**. If you imported a driver, go back to the bundled Turnip (Settings → GPU driver). |
-| Black screen or wrong graphics after a driver change | The app falls back to the bundled driver when the imported one fails at start. If graphics are wrong, delete the shader cache (**Tools → Shader cache**) and use the bundled driver. |
+| Black screen after PLAY | The first start takes about 40 s. If it stays black, the end screen shows the reason; press **Copy log**. If you imported a driver, go back to the bundled Turnip (Graphics → Advanced: GPU driver). |
+| Black screen or wrong graphics after a driver change | The app falls back to the bundled driver when the imported one fails at start. If graphics are wrong, delete the shader cache (**Settings → Files and shader cache**) and use the bundled driver. |
 | A mod shows as refused | It was built for another executable or edition. The reason is shown. Rebuild the packages from your own `eboot.bin` with `tools/mods/make_packages.py`. |
 | Phone gets hot / FPS drops after a while | Use **Saver 900p** (26 % less power and 37 % slower heating than 1080p in our test) or Performance 720p. Remove the case, avoid charging while playing. Don't play while the phone is very hot. |
-| Stutter | Keep **Frame pacing** on (Settings → Performance). It is the default. |
+| Stutter | Keep **Frame pacing** on (Graphics → Smoothness). It is the default. |
 | Short pauses in the first races | The shader cache is being built: a new effect is compiled the first time it appears. It is kept per edition (Game setup shows its size) and the pauses get rarer. It is rebuilt by itself after an app update that changes its format. Don't delete it unless graphics are wrong. |
 | The game ends before the picture with an imported driver | The app marks that driver "failed" and goes back to the bundled Turnip by itself. See [driver installation](DRIVER_INSTALLATION.md). |
-| Gamepad does nothing | Check **Gamepad** page: is it listed? Press buttons in **Button test**. Touch the screen to bring back touch controls. |
-| App closes ("has stopped") | Send `files/crash.txt` (**Tools → Logs**). On nubia/REDMAGIC phones, a known crash in the phone's own game assistant during rotation is caught and ignored; it is logged as such. |
+| Gamepad does nothing | Open **Controls → Gamepad**: is it listed? Press buttons in **Button test**. Touch the screen to bring back touch controls. |
+| App closes ("has stopped") | Send `files/crash.txt` (**Settings → Run log and diagnostics**). On nubia/REDMAGIC phones, a known crash in the phone's own game assistant during rotation is caught and ignored; it is logged as such. |
 | Saves disappeared after reinstall | Uninstalling deletes `Android/data/dev.ctrnf.testapp`. Always update by installing over the old version. Restore from a copy of `save-backups/` if you made one. |
 | "App not installed" when updating | Your installed version was signed with another key (for example a build you made yourself). Back up `files/` (game, boot, save-backups) to a computer, uninstall, install, copy back. |
 

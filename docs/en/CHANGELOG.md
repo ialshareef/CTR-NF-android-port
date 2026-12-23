@@ -2,6 +2,29 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.0.0 (not released yet)
+
+Seen so far only as a test build on the REDMAGIC 9 Pro. The game's native libraries are the same as in 0.9.6-beta; only
+the launcher and the touch controls changed. Settings, saves, mods and touch layouts are kept.
+
+**The app has five pages instead of ten:** Play, Graphics, Controls, Saves & Mods, Settings. Every setting is still there;
+rarely needed ones are folded. [Where each one went](USER_GUIDE.md).
+
+**New touch controls editor**
+- A live preview beside the settings, or on the full screen.
+- Changes are not stored until you touch **Save**. Leaving asks whether to save, discard or continue, and unsaved changes come
+  back if the app was closed.
+- Overlapping buttons turn red and must be moved apart before saving.
+
+**Button Toggle (one button, two functions)**
+- Set up in its own tab, in plain words, with a place to try it before saving.
+- In the game, the new function appears above the button for a moment when you switch.
+- Tested in a race with both ways of switching, by simulated touches with up to five fingers.
+
+**Languages**
+- In Arabic, the app's dialogs run from the right, titles and buttons included.
+- The new texts in the eleven languages beyond Arabic and English are AI-drafted and not reviewed by native speakers yet.
+
 ## 0.9.6-beta (2026-12-23), public beta (community testing build)
 
 **This is a community testing build, not a stable release.** It installs over 0.9.5-beta; settings, saves, mods and

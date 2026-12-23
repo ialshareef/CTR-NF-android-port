@@ -3,8 +3,19 @@
 **English** · [العربية](../ar/USER_GUIDE.md)
 
 The app is called **CTR port** on the phone's home screen (from 0.9.0-beta; the package and the app's folders are
-unchanged, so updating keeps everything). The launcher is its start screen. Its side navigation is a rail on wide
-screens (landscape, tablets) and a drawer (☰) on narrow ones.
+unchanged, so updating keeps everything). The launcher is its start screen, with five pages: **Play**, **Graphics**,
+**Controls**, **Saves & Mods** and **Settings**. They are in a bar at the bottom in portrait and in a list at the side in
+landscape. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
+
+This guide describes **1.0.0**. Nothing was removed from 0.9.6-beta; these moved:
+
+| In 0.9.6-beta and earlier | In 1.0.0 |
+|---|---|
+| Settings → Graphics, Display, GPU driver, Performance | **Graphics** |
+| Settings → Touch; Gamepad | **Controls** |
+| Saves; Mods; DLC; Achievements | **Saves & Mods** |
+| Settings → Language, Defaults; About; Tools; Online | **Settings** |
+| Run log on the Play page | **Settings → Run log and diagnostics** |
 
 ## Languages
 
@@ -31,7 +42,7 @@ the files every time, so a step already done shows as done and is not repeated.
 | Step | What it does |
 |---|---|
 | Overall | **Ready**, **Needs setup** (something can still be added or chosen) or **Unsupported** (another title, or not version 1.21) |
-| 1. Game files | Where the game runs from: **its original folder** (the default: read in place, never copied or written) or **a copy inside the app**, with edition and version. **Add Game: choose its folder…** picks a folder with Android's picker and finds the game inside (any name, a few levels down); a single supported game is added at once, several are listed (**Use this game from its folder (no copy)**). **Optional: copy it into the app…** makes an internal copy (22 GB more; **Stop** and **Continue the copy** at any time). With more than one, choose the one to play. If the folder was moved or the permission lost: **Fix it: pick the folder again…**. On the Tools page, **Measure reading speed from the folder** compares the folder with an internal copy, when there is one. |
+| 1. Game files | Where the game runs from: **its original folder** (the default: read in place, never copied or written) or **a copy inside the app**, with edition and version. **Add Game: choose its folder…** picks a folder with Android's picker and finds the game inside (any name, a few levels down); a single supported game is added at once, several are listed (**Use this game from its folder (no copy)**). **Optional: copy it into the app…** makes an internal copy (22 GB more; **Stop** and **Continue the copy** at any time). With more than one, choose the one to play. If the folder was moved or the permission lost: **Fix it: pick the folder again…**. In **Settings → Files and shader cache**, **Measure reading speed from the folder** compares the folder with an internal copy, when there is one. |
 | 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21 (tested), Europe 1.21 (experimental), or unknown |
 | 3. Boot files | The three files from OCTR, and whether they were made from this executable. **Import boot files from a folder…** takes them from OCTR's `out` folder or from `tools/prepare/prepare_boot.py`'s output. They are made on a computer once ([installation](INSTALLATION.md#3-boot-files-on-a-computer-once)). |
 | 4. Resolution and mod files | Optional packages (USA; Europe: resolution files from 0.9.1-beta, `graphics-CUSA14876/`; mods from 0.9.6-beta, `mods-CUSA14876/`); without them the game runs at 1080p |
@@ -65,24 +76,25 @@ game/CTR-Port/
 
 ## Play
 
-A card shows what the game needs and what is set:
+The card shows what matters before a start: the game's **edition** and version, the **boot files** (3 of 3) and the
+**graphics** in use. Below it are **Game setup…** and **Change region…** (the region is used only when the files do not say
+which edition they are).
+
+**▸ Details** lists the rest:
 
 | Line | Meaning |
 |---|---|
-| Overall | Ready, Needs setup or Unsupported; **Game setup…** below it |
+| Overall | Ready, Needs setup or Unsupported |
 | Game files | ready, or what is missing |
-| Version | `01.21 (CUSA13795)`, read from your game's `param.sfo` |
-| Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name). **Change region…** sets it by hand; it is used only when the files do not say which edition they are |
-| Boot files | 3 of 3: `boot-linked.bin`, `import_names.txt`, `content.bin` |
+| Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name) |
 | GPU driver | bundled Turnip (Mesa 26.3.2) or the driver you imported |
-| Graphics, Display, Mods, Controls, Frame pacing | the current choices |
+| Display, Mods, Controls, Frame pacing | the current choices |
 
 **PLAY** starts the game. For a game in its original folder, the app first checks the folder and lists it (a few
 seconds). If something is missing, the button is greyed out and names the problem, and **Fix it: Game
-setup** (or **Why?** for an unsupported copy) opens the setup page. The run log
-(`game.log`) can be expanded below the button.
+setup** (or **Why?** for an unsupported copy) opens the setup page.
 
-In the game, **☰** (top left), the Back button or a gamepad's **Home/Mode** button opens the pause menu: Resume, Edit
+In the game, **☰** (top left), the Back button or a gamepad's **Home/Mode** button opens the pause menu: Continue, Edit
 Touch Controls, **Exit Game**. Exit Game asks for confirmation, waits for any save to finish, then returns to the
 launcher.
 
@@ -94,18 +106,26 @@ At the top centre of the game screen:
 A swipe inward from the right edge opens the
 [quick settings](GRAPHICS_SETTINGS.md#quick-settings-while-playing) without stopping the game.
 
-## Settings
+## Graphics
 
-| Tab | What it changes |
+| Part | What it changes |
 |---|---|
-| Graphics | Render resolution: Performance 720p, **Saver 900p** (FSR 1 upscaled to 1080p), Balanced 1080p (default), Quality 1440p, Ultra 2160p. Motion blur on/off. Lowering quality is never required; it's for heat and battery. |
-| Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
-| GPU driver | Bundled Turnip (default). Import a newer Turnip (`.so` or an adrenotools `.zip`); if it fails at start, the app falls back to the bundled one by itself. |
-| Touch | Layouts: Default, Compact, Custom 1, Custom 2. The editor moves, resizes, hides and changes the opacity of each control. |
-| Performance | Device indicators while playing (on by default), frame pacing (on by default, recommended) and the detailed measurement panel. |
-| Defaults | Resets graphics, display, touch layouts, gamepad buttons, driver and performance, and turns mods off. It never touches saves or game files. |
+| Rendering resolution | 720p Performance, **900p Saver** (FSR 1 upscaled to 1080p), 1080p Native (default), 1440p Quality, 2160p Ultra, or your own values. A choice that cannot run says why. Lowering quality is never required; it's for heat and battery. |
+| Smoothness | 60 FPS (USA edition, experimental, 480p), motion blur, and frame pacing (on by default, recommended) |
+| Measurements while playing | Device indicators (on by default) and the detailed measurement panel (off by default) |
+| ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
+| ▸ Advanced: GPU driver | Bundled Turnip (default). Import a newer Turnip (`.so` or an adrenotools `.zip`); if it fails at start, the app falls back to the bundled one by itself. |
 
-## Gamepad
+More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLATION.md).
+
+## Controls
+
+### Touch controls
+
+Choose a layout (Default, Compact, Custom 1, Custom 2) and open the editor, which moves, resizes and hides each control,
+changes its opacity, and can give one button two functions: [touch controls guide](TOUCH_CONTROLS.md).
+
+### Gamepad
 
 Bluetooth and USB (OTG) controllers are detected automatically and listed with their name and IDs.
 
@@ -115,13 +135,9 @@ Bluetooth and USB (OTG) controllers are detected automatically and listed with t
 - The game reads one controller (player 1). With several connected, any of them drives player 1.
 - The touch controls hide while you use a controller and come back when you touch the screen.
 
-## Mods
+## Saves & Mods
 
-Mods are listed with their state. Each mod is tied to the game's version, region and the SHA-256 of your `eboot.bin`.
-The app refuses a mod that doesn't match your game and says why (for example "for the USA edition (CUSA13795) only").
-Mods never change game files. A mod that changes progress (such as *Unlock everything*) uses its own separate save.
-
-## Saves
+### Saves
 
 Each save sits in a folder named after its edition (CUSA13795 for USA, CUSA14876 for Europe), so the two editions never
 mix. The page lists every save (main, and each mod's separate save) with its size and date.
@@ -145,28 +161,36 @@ mix. The page lists every save (main, and each mod's separate save) with its siz
 - The game also keeps automatic backups each time it loads a save; these are listed too.
 - There is no conversion between USA and Europe saves.
 
-## DLC
+### Mods
+
+Mods are listed with their state. Each mod is tied to the game's version, region and the SHA-256 of your `eboot.bin`.
+The app refuses a mod that doesn't match your game and says why (for example "for the USA edition (CUSA13795) only").
+Mods never change game files. A mod that changes progress (such as *Unlock everything*) uses its own separate save. Details: [mods guide](MODS_GUIDE.md).
+
+### DLC
 
 This page shows what `boot/content.bin` holds: the game type (full or trial) and the add-ons it records. To add DLC you
 own, put its packages in OCTR for PC's DLC folder, run OCTR on the PC once, and copy the new `content.bin` to `boot/`.
 CTR's add-ons are licences only (the content is already in the game).
 
-## Achievements
+### Achievements
 
 These are the real trophies the game has unlocked, read from `trophies/CUSA13795/unlocked.txt`, which the game writes
 while you play. All 48 trophies are listed with their grade, and unlocked ones show their date.
 
-## Online
+## Settings
 
-Not available. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are
-not ported to Android. All offline modes work. The app uses the internet only to check for and download app updates.
+| Part | What it does |
+|---|---|
+| Language | The language of the app |
+| Updates | The installed version, the latest one on the project's GitHub Releases (marked Beta or Stable as published) and the update status; the check when the app opens can be turned off here |
+| ▸ Run log and diagnostics | Copies `game.log`, `game.log.old` and `crash.txt` (app crashes). **Export diagnostics report** writes a report to `files/diagnostics/` and copies it: device, driver, game, settings, mods, controls. It contains no personal data, no game files and no saves. |
+| ▸ Files and shader cache | Checks each game and boot file, can hash `eboot.bin` (SHA-256) to compare it with the mod packages, and measures reading speed. Shows the shader cache's size, with a button to delete it (the next start is slower). |
+| ▸ Restore Defaults | Turns all mods off, or resets everything: graphics, display, touch layouts, gamepad buttons, driver, performance and mods. It never touches saves or game files. |
+| ▸ Online play | Not available. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. The app uses the internet only to check for and download app updates. |
+| ▸ Licences and source | GPL-2.0 text, third-party notices, how to get the source |
 
-## About and updates
-
-**About** shows:
-- the **installed version**;
-- the **latest version** on the project's GitHub Releases, marked Beta or Stable as published;
-- the **update status**.
+### Updates
 
 **Check for Updates** asks again. When a newer version exists, the update dialog offers **Update Now**, **Later** and
 **Release Notes**.
@@ -181,15 +205,4 @@ On first use, Android asks you to allow this app to install apps.
 
 Nothing is downloaded or installed without your yes. An older version is never offered. Settings, saves, mods and
 drivers are kept. If the phone is offline or GitHub can't be reached, the launcher opens normally and says the check is
-unavailable. The automatic check at start can be turned off on the About page.
-
-## Tools
-
-| Tool | What it does |
-|---|---|
-| Diagnostics | Device, driver, game, settings, mods, controls. **Export** writes a report to `files/diagnostics/` and copies it. It contains no personal data, no game files and no saves. |
-| File verification | Checks each game and boot file, and can hash `eboot.bin` (SHA-256) to compare it with the mod packages. |
-| Logs | Copy `game.log`, `game.log.old` and `crash.txt` (app crashes). |
-| GPU driver | The driver in use and its status. |
-| Shader cache | Its size, and a button to delete it (the next start is slower). |
-| Licences and source | GPL-2.0 text, third-party notices, how to get the source. |
+unavailable. The automatic check at start can be turned off in Settings.

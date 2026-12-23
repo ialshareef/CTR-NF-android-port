@@ -26,13 +26,16 @@ the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
 ## Screenshots
 
-![A race on the test phone: touch controls, device indicators and the measurement panel over the game](analysis/screenshots/launcher-0.9.6/race.jpg)
+![A race on the test phone: touch controls and the measurement panel over the game](analysis/screenshots/launcher-1.0.0/race.jpg)
 
-| Play | Graphics settings | Gamepad | Saves |
+| Play | Graphics | Controls | Saves & Mods |
 |---|---|---|---|
-| ![Play page: game files, edition, boot files and driver are ready](analysis/screenshots/launcher-0.9.6/play-en.png) | ![Graphics settings: rendering resolutions, with 720p Performance selected](analysis/screenshots/launcher-0.9.6/graphics-en.png) | ![Gamepad page: connected gamepads, button test and remapping](analysis/screenshots/launcher-0.9.6/gamepad-en.png) | ![Saves page: copy saves off the phone, export and restore](analysis/screenshots/launcher-0.9.6/saves-en.png) |
+| ![Play page: the game is ready, with its edition, boot files and graphics](analysis/screenshots/launcher-1.0.0/play-en.png) | ![Graphics page: rendering resolutions, with 720p Performance selected](analysis/screenshots/launcher-1.0.0/graphics-en.png) | ![Controls page: touch layouts and the button that opens the editor](analysis/screenshots/launcher-1.0.0/controls-en.png) | ![Saves & Mods page: the main save and its backups](analysis/screenshots/launcher-1.0.0/saves-en.png) |
 
-Version 0.9.6-beta on a REDMAGIC 9 Pro. The race runs at 720p and 30 FPS, with the optional measurement panel on (top left).
+![Touch controls editor: a live preview beside the Button Toggle settings](analysis/screenshots/launcher-1.0.0/editor-en.png)
+
+Version 1.0.0 (test build) on a REDMAGIC 9 Pro. The race runs at 720p and 30 FPS, with the optional measurement panel on (top left)
+and one touch button set up with two functions (✕ and □, switched with ⇄).
 
 ## Supported versions
 
@@ -62,7 +65,7 @@ Details: [supported versions](docs/en/SUPPORTED_VERSIONS.md).
 The game takes about 22 GB. Full steps, requirements and the folder layout for two editions are in the
 [installation guide](docs/en/INSTALLATION.md).
 
-**Updating:** use **About → Check for Updates**, or install the new APK over the old one. The in-app update downloads only
+**Updating:** use **Settings → Check for Updates**, or install the new APK over the old one. The in-app update downloads only
 from this repository's releases, checks the SHA-256 and the signature, and asks before installing. If you download by hand,
 compare the APK with `SHA256SUMS.txt`. **Don't uninstall first:** uninstalling deletes the saves and game files inside
 the app's folder.
@@ -73,7 +76,7 @@ the app's folder.
 
 - Adventure, races and menus, offline, at **30 FPS** (the game's own limit) with the USA edition.
 - Play from your own game folder, without copying it.
-- Touch controls with editable layouts.
+- Touch controls with editable layouts, and an optional [button with two functions](docs/en/TOUCH_CONTROLS.md#button-toggle-one-button-two-functions).
 - Performance preset (720p) and Saver (900p, upscaled to 1080p); motion blur can be turned off (USA edition).
 - Display modes for long screens: fit, stretch, crop, integer and custom aspect ratio.
 - Separate saves for each edition, with backups inside the app.
@@ -85,7 +88,7 @@ the app's folder.
 |---|---|
 | 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable |
 | European edition | Runs, with fewer tests than the USA edition. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
-| 1440p and 2160p | Very slow: 1440p ran at 19 FPS in a race (European edition) |
+| 1440p | Very slow: 19 FPS in a race (European edition). 2160p is not available on the test phone: the game crashes at start |
 | Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
 | Importing another Turnip driver | The app goes back to the bundled driver if the imported one fails at start |
 
@@ -104,7 +107,7 @@ All figures are from one REDMAGIC 9 Pro; other phones will differ.
 | 900p, European edition | 28.9 FPS |
 | 480p with the experimental 60 FPS option, USA edition | 58.3–59.7 FPS on average, in races of 3–4 minutes |
 
-- **Heat is the main limit.** For long sessions choose **Performance (720p)** in Settings → Graphics; a new install starts
+- **Heat is the main limit.** For long sessions choose **Performance (720p)** on the Graphics page; a new install starts
   at 1080p. At 1080p the phone's surface warmed by about 2 °C per minute.
 - **60 FPS:** the surface reached 52 °C after about 4–5 minutes. An earlier version of the option stopped with a GPU error
   in 3 of 9 races; the current one had 10 races without it, which is good evidence but not proof.
@@ -133,10 +136,10 @@ More problems and fixes are in the [troubleshooting guide](docs/en/TROUBLESHOOTI
 | | |
 |---|---|
 | [Installation](docs/en/INSTALLATION.md) | Requirements, preparing your game files, first start |
-| [User guide](docs/en/USER_GUIDE.md) | The launcher, settings, gamepad, mods, saves, tools |
+| [User guide](docs/en/USER_GUIDE.md) | The five pages of the app, game setup, languages, updates |
 | [Supported versions](docs/en/SUPPORTED_VERSIONS.md) | USA and Europe editions, what works where |
 | [Graphics settings](docs/en/GRAPHICS_SETTINGS.md) | Resolution presets, display modes, the device indicators |
-| [Touch controls](docs/en/TOUCH_CONTROLS.md) | Hiding the controls, layouts, the editor |
+| [Touch controls](docs/en/TOUCH_CONTROLS.md) | Hiding the controls, layouts, the editor, one button with two functions |
 | [GPU driver installation](docs/en/DRIVER_INSTALLATION.md) | Importing a Turnip build, fallback, going back |
 | [Mods guide](docs/en/MODS_GUIDE.md) | What mods are, turning them on, regions and saves |
 | [Troubleshooting](docs/en/TROUBLESHOOTING.md) | Black screen, heat, crashes, logs |

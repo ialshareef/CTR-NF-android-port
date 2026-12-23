@@ -21,7 +21,7 @@ code or data.
 
 ## Turning mods on and off
 
-**Mods** page:
+**Saves & Mods → Mods**:
 
 1. Each mod shows its status: on, off, or refused with the reason.
 2. Tap the switch to turn it on or off. Turning a mod **on** asks you to confirm (**Turn on** / **Cancel**); turning
@@ -53,5 +53,5 @@ A mod that changes progress, for example *unlock everything*, plays on its own s
 
 - *Refused: made for another executable*: your `eboot.bin` is not the one the mod was made for. Rebuild the package
   from your own files.
-- The game starts but a mod has no effect: open the run log on the Play page and look for `mods:` lines.
-- **Settings → Defaults** turns every mod off and never touches saves or game files.
+- The game starts but a mod has no effect: copy the run log (**Settings → Run log and diagnostics**) and look for `mods:` lines.
+- **Settings → Restore Defaults** turns every mod off and never touches saves or game files.

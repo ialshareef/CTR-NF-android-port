@@ -2,9 +2,9 @@
 
 **English** · [العربية](../ar/GRAPHICS_SETTINGS.md)
 
-Two separate things, both under **Settings**:
-- **Graphics** sets how many pixels the game renders. This affects heat, battery and FPS.
-- **Display** sets where that picture goes on your screen. It costs nothing.
+Two separate things, both on the **Graphics** page:
+- **Rendering resolution** sets how many pixels the game renders. This affects heat, battery and FPS.
+- **▸ Display** sets where that picture goes on your screen. It costs nothing.
 
 ## Graphics: render resolution
 
@@ -12,9 +12,9 @@ Two separate things, both under **Settings**:
 |---|---|---|
 | Performance | 720p | coolest, for long sessions or hot rooms |
 | Saver | 900p | upscaled to 1080p with FSR 1 |
-| **Balanced** (default) | 1080p | the game's own resolution |
+| **Native** (default) | 1080p | the game's own resolution |
 | Quality | 1440p | sharper, but very slow: 19 FPS in a race on the test phone (European edition; not measured on the USA edition), and hot |
-| Ultra | 2160p | sharpest, warmest; check the indicators |
+| Ultra | 2160p | not available on the test phone: the game crashes at start |
 | Custom | your values | |
 
 - **Motion blur** can be turned off.
@@ -23,7 +23,7 @@ Two separate things, both under **Settings**:
 - The European edition uses its own files, `graphics-CUSA14876/`, made the same way from its own executable. Turning motion
   blur off works on it from 0.9.6-beta; 60 FPS is not available on it.
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.
-- The game runs at its own **30 FPS** cap. 60 FPS needs the experimental 60 FPS mod.
+- The game runs at its own **30 FPS** cap. 60 FPS needs the experimental 60 FPS option under **Smoothness** (USA edition).
 
 ## Display: placing the picture
 
@@ -62,11 +62,11 @@ N/A means that sensor cannot be read on your device: nothing is guessed. FPS als
 comes back once about a second of new frames has been counted. While the game starts it shows "…". Limits come from your own phone's thermal
 trip points, so they differ between devices. Tap the chips for the exact limits.
 
-Turn them off in **Settings → Performance**. When orange or red stays on, lower the preset (Saver or Performance).
+Turn them off in **Graphics → Measurements while playing**. When orange or red stays on, lower the preset (Saver or Performance).
 
 ## Measurement panel and frame-time graph
 
-**Settings → Performance → Detailed measurement panel** turns it on or off (off by default). It takes effect the next
+**Graphics → Measurements while playing → Detailed measurement panel** turns it on or off (off by default). It takes effect the next
 time the game starts, and also writes a session file to `perf/`.
 
 - Tap: compact or detailed. Double-tap: shrink to a small tag. Hold: text size.

@@ -2,7 +2,7 @@
 
 The CTR Nitro-Fueled Android port APK contains the libraries below. **It contains no game files.** You must dump your
 own copy of the game (PS4, CUSA13795 v1.21) yourself. The licence texts are in [`port/app/licenses/`](port/app/licenses)
-and also inside the APK, under `assets/licenses/`. You can open them in the app at **Tools → Licences**.
+and also inside the APK, under `assets/licenses/`. You can open them in the app at **Settings → Licences and source**.
 
 | File in the APK | What it is | Built from | Licence |
 |---|---|---|---|

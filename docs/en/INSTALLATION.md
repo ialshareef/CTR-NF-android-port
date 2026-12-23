@@ -71,7 +71,7 @@ usual. Directory listings and file sizes come from a list the app makes before t
 
 **Optional: a copy inside the app.** Under the game found, **Optional: copy it into the app…** copies the game to
 `files/game-<TITLE ID>/` (22 GB more, 10 to 30 minutes). It is not normally needed; use it only if reading from the
-folder turns out slow on your phone (**Measure reading speed from the folder** on the Tools page compares the two) or if
+folder turns out slow on your phone (**Measure reading speed from the folder** under Settings → Files and shader cache compares the two) or if
 you want to remove the original. The app checks free space first; **Stop** can be pressed at any time and **Continue
 the copy** goes on later, also after the app was closed. The original folder is only read. When the copy is complete
 it becomes the one in use, and Game setup says "Runs from: a copy inside the app"; you can switch back to the
