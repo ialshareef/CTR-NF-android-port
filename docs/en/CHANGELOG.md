@@ -26,6 +26,16 @@
 
 See [Touch controls](TOUCH_CONTROLS.md).
 
+## Unreleased: drivers to download on a page of their own
+
+- **Graphics → GPU Driver Manager → Download**: each developer's releases with an **Install** button beside every file, progress and Cancel.
+- **Suggested download** for your Adreno model, as the Eden emulator suggests it to its players. Not tried with this game; the bundled driver stays the
+  recommended one where it is tested.
+- Weab-chan is a new source and Mr. Purple comes first; 30 releases of each instead of 15.
+- Drivers on the phone are cards; an added one has ⓘ and 🗑.
+- App updates: if GitHub is not reached the app tries again by itself, says so in your language, and offers the download page in the browser.
+- Not tested on a phone yet.
+
 ## Unreleased: GPU driver manager
 
 **Not tried on a phone yet.** Checked by automated tests on a computer and against the real packages on GitHub.

@@ -25,10 +25,23 @@ offered: they work on Adreno only. There the app uses the phone's own driver, an
 
 ## Download a driver
 
-1. Press **Look for drivers**. The app reads the release lists of five independent repositories on GitHub. Nothing else is contacted, and
-   nothing is downloaded yet.
-2. Press a file: you see its label and why, version, date, size, SHA-256 and the developer's notes.
-3. **Download and install** fetches it and checks it. Then the app asks whether to use it; it is never switched on by itself.
+1. Press **Download**. The app reads the release lists of six independent repositories on GitHub. Nothing else is contacted, and
+   no driver is downloaded yet.
+2. At the top stands one **suggested download** for your GPU. Under it each developer's releases, newest first; open a developer to see them.
+   Press a file's name for its label and why, its SHA-256 and the developer's notes.
+3. **Install** downloads the file and checks it; press **Cancel** to stop. The first time, the app reminds you that this is another party's
+   program. Then it asks whether to use it; it is never switched on by itself.
+
+**Where the suggestion comes from.** It is the choice the authors of the Eden emulator make for their players by Adreno model (read
+2026-12-23), written in [recommended.txt](../../port/app/drivers/recommended.txt). It was not tried with this game. Where the bundled driver is
+tested, as on the Adreno 750, that one stays "Recommended for the game".
+
+| Adreno | Suggested download |
+|---|---|
+| 600–639 | Mr. Purple EOL-24.3.4 |
+| 640–699 | Mr. Purple T19 |
+| 700–710 | Mr. Purple T29 |
+| 711–899 | Mr. Purple T30 |
 
 What is checked: that it comes from that repository over HTTPS; its size and SHA-256 against GitHub's; that the archive is whole, with safe
 paths and sane sizes; that the library is a 64-bit ARM Vulkan driver which lists your GPU; and that it answers on your phone with Vulkan 1.3
@@ -40,19 +53,19 @@ files; they cannot prove that a developer is honest. Install only from people yo
 
 ## Add a driver from a file
 
-**Add a driver from a file (.zip or .so)…**, or copy files into `Android/data/dev.ctrnf.testapp/files/drivers/` and press **Import everything
-in the drivers folder**. The same checks apply, except those against GitHub.
+**Add from a file** (.zip or .so), or copy files into `Android/data/dev.ctrnf.testapp/files/drivers/` and press **Advanced → Import
+everything in the drivers folder**. The same checks apply, except those against GitHub.
 
 ## Choose and go back
 
 - Pick a driver in the list. It is used from the next **PLAY**.
-- **Go back to the bundled driver** and **Restore System Driver** are always one press away. On the Adreno 750 the game stopped with the phone's
+- **Go back to the bundled driver** appears while another one is chosen; **Restore System Driver** is under **Advanced**. On the Adreno 750 the game stopped with the phone's
   own driver in all our tests, so the app warns before using it there.
 - **By itself:** if there is no picture within 60 seconds, the game ends before its first picture, the phone restarts during the
   first try, or the GPU stops twice in a row while playing, the app marks the driver *Failed* and goes back to the bundled one. Where the
   bundled one does not support the GPU, it goes back to the phone's own.
 - Each driver has its own shader cache. The first races with a new driver may stutter; the cache of the earlier driver is kept for your return.
-- **Information or delete: …** shows an added driver's details and removes it after asking. The bundled driver and the phone's own cannot be deleted.
+- ⓘ beside an added driver shows its details; 🗑 removes it after asking. The bundled driver and the phone's own cannot be deleted.
 - Updating the app keeps the added drivers and your choice. One choice serves both editions of the game.
 
 ## Compare two drivers

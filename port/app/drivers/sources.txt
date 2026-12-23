@@ -1,9 +1,10 @@
 # Where the GPU driver manager looks for drivers: GitHub Releases only (DriverSources.java). Tab-separated.
-# The order matters: among drivers that fit equally well the first is offered first.
+# In the order they are shown; among drivers that fit equally well the first is offered first.
 # id	repository	made by	files taken (pattern)	files left out (pattern)
 # Left out: Qualcomm packages (need another phone's libraries) and Magisk/KernelSU modules (need root).
+mrpurple	MrPurple666/purple-turnip	Mr. Purple	(?i)turnip.*\.zip	(?i).*(magisk|ksu).*
+k11mch1	K11MCH1/AdrenoToolsDrivers	KIMCHI (K11MCH1)	(?i)turnip.*\.zip	(?i).*(magisk|ksu).*
+weabchan	Weab-chan/freedreno_turnip-CI	Weab-chan	(?i)turnip.*\.zip	(?i).*(magisk|ksu).*
 whitebelyash	whitebelyash/AdrenoToolsDrivers	whitebelyash	(?i).*turnip.*\.zip	(?i).*(magisk|ksu).*
 stevenmxz	StevenMXZ/Adreno-Tools-Drivers	StevenMXZ	(?i)turnip.*\.zip	(?i).*(magisk|ksu).*
-k11mch1	K11MCH1/AdrenoToolsDrivers	KIMCHI (K11MCH1)	(?i)turnip.*\.zip	(?i).*(magisk|ksu).*
-mrpurple	MrPurple666/purple-turnip	Mr. Purple	(?i)turnip.*\.zip	(?i).*(magisk|ksu).*
 v3kt0r	v3kt0r-87/Mesa-Turnip-Builder	v3kt0r-87	(?i)turnip.*-EMULATOR\.zip	(?i).*(magisk|ksu).*

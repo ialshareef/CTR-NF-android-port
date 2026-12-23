@@ -3,7 +3,7 @@
 
   tools/drivers/scan.py CACHE_DIR [--releases 8]
 
-For each repository in port/app/drivers/sources.txt it reads the newest releases through GitHub's API, downloads the packages into CACHE_DIR
+For each repository in port/app/drivers/sources.txt (and for the packages in recommended.txt, however old) it reads the newest releases through GitHub's API, downloads the packages into CACHE_DIR
 (kept, by SHA-256: a second run downloads only new ones), compares size and SHA-256 with what GitHub states, and reads the driver library as
 data. Nothing is executed. The same rules as DriverMatch.java: the GPUs are those Turnip's own table names, "needs" the libraries that are
 neither public nor in the package. tests/launcher/DriverMatchTest.java compares both readers on the packages when it is given CACHE_DIR.
@@ -71,14 +71,18 @@ def main():
     a = p.parse_args()
     a.cache.mkdir(parents=True, exist_ok=True)
     jobs = []
+    picks = {l.split("\t")[5]: l.split("\t") for l in (HERE / "recommended.txt").read_text("utf-8").splitlines() if l.strip() and not l.startswith("#")}
     for l in (HERE / "sources.txt").read_text("utf-8").splitlines():
         if not l.strip() or l.startswith("#"):
             continue
-        _, repo, _, take, leave = l.split("\t")
+        source, repo, _, take, leave = l.split("\t")
         for r in json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page={a.releases}", 4 << 20)):
             for x in r["assets"]:
                 if re.fullmatch(take, x["name"]) and not re.fullmatch(leave, x["name"]) and (x.get("digest") or "").startswith("sha256:"):
                     jobs.append((repo, r["tag_name"], x["name"], x["size"], x["digest"][7:], x["browser_download_url"]))
+        for _, _, s, tag, name, sha, size, _ in picks.values():
+            if s == source and sha not in [j[4] for j in jobs]:
+                jobs.append((repo, tag, name, int(size), sha, f"https://github.com/{repo}/releases/download/{tag}/{name}"))
 
     def one(j):
         repo, tag, name, size, sha, url = j
@@ -95,6 +99,9 @@ def main():
 
     with ThreadPoolExecutor(6) as pool:
         rows = [r for r in pool.map(one, jobs) if r]
+    for sha in picks:
+        if not any(r.startswith(sha) for r in rows):
+            sys.exit("a recommended package could not be read: " + sha)
     head = ("# What driver packages say about themselves, read out of the files by tools/drivers/scan.py (do not edit). Tab-separated:\n"
             "# SHA-256 of the package, repository, release, file, kind, Mesa version, minimum Android API, Adreno GPUs in the driver's table,\n"
             "# libraries it needs that the game cannot load. Being in a table is not a test of this game.\n")

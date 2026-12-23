@@ -158,6 +158,28 @@ final class DriverMatch {
         return out;
     }
 
+    /** A package to download that is suggested for the GPUs from..to (drivers/recommended.txt says by whom). */
+    static final class Pick {
+        int from, to;
+        long size;
+        String source, tag, file, sha, date;
+    }
+    static List<Pick> picks(InputStream in) throws IOException {
+        List<Pick> out = new ArrayList<>();
+        for (String[] f : rows(in, 8)) {
+            Pick p = new Pick();
+            p.from = Integer.parseInt(f[0]); p.to = Integer.parseInt(f[1]); p.source = f[2]; p.tag = f[3]; p.file = f[4]; p.sha = f[5]; p.size = Long.parseLong(f[6]); p.date = f[7];
+            if (p.from > p.to || !p.sha.matches("[0-9a-f]{64}") || !(p.tag + p.file).matches("[A-Za-z0-9_.-]+")) throw new IOException("row " + p.file);
+            out.add(p);
+        }
+        return out;
+    }
+    /** The one for this GPU, or null (0: no Adreno, or not known). */
+    static Pick pick(List<Pick> all, int adreno) {
+        for (Pick p : all) if (adreno >= p.from && adreno <= p.to) return p;
+        return null;
+    }
+
     // ---- the verdict ----
     enum Level { RECOMMENDED, COMPATIBLE, EXPERIMENTAL, UNSUPPORTED }
     static final class Verdict {

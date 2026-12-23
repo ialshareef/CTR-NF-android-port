@@ -64,7 +64,24 @@ public class DriverMatchTest {
         for (DriverMatch.Source s : sources) {
             check(!s.takes("Turnip-26.3.1-gcc-MAGISK-KSU.zip") && !s.takes("Qualcomm_840_adpkg.zip") && !s.takes("v886.6.zip") && !s.takes("vulkan.turnip.so"), s.id + " leaves out Magisk modules and Qualcomm packages");
         }
-        check(sources.get(0).takes("stable-turnip-V2.zip"), "takes a Turnip package");
+        for (DriverMatch.Source s : sources) if (s.id.equals("whitebelyash")) check(s.takes("stable-turnip-V2.zip"), "takes a Turnip package");
+        // ---- the suggested downloads: each from a source of the list, read by the tool, and made for the GPUs it is suggested for
+        List<DriverMatch.Pick> picks;
+        try (FileInputStream a = new FileInputStream(new File(lists, "recommended.txt"))) { picks = DriverMatch.picks(a); }
+        check(picks.size() >= 4, "suggested downloads");
+        int last = 0;
+        for (DriverMatch.Pick p : picks) {
+            DriverSources.Offer o = DriverSources.of(p, sources);
+            DriverMatch.Facts f = catalog.get(p.sha);
+            check(o != null && o.source.takes(o.file) && o.url.equals("https://github.com/" + o.source.repo + "/releases/download/" + p.tag + "/" + p.file) && o.sha.equals(p.sha) && o.size == p.size && p.size > 1 << 20, p.file + " can be downloaded");
+            check(f != null && f.kind.equals("turnip") && f.gpus.stream().anyMatch(g -> g >= p.from && g <= p.to), p.file + " knows GPUs from " + p.from + " to " + p.to);
+            check(p.from > last, "ranges in order, none over another"); last = p.to;
+        }
+        check(DriverMatch.pick(picks, 750).file.contains("T30") && DriverMatch.pick(picks, 710).file.contains("T29") && DriverMatch.pick(picks, 711).file.contains("T30") && DriverMatch.pick(picks, 650).file.contains("T19") && DriverMatch.pick(picks, 639).file.contains("EOL"), "the row for a GPU");
+        check(DriverMatch.pick(picks, 0) == null && DriverMatch.pick(picks, 540) == null && DriverMatch.pick(picks, 900) == null, "none for others");
+        String row = "700\t710\ta\tv1\tx.zip\t" + "0".repeat(64) + "\t5\t2026-01-01";
+        check(DriverMatch.picks(new ByteArrayInputStream(row.getBytes())).size() == 1 && DriverSources.of(DriverMatch.picks(new ByteArrayInputStream(row.getBytes())).get(0), sources) == null, "a source that is not in the list");
+        for (String bad : new String[] {row.replace("710", "600"), row.replace("0000", "zz"), row.replace("x.zip", "../x.zip"), row.replace("v1", "v1?a")}) try { DriverMatch.picks(new ByteArrayInputStream(bad.getBytes())); check(false, "a bad row: " + bad); } catch (java.io.IOException e) { ++passed; }
         for (String bad : new String[] {"a\tb/c\td\t.*", "A B\ta/b\tc\t.*\tx", "a\thttps://x\tc\t.*\tx"}) try { DriverMatch.sources(new ByteArrayInputStream(bad.getBytes())); check(false, "a bad source row: " + bad); } catch (java.io.IOException e) { ++passed; }
 
         // ---- the verdict

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *  size and SHA-256 are the stated ones. Redirects are followed one by one and only to GitHub's own hosts, over HTTPS. */
 final class DriverSources {
     private DriverSources() { }
-    static final int RELEASES = 15, MAX_LIST = 6 << 20;
+    static final int RELEASES = 30, MAX_LIST = 6 << 20;
     static final long FRESH_MS = 6 * 3600_000L;
 
     static final class Offer {
@@ -47,7 +47,14 @@ final class DriverSources {
     private static HttpURLConnection get(Web web, String url) throws IOException {
         for (int hop = 0; hop < 6; ++hop) {
             if (!allowed(url)) throw new IOException(L.t("عنوان خارج GitHub، فرُفض", "An address outside GitHub: refused"));
-            HttpURLConnection h = web.open(url);
+            final String at = url;
+            HttpURLConnection h;
+            try {
+                h = Net.tries(2, 700, null, () -> {
+                    HttpURLConnection x = web.open(at);
+                    try { x.getResponseCode(); return x; } catch (IOException e) { x.disconnect(); throw e; }
+                });
+            } catch (IOException | RuntimeException e) { throw e; } catch (Exception e) { throw new IOException(e); }
             int code = h.getResponseCode();
             if (code == 200) return h;
             String to = h.getHeaderField("Location");
@@ -60,9 +67,18 @@ final class DriverSources {
     }
     /** What went wrong, for the player; the sentences made here pass unchanged. */
     private static IOException plain(IOException e) {
-        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException || e instanceof javax.net.ssl.SSLException)
-            return new IOException(L.t("تعذر الوصول إلى GitHub.", "Could not reach GitHub."));
-        return e;
+        return (IOException) Net.plain(e); // an IOException in, an IOException out
+    }
+
+    /** The package suggested for a GPU (drivers/recommended.txt), known without asking GitHub; null: its source is not in the list. */
+    static Offer of(DriverMatch.Pick p, List<DriverMatch.Source> sources) {
+        for (DriverMatch.Source s : sources) if (s.id.equals(p.source)) {
+            Offer o = new Offer();
+            o.source = s; o.tag = p.tag; o.file = p.file; o.sha = p.sha; o.size = p.size; o.date = p.date;
+            o.url = "https://github.com/" + s.repo + "/releases/download/" + p.tag + "/" + p.file;
+            return o;
+        }
+        return null;
     }
 
     // ---- lists ----

@@ -164,7 +164,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void build() {
         String before = shown;
         if (placed && scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
-        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : "");
+        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : fetching() ? FETCH : "");
         PadFocus.Kept kept = !byPad || turned ? null : placed || !shown.equals(before) ? PadFocus.Kept.of(shell, getCurrentFocus()) : unplaced;
         unplaced = kept;
         placed = false;
@@ -206,9 +206,20 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         menu.setContentDescription(L.t("القائمة", "Menu"));
         menu.setOnClickListener(v -> { navChoice = !navOpen; build(); });
         if (wide) bar.addView(menu);
+        TextView back = null;
+        if (fetching()) { // a page of its own inside this one
+            back = new TextView(this);
+            back.setText(L.ar() ? "→" : "←");
+            back.setTextSize(22);
+            back.setTextColor(white);
+            back.setPadding(dp(4), dp(4), dp(14), dp(4));
+            back.setContentDescription(L.t("رجوع", "Back"));
+            back.setOnClickListener(v -> { if (steady()) leaveFetch(); });
+            bar.addView(back);
+        }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(pageNames()[at]);
+        title.setText(back != null ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
         title.setTextSize(17);
         title.setTextColor(white);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -233,7 +244,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
-        fitTitle(title, wide ? menu : null, chip, lang, wide ? navOpen ? 180 : 56 : 10);
+        fitTitle(title, back != null ? back : wide ? menu : null, chip, lang, wide ? navOpen ? 180 : 56 : 10);
         column.addView(bar);
 
         scroll = new ScrollView(this);
@@ -244,7 +255,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         switch (current) {
             case "play": play(g); break;
-            case "graphics": graphics(g); break;
+            case "graphics": if (fetching()) driverFetch(); else graphics(g); break;
             case "controls": controlsPage(); break;
             case "saves": savesAndMods(g); break;
             case "settings": settings(g); break;
@@ -309,7 +320,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
-    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; build(); }
+    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; open.remove(FETCH); build(); }
 
     /** The five pages at the bottom of a narrow screen, always in reach of the thumb: icon and name. The names keep one
      *  size whatever the phone's font size, small enough for the longest of them, so that the bar stays a bar. */
@@ -680,6 +691,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 button(L.t("إلغاء التنزيل", "Cancel download"), v -> cancelDownload.set(true));
             }
             if (updateNote != null) text(updateNote, 13, updateNote.startsWith("✓") ? good : warn);
+            if (updateNote != null && !updateNote.startsWith("✓") && r != null && r.latest != null)
+                button(L.t("افتح صفحة التنزيل في المتصفح", "Open the download page in the browser"), v -> openPage(r.latest.url));
             Properties app = Mods.load(appState(this));
             Switch auto = new Switch(this);
             auto.setText(L.t("التحقق من التحديثات عند فتح التطبيق", "Check for updates when the app opens"));
@@ -2303,7 +2316,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private static long offersAge;
     private static String driverMessage;
     private static int driverColor;
-    private TextView driverProgress;
+    private final List<TextView> driverProgress = new ArrayList<>(); // on screen: what shows how far a download is
+    private static String driverAt; // the package (SHA-256) that driverMessage is about; null: about none
+    private static Map<String, String> sourceErrors = new HashMap<>(); // by source id
+    private static final String FETCH = "driver.fetch", TRUST = "drivers_trust";
+    /** The page of drivers to download is open (inside Graphics). */
+    private boolean fetching() { return current.equals("graphics") && open.contains(FETCH); }
+    private void leaveFetch() { open.remove(FETCH); build(); }
+    @Override public void onBackPressed() { if (fetching()) leaveFetch(); else super.onBackPressed(); }
 
     /** Asks about the GPU on a thread, once in a run of the app, if this phone, system and app version were not asked before. */
     private void learnDrivers() {
@@ -2322,8 +2342,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private int color(DriverMatch.Level l) { return l == DriverMatch.Level.RECOMMENDED ? good : l == DriverMatch.Level.UNSUPPORTED ? bad : l == DriverMatch.Level.COMPATIBLE ? white : warn; }
     private void driverSays(String m, int color) { driverMessage = m; driverColor = color; if (!isDestroyed() && page != null) build(); }
     /** Work for the driver manager on a thread, one at a time. */
-    private void driverWork(String doing, Job work) {
+    private void driverWork(String doing, Job work) { driverWork(null, doing, work); }
+    private void driverWork(String at, String doing, Job work) {
         if (driversWorking) return;
+        driverAt = at;
         driversWorking = true;
         driverCancel.set(false);
         driverSays(doing, grey);
@@ -2335,68 +2357,72 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }, "drivers").start();
     }
 
+    /** The driver to begin with, for this game: the bundled one wherever it knows the GPU; else the suggested download; else the best of the lists. */
+    private String startWith(DriverMatch.Verdict bundled) {
+        if (bundled.level != DriverMatch.Level.UNSUPPORTED) return Drivers.title(this, Drivers.BUNDLED);
+        DriverSources.Offer pick = Drivers.pick(this);
+        if (pick != null) return shortName(pick.file);
+        List<DriverMatch.Verdict> vs = new ArrayList<>();
+        List<DriverSources.Offer> found = offers;
+        if (found != null) for (DriverSources.Offer o : found) vs.add(Drivers.judge(this, o));
+        int at = DriverMatch.recommend(bundled, vs);
+        return at >= 0 ? shortName(found.get(at).file) : Drivers.title(this, Drivers.SYSTEM);
+    }
+    private void driverGpu(Drivers.Phone phone, DriverMatch.Verdict bundled) {
+        status(L.t("معالج الرسوم", "GPU"), phone == null ? L.t("جارٍ الفحص…", "Checking…") : phone.gpu.known() ? L.ltr(phone.gpu.name) : L.t("غير معروف", "Unknown"), phone != null && phone.gpu.known() ? good : grey);
+        if (phone == null) return;
+        boolean proven = bundled.level == DriverMatch.Level.RECOMMENDED; // tried in races on this very GPU; nothing else is called recommended
+        status(proven ? L.t("موصى به للعبة", "Recommended for the game") : L.t("ابدأ بهذا", "Start with"), L.ltr(startWith(bundled)), proven ? good : grey);
+    }
+    /** What the driver manager is doing or did last; about one package it stands in that package's row instead. */
+    private void driverSaid() {
+        if (driverMessage == null || driverAt != null && fetching()) return;
+        TextView t = text(driverMessage, 13, driverColor);
+        if (driversWorking) { driverProgress.add(t); button(L.t("إلغاء", "Cancel"), v -> driverCancel.set(true)); }
+    }
+
     private void driver() {
+        driverProgress.clear();
         Drivers.Phone phone = Drivers.phone(this);
         String active = Drivers.active(this), problem = Drivers.deviceProblem(this);
         List<Drivers.Driver> ds = Drivers.list(this);
         DriverMatch.Verdict bundled = Drivers.judge(this, Drivers.BUNDLED, null, null), system = Drivers.judge(this, Drivers.SYSTEM, null, null);
+        driverGpu(phone, bundled);
+        driverSaid();
 
-        status(L.t("معالج الرسوم", "GPU"), phone == null ? L.t("جارٍ الفحص…", "Checking…") : phone.gpu.known() ? L.ltr(phone.gpu.name) : L.t("غير معروف", "Unknown"), phone != null && phone.gpu.known() ? good : grey);
-        status(L.t("المستعمل", "In use"), driverShown(active), Drivers.fine(this, active) ? good : warn);
-        List<DriverSources.Offer> found = offers;
-        String best = Drivers.title(this, Drivers.BUNDLED);
-        if (bundled.level == DriverMatch.Level.UNSUPPORTED) {
-            List<DriverMatch.Verdict> vs = new ArrayList<>();
-            if (found != null) for (DriverSources.Offer o : found) vs.add(Drivers.judge(this, o));
-            int at = DriverMatch.recommend(bundled, vs);
-            best = at >= 0 ? found.get(at).file : Drivers.title(this, Drivers.SYSTEM);
-        }
-        if (phone != null) status(L.t("ابدأ بهذا", "Start with"), L.ltr(best), good);
-        if (driverMessage != null) { driverProgress = text(driverMessage, 13, driverColor); if (driversWorking) button(L.t("إلغاء", "Cancel"), v -> driverCancel.set(true)); }
-
-        head(L.t("التعريفات على هاتفك", "Drivers on your phone"));
-        RadioGroup g = new RadioGroup(this);
         String mesa = Drivers.bundledVersion(this);
         for (int i = -2; i < ds.size(); ++i) {
             Drivers.Driver x = i < 0 ? null : ds.get(i);
             String id = i == -2 ? Drivers.BUNDLED : i == -1 ? Drivers.SYSTEM : x.id, state = Drivers.state(this, id);
             DriverMatch.Verdict v = i == -2 ? bundled : i == -1 ? system : Drivers.judge(this, x);
-            radio(g, 502 + i, "", id.equals(active)).setText(driverLines(L.ltr(x == null ? Drivers.title(this, id) : x.name), white, x == null ? "" : L.ltr(x.version), grey,
+            driverCard(x, id, id.equals(active), driverLines(L.ltr(x == null ? Drivers.title(this, id) : x.name), white, x == null ? "" : L.ltr(x.version), grey,
                 phone == null ? "" : v.label(), color(v.level), phone == null ? "" : v.why, grey, state, Drivers.fine(this, id) ? good : state.equals(L.t("لم يُجرَّب بعد", "Not tried yet")) ? grey : warn,
                 x != null && Drivers.older(x.mesa, mesa) ? L.t("أقدم من التعريف المدمج، ولا يُتوقع منه تحسّن", "Older than the bundled driver: no gain expected") : "", warn));
         }
-        g.setOnCheckedChangeListener((grp, id) -> chooseDriver(id == 500 ? Drivers.BUNDLED : id == 501 ? Drivers.SYSTEM : ds.get(id - 502).id));
-        page.addView(g);
-        text(L.t("يُطبَّق من التشغيل التالي. قد تتقطع أولى السباقات مع تعريف جديد حتى تُبنى ذاكرة Shaders الخاصة به، وتبقى ذاكرة التعريف السابق محفوظة.",
-            "Used from the next start. The first races with a new driver may stutter until its own shader cache is built; the previous driver's cache is kept."), 12, grey);
-        if (!active.equals(Drivers.BUNDLED) && bundled.level != DriverMatch.Level.UNSUPPORTED)
-            button(L.t("العودة إلى التعريف المدمج", "Go back to the bundled driver"), v -> chooseDriver(Drivers.BUNDLED));
-        if (!active.equals(Drivers.SYSTEM)) button(L.t("استعادة تعريف النظام", "Restore System Driver"), v -> chooseDriver(Drivers.SYSTEM));
-        for (Drivers.Driver x : ds) button(L.t("معلومات أو حذف: ", "Information or delete: ") + L.ltr(x.name), v -> driverInfo(x));
-
-        head(L.t("تنزيل تعريفات", "Download drivers"));
-        if (problem != null) text(problem, 13, warn);
-        else {
-            text(L.t("تعريفات Turnip من مطورين مستقلين على GitHub، لا من هذا المشروع. الأحدث ليس الأفضل بالضرورة، ولم نقس أيًا منها.",
-                "Turnip drivers by independent developers on GitHub, not by this project. Newer is not always better, and we have measured none of them."), 12, grey);
-            button(found == null ? L.t("ابحث عن تعريفات", "Look for drivers") : L.t("حدّث القائمة", "Refresh the list"), v -> findDrivers(offers != null));
-            if (found != null) offered(found, ds);
-        }
-
-        head(L.t("إضافة تعريف من الهاتف", "Add a driver from the phone"));
-        button(L.t("إضافة تعريف من ملف (\u2066.zip\u2069 أو \u2066.so\u2069)…", "Add a driver from a file (.zip or .so)…"), v -> {
+        LinearLayout two = new LinearLayout(this);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
+        tp.topMargin = dp(12);
+        page.addView(two, tp);
+        half(two, "⬇  " + L.t("تنزيل", "Download"), v -> { if (!steady()) return; open.add(FETCH); scrollAt.remove("graphics/" + FETCH); build(); if (offers == null) findDrivers(false); }).setEnabled(problem == null);
+        half(two, "＋  " + L.t("إضافة من ملف", "Add from a file"), v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
             startActivityForResult(i, PICK_DRIVER);
         }).setEnabled(problem == null);
-        button(L.t("استيراد كل ما في مجلد التعريفات", "Import everything in the drivers folder"), v -> driverWork(L.t("جارٍ الفحص…", "Checking…"), () -> {
-            List<String> r = Drivers.importFolder(this);
-            ui.post(() -> driverSays(String.join("\n", r), white));
-        })).setEnabled(problem == null);
+        if (problem != null) text(problem, 13, warn);
+        if (!active.equals(Drivers.BUNDLED) && bundled.level != DriverMatch.Level.UNSUPPORTED)
+            button(L.t("العودة إلى التعريف المدمج", "Go back to the bundled driver"), v -> chooseDriver(Drivers.BUNDLED));
+        text(L.t("يُطبَّق من التشغيل التالي. قد تتقطع أولى السباقات مع تعريف جديد حتى تُبنى ذاكرة Shaders الخاصة به، وتبقى ذاكرة التعريف السابق محفوظة.",
+            "Used from the next start. The first races with a new driver may stutter until its own shader cache is built; the previous driver's cache is kept."), 12, grey);
 
         more("driver.compare", L.t("قارن بين تعريفين", "Compare two drivers"), () -> compareDrivers(active, ds));
         more("driver.more", L.t("متقدم", "Advanced"), () -> {
+            if (!active.equals(Drivers.SYSTEM)) button(L.t("استعادة تعريف النظام", "Restore System Driver"), v -> chooseDriver(Drivers.SYSTEM));
+            button(L.t("استيراد كل ما في مجلد التعريفات", "Import everything in the drivers folder"), v -> driverWork(L.t("جارٍ الفحص…", "Checking…"), () -> {
+                List<String> r = Drivers.importFolder(this);
+                ui.post(() -> driverSays(String.join("\n", r), white));
+            })).setEnabled(problem == null);
             if (phone != null) {
                 text("Vulkan: " + L.ltr(phone.gpu.api + " · " + phone.gpu.maker() + String.format(java.util.Locale.ROOT, " 0x%04x · 0x%08x", phone.gpu.vendor, phone.gpu.id)), 12, grey);
                 text(L.t("تعريف الهاتف الأصلي", "The phone's own driver") + ": " + L.ltr((phone.gpu.driver + " " + phone.gpu.version).trim()), 12, grey);
@@ -2407,6 +2433,54 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             text(L.t("إذا لم تظهر صورة خلال 60 ثانية، أو توقف معالج الرسوم مرتين متتاليتين، يترك التطبيق التعريف ويعود من نفسه إلى المدمج، أو إلى تعريف الهاتف حيث لا يعمل المدمج.",
                 "If no picture appears within 60 seconds, or the GPU stops twice in a row, the app leaves the driver and goes back by itself to the bundled one, or to the phone's own where the bundled one cannot work."), 12, grey);
         });
+    }
+    /** A part of a panel with an edge of its own: one driver, or one release. */
+    private void box(Runnable inside) {
+        LinearLayout p = panel(inside);
+        GradientDrawable g = round(rail, dp(12));
+        g.setStroke(dp(1), Color.rgb(70, 80, 98));
+        p.setBackground(g);
+        p.setPadding(dp(12), dp(6), dp(12), dp(8));
+    }
+    /** One of the drivers on the phone: touched, the next start uses it. x: an added one, which can also be looked at and deleted. */
+    private void driverCard(Drivers.Driver x, String id, boolean on, CharSequence says) {
+        box(() -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            RadioButton r = new RadioButton(this);
+            r.setText(says);
+            r.setTextColor(white);
+            r.setPadding(dp(8), dp(4), dp(4), dp(4));
+            r.setChecked(on);
+            r.setOnClickListener(v -> { if (steady()) chooseDriver(id); else build(); });
+            row.addView(r, new LinearLayout.LayoutParams(0, -2, 1));
+            if (x != null) {
+                small(row, "ⓘ", L.t("معلومات", "Information") + ": " + x.name, v -> driverInfo(x));
+                small(row, "🗑", L.t("حذف", "Delete") + ": " + x.name, v -> { if (steady()) deleteDriver(x); });
+            }
+            page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        });
+    }
+    private void small(LinearLayout row, String sign, String says, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(sign);
+        t.setTextSize(19);
+        t.setTextColor(white);
+        t.setPadding(dp(11), dp(10), dp(11), dp(10));
+        t.setContentDescription(says);
+        t.setOnClickListener(l);
+        row.addView(t, new LinearLayout.LayoutParams(-2, -2));
+    }
+    /** One of two buttons side by side. */
+    private Button half(LinearLayout row, String s, View.OnClickListener l) {
+        LinearLayout outer = page;
+        page = row;
+        Button b;
+        try { b = button(s, l); } finally { page = outer; }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+        if (row.getChildCount() > 1) p.setMarginStart(dp(8));
+        b.setLayoutParams(p);
+        return b;
     }
     /** A part of a panel under its own title, shown on request. */
     private void more(String key, String title, Runnable inside) {
@@ -2447,61 +2521,128 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (!notes.isEmpty()) b.append('\n').append(L.t("ملاحظات المطوّر:", "The developer's notes:")).append('\n').append(Updater.plainNotes(notes)).append('\n');
         return b.toString();
     }
-    private void driverInfo(Drivers.Driver x) {
-        Popup p = new Popup(this);
-        p.setPositiveButton(L.t("إغلاق", "Close"), null).setNegativeButton(L.t("حذف", "Delete"), (d, w) -> confirm(L.t("حذف التعريف: ", "Delete the driver: ").trim(), // a title shows two lines only: the name goes below it
+    private void deleteDriver(Drivers.Driver x) {
+        confirm(L.t("حذف التعريف: ", "Delete the driver: ").trim(), // a title shows two lines only: the name goes below it
             L.ltr(x.name) + "\n\n" + L.t("تُحذف نسخة التطبيق فقط، لا الملف الذي أضفته منه.", "Only the app's copy is deleted, not the file you added it from."), io(() -> {
                 if (Game.current != null && Game.current.running()) throw new java.io.IOException(L.t("اللعبة تعمل", "The game is running"));
                 driverWork(L.t("جارٍ الحذف…", "Deleting…"), () -> { Drivers.remove(this, x.id); driverMessage = null; });
-            })));
+            }));
+    }
+    private void driverInfo(Drivers.Driver x) {
+        Popup p = new Popup(this);
+        p.setPositiveButton(L.t("إغلاق", "Close"), null).setNegativeButton(L.t("حذف", "Delete"), (d, w) -> deleteDriver(x));
         if (!x.page.isEmpty()) p.setNeutralButton("GitHub", (d, w) -> openPage(x.page));
         showLong(p, x.name, driverText(Drivers.judge(this, x), x.version + (x.mesa.isEmpty() ? "" : " · Mesa " + x.mesa), x.author, x.page.isEmpty() ? x.source : x.page, x.date, x.notes.isEmpty() ? x.description : x.notes) + "\nSHA-256: " + L.ltr(x.sha));
     }
 
     // ---- the lists on GitHub ----
+    /** Asks every repository, side by side: one that cannot be reached holds up no other and says so in its own place. */
     private void findDrivers(boolean again) {
         driverWork(L.t("جارٍ البحث…", "Looking…"), () -> {
             if (!Updater.online(this)) throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection."));
             Drivers.learn(this);
+            List<DriverMatch.Source> sources = Drivers.sources(this);
+            Map<String, List<DriverSources.Offer>> got = new java.util.concurrent.ConcurrentHashMap<>();
+            Map<String, String> errors = new java.util.concurrent.ConcurrentHashMap<>();
+            java.util.concurrent.atomic.AtomicLong oldest = new java.util.concurrent.atomic.AtomicLong();
+            List<Thread> ts = new ArrayList<>();
+            for (DriverMatch.Source s : sources) {
+                Thread t = new Thread(() -> {
+                    try {
+                        long[] age = {0};
+                        got.put(s.id, DriverSources.list(s, new File(getCacheDir(), "driver-lists"), again, DriverSources.GITHUB, System.currentTimeMillis(), age));
+                        oldest.accumulateAndGet(age[0], Math::max);
+                    } catch (Exception | OutOfMemoryError e) { errors.put(s.id, e.getMessage() == null ? String.valueOf(e) : e.getMessage()); }
+                }, "driver-list");
+                t.start();
+                ts.add(t);
+            }
+            for (Thread t : ts) while (t.isAlive()) { if (driverCancel.get()) { ui.post(() -> driverSays(null, grey)); return; } t.join(200); }
             List<DriverSources.Offer> all = new ArrayList<>();
-            List<String> errors = new ArrayList<>();
-            long oldest = 0;
-            for (DriverMatch.Source s : Drivers.sources(this)) try {
-                if (driverCancel.get()) return;
-                long[] age = {0};
-                all.addAll(DriverSources.list(s, new File(getCacheDir(), "driver-lists"), again, DriverSources.GITHUB, System.currentTimeMillis(), age));
-                oldest = Math.max(oldest, age[0]);
-            } catch (java.io.IOException e) { errors.add(L.ltr(s.author) + ": " + e.getMessage()); }
-            if (all.isEmpty()) throw new Exception(errors.isEmpty() ? L.t("لا توجد تعريفات مناسبة", "No suitable drivers") : errors.get(0));
-            final long age = oldest;
-            ui.post(() -> { offers = all; offersAge = age; driverSays(errors.isEmpty() ? null : String.join("\n", errors), warn); });
+            for (DriverMatch.Source s : sources) if (got.containsKey(s.id)) all.addAll(got.get(s.id));
+            ui.post(() -> { offers = all; offersAge = oldest.get(); sourceErrors = errors; driverSays(null, grey); });
         });
     }
-    /** The packages of each repository: the best fitting one, and the others on request. */
-    private void offered(List<DriverSources.Offer> all, List<Drivers.Driver> have) {
-        if (offersAge > DriverSources.FRESH_MS) text(L.t("تعذر التحديث، وهذه قائمة محفوظة من قبل.", "It could not be refreshed: this is the list kept from before."), 12, warn);
-        for (int from = 0, to; from < all.size(); from = to) {
-            to = from;
-            while (to < all.size() && all.get(to).source == all.get(from).source) ++to;
-            List<DriverSources.Offer> some = new ArrayList<>(all.subList(from, to));
-            Map<DriverSources.Offer, DriverMatch.Verdict> v = new HashMap<>();
-            for (DriverSources.Offer o : some) v.put(o, Drivers.judge(this, o));
-            some.sort((a, b) -> v.get(a).level.compareTo(v.get(b).level)); // stable: the newest first within a label
-            String key = "driver.source." + some.get(0).source.id;
-            text(L.ltr(some.get(0).source.author), 14, white).setTypeface(Typeface.DEFAULT_BOLD);
-            for (int i = 0; i < (open.contains(key) ? some.size() : 1); ++i) {
-                DriverSources.Offer o = some.get(i);
-                boolean installed = false;
-                for (Drivers.Driver d : have) installed |= d.packageSha.equals(o.sha);
-                final boolean there = installed;
-                DriverMatch.Facts f = Drivers.facts(this, o);
-                Button b = button("", w -> offer(o, there));
-                b.setText(driverLines(L.ltr(o.file), white, v.get(o).label() + (there ? " · " + L.t("مثبّت", "Installed") : ""), color(v.get(o).level),
-                    L.ltr((f == null || f.mesa.isEmpty() ? "" : "Mesa " + f.mesa + " · ") + o.date + " · " + Saves.human(o.size)), grey));
-                b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            }
-            if (some.size() > 1) more(key, L.t("كل الملفات", "All files") + " (" + some.size() + ")", () -> { });
+    /** The page of drivers to download: the one suggested for this GPU, then each developer's releases, newest first. */
+    private void driverFetch() {
+        driverProgress.clear();
+        Drivers.Phone phone = Drivers.phone(this);
+        String problem = Drivers.deviceProblem(this);
+        List<Drivers.Driver> have = Drivers.list(this);
+        panel(() -> {
+            driverGpu(phone, Drivers.judge(this, Drivers.BUNDLED, null, null));
+            text(L.t("تعريفات Turnip من مطورين مستقلين على GitHub، لا من هذا المشروع. الأحدث ليس الأفضل بالضرورة، ولم نقس أيًا منها.",
+                "Turnip drivers by independent developers on GitHub, not by this project. Newer is not always better, and we have measured none of them."), 12, grey);
+            if (problem != null) text(problem, 13, warn);
+            driverSaid();
+        });
+        if (problem != null) return;
+        DriverSources.Offer pick = Drivers.pick(this);
+        if (pick != null) panel(() -> {
+            head(L.t("مقترح للتنزيل على Adreno ", "Suggested download for Adreno ") + phone.gpu.adreno());
+            text(L.t("التعريف الذي يقترحه محاكي Eden لهذا المعالج. لم نجرّب هذه اللعبة معه.", "The driver the Eden emulator suggests for this GPU. We have not tried this game with it."), 12, grey);
+            offerRow(pick, have);
+        });
+        List<DriverSources.Offer> found = offers;
+        if (found == null) {
+            if (!driversWorking) button(L.t("ابحث عن تعريفات", "Look for drivers"), v -> findDrivers(false));
+            return;
         }
+        List<DriverMatch.Source> sources;
+        try { sources = Drivers.sources(this); } catch (Exception e) { text(String.valueOf(e.getMessage()), 13, bad); return; }
+        if (offersAge > DriverSources.FRESH_MS) text(L.t("تعذر التحديث، وهذه قائمة محفوظة من قبل.", "It could not be refreshed: this is the list kept from before."), 12, warn);
+        for (DriverMatch.Source s : sources) {
+            Map<String, List<DriverSources.Offer>> releases = new java.util.LinkedHashMap<>();
+            for (DriverSources.Offer o : found) if (o.source.id.equals(s.id)) releases.computeIfAbsent(o.tag, k -> new ArrayList<>()).add(o);
+            String error = sourceErrors.get(s.id), key = "driver.source." + s.id;
+            fold(key, L.ltr(s.author), error != null ? error : L.ltr("github.com/" + s.repo), error != null ? warn : grey, () -> {
+                if (error == null && releases.isEmpty()) text(L.t("لا توجد تعريفات مناسبة", "No suitable drivers"), 13, grey);
+                int n = 0;
+                boolean all = open.contains(key + ".all");
+                for (List<DriverSources.Offer> r : releases.values()) if (all || n++ < 5) release(r, have);
+                if (releases.size() > 5) more(key + ".all", L.t("كل الإصدارات", "All releases") + " (" + releases.size() + ")", () -> { });
+            });
+        }
+        button(L.t("حدّث القائمة", "Refresh the list"), v -> findDrivers(true)).setEnabled(!driversWorking);
+    }
+    /** A package's file name without its ending; a long one may break after "_". */
+    private static String shortName(String file) { return file.replaceFirst("(?i)(\\.adpkg)?\\.zip$", "").replace("_", "_\u200B"); }
+    private void release(List<DriverSources.Offer> files, List<Drivers.Driver> have) {
+        DriverSources.Offer o = files.get(0);
+        box(() -> {
+            if (files.size() > 1) text(L.ltr(o.title.isEmpty() ? o.tag : o.title), 14, white).setTypeface(Typeface.DEFAULT_BOLD);
+            else offerRow(o, have);
+            String notes = firstLines(Updater.plainNotes(o.notes), 2);
+            if (!notes.isEmpty()) { TextView t = text(notes, 12, grey); t.setMaxLines(3); t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG); }
+            if (files.size() > 1) for (DriverSources.Offer f : files) offerRow(f, have);
+        });
+    }
+    /** A file with its button: install, how far it is (touched again: cancel), or that it is there. The name opens what is known about it. */
+    private void offerRow(DriverSources.Offer o, List<Drivers.Driver> have) {
+        boolean there = false;
+        for (Drivers.Driver d : have) there |= d.packageSha.equals(o.sha);
+        final boolean installed = there, mine = o.sha.equals(driverAt), going = mine && driversWorking;
+        DriverMatch.Facts f = Drivers.facts(this, o);
+        DriverMatch.Verdict v = Drivers.judge(this, o);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(4));
+        TextView name = new TextView(this);
+        name.setText(driverLines(L.ltr(shortName(o.file)), white, L.ltr((f == null || f.mesa.isEmpty() ? "" : "Mesa " + f.mesa + " · ") + o.date + " · " + Saves.human(o.size)), grey, v.label(), color(v.level)));
+        name.setTextSize(14);
+        name.setPadding(0, dp(6), dp(8), dp(6));
+        name.setOnClickListener(w -> offer(o, installed));
+        row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        Button b = half(row, installed ? "✓ " + L.t("مثبّت", "Installed") : L.t("تثبيت", "Install"), w -> { if (going) driverCancel.set(true); else getDriver(o); });
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
+        bp.setMarginStart(dp(8));
+        b.setLayoutParams(bp);
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        b.setEnabled(going || !installed && !driversWorking && v.level != DriverMatch.Level.UNSUPPORTED);
+        if (b.isEnabled() && !going) { b.setBackground(round(accent, dp(18))); b.setTextColor(Color.BLACK); }
+        if (going) b.setText(L.t("إلغاء", "Cancel"));
+        page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        if (mine && driverMessage != null) { TextView t = text(driverMessage, 13, driverColor); if (going) driverProgress.add(t); }
     }
     private void offer(DriverSources.Offer o, boolean installed) {
         if (!steady()) return;
@@ -2510,20 +2651,32 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         Popup p = new Popup(this);
         p.setNegativeButton(L.t("إغلاق", "Close"), null).setNeutralButton("GitHub", (d, w) -> openPage(o.page()));
         if (!installed && v.level != DriverMatch.Level.UNSUPPORTED) p.setPositiveButton(L.t("نزّل وثبّت", "Download and install"), (d, w) -> getDriver(o));
-        showLong(p, o.file, L.t("هذا برنامج من طرف آخر يعمل داخل التطبيق ويستطيع قراءة ملفاته، ومنها الحفظ. ثبّته فقط إن كنت تثق بمطوّره.",
-                "This is another party's program. It runs inside the app and can read the app's files, saves included. Install it only if you trust its developer.") + "\n\n"
+        showLong(p, o.file, strangers() + "\n\n"
             + driverText(v, f == null || f.mesa.isEmpty() ? DriverMatch.versionIn(o.file + " " + o.title) : "Mesa " + f.mesa, o.source.author, o.source.repo, o.date, o.notes)
             + "\n" + L.t("الحجم: ", "Size: ") + L.ltr(Saves.human(o.size)) + "\nSHA-256: " + L.ltr(o.sha));
     }
+    private String strangers() {
+        return L.t("هذا برنامج من طرف آخر يعمل داخل التطبيق ويستطيع قراءة ملفاته، ومنها الحفظ. ثبّته فقط إن كنت تثق بمطوّره.",
+            "This is another party's program. It runs inside the app and can read the app's files, saves included. Install it only if you trust its developer.");
+    }
+    /** Said once, before the first download; afterwards a touch on Install is enough. */
     private void getDriver(DriverSources.Offer o) {
+        if (!steady() || driversWorking) return;
+        Properties app = Mods.load(appState(this));
+        if (app.getProperty(TRUST, "0").equals("1")) { fetchDriver(o); return; }
+        new Popup(this).setTitle(L.ltr(o.file)).setMessage(strangers() + "\n\n" + L.t("المطوّر: ", "Made by: ") + L.ltr(o.source.author))
+            .setNegativeButton(L.t("إلغاء", "Cancel"), null)
+            .setPositiveButton(L.t("تثبيت", "Install"), (d, w) -> { act(io(() -> { app.setProperty(TRUST, "1"); Mods.store(appState(this), app); })); fetchDriver(o); }).show();
+    }
+    private void fetchDriver(DriverSources.Offer o) {
         String doing = L.t("جارٍ التنزيل: ", "Downloading: ") + L.ltr(o.file);
         long[] shown = {0};
-        driverWork(doing, () -> {
+        driverWork(o.sha, doing, () -> {
             Drivers.Driver d = Drivers.add(this, o, (done, total) -> {
                 if (done < total && android.os.SystemClock.uptimeMillis() - shown[0] < 250) return;
                 shown[0] = android.os.SystemClock.uptimeMillis();
                 String line = done < total ? doing + " " + L.ltr(done * 100 / total + "%") : L.t("جارٍ الفحص…", "Checking…");
-                ui.post(() -> { if (driversWorking) { driverMessage = line; if (driverProgress != null) driverProgress.setText(line); } });
+                ui.post(() -> { if (driversWorking) { driverMessage = line; for (TextView t : driverProgress) t.setText(line); } });
             }, driverCancel);
             ui.post(() -> added(d));
         });

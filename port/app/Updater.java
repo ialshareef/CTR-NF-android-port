@@ -80,7 +80,8 @@ final class Updater {
         h.setInstanceFollowRedirects(true); // github.com download links redirect to GitHub's file host (https to https)
         return h;
     }
-    private static String text(String url, int max) throws Exception {
+    private static String text(String url, int max) throws Exception { return Net.tries(2, 1000, null, () -> textOnce(url, max)); }
+    private static String textOnce(String url, int max) throws Exception {
         HttpURLConnection h = open(url, 8000);
         try {
             int code = h.getResponseCode();
@@ -128,9 +129,7 @@ final class Updater {
             if (!online(c)) { r.offline = true; throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection.")); }
             JSONArray list;
             try { list = new JSONArray(text(API, 2 << 20)); }
-            catch (java.net.UnknownHostException | java.net.SocketTimeoutException | java.net.ConnectException e) {
-                throw new Exception(L.t("تعذر الوصول إلى GitHub.", "Could not reach GitHub."));
-            }
+            catch (java.io.IOException e) { throw Net.plain(e); }
             Release best = null;
             for (int i = 0; i < list.length(); ++i) {
                 JSONObject o = list.getJSONObject(i);
@@ -147,7 +146,7 @@ final class Updater {
                     JSONObject a = assets.getJSONObject(k);
                     String n = a.optString("name"), u = a.optString("browser_download_url");
                     if (!u.startsWith(DOWNLOADS)) continue; // only this repository's own release files
-                    if (n.endsWith(".apk")) { rel.apkName = n; rel.apkUrl = u; rel.apkSize = a.optLong("size", -1); }
+                    if (n.endsWith(".apk")) { rel.apkName = n; rel.apkUrl = u; rel.apkSize = a.optLong("size", -1); String d = a.optString("digest"); if (d.matches("sha256:[0-9a-f]{64}")) rel.sha256 = d.substring(7); }
                     else if (n.equals("SHA256SUMS.txt")) rel.sumsUrl = u;
                     else if (n.equals("update.json")) rel.infoUrl = u;
                 }
@@ -185,7 +184,9 @@ final class Updater {
         if (rel.minSdk > Build.VERSION.SDK_INT) throw new Exception(L.t("هذا الإصدار يحتاج Android API ", "This version needs Android API ") + rel.minSdk + L.t("، وهاتفك ", "; this phone has ") + Build.VERSION.SDK_INT + ".");
         String sha = rel.sha256;
         if (sha == null && rel.sumsUrl != null) {
-            for (String line : text(rel.sumsUrl, 65536).split("\n")) {
+            String sums;
+            try { sums = text(rel.sumsUrl, 65536); } catch (java.io.IOException e) { throw Net.plain(e); }
+            for (String line : sums.split("\n")) {
                 String[] w = line.trim().split("\\s+\\*?");
                 if (w.length >= 2 && w[1].equals(rel.apkName) && w[0].matches("[0-9a-fA-F]{64}")) sha = w[0].toLowerCase(Locale.ROOT);
             }
@@ -193,7 +194,13 @@ final class Updater {
         File part = new File(dir, rel.apkName + ".part"), apk = new File(dir, rel.apkName);
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         long done = 0, total = rel.apkSize;
-        HttpURLConnection h = open(rel.apkUrl, 15000);
+        HttpURLConnection h;
+        try {
+            h = Net.tries(3, 1500, cancel, () -> {
+                HttpURLConnection x = open(rel.apkUrl, 15000);
+                try { x.getResponseCode(); return x; } catch (java.io.IOException e) { x.disconnect(); throw e; }
+            });
+        } catch (java.io.IOException e) { throw cancel.get() ? new Exception(L.t("أُلغي التنزيل.", "Download cancelled.")) : Net.plain(e); }
         try {
             int code = h.getResponseCode();
             if (code != 200) throw new Exception(L.t("فشل التنزيل (HTTP ", "Download failed (HTTP ") + code + ").");

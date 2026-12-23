@@ -106,10 +106,12 @@ final class Drivers {
     private static List<DriverMatch.Source> sources;
     private static java.util.Map<String, DriverMatch.Facts> catalog;
     private static java.util.Map<String, Boolean> tested;
+    private static List<DriverMatch.Pick> picks;
     private static synchronized void lists(Context c) throws Exception {
         if (tested != null) return;
-        try (InputStream a = c.getAssets().open("drivers/sources.txt"); InputStream b = c.getAssets().open("drivers/catalog.txt"); InputStream t = c.getAssets().open("drivers/tested.txt")) {
-            sources = DriverMatch.sources(a); catalog = DriverMatch.catalog(b); tested = DriverMatch.tested(t);
+        try (InputStream a = c.getAssets().open("drivers/sources.txt"); InputStream b = c.getAssets().open("drivers/catalog.txt"); InputStream t = c.getAssets().open("drivers/tested.txt");
+             InputStream r = c.getAssets().open("drivers/recommended.txt")) {
+            picks = DriverMatch.picks(r); sources = DriverMatch.sources(a); catalog = DriverMatch.catalog(b); tested = DriverMatch.tested(t);
         }
     }
     static List<DriverMatch.Source> sources(Context c) throws Exception { lists(c); return sources; }
@@ -184,6 +186,14 @@ final class Drivers {
     static DriverMatch.Verdict judge(Context c, DriverSources.Offer o) {
         DriverMatch.Facts f = facts(c, o);
         return judge(c, "", f, null);
+    }
+    /** The package to download that is suggested for this phone's GPU, or null: not an Adreno, not known, or it does not fit. */
+    static DriverSources.Offer pick(Context c) {
+        try { lists(c); } catch (Exception e) { return null; }
+        Phone x = phone(c);
+        DriverMatch.Pick p = x == null || !x.gpu.qualcomm() ? null : DriverMatch.pick(picks, x.gpu.adreno());
+        DriverSources.Offer o = p == null ? null : DriverSources.of(p, sources);
+        return o == null || judge(c, o).level == DriverMatch.Level.UNSUPPORTED ? null : o;
     }
     /** What the catalogue holds about a package, or null. */
     static DriverMatch.Facts facts(Context c, DriverSources.Offer o) { try { lists(c); } catch (Exception e) { return null; } return catalog.get(o.sha); }
