@@ -60,6 +60,14 @@ public class EditorDraftTest {
         d.save();
         check(Controls.active(dir).equals("custom1") && Controls.load(dir, "custom1").hidden[L2] && !Controls.load(dir, "default").hidden[L2], "saved: used from now on, the other layouts untouched");
 
+        // ---- the buttons for Sticky Hold: a change like any other, kept over a restart ----
+        d.layout.sticky[CROSS] = false; d.layout.sticky[L2] = true;
+        check(d.dirty() && d.edited() && Controls.load(dir, "custom1").sticky[CROSS], "another choice of buttons: unsaved");
+        d.keep(); d = new EditorDraft(dir);
+        check(d.restored && !d.layout.sticky[CROSS] && d.layout.sticky[L2], "the draft keeps the choice");
+        d.save();
+        check(!d.dirty() && !Controls.load(dir, "custom1").sticky[CROSS] && Controls.load(dir, "custom1").sticky[L2] && Controls.load(dir, "default").sticky[CROSS], "saved for this layout, read again");
+
         // ---- small differences, restore, broken drafts ----
         d.layout.x[CROSS] += .0002f;
         check(!d.dirty(), "a shift too small to see is not a change");

@@ -7,12 +7,13 @@ import java.util.Properties;
 public class HoldToggleTest {
     static int failed, passed;
     static void check(boolean ok, String what) { if (ok) ++passed; else { ++failed; System.out.println("FAIL " + what); } }
+    static String names(Controls.Layout l) { StringBuilder s = new StringBuilder(); for (int i = 0; i < 16; ++i) if (l.sticky[i]) s.append(s.length() == 0 ? "" : " ").append(Controls.NAMES[i]); return s.toString(); }
     static final int CROSS = 0, SQUARE = 2, R1 = 7, DOWN = 9;
 
     public static void main(String[] args) {
         check(Controls.NAMES[CROSS].equals("cross") && Controls.NAMES[DOWN].equals("down") && Controls.SWITCH >= HoldToggle.BUTTONS && Controls.LSTICK == HoldToggle.BUTTONS, "the switch, the sticks and the menu are no pad buttons");
 
-        HoldToggle h = new HoldToggle();
+        HoldToggle h = new HoldToggle(i -> true); // every button chosen
         check(!h.racing() && !h.on(), "at first: no race, off");
         h.turn(); check(!h.on(), "without a race it cannot be turned on");
         for (int i = 0; i < 16; ++i) { h.tap(i); check(!h.on(i) && !h.held(i), "nor anything held: " + i); }
@@ -27,6 +28,38 @@ public class HoldToggleTest {
         h.turn(); h.tap(CROSS); h.racing(false); check(!h.on() && !h.anyHeld() && !h.racing(), "the race is over: off, all released");
         h.racing(true); check(!h.on() && !h.anyHeld(), "the next race starts off, also when it was left on");
         h.turn(); h.tap(-1); h.tap(16); h.release(99); check(!h.held(16) && !h.held(-1) && !h.anyHeld(), "sticks and nothing: no effect");
+
+        // ---- only the chosen buttons ----
+        boolean[] want = new boolean[16];
+        h = new HoldToggle(i -> want[i]);
+        h.racing(true); h.turn();
+        for (int i = 0; i < 16; ++i) { h.tap(i); check(!h.on(i) && !h.held(i), "on, none chosen: ordinary " + i); }
+        for (int set = 0; set < 1 << 16; set += 97) { // any combination
+            for (int i = 0; i < 16; ++i) want[i] = (set >> i & 1) != 0;
+            h.off(); h.turn();
+            boolean ok = true;
+            for (int i = 0; i < 16; ++i) h.tap(i);
+            for (int i = 0; i < 16; ++i) ok &= h.held(i) == (want[i] && i != HoldToggle.OPTIONS);
+            if (!ok) check(false, "chosen " + Integer.toBinaryString(set));
+        }
+        h.turn(); check(!h.anyHeld(), "off releases whatever was chosen");
+
+        // ---- the choice in a layout ----
+        Controls.Layout c = new Controls.Layout();
+        check(names(c).equals("cross") && names(Controls.Layout.compact()).equals("cross"), "at first the accelerator alone: " + names(c));
+        for (String s : new String[] {"", "cross", "square r1", "cross circle square triangle l2 l1 r2 r1 up down left right touchpad l3 r3"}) {
+            Properties q = c.toProperties();
+            q.setProperty("sticky", s);
+            Controls.Layout back = Controls.Layout.from(Controls.Layout.from(q, new Controls.Layout()).copy().toProperties(), Controls.Layout.compact());
+            check(names(back).equals(s), "stored and read again: '" + s + "', " + names(back));
+        }
+        Properties q = c.toProperties();
+        q.setProperty("sticky", " r1  options lstick toggle menu nonsense ");
+        check(names(Controls.Layout.from(q, new Controls.Layout())).equals("r1"), "never OPTIONS, a stick or the app's own buttons");
+        q.remove("sticky"); check(names(Controls.Layout.from(q, new Controls.Layout())).equals("cross"), "a layout from before the choice: the accelerator");
+        q.setProperty("hold", ""); check(names(Controls.Layout.from(q, new Controls.Layout())).equals("cross"), "1.2.0-beta.2 without a choice: the same");
+        q.setProperty("hold", "square down"); check(names(Controls.Layout.from(q, new Controls.Layout())).equals("square down"), "1.2.0-beta.2's choice is kept");
+        q.setProperty("sticky", "r1"); check(names(Controls.Layout.from(q, new Controls.Layout())).equals("r1"), "the new choice wins");
 
         // ---- layouts ----
         Controls.Layout l = new Controls.Layout();

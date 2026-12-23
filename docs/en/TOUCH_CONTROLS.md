@@ -28,11 +28,12 @@ Controls**). The game is paused while you edit, and goes on with the new layout 
 ![The editor in 1.0.0: a live preview of the controls beside the settings (its Button Toggle tab is gone since)](../../analysis/screenshots/launcher-1.0.0/editor-en.png)
 
 The preview shows the controls as they are in the game. Touch a button to choose it, then drag it to move it. **Full
-screen** shows the preview at the size of the game screen. The settings are in two tabs:
+screen** shows the preview at the size of the game screen. The settings are in three tabs:
 
 | Tab | What it does |
 |---|---|
 | **Chosen button** | **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons** |
+| **Sticky Hold** | Which buttons stay pressed after a tap in a race, and which are ordinary: see [Sticky Hold](#sticky-hold-chosen-buttons-stay-pressed-in-a-race-only) |
 | **Layout** | The layout you are editing, and **Reset this layout…** (it asks first) |
 
 - **Saving:** the bar at the top says **Unsaved changes** or **Everything is saved**. The stored layout does not change
@@ -47,12 +48,16 @@ screen** shows the preview at the size of the game screen. The settings are in t
   portrait or landscape).
 - **Settings → Restore Defaults** resets the layouts. Saves are never touched.
 
-## Sticky Hold (buttons that stay pressed, in a race only)
+## Sticky Hold (chosen buttons stay pressed, in a race only)
 
-During a race a small switch, **OFF**, appears beside the buttons. Tap it and it turns amber and says **ON**: from then on every
-button you tap stays pressed after you lift your finger, and the next tap releases it. For example ✕: one tap keeps you
+During a race a small switch, **OFF**, appears beside the buttons. Tap it and it turns amber and says **ON**: from then on
+each button **you chose for it** stays pressed after you lift your finger, and the next tap releases it. All other buttons work as always. For example ✕: one tap keeps you
 accelerating, and the thumb is free for D-pad ▼ and jump in a U-turn. Tap the switch again: **OFF**, and everything held is
 released at once.
+
+**Choosing the buttons:** **Controls → Touch controls → Choose the Sticky Hold buttons**, or the **Sticky Hold** tab of the editor. Touch a
+button in the list or in the picture to switch it between **Normal** and **Sticky**; **Select All** and **Clear All** do it for all of them.
+Then touch **Save**. Any combination works. At first only ✕ is chosen. The choice belongs to the layout and is kept when the app closes.
 
 - **Only in a race.** In the menus, character and track selection, loading screens, the countdown, the pause menu and the results
   there is no switch, nothing stays pressed, and every button, D-pad ▼ too, works as always.
@@ -61,9 +66,9 @@ released at once.
   the quick settings, leave the app, lose the focus (the notification shade, a call), hide the controls, use a gamepad, and when
   Android cancels a touch.
 - **The switch sends nothing to the game**, and a button's function never changes: ✕ always sends ✕.
-- Any button can be held and several at once, each on its own, except **OPT** (it opens the game's pause menu). The sticks work
+- Any button can be chosen and several held at once, each on its own, except **OPT** (it opens the game's pause menu). The sticks work
   as before.
-- While it is on, each button shows a small **open lock**; a held one is **amber** with the lock closed.
+- While it is on, each chosen button shows a small **open lock**; a held one is **amber** with the lock closed. The others look as always.
 - Move and resize the switch in the editor like any control. It can't be hidden; where another button already is, it moves to the
   nearest free place.
 - **Not available in battles and in the adventure hub.** The game marks no one as finished in a battle, so the app could not tell
@@ -73,8 +78,8 @@ released at once.
 mode, a race clock that has started, no pause, and your kart not yet at the finish. It only reads. If any of it is missing, there
 is no Sticky Hold.
 
-**Replaces Toggle Hold** (1.2.0-beta.2), chosen for each button in the editor, and **Button Toggle** (0.9.0 to 1.2.0-beta.1). Layouts
-that used them keep every place, size and opacity; all their buttons are ordinary ones.
+**Layouts from earlier versions** keep every place, size and opacity. Buttons chosen for Toggle Hold in 1.2.0-beta.2 are the chosen ones here
+too; in any other layout it is ✕ alone (in 1.2.0-beta.3 and beta.4 it was every button). **Button Toggle** (0.9.0 to 1.2.0-beta.1) is gone.
 
 ## Three fingers at once
 

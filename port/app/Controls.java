@@ -46,18 +46,20 @@ final class Controls extends View {
     /** Groups the editor's spacing control moves apart or together. */
     static final int[][] GROUPS = {{0, 1, 2, 3}, {8, 9, 10, 11}};
 
-    /** One layout: per control its place (as CONTROLS), size and opacity factors and whether it is hidden. */
+    /** One layout: per control its place (as CONTROLS), size and opacity factors and whether it is hidden; and which buttons
+     *  Sticky Hold works on (sticky; HoldToggle.can), at first ✕ alone: the accelerator. */
     static final class Layout {
         final float[] x = new float[CONTROLS.length], y = new float[CONTROLS.length], size = new float[CONTROLS.length], alpha = new float[CONTROLS.length];
-        final boolean[] hidden = new boolean[CONTROLS.length];
+        final boolean[] hidden = new boolean[CONTROLS.length], sticky = new boolean[HoldToggle.BUTTONS];
         Layout() {
+            sticky[0] = true;
             for (int i = 0; i < CONTROLS.length; ++i) { x[i] = CONTROLS[i].x; y[i] = CONTROLS[i].y; size[i] = 1; alpha[i] = 1; }
         }
         Layout copy() {
             Layout l = new Layout();
             System.arraycopy(x, 0, l.x, 0, x.length); System.arraycopy(y, 0, l.y, 0, y.length);
             System.arraycopy(size, 0, l.size, 0, size.length); System.arraycopy(alpha, 0, l.alpha, 0, alpha.length);
-            System.arraycopy(hidden, 0, l.hidden, 0, hidden.length);
+            System.arraycopy(hidden, 0, l.hidden, 0, hidden.length); System.arraycopy(sticky, 0, l.sticky, 0, sticky.length);
             return l;
         }
         /** Smaller controls, nearer the edges (and so further from the picture's middle). */
@@ -70,6 +72,9 @@ final class Controls extends View {
             Properties p = new Properties();
             for (int i = 0; i < CONTROLS.length; ++i)
                 p.setProperty(CONTROLS[i].name, x[i] + "," + y[i] + "," + size[i] + "," + alpha[i] + "," + (hidden[i] ? 1 : 0));
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < sticky.length; ++i) if (sticky[i]) s.append(s.length() == 0 ? "" : " ").append(CONTROLS[i].name);
+            p.setProperty(STICKY, s.toString()); // empty: none was chosen, which is not the same as never asked
             return p;
         }
         static Layout from(Properties p, Layout base) {
@@ -84,8 +89,15 @@ final class Controls extends View {
                     l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
                 } catch (RuntimeException ignored) { }
             }
+            String s = p.getProperty(STICKY);
+            if (s == null && !p.getProperty("hold", "").trim().isEmpty()) s = p.getProperty("hold"); // 1.2.0-beta.2's own choice of buttons
+            if (s != null) {
+                List<String> names = java.util.Arrays.asList(s.trim().split("\\s+"));
+                for (int i = 0; i < l.sticky.length; ++i) l.sticky[i] = HoldToggle.can(i) && names.contains(CONTROLS[i].name);
+            }
             return l;
         }
+        private static final String STICKY = "sticky";
     }
     /** A control's name for people: its sign, and words where the sign alone is not enough. */
     static String title(int i) {
@@ -130,7 +142,7 @@ final class Controls extends View {
         if (draft.isFile() && id.equals(Mods.load(draft).getProperty("layout"))) draft.delete();
     }
 
-    /** TAPPED + i: a finger that landed on button i while Sticky Hold is on. Its landing changed what is held; the finger itself presses nothing. */
+    /** TAPPED + i: a finger that landed on button i while Sticky Hold is on and works on it. Its landing changed what is held; the finger itself presses nothing. */
     private static final int NONE = -1, STICK = 100, TAPPED = 200;
     private final File file, next;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -138,8 +150,8 @@ final class Controls extends View {
     private final int[] axes = {128, 128, 128, 128};
     private String written = "";
     Layout layout;
-    /** Works only while the game says that a race is on (racing). */
-    final HoldToggle hold = new HoldToggle();
+    /** Works only while the game says that a race is on (racing), and only on the layout's chosen buttons. */
+    final HoldToggle hold = new HoldToggle(i -> layout.sticky[i]);
     private Runnable onMenu;
 
     Controls(Context context, File file) {
@@ -308,6 +320,8 @@ final class Controls extends View {
     private boolean moving;
     /** A control was chosen; a control was moved and let go. */
     Runnable onSelect, onMoved;
+    /** Set: a touch in the editor only names a control to this and moves nothing (the choice of buttons for Sticky Hold). */
+    java.util.function.IntConsumer onPick;
 
     /** Pairs of shown controls whose circles cross (a touch between them would be taken by either). */
     List<int[]> overlaps() {
@@ -333,6 +347,7 @@ final class Controls extends View {
                     double d = Math.hypot(x - px(i), y - py(i)) / Math.max(pr(i), Math.max(getHeight() * .04f, dp(16)));
                     if (d < nearest) { nearest = d; best = i; }
                 }
+                if (onPick != null) { selected = NONE; if (best != NONE) onPick.accept(best); break; }
                 selected = best;
                 downX = x; downY = y;
                 moving = false;
@@ -500,7 +515,9 @@ final class Controls extends View {
                 circle(canvas, x + kx, y + ky, r * .42f, axes[s * 2] != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
                 continue;
             }
-            if (i == SWITCH || hold.on(i)) { // the switch says its state by its word, its colour and its lock; while it is on every button it works on has a lock
+            // The switch says its state by its word, its colour and its lock; while it is on the buttons it works on have a lock, and the
+            // others look as always. In the editor the chosen ones have it too.
+            if (i == SWITCH || hold.on(i) || editing && i < HoldToggle.BUTTONS && layout.sticky[i]) {
                 boolean on = i == SWITCH ? hold.on() : hold.held(i);
                 if (i == SWITCH && !editing) a = Math.max(a, on ? ON_SEEN : OFF_SEEN);
                 sticky(canvas, paint, x, y, r, i != SWITCH ? CONTROLS[i].label : on ? "ON" : "OFF", on, on || down(i), a, editing ? ring : 0, stroke(), hidden);

@@ -2,6 +2,13 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.0-beta.5 (pre-release): choose the Sticky Hold buttons
+
+**Beta for testing. Back up your saves first.** Checked by automated tests and in one race on a REDMAGIC 9 Pro, with touches sent from a computer.
+
+- **Sticky Hold works only on the buttons you choose**; all others, such as R1, L1 and ○, stay ordinary while it is ON. Choose them in the new
+  **Sticky Hold** tab of the touch controls editor, with **Select All** and **Clear All**. At first only ✕ is chosen.
+
 ## 1.2.0-beta.4 (pre-release): drivers to download on a page of their own
 
 **Beta for testing: not tried on a phone yet. Back up your saves first.** Checked by automated tests on a computer and real downloads from GitHub.

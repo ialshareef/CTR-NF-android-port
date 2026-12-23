@@ -1,10 +1,10 @@
 package dev.ctrnf.testapp;
 
-/** Sticky Hold: a switch on the screen (Controls.SWITCH) for the whole pad, during a race only. Off, a touch button is
- *  pressed while a finger is on it, as always. On, a tap leaves a button pressed after the finger is
- *  lifted and the next tap releases it, any number of buttons at the same time (for example ✕ to keep accelerating
- *  while the thumb does D-pad down and jump). Turning it off releases all of them. What a button sends never changes:
- *  only how long it is pressed.
+/** Sticky Hold: a switch on the screen (Controls.SWITCH), during a race only, for the buttons the player has chosen for it
+ *  (Controls.Layout.sticky, in the editor). Off, a touch button is pressed while a finger is on it, as always. On, a tap leaves a chosen
+ *  button pressed after the finger is lifted and the next tap releases it, any number of them at the same time (for example ✕ to keep
+ *  accelerating while the thumb does D-pad down and jump). A button that is not chosen is an ordinary one whether it is on or off.
+ *  Turning it off releases all of them. What a button sends never changes: only how long it is pressed.
  *
  *  Whether there is a race is the game's word (runtime_race_state.c in the loader, "Race state: ..." in its output,
  *  Game.line): until it says so, and from the moment it no longer does (a pause menu, the finish and the results, leaving,
@@ -23,6 +23,10 @@ final class HoldToggle {
 
     private boolean racing, on;
     private final boolean[] held = new boolean[BUTTONS];
+    private final java.util.function.IntPredicate chosen;
+
+    /** chosen: whether the player wants this button to stay pressed; asked every time, only for those that can. */
+    HoldToggle(java.util.function.IntPredicate chosen) { this.chosen = chosen; }
 
     /** Whether this button can stay pressed at all. */
     static boolean can(int button) { return button >= 0 && button < BUTTONS && button != OPTIONS; }
@@ -33,7 +37,7 @@ final class HoldToggle {
     boolean racing() { return racing; }
     boolean on() { return on; }
     /** Whether a tap on this button holds it now. */
-    boolean on(int button) { return on && can(button); }
+    boolean on(int button) { return on && can(button) && chosen.test(button); }
     /** Off to on, in a race only, or on to off: then nothing is held any more. */
     void turn() { boolean next = racing && !on; off(); on = next; }
     void off() { on = false; release(); }

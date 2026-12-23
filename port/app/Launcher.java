@@ -2861,8 +2861,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         g.setOnCheckedChangeListener((grp, id) -> act(io(() -> { Controls.setActive(this, Controls.LAYOUTS[id - 600]); build(); })));
         page.addView(g);
         button(L.t("فتح محرر أزرار اللمس", "Open the touch controls editor"), v -> startActivity(new Intent(this, ControlsEditor.class)));
+        button(L.t("اختيار أزرار التثبيت باللمس", "Choose the Sticky Hold buttons"), v -> startActivity(new Intent(this, ControlsEditor.class).putExtra(ControlsEditor.TAB, "sticky")));
         button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v ->
-            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size."),
+            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size.")
+                + "\n" + L.t("ويعود التثبيت باللمس إلى الزر ✕ وحده.", "Sticky Hold goes back to ✕ alone."),
                 () -> { Controls.reset(this, active); build(); }));
         text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره. ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. ")
              + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);

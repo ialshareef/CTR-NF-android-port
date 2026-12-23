@@ -91,10 +91,12 @@ public class TouchPathTest {
     static boolean drawn(String text) { Canvas k = new Canvas(); c.draw(k); return k.texts.contains(text); }
     static boolean file(String word) throws Exception { return Arrays.asList(new String(Files.readAllBytes(pad.toPath()), "US-ASCII").trim().split("\\s+")).contains(word); }
 
+    /** Every button chosen for Sticky Hold: what most of these tests are about. chosen(): what a choice of some changes. */
+    static Controls.Layout all(Controls.Layout l) { for (int i = 0; i < 16; ++i) l.sticky[i] = i != OPTIONS; return l; }
     static File dir() { File d = Controls.layoutDir(new Context()); return d; }
     /** A new game screen, not in a race. */
     static void menu() throws Exception {
-        Controls.save(dir(), "default", new Controls.Layout());
+        Controls.save(dir(), "default", all(new Controls.Layout()));
         fingers.clear(); pressed.clear(); dropped.clear(); seen.clear(); fileKey = null; screen = null; race = false;
         View.later.clear();
         pad.delete();
@@ -114,7 +116,7 @@ public class TouchPathTest {
         for (int[] size : new int[][] {{2480, 1116}, {1920, 1080}, {1280, 720}, {2400, 1080}, {1600, 1200}}) for (boolean compact : new boolean[] {false, true}) {
             off();
             c.size(size[0], size[1]);
-            c.layout = compact ? Controls.Layout.compact() : new Controls.Layout();
+            c.layout = all(compact ? Controls.Layout.compact() : new Controls.Layout());
             String where = size[0] + "x" + size[1] + (compact ? " compact" : "");
             check(c.px(sw) - c.pr(sw) >= 0 && c.px(sw) + c.pr(sw) <= size[0] && c.py(sw) - c.pr(sw) >= 0 && c.py(sw) + c.pr(sw) <= size[1], "the switch is whole on the screen, " + where);
             if (size[0] * 9 >= size[1] * 16) for (int[] p : c.overlaps()) // (on a 4:3 tablet the built-in layouts are crowded: there it answers first while on)
@@ -156,7 +158,10 @@ public class TouchPathTest {
         releases();
         lifecycle();
         drawing();
-        random();
+        chosen();
+        editorPicks();
+        random(false);
+        random(true);
 
         try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(home.toPath())) { all.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete()); }
         System.out.println("TouchPathTest: " + passed + " passed, " + failed + " failed");
@@ -296,6 +301,49 @@ public class TouchPathTest {
         down(0, Controls.SWITCH); c.forget(0); look(); check(c.hold.on(), "nor turns the switch over"); up(0);
     }
 
+    static final int CIRCLE = 1, L1 = 5;
+    static void choose(int... buttons) { Arrays.fill(c.layout.sticky, false); for (int b : buttons) c.layout.sticky[b] = true; }
+    /** Only the chosen buttons are held; the others are ordinary, also with Sticky Hold on and others held. */
+    static void chosen() throws Exception {
+        // X chosen: held while R1, L1 and circle are tapped, held down and pressed together beside it
+        on(); choose(CROSS); tap(0, CROSS); same(log(), "+cross", "X held");
+        for (int b : new int[] {R1, L1, CIRCLE, SQUARE, DOWN}) for (int n = 0; n < 3; ++n) {
+            String o = Controls.NAMES[b];
+            down(0, b); same(now(), new TreeSet<>(Arrays.asList("cross", o)).toString().replaceAll("[\\[\\],]", ""), "X and " + o); check(!file("hold=" + o), o + " by the finger alone");
+            up(0); same(log(), "+" + o + " -" + o, o + " is momentary beside a held X");
+        }
+        down(1, R1); down(2, L1); down(3, CIRCLE); same(now(), "circle cross l1 r1", "all of them together"); up(2); same(now(), "circle cross r1", "each let go by its own finger"); up(1); up(3); same(now(), "cross", "X alone stays"); log();
+        down(1, R1); tap(0, CROSS); same(now(), "r1", "X released while R1 is down"); tap(0, CROSS); same(now(), "cross r1", "and held again"); turn(); same(now(), "r1", "the switch releases X; R1 is still under its finger"); up(1); same(now(), "", "nothing left"); same(log(), "+r1 -cross +cross -cross -r1", "in that order");
+        // turned on with fingers down: only the chosen one stays
+        off(); choose(CROSS); down(0, CROSS); down(1, R1); tap(2, Controls.SWITCH); same(now(), "cross r1", "on under two fingers"); up(1); up(0); same(now(), "cross", "X stays, R1 does not"); log();
+        // the race ends and the controls are taken away
+        down(1, R1); race(false); same(now(), "r1", "the race ends: X released, R1 is an ordinary press"); up(1); same(now(), "", "none"); check(!drawn("ON") && !drawn("OFF"), "no switch"); log();
+        tap(0, CROSS); same(log(), "+cross -cross", "after the race X is ordinary"); race(true); check(!c.hold.on(), "the next race starts off"); tap(0, CROSS); same(log(), "+cross -cross", "and X ordinary until it is turned on");
+        turn(); tap(0, CROSS); down(1, L1); c.dispatchWindowFocusChanged(false); look(); same(now(), "", "the app loses the focus: chosen and others released"); fingers.clear(); c.dispatchWindowFocusChanged(true);
+        // sliding between a chosen and an ordinary button
+        on(); choose(CROSS); down(0, R1); move(0, c.px(CROSS), c.py(CROSS)); same(now(), "cross", "slid from R1 onto X: pressed by the finger"); up(0); same(now(), "", "not held: that was no tap"); log();
+        down(0, CROSS); move(0, c.px(CIRCLE), c.py(CIRCLE)); up(0); same(now(), "cross", "slid from X on to circle: X held, circle gone with the finger"); log();
+        // none and every single one; what they send never changes
+        for (int only = -1; only < 16; ++only) {
+            on(); choose(); if (only >= 0 && only != OPTIONS) c.layout.sticky[only] = true;
+            for (int i = 0; i < 16; ++i) { if (i == OPTIONS) continue; String o = Controls.NAMES[i]; tap(0, i); same(log(), i == only ? "+" + o : "+" + o + " -" + o, "only " + only + " chosen, tapped " + i); check(c.hold.on(), "still on"); }
+            turn(); same(now(), "", "off: all released, only " + only);
+        }
+        // seen: a lock on the chosen ones only while it is on (a lock is a rounded box)
+        off(); choose(CROSS, R1); Canvas k = new Canvas(); c.draw(k); int offLocks = k.boxes; turn(); k = new Canvas(); c.draw(k); same(offLocks, 1, "off: the switch's lock alone"); same(k.boxes, 3, "on: the switch and the two chosen buttons");
+        tap(0, CROSS); tap(0, CIRCLE); check(amber(CROSS) && !amber(R1) && !amber(CIRCLE), "held X is amber, the chosen R1 and circle are not");
+        // over a restart of the game screen
+        off(); choose(SQUARE, L1); Controls.save(dir(), "default", c.layout); c = new Controls(new Context(), pad); c.size(2480, 1116); c.racing(true); race = true; turn(); log();
+        tap(0, SQUARE); tap(0, L1); tap(0, CROSS); same(now(), "l1 square", "the stored choice after a restart");
+    }
+    /** The editor's touches on the picture: they name a button and move nothing. */
+    static void editorPicks() throws Exception {
+        off(); c.editing = true; List<Integer> picked = new ArrayList<>(); c.onPick = picked::add;
+        float x = c.layout.x[CROSS];
+        down(0, CROSS); move(0, c.px(R1), c.py(R1)); up(0); same(picked.toString(), "[0]", "one pick for a touch, also a drag"); check(c.layout.x[CROSS] == x && c.selected == -1, "nothing moved or selected"); same(log(), "", "and nothing sent");
+        c.onPick = null; down(0, CROSS); up(0); check(c.selected == CROSS, "without it the touch chooses the button as before"); c.editing = false;
+    }
+
     interface Step { void run() throws Exception; }
     /** Two buttons held and one held under a finger; after the step the game must see nothing pressed, each released once, and Sticky Hold off. */
     static void lets(String what, Step step) throws Exception {
@@ -372,7 +420,7 @@ public class TouchPathTest {
         tap(0, Controls.MENU); run();
         same(log(), "-cross", "the menu button: X released"); same(now(), "", "in the menu nothing is pressed");
         AlertDialog.last.choose(1); check(Context.started != null && Context.started.to == ControlsEditor.class, "on to the editor"); a.onPause(); look(); same(now(), "", "in the editor nothing is pressed");
-        Controls.Layout edited = new Controls.Layout(); edited.x[CROSS] = -.5f; Controls.save(dir(), "default", edited);
+        Controls.Layout edited = all(new Controls.Layout()); edited.x[CROSS] = -.5f; Controls.save(dir(), "default", edited);
         front.run(); same(now(), "", "back with the edited layout: nothing held"); check(c.layout.x[CROSS] == -.5f && !c.hold.on() && c.hold.racing(), "the edited place counts; the switch is there, off"); log();
 
         lets("a controller key", () -> { a.dispatchKeyEvent(new KeyEvent(KeyEvent_DOWN, 96)); a.dispatchKeyEvent(new KeyEvent(KeyEvent_UP, 96)); c.release(); });
@@ -401,9 +449,11 @@ public class TouchPathTest {
     }
 
     /** Thousands of made-up touches, races that begin and end, against a plain model of who presses what. */
-    static void random() throws Exception {
+    static void random(boolean some) throws Exception {
         Random rnd = new Random(20261223);
         menu();
+        if (some) for (int i = 0; i < 16; ++i) c.layout.sticky[i] = i != OPTIONS && i % 2 == 0;
+        boolean[] st = c.layout.sticky;
         boolean racing = false, on = false;
         boolean[] held = new boolean[16];
         TreeMap<Integer, Integer> at = new TreeMap<>(); // finger -> the button it presses, or 100 + the button it tapped
@@ -422,8 +472,8 @@ public class TouchPathTest {
             }
             if (stop) { at.clear(); end = true; }
             if (end) { for (Map.Entry<Integer, Integer> e : at.entrySet()) if (e.getValue() >= 100 && held[e.getValue() - 100]) e.setValue(e.getValue() - 100); Arrays.fill(held, false); on = false; }
-            else if (b == 16 && racing) { on = true; for (Map.Entry<Integer, Integer> e : at.entrySet()) if (e.getValue() < 100 && e.getValue() != OPTIONS) { held[e.getValue()] = true; e.setValue(100 + e.getValue()); } }
-            if (b >= 0 && b < 16) { if (on && b != OPTIONS) { held[b] = !held[b]; at.put(f, 100 + b); } else at.put(f, b); }
+            else if (b == 16 && racing) { on = true; for (Map.Entry<Integer, Integer> e : at.entrySet()) if (e.getValue() < 100 && st[e.getValue()]) { held[e.getValue()] = true; e.setValue(100 + e.getValue()); } }
+            if (b >= 0 && b < 16) { if (on && st[b]) { held[b] = !held[b]; at.put(f, 100 + b); } else at.put(f, b); }
             TreeSet<String> want = new TreeSet<>();
             int count = 0;
             for (int i = 0; i < 16; ++i) { if (held[i]) ++count; if (held[i] || at.containsValue(i)) want.add(Controls.NAMES[i]); }
@@ -432,7 +482,7 @@ public class TouchPathTest {
         }
         c.release(); look();
         same(bad, 0, "random touches and races: the game sees exactly the held and the touched buttons");
-        check(races > 20 && most > 4, races + " races, up to " + most + " buttons held at once");
+        check(races > 20 && most > (some ? 2 : 4), races + " races, up to " + most + " buttons held at once");
         TreeSet<String> open = new TreeSet<>();
         for (String s : seen) { String b = s.substring(1); if (s.charAt(0) == '+') { ++presses; check(open.add(b), "no second press of " + b); } else { ++lets; check(open.remove(b), "no release without a press of " + b); } }
         check(open.isEmpty() && presses == lets && presses > 1000, presses + " presses, " + lets + " releases, none left over");

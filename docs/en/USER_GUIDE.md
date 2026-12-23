@@ -128,7 +128,7 @@ More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLA
 ### Touch controls
 
 Choose a layout (Default, Compact, Custom 1, Custom 2) and open the editor, which moves, resizes and hides each control,
-and changes its opacity. During a race, **Sticky Hold** can keep buttons pressed: [touch controls guide](TOUCH_CONTROLS.md).
+and changes its opacity. During a race, **Sticky Hold** can keep the buttons you choose pressed: [touch controls guide](TOUCH_CONTROLS.md).
 
 ### Gamepad
 
