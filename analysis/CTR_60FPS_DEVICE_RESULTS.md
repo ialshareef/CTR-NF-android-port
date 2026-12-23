@@ -552,4 +552,11 @@ divide into 60 refreshes: they stay on screen for one or two refreshes in turn. 
 how even the motion looked. The presenter's frame pacing works only under 40 FPS, so it does not help here.
 
 **In the app (1.1.0-test10):** a *Frame limit* choice of 30 (default), 45 (both editions) or 60 FPS (USA edition). With 45 the window asks
-for a 90 Hz screen mode. Not tried on the phone yet: the option itself, and whether the phone grants 90 Hz.
+for a 90 Hz screen mode.
+
+**Tried on the phone (2026-12-23, test10, USA edition, test save, one 3-minute race started with the app's own choice):** the option works
+(45 FPS limit, 480p, no GPU loss), but the phone did **not** grant 90 Hz. The request reached Android (`mAppRequestBaseModeRefreshRate=90`),
+yet the phone's own automatic refresh-rate control (`refresh_rate_mode=0`, `ScreenRefreshRateController_resultFps=60`) held the screen
+at 60 Hz, also after a touch. SurfaceFlinger's present times in the race: of 190 intervals 120 were 17 ms and 70 were 33 ms, so motion is
+uneven. The phone's settings also offer fixed 60, 90 and 120 Hz; whether a fixed 90 Hz holds in the game is not tested, because it is
+a phone setting and the user's to change.
