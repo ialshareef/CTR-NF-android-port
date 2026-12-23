@@ -161,9 +161,10 @@ final class Indicators {
     }
 
     /** The FPS chip: N/A while the app holds the game still, "…" until the game has reported its speed. */
-    static void speed(Gauge g, float f, boolean paused) {
+    static void speed(Gauge g, float f, boolean paused) { speed(g, f, paused, 30); }
+    static void speed(Gauge g, float f, boolean paused, int limit) {
         if (paused || !(f >= 0)) { g.known = false; g.value = paused ? "N/A" : "…"; return; }
-        double target = f > 40 ? 60 : 30; // the game's own cap: 30, or 60 with the 60 FPS mod
+        double target = limit == 45 ? 45 : f > 40 ? 60 : 30; // the game's own cap: 30, or 60 with the 60 FPS mod
         g.up = new double[] {-(target - 0.5), -(target * 0.9), -(target * 0.67)};
         g.limits = L.t("الهدف ", "target ") + (int) target;
         g.update(-f);
@@ -174,7 +175,7 @@ final class Indicators {
         float f = gm == null ? -1 : gm.fps;
         boolean held = gm != null && gm.paused();
         if (f < 0 && !held && gm != null && gm == counted) f = rate.fps(System.nanoTime());
-        speed(fps, f, held);
+        speed(fps, f, held, gm == null ? 30 : gm.fpsLimit);
     }
     /** The game was just stopped, continued or started: the FPS chip follows at once, not at the next reading. */
     void paused() {

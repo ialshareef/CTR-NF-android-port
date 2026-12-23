@@ -113,6 +113,26 @@ public final class MainActivity extends Activity {
             + ("0".equals(present.get("BB_PRESENT_PACING")) ? "off (BB_PRESENT_PACING=0)" : "timeline".equals(present.get("BB_PRESENT_PACING")) ? "timeline (experimental, AChoreographer)" : "on")
             + "; display " + Display.describe(Mods.load(Display.state(this))) + (present.isEmpty() ? "" : " " + present));
         attachMonitor();
+        evenRefresh();
+    }
+
+    /** 45 frames a second only spread evenly over a refresh rate that is a multiple of 45. The window asks for one when the
+     *  screen has it, as any app may; the phone decides, its settings stay as they are, and other limits ask for nothing. */
+    private void evenRefresh() {
+        android.view.Display d = getDisplay();
+        if (d == null || Game.current == null) return;
+        android.view.Display.Mode now = d.getMode();
+        android.view.Display.Mode[] all = d.getSupportedModes();
+        int[] w = new int[all.length], h = new int[all.length];
+        float[] hz = new float[all.length];
+        for (int i = 0; i < all.length; ++i) { w[i] = all[i].getPhysicalWidth(); h[i] = all[i].getPhysicalHeight(); hz[i] = all[i].getRefreshRate(); }
+        int best = Display.evenMode(Game.current.fpsLimit, now.getPhysicalWidth(), now.getPhysicalHeight(), w, h, hz);
+        android.view.WindowManager.LayoutParams a = getWindow().getAttributes();
+        int id = best < 0 ? 0 : all[best].getModeId();
+        if (a.preferredDisplayModeId == id) return;
+        a.preferredDisplayModeId = id;
+        getWindow().setAttributes(a);
+        if (id != 0) Game.current.line("A| 45 FPS: asked the screen for " + Math.round(hz[best]) + " Hz (now " + Math.round(now.getRefreshRate()) + ")");
     }
 
     // ---- the top of the screen: the touch controls button and the device indicators ----
@@ -177,6 +197,7 @@ public final class MainActivity extends Activity {
             float volume = Game.current == null ? 1 : Game.current.volume(); // "Restart" keeps the volume
             Game.current = new Game(this, mode == null ? "play" : mode);
             Game.current.volume(volume);
+            evenRefresh(); // "Restart" may start with another frame limit
             Game.current.whenEnded(this::showEnd);
             apply();
             attachMonitor();

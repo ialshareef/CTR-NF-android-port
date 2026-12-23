@@ -41,6 +41,17 @@ final class Display {
         catch (NumberFormatException e) { return 100; }
     }
 
+    /** The screen mode (its place in the lists) whose refresh rate a 45 FPS game divides evenly: same size as now, the
+     *  lowest multiple of 45. -1 for any other limit (they already fit 60 and 120 Hz) or when the screen has none. */
+    static int evenMode(int fpsLimit, int width, int height, int[] w, int[] h, float[] hz) {
+        int best = -1;
+        if (fpsLimit == 45) for (int i = 0; i < hz.length; ++i) {
+            float times = hz[i] / 45;
+            if (w[i] == width && h[i] == height && Math.round(times) >= 1 && Math.abs(times - Math.round(times)) < .02f && (best < 0 || hz[i] < hz[best])) best = i;
+        }
+        return best;
+    }
+
     /** The presenter's environment for the stored choice (nothing for the default). */
     static Map<String, String> env(Context c) {
         Properties p = Mods.load(state(c));

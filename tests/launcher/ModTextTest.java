@@ -64,6 +64,21 @@ public class ModTextTest {
         check(Mods.fps60Problem(true, null) == null, "fps60 on the USA edition with 480p: limit lifted");
         check(Mods.fps60Problem(false, null) != null, "fps60 on the European edition: left out");
         check("no 480p file".equals(Mods.fps60Problem(true, "no 480p file")), "fps60 without the 480p file: left out, with the reason");
+        g.setProperty("preset", "fps45");
+        check(Mods.resolution(g).equals("480") && !Mods.motionBlur(g) && Mods.limit(g) == 45 && !Mods.fps60(g), "fps45 preset: 480p, no motion blur, 45 FPS");
+        check(Mods.limitProblem(45, true, null) == null && Mods.limitProblem(45, false, null) == null, "45 FPS on both editions");
+        check("no 480p file".equals(Mods.limitProblem(45, true, "no 480p file")) && Mods.limitProblem(30, false, "no 480p file") == null, "45 FPS needs the 480p file, 30 nothing");
+        check(Mods.limitProblem(60, false, null) != null && Mods.limitProblem(60, true, null) == null, "60 FPS as before");
+        Mods.Plan plan = new Mods.Plan();
+        plan.env.put("BB_VBLANK_HZ", "480"); // the fps60 mod, also on
+        Mods.limit45(plan);
+        check(plan.fpsLimit == 45 && plan.env.toString().equals("{BB_VBLANK_HZ=60, BB_FPS_LIMIT=45}"), "45 FPS starts as measured: " + plan.env);
+        for (String id : new String[] {"fps45", "fps60"}) check(Mods.presetWhat(id).startsWith("480p rendering") || Mods.presetWhat(id).contains("480p"), id + " says what it does: " + Mods.presetWhat(id));
+        int[] w = {1116, 1116, 1116, 720, 1116}, h = {2480, 2480, 2480, 1600, 2480};
+        float[] hz = {120, 60.000004f, 90, 45, 180};
+        check(Display.evenMode(45, 1116, 2480, w, h, hz) == 2, "45 FPS: 90 Hz at the same size");
+        check(Display.evenMode(30, 1116, 2480, w, h, hz) == -1 && Display.evenMode(60, 1116, 2480, w, h, hz) == -1, "30 and 60 FPS: the screen is left alone");
+        check(Display.evenMode(45, 1116, 2480, new int[] {1116, 1116}, new int[] {2480, 2480}, new float[] {60, 120}) == -1, "no 90 Hz: nothing asked");
         g.setProperty("preset", "performance");
         check(!Mods.fps60(g) && Mods.resolution(g).equals("720"), "performance preset unchanged: 720p, 30 FPS");
         g.setProperty("preset", "custom"); g.setProperty("render_res", "480");

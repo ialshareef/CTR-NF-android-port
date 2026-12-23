@@ -52,6 +52,7 @@ final class Mods {
                            L.t("موفّر — تصيير 900p مكبَّرًا بـ FSR 1 إلى 1080p (سخونة أقل بنحو 35%، و1.9 واط أقل)", "Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)"),
                            L.t("الأصلية — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Native — 1080p, the game's own setting (default)"),
                            L.t("جودة — 1440p (مسار PS4 Pro؛ بطيء جدًا: نحو 19 إطارًا في سباق على هاتف الاختبار، النسخة الأوروبية)", "Quality — 1440p (PS4 Pro path; very slow: about 19 FPS in a race on the test phone, European edition)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
+                           L.t("‏45 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم من 30، وأقل حرارة من 60؛ بلغ سطح هاتف الاختبار نحو 50° بعد 9 دقائق)", "45 FPS — 480p rendering, no motion blur (experimental: smoother than 30, less heat than 60; the test phone's surface reached about 50 °C after 9 minutes)"),
                            L.t("‏60 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
                            L.t("مخصص", "Custom")};
     }
@@ -60,7 +61,7 @@ final class Mods {
         int i = Arrays.asList(PRESETS).indexOf(g.getProperty("preset", "balanced"));
         return i < 0 ? g.getProperty("preset") : L.head(presetLabels()[i]);
     }
-    static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "fps60", "custom"};
+    static final String[] PRESETS = {"performance", "efficient", "balanced", "quality", "ultra", "fps45", "fps60", "custom"};
 
     static final class Mod {
         String id, name = "", description = "", descriptionAr = "", version = "", author = "", save = "none", patchSha = "";
@@ -75,7 +76,7 @@ final class Mods {
     /** What one start of the game gets. */
     static final class Plan {
         String renderResolution = "1080"; // the render resolution asked for, in lines
-        int fpsLimit = 30;                // the game's own, or 60 with the 60 FPS patch
+        int fpsLimit = 30;                // the game's own, or 45 or 60 with the 60 FPS patch
         final Map<String, String> env = new LinkedHashMap<>();
         File patches;
         final List<String> applied = new ArrayList<>();
@@ -153,7 +154,7 @@ final class Mods {
             case "efficient": return "900";
             case "quality": return "1440";
             case "ultra": return "2160";
-            case "fps60": return "480";
+            case "fps45": case "fps60": return "480";
             case "custom": return Arrays.asList(RESOLUTIONS).contains(g.getProperty("render_res")) ? g.getProperty("render_res") : "1080";
             default: return "1080";
         }
@@ -161,7 +162,7 @@ final class Mods {
 
     static boolean motionBlur(Properties g) {
         switch (g.getProperty("preset", "balanced")) {
-            case "performance": case "fps60": return false;
+            case "performance": case "fps45": case "fps60": return false;
             case "custom": return !"0".equals(g.getProperty("motion_blur"));
             default: return true;
         }
@@ -171,30 +172,51 @@ final class Mods {
     // that a preset already describes is stored as that preset; any other is "custom", with its two values.
     static void setPreset(Properties g, String preset) { g.setProperty("preset", preset); g.remove(BEFORE_60); }
     static void setMotionBlur(Properties g, boolean on) {
-        if (fps60(g) || on == motionBlur(g)) return; // 60 FPS is always without it
+        if (limit(g) > 30 || on == motionBlur(g)) return; // 45 and 60 FPS are always without it
         String res = resolution(g);
         for (String p : PRESETS) {
             Properties x = new Properties();
             x.setProperty("preset", p);
-            if (!p.equals("custom") && !p.equals("fps60") && resolution(x).equals(res) && motionBlur(x) == on) { setPreset(g, p); return; }
+            if (!p.equals("custom") && limit(x) == 30 && resolution(x).equals(res) && motionBlur(x) == on) { setPreset(g, p); return; }
         }
         g.setProperty("preset", "custom");
         g.setProperty("render_res", res);
         g.setProperty("motion_blur", on ? "1" : "0");
     }
-    /** What to go back to when 60 FPS is turned off (only kept while it is on; older versions pass over it). */
+    /** What to go back to when 45 or 60 FPS is turned off (only kept while it is on; older versions pass over it). */
     static final String BEFORE_60 = "before_fps60";
-    static void setFps60(Properties g, boolean on) {
-        if (on == fps60(g)) return;
-        String before = g.getProperty(on ? "preset" : BEFORE_60, on ? "balanced" : "performance");
-        setPreset(g, on ? "fps60" : Arrays.asList(PRESETS).contains(before) && !before.equals("fps60") ? before : "performance");
-        if (on) g.setProperty(BEFORE_60, before);
+    /** The frame limits offered: the game's own 30, and two that need its 60 FPS patch and 480p. */
+    static final int[] LIMITS = {30, 45, 60};
+    static void setLimit(Properties g, int fps) {
+        int now = limit(g);
+        if (fps == now) return;
+        boolean fast = fps > 30;
+        String before = now > 30 ? g.getProperty(BEFORE_60, "performance") : g.getProperty("preset", "balanced");
+        if (!Arrays.asList(PRESETS).contains(before) || before.startsWith("fps")) before = "performance";
+        setPreset(g, fast ? "fps" + fps : before);
+        if (fast) g.setProperty(BEFORE_60, before);
+    }
+    /** The frame limit the stored choice asks for. */
+    static int limit(Properties g) {
+        String p = g.getProperty("preset", "balanced");
+        return p.equals("fps60") ? 60 : p.equals("fps45") ? 45 : 30;
+    }
+    /** What a preset does: its label without its name. */
+    static String presetWhat(String preset) {
+        String all = presetLabels()[Arrays.asList(PRESETS).indexOf(preset)];
+        return all.substring(all.indexOf(" — ") + 3);
     }
 
     /** The 60 FPS preset: 480p, no motion blur and the game's 30 FPS limit lifted. 480p is the resolution at which this
      *  phone holds 60 (59.3 FPS in a race; 720p reaches about 45), at a cost of heat (about 3.5 times faster warming;
      *  analysis/CTR_60FPS_DEVICE_RESULTS.md). The limit is lifted only with 480p available, on the USA edition. */
-    static boolean fps60(Properties g) { return "fps60".equals(g.getProperty("preset")); }
+    static boolean fps60(Properties g) { return limit(g) == 60; }
+
+    /** Why this frame limit cannot be used, or null. 45 FPS (the same patch, limited by BB_FPS_LIMIT) ran without a GPU
+     *  error on both editions (analysis/CTR_60FPS_DEVICE_RESULTS.md). */
+    static String limitProblem(int fps, boolean usa, String resolutionProblem) {
+        return fps <= 30 ? null : fps == 60 ? fps60Problem(usa, resolutionProblem) : resolutionProblem;
+    }
 
     /** Why the 60 FPS preset cannot lift the limit, or null: the edition, then 480p. European edition: the patch works, but
      *  2 of 8 test sessions ended with a GPU error, and driving above 30 FPS is not proven right (analysis/EU_PARITY.md). */
@@ -485,6 +507,13 @@ final class Mods {
 
     // ---- one start ----
 
+    /** The 45 FPS choice, after the mods: as measured, so 60 Hz vblank also with the fps60 mod on (it asks for 480). */
+    static void limit45(Plan p) {
+        p.fpsLimit = 45;
+        p.env.put("BB_FPS_LIMIT", "45");
+        p.env.put("BB_VBLANK_HZ", "60");
+    }
+
     /** The environment and patch file for a start, from the stored choices. Never throws: what fails is left out. */
     static Plan plan(Context c, Consumer<String> log) {
         Plan p = new Plan();
@@ -511,12 +540,14 @@ final class Mods {
                 if (why == null) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
                 else { blur = true; log.accept("A| graphics: motion blur stays on (" + why + ")"); }
             }
-            if (fps60(g)) { // the fps60 mod's game patch (tools/mods/make_packages.py), the same value, so the two never conflict
-                String why = fps60Problem(usa, problem);
-                if (why != null) log.accept("A| graphics: 60 FPS left out (" + why + "), the game keeps its 30 FPS limit");
+            int fps = limit(g);
+            boolean lifted = false;
+            if (fps > 30) { // the fps60 mod's game patch (tools/mods/make_packages.py), the same value, so the two never conflict
+                String why = limitProblem(fps, usa, problem);
+                if (why != null) log.accept("A| graphics: " + fps + " FPS left out (" + why + "), the game keeps its 30 FPS limit");
                 // vblank stays at 60 Hz: with the mod's 480 Hz the GPU hung in 3 of 9 races, at 60 Hz in none of 4, and the
                 // frame rate held better (analysis/CTR_60FPS_DEVICE_RESULTS.md, GPU hang study). The mod, if also on, sets 480.
-                else { ini.put("patch_60fps", "1"); iniOwner.put("patch_60fps", "graphics"); p.env.put("BB_VBLANK_HZ", "60"); }
+                else { ini.put("patch_60fps", "1"); iniOwner.put("patch_60fps", "graphics"); p.env.put("BB_VBLANK_HZ", "60"); lifted = true; }
             }
             p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (blur ? "on" : "off"));
 
@@ -549,6 +580,7 @@ final class Mods {
                 writePatch(p.patches, writesBase, writes);
             }
             if ("1".equals(ini.get("patch_60fps"))) p.fpsLimit = 60;
+            if (fps == 45 && lifted) limit45(p);
             if (!ini.isEmpty()) {
                 File f = new File(settingsDir(c), "bbport.ini");
                 StringBuilder s = new StringBuilder("# written by the app at each start (Mods.java)\n");

@@ -111,7 +111,7 @@ A swipe inward from the right edge opens the
 | Part | What it changes |
 |---|---|
 | Rendering resolution | 720p Performance, **900p Saver** (FSR 1 upscaled to 1080p), 1080p Native (default), 1440p Quality, 2160p Ultra, or your own values. A choice that cannot run says why. Lowering quality is never required; it's for heat and battery. |
-| Smoothness | 60 FPS (USA edition, experimental, 480p), motion blur, and frame pacing (on by default, recommended) |
+| Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 480p; 60 on the USA edition only), motion blur, and frame pacing (on by default, recommended) |
 | Measurements while playing | Device indicators (on by default) and the detailed measurement panel (off by default) |
 | ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
 | ▸ Advanced: GPU driver | Bundled Turnip (default). Import a newer Turnip (`.so` or an adrenotools `.zip`); if it fails at start, the app falls back to the bundled one by itself. |

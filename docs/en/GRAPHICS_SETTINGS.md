@@ -25,7 +25,10 @@ Two separate things, both on the **Graphics** page:
 - The European edition uses its own files, `graphics-CUSA14876/`, made the same way from its own executable. Turning motion
   blur off works on it from 0.9.6-beta; 60 FPS is not available on it.
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.
-- The game runs at its own **30 FPS** cap. 60 FPS needs the experimental 60 FPS option under **Smoothness** (USA edition).
+- The game runs at its own **30 FPS** cap. **Smoothness → Frame limit** has two experimental ones, both at 480p without motion blur:
+  **45 FPS** (both editions, from 1.1.0) and **60 FPS** (USA edition).
+- 45 FPS needs a screen running at 90 Hz for even motion. The game asks for it; if the phone keeps 60 Hz, for example because its
+  own settings hold it there, frames stay on screen for unequal times.
 
 ## Display: placing the picture
 
@@ -77,7 +80,7 @@ time the game starts, and also writes a session file to `perf/`.
 - It follows your phone's font size. When the detailed view does not fit at the size you chose, its text gets smaller so
   that every line stays visible.
 - The graph shows the real time of each of the last 240 frames (about 8 seconds at 30 FPS), from the game's own frame
-  log. It updates about once a second. Higher is slower; the bright line is the target (33 ms at 30 FPS, 17 ms at 60 FPS).
+  log. It updates about once a second. Higher is slower; the bright line is the target (33 ms at 30 FPS, 22 ms at 45 FPS, 17 ms at 60 FPS).
 - **Orange bar**: a slow frame (1.4 times the target or more). **Red bar**: a severe drop (3 times or more). The line above
   counts them and gives the worst frame. **Grey line**: no new frames are arriving (loading or paused).
 - *Resolution* is what you chose. *Measured* is the size the engine itself reported when it first drew the scene
@@ -98,4 +101,4 @@ made it. Use it when a setting changed and you do not know why.
 
 | Changes at once | Needs a game restart | Needs the app closed and opened |
 |---|---|---|
-| game volume (until the game is closed), touch controls, device indicators, view of the measurement panel | resolution, motion blur, 60 FPS, mods, display mode, GPU driver, measurement panel on/off | frame pacing |
+| game volume (until the game is closed), touch controls, device indicators, view of the measurement panel | resolution, motion blur, frame limit, mods, display mode, GPU driver, measurement panel on/off | frame pacing |

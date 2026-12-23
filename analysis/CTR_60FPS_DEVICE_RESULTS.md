@@ -531,3 +531,25 @@ load was the same at the start and the end of each session. Thermal status 0 thr
 
 **Next:** the European edition at the same cap. It lost the GPU about once per 9 minutes at 60 FPS, so about 27 clean minutes (three
 races) would answer it with 95% confidence.
+
+## 45 FPS cap at 480p, European edition: no loss in 3 races (2026-12-23)
+
+Same setup as the USA races above, with the European edition, its own test save, and `patch_60fps=1` given by a test settings file (the
+app itself left the patch out for this edition). Settings and saves compared before and after: the same.
+
+| Race | Measured | FPS (min second) | p99 frame | GPU | Skin | GPU lost |
+|---|---|---|---|---|---|---|
+| e45_1 | 497 s | 44.91 (40.3) | 26.0 ms | 719 MHz, 81.9% | 41.4 → 48.0 °C | no |
+| e45_2 | 498 s | 44.78 (39.5) | 28.9 ms | 729 MHz, 82.5% | 43.0 → 49.4 °C | no |
+| e45_3 | 498 s | 44.89 (37.4) | 25.9 ms | 723 MHz, 82.4% | 43.2 → 49.5 °C | no |
+
+- At 60 FPS this edition lost the GPU twice in about 18 minutes. 29 clean minutes at that rate would happen by chance about 4 times
+  in 100. The rate at 60 FPS comes from two losses only, so it is itself uncertain.
+- Both editions together: 10 races, 77 minutes of racing, no loss.
+
+**Screen:** the phone's screen was fixed at 60 Hz (the system's refresh range was 60–60 Hz, read while a race ran). 45 frames do not
+divide into 60 refreshes: they stay on screen for one or two refreshes in turn. The frame rates above are the game's, not a measure of
+how even the motion looked. The presenter's frame pacing works only under 40 FPS, so it does not help here.
+
+**In the app (1.1.0-test10):** a *Frame limit* choice of 30 (default), 45 (both editions) or 60 FPS (USA edition). With 45 the window asks
+for a 90 Hz screen mode. Not tried on the phone yet: the option itself, and whether the phone grants 90 Hz.

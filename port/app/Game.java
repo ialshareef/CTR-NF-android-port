@@ -39,6 +39,8 @@ final class Game {
     private volatile String lastPad = "";
     /** The game's frame rate from its own "Frame stats" line (-1 before the first one): the indicators show it. */
     volatile float fps = -1;
+    /** The frame limit this start runs with. */
+    volatile int fpsLimit = 30;
     private volatile boolean spansPause;
     /** The game has drawn frames of its own (its first "Frame stats" line). Before that the picture is kept alive with
      *  black frames, 60 a second, which are no speed of the game's. */
@@ -146,6 +148,7 @@ final class Game {
             if (!java.util.Arrays.asList(words).contains("MODS=0")) {
                 Mods.Plan plan = Mods.plan(c, this::line);
                 env.putAll(plan.env);
+                fpsLimit = plan.fpsLimit;
                 if (monitor != null) { monitor.now.put("render_setting", plan.renderResolution + "p"); monitor.fpsLimit = plan.fpsLimit; }
                 if (plan.patches != null) { b.command().add("--patches"); b.command().add(plan.patches.getPath()); }
             }

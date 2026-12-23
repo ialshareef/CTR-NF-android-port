@@ -819,7 +819,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             for (boolean b : g.boot.values()) if (b) ++bootOk;
             status(L.t("ملفات الإقلاع", "Boot files"), bootOk + L.t(" من ", " of ") + g.boot.size(), g.bootReady() ? good : bad);
             String res = Mods.resolution(gr), why = Mods.resolutionProblem(this, res);
-            status(L.t("الرسوم", "Graphics"), Mods.presetName(gr) + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")) + (Mods.fps60(gr) && Mods.fps60Problem(GameInfo.read(this).usa(), why) == null ? " · 60 FPS" : ""),
+            status(L.t("الرسوم", "Graphics"), Mods.presetName(gr) + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")) + (Mods.limit(gr) > 30 && Mods.limitProblem(Mods.limit(gr), GameInfo.read(this).usa(), why) == null ? " · " + Mods.limit(gr) + " FPS" : ""),
                    why == null ? good : warn);
             String active = Drivers.active(this);
             Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
@@ -2073,28 +2073,20 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         ((LinearLayout.LayoutParams) reset.getLayoutParams()).topMargin = dp(14);
     }
 
-    // ---- Resolution, 60 FPS and motion blur (game patches, Mods.java) ----
+    // ---- Resolution, frame limit and motion blur (game patches, Mods.java) ----
     private void resolution(Properties g) {
         head(L.t("دقة التصيير", "Rendering resolution"));
         String preset = g.getProperty("preset", "balanced");
         String[] labels = Mods.presetLabels();
         RadioGroup presets = new RadioGroup(this);
         for (int i = 0; i < Mods.PRESETS.length; ++i) {
-            if (Mods.PRESETS[i].equals("fps60")) continue; // the switch below
+            if (Mods.PRESETS[i].startsWith("fps")) continue; // the frame limit below
             Properties p = new Properties();
             p.setProperty("preset", Mods.PRESETS[i]);
             boolean custom = Mods.PRESETS[i].equals("custom");
             String why = custom ? null : Mods.resolutionProblem(this, Mods.resolution(p));
             String name = custom ? labels[i] : L.ltr(Mods.resolution(p) + "p") + "  ·  " + L.head(labels[i]), what = labels[i].contains(" — ") ? labels[i].substring(labels[i].indexOf(" — ") + 3) : "";
-            android.text.SpannableString t = new android.text.SpannableString(name + (why != null ? L.t("\n  غير متاح: ", "\n  Not available: ") + why : what.isEmpty() ? "" : "\n" + what));
-            t.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, name.length(), 0);
-            if (t.length() > name.length()) {
-                t.setSpan(new android.text.style.RelativeSizeSpan(.85f), name.length(), t.length(), 0);
-                t.setSpan(new android.text.style.ForegroundColorSpan(grey), name.length(), t.length(), 0);
-            }
-            RadioButton r = radio(presets, 100 + i, "", Mods.PRESETS[i].equals(preset));
-            r.setText(t);
-            r.setEnabled(why == null);
+            choice(presets, 100 + i, name, what, why, Mods.PRESETS[i].equals(preset));
         }
         presets.setOnCheckedChangeListener((grp, id) -> act(() -> { Mods.setPreset(g, Mods.PRESETS[id - 100]); saveGraphics(g); }));
         page.addView(presets);
@@ -2108,22 +2100,41 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             res.setPadding(dp(18), 0, 0, 0);
             page.addView(res);
         }
-        if (Mods.fps60(g)) text(L.t("خيار \u206660 FPS\u2069 يعمل دائمًا بدقة 480p. اختيار دقة من هنا يوقفه.", "The 60 FPS option always renders at 480p. Choosing a resolution here turns it off."), 13, warn);
+        if (Mods.limit(g) > 30) text(L.t("حدّا 45 و60 إطارًا يعملان دائمًا بدقة 480p. اختيار دقة من هنا يعيد حد 30.", "The 45 and 60 FPS limits always render at 480p. Choosing a resolution here goes back to 30."), 13, warn);
         details("graphics", () -> {
             text(L.t("الحالي: تصيير ", "Now: rendering ") + Mods.resolution(g) + L.t("p، ضبابية الحركة ", "p, motion blur ") + (Mods.motionBlur(g) ? L.t("تعمل", "on") : L.t("متوقفة", "off"))
-                 + (Mods.fps60(g) ? L.t("، حد الإطارات 60 (يرتفع الحِمل والحرارة؛ عُد إلى الأداء للعب الطويل)", ", frame limit 60 (more load and heat; go back to Performance for long play)") : "")
+                 + (Mods.fps60(g) ? L.t("، حد الإطارات 60 (يرتفع الحِمل والحرارة؛ عُد إلى الأداء للعب الطويل)", ", frame limit 60 (more load and heat; go back to Performance for long play)")
+                    : Mods.limit(g) == 45 ? L.t("، حد الإطارات 45 (حمل وحرارة أكثر من 30)", ", frame limit 45 (more load and heat than 30)") : "")
                  + L.t(".\nالإخراج: 1920×1080 حتى 1080p، و3840×2160 فوقها. طريقة وضعه على الشاشة في قسم العرض.\n", ".\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.\n")
                  + L.t("غير متاح في هذه النسخة: جودة الخامات، الظلال، تنعيم الحواف، الترشيح، وجودة المؤثرات (الأسباب في التقرير).", "Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report)."), 13, grey);
         });
     }
+    /** A choice with its name in bold and, under it in grey, what it does or why it cannot be chosen. */
+    private void choice(RadioGroup g, int id, String name, String what, String why, boolean on) {
+        android.text.SpannableString t = new android.text.SpannableString(name + (why != null ? L.t("\n  غير متاح: ", "\n  Not available: ") + why : what.isEmpty() ? "" : "\n" + what));
+        t.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, name.length(), 0);
+        if (t.length() > name.length()) {
+            t.setSpan(new android.text.style.RelativeSizeSpan(.85f), name.length(), t.length(), 0);
+            t.setSpan(new android.text.style.ForegroundColorSpan(grey), name.length(), t.length(), 0);
+        }
+        RadioButton r = radio(g, id, "", on);
+        r.setText(t);
+        r.setEnabled(why == null);
+    }
     private void smoothness(GameInfo game, Properties g) {
         head(L.t("السلاسة", "Smoothness"));
-        String why = Mods.fps60Problem(game.usa(), Mods.resolutionProblem(this, "480")), all = Mods.presetLabels()[java.util.Arrays.asList(Mods.PRESETS).indexOf("fps60")];
-        boolean on = Mods.fps60(g);
-        toggleRow(L.t("\u206660 FPS\u2069 (بدقة 480p، تجريبي)", "60 FPS (480p, experimental)"), on, why == null || on, to -> { Mods.setFps60(g, to); saveGraphics(g); });
-        text(why != null ? L.t("غير متاح: ", "Not available: ") + why : all.substring(all.indexOf(" — ") + 3), 12, why != null || on ? warn : grey);
-        toggleRow(L.t("ضبابية الحركة", "Motion blur"), Mods.motionBlur(g), !on, to -> { Mods.setMotionBlur(g, to); saveGraphics(g); });
-        if (on) text(L.t("ضبابية الحركة متوقفة دائمًا مع \u206660 FPS\u2069.", "Motion blur is always off with 60 FPS."), 12, grey);
+        int limit = Mods.limit(g);
+        String low = Mods.resolutionProblem(this, "480");
+        text(L.t("حد الإطارات", "Frame limit"), 15, white);
+        RadioGroup limits = new RadioGroup(this);
+        for (int fps : Mods.LIMITS)
+            choice(limits, 400 + fps, L.ltr(fps + " FPS"), fps == 30 ? L.t("حد اللعبة الأصلي، بأي دقة (الافتراضي)", "The game's own limit, at any resolution (default)") : Mods.presetWhat("fps" + fps),
+                Mods.limitProblem(fps, game.usa(), low), fps == limit);
+        limits.setOnCheckedChangeListener((grp, id) -> act(() -> { Mods.setLimit(g, id - 400); saveGraphics(g); }));
+        page.addView(limits);
+        if (limit == 45) text(L.t("تطلب اللعبة من الشاشة العمل بتردد 90 هرتز. إن بقيت على 60 فلن تتوزع الإطارات الـ45 بالتساوي، وقد تبدو الحركة أقل انتظامًا.", "The game asks the screen to run at 90 Hz. If it stays at 60, the 45 frames cannot be spread evenly and motion may look less regular."), 12, warn);
+        toggleRow(L.t("ضبابية الحركة", "Motion blur"), Mods.motionBlur(g), limit == 30, to -> { Mods.setMotionBlur(g, to); saveGraphics(g); });
+        if (limit > 30) text(L.t("ضبابية الحركة متوقفة دائمًا مع 45 و60 إطارًا.", "Motion blur is always off with 45 and 60 FPS."), 12, grey);
         Properties app = Mods.load(appState(this));
         toggleRow(L.t("انتظام الإطارات", "Frame pacing"), !app.getProperty("pacing", "1").equals("0"), true, to -> saveApp(app, "pacing", to));
         details("pacing", () -> text(L.t("يعمل: كل إطار 33.3 ms على الشاشة (95.9% مقابل 90% دونه، وتقطع أقل بنحو 3 أضعاف)، مقابل نحو 15 ms تأخير عرض. متوقف: أقل تأخير، وتقطع أكثر.", "On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter."), 12, grey));
@@ -2141,8 +2152,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 "At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits."), 12, grey);
             text(L.t("يبدأ تفعيل اللوحة أو إيقافها هنا مع تشغيل اللعبة التالي. المس اللوحة للتبديل بين سطر واحد والعرض المختصر والتفصيلي، واسحبها إلى زاوية أخرى، والمسها مرتين لتصغيرها إلى شارة، واضغط مطولًا لتغيير حجم النص. الرسم يعرض الزمن الحقيقي لكل إطار من آخر 240 إطارًا، والأعلى أبطأ: البرتقالي إطار بطيء، والأحمر هبوط شديد (3 أضعاف الزمن المستهدف أو أكثر)، والرمادي يعني أن لا إطارات جديدة تصل.",
                 "Turning the panel on or off here takes effect the next time the game starts. Tap the panel to switch between one line, compact and detailed, drag it to another corner, double-tap to shrink it to a tag, hold it to change the text size. The graph shows the real time of each of the last 240 frames, higher is slower: orange is a slow frame, red a severe drop (3 times the target time or more), grey means no new frames are arriving."), 12, grey);
-            text(L.t("القائمة السريعة أثناء اللعب: اسحب من الحافة اليمنى إلى الداخل، بعيدًا عن الأزرار. تغيّر فورًا مستوى الصوت وأزرار اللمس ومؤشرات الجهاز وعرض لوحة القياس. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتحتاج إعادة تشغيل اللعبة، وانتظام الإطارات يحتاج إغلاق التطبيق كاملًا ثم فتحه.",
-                "Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again."), 12, grey);
+            text(L.t("القائمة السريعة أثناء اللعب: اسحب من الحافة اليمنى إلى الداخل، بعيدًا عن الأزرار. تغيّر فورًا مستوى الصوت وأزرار اللمس ومؤشرات الجهاز وعرض لوحة القياس. أما الدقة وضبابية الحركة وحد الإطارات والمودات ووضع العرض وتعريف الرسوم فتحتاج إعادة تشغيل اللعبة، وانتظام الإطارات يحتاج إغلاق التطبيق كاملًا ثم فتحه.",
+                "Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again."), 12, grey);
             text(L.t("تكتب أيضًا جلسة قياس في ", "Also writes a measurement session to ") + new File(Mods.root(this), "perf") + ".", 12, grey);
         });
     }
