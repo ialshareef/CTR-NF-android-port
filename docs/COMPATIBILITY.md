@@ -11,8 +11,8 @@ Phones on which CTR port has really been run. **Only one phone so far**, so ever
 
 | Device | Chip / GPU | Android | App | Turnip driver | Edition | Recommended preset | Result | Notes |
 |---|---|---|---|---|---|---|---|---|
-| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 1.0.0 | Bundled, Mesa 26.3.2 | USA CUSA13795 | **Performance (720p)** | ✅ Playable | About 30 FPS in races. Checked by the developer |
-| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 0.9.5-beta, with test builds after it | Bundled, Mesa 26.3.2 | Europe CUSA14876 | **Performance (720p)** | ✅ Playable (experimental edition) | 29.9 FPS in races. No 60 FPS option |
+| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 1.0.0, and test builds of 1.1.0 | Bundled, Mesa 26.3.2 | USA CUSA13795 | **Performance (720p)** | ✅ Playable | About 30 FPS in races. Checked by the developer |
+| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 0.9.5-beta, and test builds after it | Bundled, Mesa 26.3.2 | Europe CUSA14876 | **Performance (720p)** | ✅ Playable (experimental edition) | 29.9 FPS in races. No 60 FPS option |
 
 **Result:** ✅ Playable: races can be finished · ⚠️ Problems: races start, but with faults · 🟡 Menus only · ❌ Does not
 start. A row describes one person's phone, driver and settings; another phone of the same model may differ.
@@ -24,11 +24,12 @@ start. A row describes one person's phone, driver and settings; another phone of
 | Performance, 720p | 30.0 FPS (USA), 29.9 (Europe) | Best choice for long sessions |
 | Saver, 900p upscaled to 1080p | 28.9 FPS (Europe) | Sharper; dips when the phone is warm |
 | 1080p | Close to 30 FPS, but under 29 in about 15% of the seconds of a 20-minute run (USA) | Warms the phone by about 2 °C per minute |
+| 45 FPS option, 480p, both editions | 44.5–44.9 FPS for up to 9 minutes | Experimental: about 50 °C at the surface after 9 minutes; set the screen to 90 Hz |
 | 60 FPS option, 480p, USA only | 58.3–59.7 FPS for 3–4 minutes | Experimental: heats quickly, and a GPU error can stop the game |
 | 1440p | 19 FPS (Europe) | Too slow |
 | 2160p | Crashes at start | Not available |
 
-The game's own limit is 30 FPS. Resolutions other than 1080p need [files made from your own game](../tools/mods/README.md).
+The game's own limit is 30 FPS. Resolutions other than 1080p need files that **Game setup → Prepare game files** makes from your own game.
 
 ## Other devices
 

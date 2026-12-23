@@ -54,7 +54,7 @@ Attach the log or report as a file. Without an account, or for something else, t
 Phone model:
 Android version:
 GPU (e.g. Adreno 750):
-App version (Settings page, e.g. 1.0.0):
+App version (Settings page, e.g. 1.1.0):
 App language:
 Game version (Play page, e.g. 01.21 CUSA13795):
 Region (Play page: USA / Europe):

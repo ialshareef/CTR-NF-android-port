@@ -16,7 +16,7 @@ its PS4 graphics through **Vulkan** with the **shadPS4** renderer and the **Mesa
 the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
 > **Community release, tested on one phone model. The game is not included.** You need your own legal dump of the PS4 game with
-> update **1.21**, and a computer once to prepare it. Nothing in this project downloads game files. This project is not
+> update **1.21**. Nothing in this project downloads game files. This project is not
 > affiliated with Activision, Beenox or Sony.
 
 **[Download](https://github.com/ialshareef/CTR-NF-android-port/releases)** ·
@@ -42,7 +42,7 @@ and one touch button set up with two functions (✕ and □, switched with ⇄).
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | **USA** | CUSA13795 | 1.21 | **Supported** |
-| **Europe** | CUSA14876 | 1.21 | **Experimental:** no 60 FPS; resolutions other than 1080p need files made from your own executable |
+| **Europe** | CUSA14876 | 1.21 | **Experimental:** fewer tests; no 60 FPS, but 45 FPS is offered |
 | Any other edition or version | | | Refused, with the reason shown |
 
 | Phone | Status |
@@ -59,8 +59,8 @@ Details: [device compatibility](docs/COMPATIBILITY.md) · [supported versions](d
 2. **Game setup → Add Game: choose its folder…**: pick your own copy (the folder with `eboot.bin` and `sce_sys`, or any
    folder above it). The app checks the edition and version. **The game runs from that folder: nothing is copied and the
    folder is only read** (a copy into the app is optional).
-3. **Prepare game files**, then press **PLAY**. From 1.1.0 the app makes the files it needs from your game **on the phone**, in
-   a few seconds. In 1.0.0 they are made on a computer once and imported: [how](docs/en/INSTALLATION.md#3-boot-resolution-and-mod-files).
+3. **Prepare game files**, then press **PLAY**. The app makes the files it needs from your game **on the phone**, in a few seconds;
+   no computer is needed ([details](docs/en/INSTALLATION.md#3-boot-resolution-and-mod-files)).
 
 The game takes about 22 GB. Full steps, requirements and the folder layout for two editions are in the
 [installation guide](docs/en/INSTALLATION.md).
@@ -86,6 +86,7 @@ the app's folder.
 
 | Feature | What to know |
 |---|---|
+| 45 FPS | Both editions, opt-in (from 1.1.0), rendered at 480p. Cooler than 60, but still hot in long play; motion is even only with the phone's screen at 90 Hz |
 | 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable |
 | European edition | Runs, with fewer tests than the USA edition. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
 | 1440p | Very slow: 19 FPS in a race (European edition). 2160p is not available on the test phone: the game crashes at start |
@@ -105,15 +106,17 @@ All figures are from one REDMAGIC 9 Pro; other phones will differ.
 | 720p, USA edition | 30.0 FPS |
 | 720p, European edition | 29.9 FPS |
 | 900p, European edition | 28.9 FPS |
+| 480p with the experimental 45 FPS option, both editions | 44.5–44.9 FPS on average, in races of up to 9 minutes (kart standing still) |
 | 480p with the experimental 60 FPS option, USA edition | 58.3–59.7 FPS on average, in races of 3–4 minutes |
 
 - **Heat is the main limit.** For long sessions choose **Performance (720p)** on the Graphics page; a new install starts
   at 1080p. At 1080p the phone's surface warmed by about 2 °C per minute.
 - **60 FPS:** the surface reached 52 °C after about 4–5 minutes. An earlier version of the option stopped with a GPU error
   in 3 of 9 races; the current one had 10 races without it, which is good evidence but not proof.
+- **45 FPS:** the surface reached about 50 °C after 9 minutes; no GPU error in 10 races. Above 30 FPS the kart may not drive exactly the
+  same after touching a wall: compared at 60, not at 45.
 - Short pauses are normal in the first races, while the shader cache is being built.
-- Resolutions other than 1080p, and mods, need files made once from your own game with
-  [`tools/mods`](tools/mods/README.md).
+- Resolutions other than 1080p, and mods, need files that **Prepare game files** makes once from your own game.
 
 More: [graphics settings](docs/en/GRAPHICS_SETTINGS.md).
 

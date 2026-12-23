@@ -25,6 +25,7 @@ runs.
 | Resolution patches | available (compiled for the USA executable's exact bytes) | from 0.9.1-beta: made from **your own** European executable (`graphics-CUSA14876/`, see below); without them 1080p |
 | Motion blur off | available | from 0.9.6-beta (0.9.5-beta and earlier leave blur on) |
 | Mods | available (`mods/`) | from 0.9.6-beta: *Unlock Everything*, made from **your own** European executable (`mods-CUSA14876/`). A mod made for one edition is always refused on the other |
+| 45 FPS (from 1.1.0) | experimental, opt-in: 7 test races without a GPU error | experimental, opt-in: 3 test races without a GPU error |
 | 60 FPS | experimental, opt-in | **not available**: 2 of 8 test sessions stopped with a GPU error, and the kart does not drive quite the same as at 30 FPS |
 | Saves | `savedata/1/CUSA13795/` | `savedata/1/CUSA14876/`, kept separate, never converted |
 | Trophies | `trophies/CUSA13795/` | `trophies/CUSA14876/` |

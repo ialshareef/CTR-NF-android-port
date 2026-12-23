@@ -2,7 +2,10 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
-## Unreleased (1.1.0)
+## 1.1.0 (2026-12-23)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.0.0; settings, saves, mods, touch layouts and game setup are
+kept. The game's native libraries are the same as in 1.0.0.
 
 **No computer needed:** **Game setup → Prepare game files** makes the boot files, the resolution files and the *Unlock Everything*
 mod on the phone, from your own copy, for both editions. Your game folder is only read, files already right are left alone, and
@@ -21,7 +24,8 @@ screen after the game ends. What is chosen has a white frame.
 **45 FPS (experimental):** **Graphics → Smoothness** now has one *Frame limit* choice: 30 (the default), 45 or 60 FPS. 45 renders at 480p,
 works on both editions and heats the phone less than 60. Motion is even only on a 90 Hz screen: the game asks for it, and where the phone
 stays at 60, choose 90 Hz in its display settings.
-Measured with the kart standing still on one track; long play still gets hot.
+Measured with the kart standing still on one track: no GPU error in 10 races of up to 9 minutes on the two editions together. Long play
+still gets hot (about 50 °C at the surface after 9 minutes), and above 30 FPS the kart may not drive exactly the same after touching a wall.
 
 **GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are
 marked, and deleting one asks first.
