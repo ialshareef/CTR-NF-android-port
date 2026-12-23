@@ -334,6 +334,14 @@ final class Controls extends View {
         publish();
         return true;
     }
+    /** A finger that drags the measurement panel: it lets go of what it slid onto and presses nothing more until it is
+     *  lifted. The other fingers go on as before. */
+    void forget(int finger) {
+        Integer was = held.get(finger);
+        held.remove(finger);
+        leave(finger, was, false);
+        publish();
+    }
     /** What a finger landing on control c holds: the toggle's button latches its function; the switch counts it. */
     private int land(int finger, int c) {
         ButtonToggle t = layout.toggle;

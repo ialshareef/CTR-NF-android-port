@@ -117,9 +117,13 @@ final class QuickPanel {
         button(box, on ? L.t("إخفاء مؤشرات الجهاز", "Hide device indicators") : L.t("إظهار مؤشرات الجهاز", "Show device indicators"), () -> host.indicators(!on));
         PerfOverlay overlay = host.overlay();
         if (overlay != null) {
-            button(box, L.t("لوحة القياس: عرض مختصر", "Measurement panel: compact"), () -> overlay.command("short"));
-            button(box, L.t("لوحة القياس: عرض تفصيلي", "Measurement panel: detailed"), () -> overlay.command("detail"));
-            if (overlay.getVisibility() == View.VISIBLE) button(box, L.t("إخفاء لوحة القياس", "Hide measurement panel"), () -> overlay.command("off"));
+            button(box, L.t("لوحة القياس: سطر واحد", "Measurement panel: one line"), () -> overlay.choose(PanelLayout.LINE));
+            button(box, L.t("لوحة القياس: عرض مختصر", "Measurement panel: compact"), () -> overlay.choose(PanelLayout.SHORT));
+            button(box, L.t("لوحة القياس: عرض تفصيلي", "Measurement panel: detailed"), () -> overlay.choose(PanelLayout.DETAIL));
+            if (overlay.getVisibility() == View.VISIBLE) {
+                button(box, L.t("نقل لوحة القياس إلى الزاوية التالية", "Move measurement panel to the next corner"), overlay::nextCorner);
+                button(box, L.t("إخفاء لوحة القياس", "Hide measurement panel"), () -> overlay.command("off"));
+            }
         } else label(box, L.t("لوحة القياس ورسم زمن الإطار: فعّلها من صفحة «الرسوم والأداء»، ثم أعد تشغيل اللعبة.",
             "Measurement panel and frame-time graph: turn it on under Graphics & Performance, then restart the game."), 12);
         label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من التطبيق قبل تشغيل اللعبة.",

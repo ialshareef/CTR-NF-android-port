@@ -68,7 +68,10 @@ public final class MainActivity extends Activity {
         if (mode != null && mode.contains("BB_PERF_OVERLAY=0")) return;
         overlay = new PerfOverlay(this, game.monitor);
         overlay.under = controls::hits;
+        overlay.taken = controls::forget;
         overlay.free = () -> top;
+        overlay.restore(Mods.load(Launcher.appState(this)));
+        overlay.store = this::saveSetting;
         root.addView(overlay);
     }
 
@@ -238,7 +241,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() { if (quick.isOpen()) quick.close(); else showMenu(); }
 
-    /** The measurement panel only looks on: every finger goes to the controls, also one that lands on the panel. */
+    /** The measurement panel only looks on: every finger goes to the controls, also one that lands on the panel;
+     *  only one that drags it presses nothing (Controls.forget). */
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         SettingsLog.touched(this, e);
         if (overlay != null && !menu && !exiting && ending == null) overlay.watch(e);

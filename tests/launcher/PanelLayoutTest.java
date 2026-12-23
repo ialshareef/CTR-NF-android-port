@@ -90,6 +90,26 @@ public class PanelLayoutTest {
             check(beside || under || d[1] == 720 && detail && scale > 1 && lang.equals("ar") && f.graph == PanelLayout.LOW_GRAPH, where + ": the indicators stay free");
             if (!detail && d[0] == 2480) check(f.largest == s.sizes[2], where + ": the compact view has the full size asked for");
         }
+        // the one-line view: one line of the full size on every screen, no graph
+        for (int[] d : screens) for (float scale : new float[] {1, 1.3f}) for (boolean indicators : new boolean[] {true, false}) {
+            PanelLayout.Screen s = screen(d[0], d[1], d[2] / 100f, scale, indicators);
+            for (List<PanelLayout.Row> r : java.util.Arrays.asList(PanelLayout.line(NOW::get, "120.0"), PanelLayout.line(k -> null, "N/A"))) {
+                PanelLayout.Fit f = PanelLayout.fit(s, r, FONT, PanelLayout.TOP);
+                String t = PanelLayout.flow(r, FONT, f.size(s, 2), f.textWidth(s));
+                check(!t.contains("\n") && f.size(s, 2) == s.sizes[2] && f.graph == PanelLayout.TOP, d[0] + "x" + d[1] + " at " + scale + ": one line: " + bare(t));
+                check(!indicators || s.dp(PanelLayout.MARGIN) + f.maxWidth < s.freeLeft || f.top > s.freeBottom, "one line leaves the indicators free: beside them, or under them on a small screen");
+            }
+        }
+        check(bare(PanelLayout.flow(PanelLayout.line(NOW::get, "29.9"), FONT, 10, 9999)).equals("FPS 29.9 | 41.3 °C"), "the one line's readings");
+        check(PanelLayout.view(null).equals("short") && PanelLayout.view("x").equals("short") && PanelLayout.view("line").equals("line") && PanelLayout.view("detail").equals("detail"), "stored views; compact at first");
+        check(PanelLayout.next("line").equals("short") && PanelLayout.next("short").equals("detail") && PanelLayout.next("detail").equals("line"), "a tap goes round the three views");
+        // corners: nearest to where the panel was let go; what is stored may be anything
+        check(PanelLayout.corner(100, 100, 2480, 1116) == 0 && PanelLayout.corner(2000, 100, 2480, 1116) == 1 && PanelLayout.corner(100, 900, 2480, 1116) == 2 && PanelLayout.corner(2000, 900, 2480, 1116) == 3
+              && PanelLayout.corner(-50, 1300, 2480, 1116) == 2, "the nearest corner");
+        for (String bad : new String[] {null, "", "4", "-1", "12", "x"}) check(PanelLayout.corner(bad) == 0, "stored corner " + bad + ": top left");
+        int at = 0, seen = 0;
+        for (int i = 0; i < 4; ++i) { seen |= 1 << at; check(PanelLayout.corner("" + at) == at, "corner " + at + " as stored"); at = PanelLayout.nextCorner(at); }
+        check(seen == 15 && at == 0, "the button visits all four corners");
         // the order in Arabic lines and the unit of each name with its reading
         L.useForTest("ar", null);
         PanelLayout.Screen s = screen(2480, 1116, 3, 1.3f, true);

@@ -12,6 +12,9 @@ works.
 **Suggested resolution:** on a phone with an Adreno 7xx where no graphics settings were ever chosen, the Play page suggests 720p with
 one tap. Nothing changes by itself.
 
+**Measurement panel:** a one-line view (FPS and surface temperature), drag it to any corner, and both choices are remembered. Tap changes
+the view; the quick settings have the same choices.
+
 **GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are
 marked, and deleting one asks first.
 

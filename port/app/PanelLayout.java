@@ -37,6 +37,27 @@ final class PanelLayout {
     static String ltr(String s) { return "\u2066" + s + "\u2069"; }
     private static String cut(String s, int most) { return s.length() <= most ? s : s.substring(0, most - 1) + "…"; }
 
+    /** The three views, as they are stored and as adb names them. */
+    static final String LINE = "line", SHORT = "short", DETAIL = "detail";
+    static String view(String stored) { return LINE.equals(stored) || DETAIL.equals(stored) ? stored : SHORT; }
+    /** A tap: one line, compact, detailed, and round again. */
+    static String next(String view) { return view.equals(LINE) ? SHORT : view.equals(SHORT) ? DETAIL : LINE; }
+    /** The one-line view: frames per second and the surface's temperature. */
+    static List<Row> line(Function<String, String> now, String fps) {
+        String skin = now.apply("skin");
+        List<Row> r = new ArrayList<>();
+        r.add(row(item("FPS", fps), ltr(skin == null || skin.equals(NA) ? NA : skin + " °C")));
+        return r;
+    }
+
+    /** The corners, 0 to 3: top left, top right, bottom left, bottom right (1: right, 2: bottom). */
+    static final int RIGHT = 1, BOTTOM = 2;
+    static int corner(String stored) { return stored != null && stored.matches("[0-3]") ? stored.charAt(0) - '0' : 0; }
+    /** The corner nearest to the middle of a panel that was let go at x, y. */
+    static int corner(float x, float y, int width, int height) { return (x > width / 2f ? RIGHT : 0) + (y > height / 2f ? BOTTOM : 0); }
+    /** Clockwise from the top left. */
+    static int nextCorner(int corner) { return new int[] {1, 3, 0, 2}[corner]; }
+
     /** The panel's lines. now: a reading by its name (null: none); fps as shown; caption: the graph's lines. */
     static List<Row> rows(boolean detail, Function<String, String> now, String fps, String session, List<Row> caption) {
         Function<String, String> g = k -> { String v = now.apply(k); return v == null ? NA : v; };
@@ -143,12 +164,15 @@ final class PanelLayout {
     }
     /** Beside the free part if the text is readable there, else under it; then with a lower graph; and over it only
      *  when nothing else shows every line at a readable size. */
-    static Fit fit(Screen s, List<Row> rows, Font font) {
+    static Fit fit(Screen s, List<Row> rows, Font font) { return fit(s, rows, font, GRAPH, LOW_GRAPH); }
+    /** With the graph's possible heights, the usual one first (TOP alone: no graph). The same for every corner: at the
+     *  right the screen is given mirrored, and at the bottom the panel ends where this place ends. */
+    static Fit fit(Screen s, List<Row> rows, Font font, int... graphs) {
         int m = s.dp(MARGIN), wide = Math.min(Math.min(s.dp(320), s.width * 2 / 5), s.width - 2 * m), high = s.height - 2 * m;
         float asked = s.sizes[2], enough = Math.min(asked, READABLE * s.density);
         boolean free = s.freeBottom > 0;
         Fit best = null;
-        for (int graph : new int[] {GRAPH, LOW_GRAPH}) {
+        for (int graph : graphs) {
             Fit beside = new Fit(m, free ? Math.min(wide, s.freeLeft - s.dp(GAP) - m) : wide, high, graph);
             grow(beside, s, rows, font, asked);
             Fit f = beside;
@@ -162,7 +186,7 @@ final class PanelLayout {
             if (best == null || f.largest > best.largest) best = f;
         }
         if (free) {
-            Fit over = new Fit(m, wide, high, LOW_GRAPH);
+            Fit over = new Fit(m, wide, high, graphs[graphs.length - 1]);
             grow(over, s, rows, font, asked);
             if (over.largest > best.largest) best = over;
         }
