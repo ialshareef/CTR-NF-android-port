@@ -246,7 +246,7 @@ final class Mods {
             renderPatch(c, res);
             return null;
         } catch (java.io.FileNotFoundException | java.nio.file.NoSuchFileException e) {
-            return L.t("لم تُجهَّز ملفات الدقة بعد (tools/mods/make_packages.py)", "The resolution files are not prepared yet (tools/mods/make_packages.py)");
+            return L.t("لم تُجهَّز ملفات الدقة بعد: «جهّز ملفات اللعبة» في «إعداد اللعبة»", "The resolution files are not prepared yet: \"Prepare game files\" in Game setup");
         } catch (Exception e) {
             return L.t("ملفات الدقة تالفة: ", "The resolution files are damaged: ") + e.getMessage();
         }

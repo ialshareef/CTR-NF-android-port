@@ -8,10 +8,9 @@
 2. **Add your game:** the app opens on **Game setup**. Press **Add Game: choose its folder…** and pick the folder of
    your own copy (the one with `eboot.bin` and `sce_sys`), or any folder above it. The app finds the game and reads its
    edition and version. **The game runs from that folder: nothing is copied, and the folder is only read.**
-3. **Add the boot files, then press PLAY.** These three small files (about 62 MB) are made from your game by OCTR
-   Nitro-Fueled **on a computer, once**: the phone cannot make them yet. Press **Import boot files from a folder…**
-   and pick the folder you copied from the computer ([section 3](#3-boot-files-on-a-computer-once)). When every line
-   is green, **PLAY** is enabled.
+3. **Press Prepare game files, then PLAY.** The app makes the files it starts from (about 62 MB) out of your game, on the
+   phone, in a few seconds ([section 3](#3-boot-resolution-and-mod-files)). When every line is green, **PLAY** is enabled. *In 1.0.0 and
+   earlier this button is not there: the files are made on a computer once and imported.*
 
 The Game setup page is new in the version after 0.8.3-beta. In 0.8.3-beta and earlier, copy the files by computer as
 described in [section 6](#6-advanced-reference-folder-layout).
@@ -22,8 +21,8 @@ described in [section 6](#6-advanced-reference-folder-layout).
 |---|---|
 | Phone | **Snapdragon with Adreno 7xx** (the only tested phone is REDMAGIC 9 Pro, Adreno 750). Other GPUs are untested; Mali/PowerVR are not expected to work with the bundled Turnip driver. |
 | Android | 11 or newer, 64-bit |
-| Storage | The game (22 GB) stays where you keep it; the app adds the boot files (62 MB) and the shader cache (grows while you play). An optional copy into the app takes another 22 GB; the app checks the space first. |
-| Computer | Once, for the boot files (OCTR Nitro-Fueled for PC, or this repository's `tools/prepare/prepare_boot.py` with an OCTR checkout). Optional for copying the game (USB cable and `adb`). |
+| Storage | The game (22 GB) stays where you keep it; the app adds the boot files (62 MB; about 300 MB must be free for a moment while they are made) and the shader cache (grows while you play). An optional copy into the app takes another 22 GB; the app checks the space first. |
+| Computer | Not needed from 1.1.0. In 1.0.0 and earlier: once, for the boot files. Optional for copying the game (USB cable and `adb`). |
 | Your game | PS4 *CTR Nitro-Fueled*, update **1.21** merged. USA **CUSA13795**: supported. Europe **CUSA14876**: experimental, tested on one phone ([details](SUPPORTED_VERSIONS.md)). |
 | Cooling | The game is heavy. At 1080p the phone's surface warms about 2 °C per minute; for long sessions use **Performance 720p** or **Saver 900p**. |
 
@@ -111,18 +110,29 @@ To have USA and Europe both, add the other one with **Edition folders** or **Cho
 folder and any copies inside the app, and you choose the one to play. Each edition keeps its own saves
 (`savedata/1/<TITLE ID>/`), its own boot files (`boot-<TITLE ID>/`) and its own shader cache. They are never mixed.
 
-## 3. Boot files (on a computer, once)
+## 3. Boot, resolution and mod files
 
-The game starts from three files that OCTR Nitro-Fueled makes from **your** executable:
+**On the phone (from 1.1.0):** in **Game setup**, press **Prepare game files**. The app reads your copy and makes what is
+missing:
 
-| File | Made by | Size |
+| Files | What they are | Size |
 |---|---|---|
-| `boot-linked.bin` | OCTR's boot cache (`scripts/boot_cache.py`): the executable with its libraries linked | about 62 MB |
-| `import_names.txt` | OCTR `tools/gen_import_names.py` | about 37 KB |
-| `content.bin` | OCTR `scripts/content_profile.py`: the game type and the DLC you own | under 1 KB |
+| `boot-<TITLE ID>/boot-linked.bin` | the executable with its libraries linked | about 62 MB |
+| `boot-<TITLE ID>/import_names.txt` | the names of the system functions the game uses | about 37 KB |
+| `boot-<TITLE ID>/content.bin` | the game type and the DLC you own | under 1 KB |
+| `graphics/` or `graphics-CUSA14876/` | the resolutions other than 1080p | under 1 KB |
+| `mods/` or `mods-CUSA14876/` | the *Unlock Everything* mod, **off** until you turn it on | 1 KB |
 
-**The app cannot make them on the phone yet:** OCTR's tools are Python programs and the app does not include Python.
-One of these ways, once per edition:
+- It works for both editions, needs no internet, and never changes your game folder.
+- `sce_module/` of your copy must be there (`libc.prx`, `libSceFios2.prx`, `libSceNpToolkit2.prx`). The files must be decrypted;
+  the app does not decrypt anything and says so if they are not.
+- Files already right are left alone. Files that are replaced are kept beside the new ones, never deleted.
+- When everything is ready, **Details → Make the files again** repeats it: if the result is identical, nothing changes.
+- The files are the same, byte for byte, as those made by the computer tools below (compared for both editions at 1.21).
+
+### Or on a computer
+
+Needed in 1.0.0 and earlier, and to record DLC you own. One of these ways, once per edition:
 
 **A. With this repository's tool** (Linux, macOS or WSL, with an OCTR Nitro-Fueled checkout):
 
@@ -148,16 +158,16 @@ deleted.
 If OCTR's `out` folder was used for both editions, use way A or run OCTR again for the edition you import:
 `import_names.txt` and `content.bin` there are from the last run.
 
-## 4. Optional: resolutions and mods
+## 4. Resolutions and mods on a computer (optional)
 
-From this repository, on a computer:
+**Prepare game files** already makes these from 1.1.0. With this repository, on a computer:
 
 ```
 python3 tools/mods/make_packages.py "<your game folder>/eboot.bin" OUT --octr <OCTR checkout>
-adb push OUT/mods OUT/graphics /sdcard/Android/data/dev.ctrnf.testapp/files/
+adb push OUT/mods* OUT/graphics* /sdcard/Android/data/dev.ctrnf.testapp/files/
 ```
 
-Without them the game runs at 1080p with no mods. The tool and the packages are for the USA edition only.
+Without them the game runs at 1080p with no mods. The European edition gets its own folders (`graphics-CUSA14876`, `mods-CUSA14876`).
 
 ## 5. First start
 

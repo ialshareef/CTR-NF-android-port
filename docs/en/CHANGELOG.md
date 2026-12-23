@@ -2,6 +2,16 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## Unreleased (1.1.0)
+
+**No computer needed:** **Game setup → Prepare game files** makes the boot files, the resolution files and the *Unlock Everything*
+mod on the phone, from your own copy, for both editions. Your game folder is only read, files already right are left alone, and
+replaced ones are kept. Compared on a computer: byte for byte the same as the computer tools' files. Importing boot files still
+works.
+
+**GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are
+marked, and deleting one asks first.
+
 ## 1.0.0 (2026-12-23), community release
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 0.9.6-beta; settings, saves, mods, touch layouts and

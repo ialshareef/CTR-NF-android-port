@@ -19,7 +19,8 @@ Two separate things, both on the **Graphics** page:
 
 - **Motion blur** can be turned off.
 - Lowering quality is never required. It is there for heat and battery.
-- Resolutions other than 1080p need the `render-*.bin` files made by `tools/mods/make_packages.py` from your own game.
+- Resolutions other than 1080p need the resolution files that **Game setup → Prepare game files** makes from your own game (from 1.1.0; in 1.0.0,
+  `tools/mods/make_packages.py` on a computer).
 - The European edition uses its own files, `graphics-CUSA14876/`, made the same way from its own executable. Turning motion
   blur off works on it from 0.9.6-beta; 60 FPS is not available on it.
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.

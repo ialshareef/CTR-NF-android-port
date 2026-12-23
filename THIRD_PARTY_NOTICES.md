@@ -12,7 +12,9 @@ and also inside the APK, under `assets/licenses/`. You can open them in the app 
 | `libbbpresent.so`, `BbPresent` (Java) | Shows the frames on the Android surface | BBA 1.2.0 `tools/android` + this repo's [`port/app/present/bbpresent-pacing.patch`](port/app/present) | GPL-2.0-or-later |
 | `libvulkan_freedreno.so` | Mesa Turnip, Vulkan driver for Adreno | [Mesa](https://gitlab.freedesktop.org/mesa/mesa) tag `mesa-26.3.2`, built by [`tests/gpu/build-turnip.sh`](tests/gpu/build-turnip.sh) | MIT |
 | `libc++_shared.so` | C++ runtime | Android NDK 29.0.14206865 | Apache-2.0 WITH LLVM-exception |
-| `classes.dex` (`dev.ctrnf.testapp`) | The Android app (launcher, controls, settings) | this repo's [`port/app`](port/app) | GPL-2.0-or-later |
+| `classes.dex` (`dev.ctrnf.testapp`) | The Android app (launcher, controls, settings; `BootMaker` and `GamePatches` follow OCTR's `scripts/`) | this repo's [`port/app`](port/app) | GPL-2.0-or-later |
+| `assets/boot/import-symbols.txt` | Names of the PS4 system functions the game imports (names only) | [shadPS4](https://github.com/shadps4-emu/shadPS4) `src/core/aerolib/aerolib.inl`, picked by OCTR's `tools/gen_import_names.py` | GPL-2.0-or-later |
+| `assets/boot/unlock-*.xml` | The *Unlock Everything* patch: addresses and replacement bytes, by Camiloop | OCTR `patches/`, unchanged | as in OCTR (GPL-2.0-or-later) |
 | `assets/gfx.bin` | A small test program of our own (not the game) | `tests/core` of the OCTR tree, added by [`port/patches`](port/patches) 0003/0015/0018 | GPL-2.0-or-later |
 
 Libraries compiled into the files above, with their licence files in `port/app/licenses/third-party/`:

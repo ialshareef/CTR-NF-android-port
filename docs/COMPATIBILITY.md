@@ -1,0 +1,51 @@
+# Device compatibility
+
+**English** · [العربية](ar/COMPATIBILITY.md)
+
+Phones on which CTR port has really been run. **Only one phone so far**, so every report helps, including "it doesn't work".
+
+**[Report your device](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=device_compatibility.yml)**
+(about two minutes, no game files)
+
+## Tested devices
+
+| Device | Chip / GPU | Android | App | Turnip driver | Edition | Recommended preset | Result | Notes |
+|---|---|---|---|---|---|---|---|---|
+| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 1.0.0 | Bundled, Mesa 26.3.2 | USA CUSA13795 | **Performance (720p)** | ✅ Playable | About 30 FPS in races. Checked by the developer |
+| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 0.9.5-beta, with test builds after it | Bundled, Mesa 26.3.2 | Europe CUSA14876 | **Performance (720p)** | ✅ Playable (experimental edition) | 29.9 FPS in races. No 60 FPS option |
+
+**Result:** ✅ Playable: races can be finished · ⚠️ Problems: races start, but with faults · 🟡 Menus only · ❌ Does not
+start. A row describes one person's phone, driver and settings; another phone of the same model may differ.
+
+## Settings on the tested phone
+
+| Setting | Measured in races | Advice |
+|---|---|---|
+| Performance, 720p | 30.0 FPS (USA), 29.9 (Europe) | Best choice for long sessions |
+| Saver, 900p upscaled to 1080p | 28.9 FPS (Europe) | Sharper; dips when the phone is warm |
+| 1080p | Close to 30 FPS, but under 29 in about 15% of the seconds of a 20-minute run (USA) | Warms the phone by about 2 °C per minute |
+| 60 FPS option, 480p, USA only | 58.3–59.7 FPS for 3–4 minutes | Experimental: heats quickly, and a GPU error can stop the game |
+| 1440p | 19 FPS (Europe) | Too slow |
+| 2160p | Crashes at start | Not available |
+
+The game's own limit is 30 FPS. Resolutions other than 1080p need [files made from your own game](../tools/mods/README.md).
+
+## Other devices
+
+| GPU | What to expect |
+|---|---|
+| Other Adreno 7xx | The target, but **not tested**. Start with the bundled driver and Performance (720p) |
+| Adreno 6xx, Adreno 8xx | **Not tested**; it may not start. Reports are welcome |
+| Mali, PowerVR, Xclipse | Not expected to work: the bundled Turnip driver is for Adreno only |
+
+You also need Android 11 or newer and a 64-bit ARM phone ([requirements](en/INSTALLATION.md)).
+
+## How to report
+
+1. Use the bundled GPU driver first and choose **Performance (720p)**, or 1080p if you have not made the resolution files.
+2. Play one or two races. **Stop if the phone gets very hot.**
+3. Fill in the [device form](https://github.com/ialshareef/CTR-NF-android-port/issues/new?template=device_compatibility.yml):
+   phone, chip, Android and app versions, driver, edition, preset, and how far it got.
+4. If it failed, attach the report from **Settings → Run log and diagnostics → Export diagnostics report**.
+
+**Never attach game files or saves.** Reports with enough detail are added to the table above with a link to the report.

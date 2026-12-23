@@ -28,17 +28,14 @@ runs.
 | 60 FPS | experimental, opt-in | **not available**: 2 of 8 test sessions stopped with a GPU error, and the kart does not drive quite the same as at 30 FPS |
 | Saves | `savedata/1/CUSA13795/` | `savedata/1/CUSA14876/`, kept separate, never converted |
 | Trophies | `trophies/CUSA13795/` | `trophies/CUSA14876/` |
-| Boot files | from OCTR PC run on the USA copy | must come from OCTR PC run on the **European** copy |
+| Boot files | made on the phone from the USA copy (from 1.1.0) | made on the phone from the **European** copy (from 1.1.0) |
 
 ## Testing the European edition
 
-Tested so far on one phone only. Boot files must come from OCTR (PC) run on the **European** copy. To help:
+Tested so far on one phone only. To help:
 
-1. Set up the game as usual (Game setup → Edition folders, recommended `game/CTR-Port/EU`) and import its boot files.
-2. For 720p (Performance preset, 0.9.1-beta or newer): on a computer, run `tools/mods/make_packages.py` on your European
-   `eboot.bin` with its `sce_sys/param.sfo` beside it, and copy the folder `graphics-CUSA14876/` it makes into
-   `Android/data/dev.ctrnf.testapp/files/` ([details](../../tools/mods/README.md)). The app uses these files only for the exact
-   executable they were made from.
-3. For mods (0.9.6-beta or newer): the same command also makes `mods-CUSA14876/`; copy it to the same place. Never copy USA
-   mods for the European edition: the app refuses them.
-4. Report what happens with the [feedback form](BETA_TESTING.md#feedback-form), including `game.log`.
+1. Set up the game as usual (Game setup → Edition folders, recommended `game/CTR-Port/EU`) and press **Prepare game files**
+   (from 1.1.0): it makes the boot files, the resolution files and the *Unlock Everything* mod from your European copy.
+2. In 1.0.0 and earlier these come from a computer ([installation](INSTALLATION.md#or-on-a-computer)). They are used only for the
+   exact executable they were made from, and USA files are refused.
+3. Report what happens with the [feedback form](BETA_TESTING.md#feedback-form), including `game.log`.

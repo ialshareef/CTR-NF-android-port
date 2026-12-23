@@ -1121,7 +1121,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("الحالة العامة", "Overall"), overallText(overall), overallColor(overall));
             if (!g.ready()) text(g.problem, 13, overall.equals("unsupported") ? bad : warn);
             if (setupNote != null) text(setupNote, 13, setupNote.startsWith(L.t("لم يتم", "Not done")) ? bad : white);
-            if (g.ready()) button(L.t("▶ إلى صفحة التشغيل", "▶ Go to Play"), v -> { setupOpen = false; setupNote = null; build(); });
+            if (g.ready()) button(L.t("▶ إلى صفحة التشغيل", "▶ Go to Play"), v -> { setupOpen = false; setupNote = filesNote = null; build(); });
         });
         setupGame(g, w);
         editionFolders(g);
@@ -1404,10 +1404,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         });
     }
 
-    /** Step 3: the three boot files OCTR makes from the executable. */
+    /** Step 3: the boot files, and the button that makes them with the files of step 4. */
     private void setupBoot(GameInfo g, GameLocator.Result w) {
         panel(() -> {
-            text(L.t("٣. ملفات الإقلاع (من OCTR)", "3. Boot files (from OCTR)"), 16, white);
+            text(L.t("٣. ملفات الإقلاع", "3. Boot files"), 16, white);
             if (w.game == null) { text(L.t("بعد إضافة اللعبة.", "After the game is added."), 12, grey); return; }
             for (Map.Entry<String, Boolean> b : g.boot.entrySet()) status(b.getKey(), b.getValue() ? L.t("موجود", "Present") : L.t("ناقص", "Missing"), b.getValue() ? good : bad);
             String s = w.bootState;
@@ -1417,12 +1417,48 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                    : s.equals("other") ? L.t("صُنعت لنسخة أخرى: لا تُستعمل", "Made for another copy: not used") : L.t("غير موجودة", "Not there"),
                    s.equals("ok") ? good : s.equals("other") || s.equals("missing") ? bad : warn);
             if (w.boot != null) status(L.t("المجلد", "Folder"), "files/" + w.boot.getName(), grey);
+            String sha = g.inPlace() ? g.reg.sha : GameInfo.cachedSha(this, new File(w.game.dir, "eboot.bin"));
+            if (g.unsupported() || !g.folderProblem.isEmpty()) return; // steps 1 and 2 say what is wrong
+            if (filesNote != null && g.title.equals(filesNoteFor)) // the outcome, where the button is
+                text(filesNote, 14, filesNote.startsWith(L.t("لم يتم", "Not done")) ? bad : good);
+            if (!GamePrep.needed(Mods.root(this), g.title, sha, s)) {
+                details("prepare", () -> {
+                    text(L.t("كل ملفات اللعبة جاهزة. يمكنك صنعها من جديد إن شككت في تلفها: إن جاءت مطابقة لم يتغير شيء، وإلا حُفظت القديمة جانبًا.",
+                             "All the game files are ready. You can make them again if you think they are damaged: if they come out identical nothing changes, otherwise the old ones are kept aside."), 12, grey);
+                    prepareButton(g, L.t("اصنع الملفات من جديد", "Make the files again"), true);
+                });
+                return;
+            }
+            text(L.t("يصنع التطبيق على الهاتف ما ينقص من ملفات الإقلاع وملفات الدقة ومود «فتح كل شيء» (يبقى متوقفًا). يقرأ نسختك فقط ولا يغيّرها، ولا يحتاج إنترنت ولا حاسبًا.",
+                     "The app makes what is missing on the phone: the boot files, the resolution files and the Unlock Everything mod (left off). It only reads your copy and never changes it, and needs no internet or computer."), 13, white);
+            prepareButton(g, L.t("جهّز ملفات اللعبة", "Prepare game files"), false);
             if (g.bootReady() && !s.equals("other")) return;
-            text(L.t("هذه الملفات الثلاثة يصنعها OCTR Nitro-Fueled من ملف تشغيلك. التطبيق لا يستطيع صنعها على الهاتف بعد (أدوات OCTR مكتوبة بـ Python وليست داخل التطبيق)، فيلزم الحاسب مرة واحدة:",
-                     "OCTR Nitro-Fueled makes these three files from your executable. The app cannot make them on the phone yet (OCTR's tools are written in Python and are not in the app), so a computer is needed once:"), 13, white);
-            text(L.t("١) شغّل OCTR Nitro-Fueled للحاسب مرة على نفس نسخة اللعبة حتى تظهر القائمة، ثم أغلقه.\n٢) انسخ مجلد out من OCTR (أو الملفات الثلاثة) إلى الهاتف، مثلًا إلى Download.\n٣) اضغط «استيراد ملفات الإقلاع» واختر ذلك المجلد: يجد التطبيق الملفات ويتحقق أنها لهذه النسخة.",
-                     "1) Run OCTR Nitro-Fueled for PC once on the same copy of the game until its menu appears, then close it.\n2) Copy OCTR's out folder (or the three files) to the phone, for example to Download.\n3) Press \"Import boot files\" and choose that folder: the app finds the files and checks they are for this copy."), 12, grey);
+            text(L.t("أو استورد ملفات إقلاع صنعها OCTR Nitro-Fueled على الحاسب من نفس نسختك.", "Or import boot files OCTR Nitro-Fueled made on a computer from this same copy."), 12, grey);
             button(L.t("استيراد ملفات الإقلاع من مجلد…", "Import boot files from a folder…"), v -> pickTree(PICK_BOOT));
+        });
+    }
+
+    private static volatile boolean makingFiles;
+    private static String filesNote, filesNoteFor; // how "Prepare game files" ended, and for which edition
+    /** The one button that makes the game's files on the phone (GamePrep): on a thread, a few seconds. */
+    private void prepareButton(GameInfo g, String label, boolean again) {
+        if (makingFiles) { text(L.t("جارٍ تجهيز ملفات اللعبة…", "Preparing the game files…"), 14, warn); return; }
+        button(label, v -> {
+            if (makingFiles) return;
+            filesNoteFor = g.title;
+            if (Game.current != null && Game.current.running()) { filesNote = L.t("لم يتم: أغلق اللعبة أولًا", "Not done: close the game first"); build(); return; }
+            makingFiles = true;
+            filesNote = null;
+            build();
+            android.content.Context ctx = getApplicationContext();
+            String by = "CTR port " + versionName() + " for Android (after OCTR Nitro-Fueled's tools)";
+            new Thread(() -> {
+                String note;
+                try { note = GamePrep.message(GamePrep.run(ctx, g.title, by, again)); }
+                catch (Exception | OutOfMemoryError e) { note = L.t("لم يتم: ", "Not done: ") + GamePrep.message(e); }
+                final String n = note;
+                runOnUiThread(() -> { makingFiles = false; GameFolder.forget(); filesNote = n; build(); });
+            }, "prepare-files").start();
         });
     }
 
@@ -1433,7 +1469,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             boolean known = g.usa() || GameInfo.EUROPE.equals(g.title);
             String why = Mods.resolutionProblem(this, "720");
             status(L.t("الحالة", "State"), why == null ? L.t("جاهزة (480p إلى 2160p)", "Ready (480p to 2160p)") : why, why == null ? good : grey);
-            if (why != null && known) text(L.t("من دونها تعمل اللعبة بدقة 1080p. تُصنع على الحاسب: tools/mods/make_packages.py (دليل التثبيت).", "Without them the game runs at 1080p. They are made on a computer: tools/mods/make_packages.py (installation guide)."), 12, grey);
+            if (why != null && known) text(L.t("من دونها تعمل اللعبة بدقة 1080p. يصنعها زر «جهّز ملفات اللعبة» في الخطوة ٣.", "Without them the game runs at 1080p. \"Prepare game files\" in step 3 makes them."), 12, grey);
             text(L.t("٥. تعريف الرسوم", "5. GPU driver"), 16, white);
             String active = Drivers.active(this);
             Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
@@ -1442,8 +1478,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             File user = new File(getFilesDir(), "user");
             long mine = g.title.isEmpty() ? 0 : Saves.size(new File(user, "cache/" + g.title));
             status(L.t("لهذه النسخة", "For this edition"), mine > 0 ? gb(mine) : L.t("لم تُبنَ بعد", "Not built yet"), mine > 0 ? good : grey);
-            text(L.t("هذه ذاكرة Vulkan للـ Shaders وتُصنع على الهاتف تلقائيًا. تختلف عن ملفات الإقلاع (الخطوة ٣، تُصنع على الحاسب) وعن ذاكرة FEX JIT على القرص (متوقفة افتراضيًا ولا تحتاج شيئًا).",
-                     "This is the Vulkan shader cache, made on the phone by itself. It is not the boot files (step 3, made on a computer), nor FEX's JIT disk cache (off by default, nothing to do)."), 12, grey);
+            text(L.t("هذه ذاكرة Vulkan للـ Shaders وتُصنع على الهاتف تلقائيًا. تختلف عن ملفات الإقلاع (الخطوة ٣) وعن ذاكرة FEX JIT على القرص (متوقفة افتراضيًا ولا تحتاج شيئًا).",
+                     "This is the Vulkan shader cache, made on the phone by itself. It is not the boot files (step 3), nor FEX's JIT disk cache (off by default, nothing to do)."), 12, grey);
             text(L.t("تُبنى أثناء اللعب وتُحفظ لكل نسخة: في أول السباقات قد تتوقف الصورة لحظة عند أول ظهور مؤثر جديد، ثم يقل ذلك. يُعاد بناؤها تلقائيًا إذا تغيّر تنسيقها في تحديث للتطبيق. احذفها (الإعدادات) فقط إذا ظهرت رسوم خاطئة بعد تغيير التعريف.",
                      "It is built while you play and kept per edition: in the first races the picture may pause briefly when a new effect first appears, then less. It is rebuilt by itself if an app update changes its format. Delete it (Settings) only if graphics look wrong after a driver change."), 12, grey);
         });
@@ -1847,7 +1883,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             } catch (Exception e) {
                 status("content.bin", L.t("غير موجود أو لا يُقرأ (", "Missing or unreadable (") + e.getMessage() + ")", bad);
             }
-            text(L.t("هذه القائمة من boot/content.bin الذي يصنعه OCTR على الكمبيوتر. لإضافة DLC تملكه: ضع حزمه (\u2066.pkg\u2069) في مجلد DLC ", "This list comes from boot/content.bin, which OCTR makes on the PC. To add DLC you own: put its packages (.pkg) in the DLC folder ")
+            text(L.t("هذه القائمة من content.bin، أحد ملفات الإقلاع. لإضافة DLC تملكه: ضع حزمه (\u2066.pkg\u2069) في مجلد DLC ", "This list comes from content.bin, one of the boot files. To add DLC you own: put its packages (.pkg) in the DLC folder ")
                  + L.t("في OCTR للكمبيوتر، شغّله مرة، ثم انسخ content.bin الجديد إلى \u2066boot/\u2069 في الهاتف. محتوى CTR الإضافي رخصة فقط ", "of OCTR on the PC, run it once, then copy the new content.bin to boot/ on the phone. CTR's DLC is only a licence ")
                  + L.t("(المحتوى نفسه داخل اللعبة)، ولا يحتاج ملفات أخرى.", "(the content itself is inside the game) and needs no other files."), 13, grey);
         });

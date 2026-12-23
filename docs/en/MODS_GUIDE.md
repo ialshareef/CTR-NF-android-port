@@ -16,7 +16,8 @@ A mod is a folder `mods/<ID>/` in the app's files folder (`Android/data/dev.ctrn
 Mods cannot run code. A mod can hold only byte writes checked against your own `eboot.bin`, plus a few settings from a
 short allowed list (`patch_60fps`, `patch_no_motion_blur`, `fps_limit`, `BB_VBLANK_HZ`).
 
-Packages are made on a PC with `tools/mods/make_packages.py` from your own game files. The project ships no game
+*Unlock Everything* is made on the phone from your own game: **Game setup → Prepare game files** (from 1.1.0), or on a PC with
+`tools/mods/make_packages.py`. The project ships no game
 code or data.
 
 ## Turning mods on and off

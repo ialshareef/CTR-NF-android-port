@@ -48,10 +48,10 @@ and one touch button set up with two functions (✕ and □, switched with ⇄).
 | Phone | Status |
 |---|---|
 | REDMAGIC 9 Pro (Snapdragon 8 Gen 3, Adreno 750, Android 16) | **Tested.** The only phone tested so far |
-| Other Snapdragon phones with Adreno 7xx, Android 11 or newer | Not tested: [tell us how it runs](docs/en/BETA_TESTING.md) |
+| Other Snapdragon phones with Adreno 7xx, Android 11 or newer | Not tested: [tell us how it runs](docs/COMPATIBILITY.md#how-to-report) |
 | Mali, PowerVR and other GPUs | Not expected to work with the bundled Turnip driver |
 
-Details: [supported versions](docs/en/SUPPORTED_VERSIONS.md).
+Details: [device compatibility](docs/COMPATIBILITY.md) · [supported versions](docs/en/SUPPORTED_VERSIONS.md).
 
 ## Installation
 
@@ -59,8 +59,8 @@ Details: [supported versions](docs/en/SUPPORTED_VERSIONS.md).
 2. **Game setup → Add Game: choose its folder…**: pick your own copy (the folder with `eboot.bin` and `sce_sys`, or any
    folder above it). The app checks the edition and version. **The game runs from that folder: nothing is copied and the
    folder is only read** (a copy into the app is optional).
-3. **Import the boot files**, then press **PLAY**. These three files are made from your game by OCTR Nitro-Fueled **on a
-   computer, once** (the phone cannot make them yet): [how](docs/en/INSTALLATION.md#3-boot-files-on-a-computer-once).
+3. **Prepare game files**, then press **PLAY**. From 1.1.0 the app makes the files it needs from your game **on the phone**, in
+   a few seconds. In 1.0.0 they are made on a computer once and imported: [how](docs/en/INSTALLATION.md#3-boot-resolution-and-mod-files).
 
 The game takes about 22 GB. Full steps, requirements and the folder layout for two editions are in the
 [installation guide](docs/en/INSTALLATION.md).
@@ -138,6 +138,7 @@ More problems and fixes are in the [troubleshooting guide](docs/en/TROUBLESHOOTI
 | [Installation](docs/en/INSTALLATION.md) | Requirements, preparing your game files, first start |
 | [User guide](docs/en/USER_GUIDE.md) | The five pages of the app, game setup, languages, updates |
 | [Supported versions](docs/en/SUPPORTED_VERSIONS.md) | USA and Europe editions, what works where |
+| [Device compatibility](docs/COMPATIBILITY.md) | Tested phones, recommended settings, how to report yours |
 | [Graphics settings](docs/en/GRAPHICS_SETTINGS.md) | Resolution presets, display modes, the device indicators |
 | [Touch controls](docs/en/TOUCH_CONTROLS.md) | Hiding the controls, layouts, the editor, one button with two functions |
 | [GPU driver installation](docs/en/DRIVER_INSTALLATION.md) | Importing a Turnip build, fallback, going back |

@@ -30,6 +30,9 @@ cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
 mkdir -p "$work/assets/i18n"
 cp "$here/i18n/strings.txt" "$work/assets/i18n/"
 # The licences of everything in the APK (shown in Tools -> Licences): GPL-2.0, the third-party notices and texts
+# What "Prepare game files" needs besides the player's own game (GamePrep.java): function names and the mod's patch files
+mkdir -p "$work/assets/boot"
+cp "$here"/boot/* "$work/assets/boot/"
 mkdir -p "$work/assets/licenses"
 cp -r "$here/licenses/." "$work/assets/licenses/"
 cp "$here/../../THIRD_PARTY_NOTICES.md" "$here/../../SOURCE.md" "$work/assets/licenses/"

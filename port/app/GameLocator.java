@@ -26,7 +26,7 @@ final class GameLocator {
     static final String[] BOOT_FILES = {"boot-linked.bin", "import_names.txt", "content.bin"};
     /** Folders of the app itself, never searched for a game. */
     static final Set<String> APP_FOLDERS = new HashSet<>(Arrays.asList("boot", "graphics", "graphics-CUSA14876", "mods", "mods-CUSA14876", "saves", "settings",
-        "diagnostics", "drivers", "perf", "gpudump", "save-backups", "trials", "trial-backups", "updates", "import-staging"));
+        "diagnostics", "drivers", "perf", "gpudump", "save-backups", "trials", "trial-backups", "updates", "import-staging", "preparing", "replaced"));
     static final int DEPTH = 3;
 
     /** One game folder found. */
