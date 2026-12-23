@@ -2,6 +2,17 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.0-beta.4 (pre-release): drivers to download on a page of their own
+
+**Beta for testing: not tried on a phone yet. Back up your saves first.** Checked by automated tests on a computer and real downloads from GitHub.
+
+- **Graphics → GPU Driver Manager → Download**: each developer's releases with an **Install** button beside every file, progress and Cancel.
+- **Suggested download** for your Adreno model, as the Eden emulator suggests it to its players. Not tried with this game; the bundled driver stays the
+  recommended one where it is tested.
+- Weab-chan is a new source and Mr. Purple comes first; 30 releases of each instead of 15.
+- Drivers on the phone are cards; an added one has ⓘ and 🗑.
+- App updates: if GitHub is not reached the app tries again by itself, says so in your language, and offers the download page in the browser.
+
 ## 1.2.0-beta.3 (pre-release): Sticky Hold in races, player name
 
 **Beta for testing: not tried on a phone or with the real game yet. Back up your saves first.** Checked by automated tests on a computer.
@@ -25,16 +36,6 @@
   that had two functions keeps its primary one.
 
 See [Touch controls](TOUCH_CONTROLS.md).
-
-## Unreleased: drivers to download on a page of their own
-
-- **Graphics → GPU Driver Manager → Download**: each developer's releases with an **Install** button beside every file, progress and Cancel.
-- **Suggested download** for your Adreno model, as the Eden emulator suggests it to its players. Not tried with this game; the bundled driver stays the
-  recommended one where it is tested.
-- Weab-chan is a new source and Mr. Purple comes first; 30 releases of each instead of 15.
-- Drivers on the phone are cards; an added one has ⓘ and 🗑.
-- App updates: if GitHub is not reached the app tries again by itself, says so in your language, and offers the download page in the browser.
-- Not tested on a phone yet.
 
 ## Unreleased: GPU driver manager
 
