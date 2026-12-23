@@ -145,10 +145,10 @@ final class ShaderCache {
         Map<String, String> got = new LinkedHashMap<>(); // name -> "sha size"
         byte[] profile = null, buf = new byte[1 << 16];
         long bytes = 0;
-        String list = null;
+        String list = null, reading = "";
         try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(in, 1 << 16))) {
             for (ZipEntry e; list == null && (e = zip.getNextEntry()) != null; ) {
-                String n = e.getName();
+                String n = reading = e.getName();
                 boolean last = n.equals(LIST);
                 if (!last && (!named(n) || got.isEmpty() != n.equals(PROFILE) || got.containsKey(n)))
                     throw new IOException(got.isEmpty() ? notOurs() : damaged(n));
@@ -179,7 +179,7 @@ final class ShaderCache {
                 if (progress != null) progress.at(got.size());
             }
         } catch (ZipException | IllegalArgumentException e) { // a broken entry or name
-            throw new IOException(got.isEmpty() ? notOurs() : damaged(String.valueOf(e.getMessage())));
+            throw new IOException(got.isEmpty() ? notOurs() : damaged(reading));
         } catch (java.io.EOFException e) { throw new IOException(incomplete()); }
         if (list == null) throw new IOException(got.isEmpty() ? notOurs() : incomplete());
 

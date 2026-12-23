@@ -161,9 +161,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ---- the shell: navigation, top bar, page ----
     private void build() {
-        if (scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
+        String before = shown;
+        if (placed && scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
         shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : "");
-        PadFocus.Kept kept = byPad && !turned ? PadFocus.Kept.of(shell, getCurrentFocus()) : null;
+        PadFocus.Kept kept = !byPad || turned ? null : placed || !shown.equals(before) ? PadFocus.Kept.of(shell, getCurrentFocus()) : unplaced;
+        unplaced = kept;
+        placed = false;
         FrameLayout root = new FrameLayout(this);
         shell = root;
         root.setBackgroundColor(bg);
@@ -249,7 +252,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         setContentView(root);
         PadFocus.frame(root);
         Integer y = scrollAt.get(shown);
-        if (y != null) scroll.post(() -> { scroll.scrollTo(0, y); settle(); });
+        ScrollView made = scroll;
+        made.post(() -> {
+            if (y != null) { made.scrollTo(0, y); settle(); }
+            if (made == scroll) placed = true;
+        });
         if (byPad) { // the focus stays where it was; on a page turned to with L1 or R1, on its first item
             LinearLayout top = page;
             scroll.post(() -> {
@@ -269,6 +276,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private int navY; // scroll position of the menu, kept across rebuilds
     private void settle() { quietUntil = android.os.SystemClock.uptimeMillis() + SETTLE_MS; }
     private FrameLayout shell;       // the screen as built last
+    private boolean placed;          // it has its scroll position and focus back: rebuilt again before that, the earlier ones count
+    private PadFocus.Kept unplaced;  // the focus it is to get
     private boolean byPad, turned;   // the last input was a controller's; the page was turned with L1 or R1
     private boolean steady() { return byPad || android.os.SystemClock.uptimeMillis() >= quietUntil; }
 
@@ -2260,15 +2269,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         status(L.t("لهذه النسخة", "For this edition"), size > 0 ? Saves.human(size) : L.t("لم تُبنَ بعد", "Not built yet"), size > 0 ? good : grey);
         if (cacheMessage != null) text(cacheMessage, 13, cacheColor);
         button(L.t("تصدير ذاكرة الـ Shaders…", "Export shader cache…"), v -> pickCache(EXPORT_CACHE, new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, ShaderCache.fileName(game.title, new Date())))).setEnabled(size > 0 && !running && !cacheWorking);
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, ShaderCache.fileName(game.title, new Date())))).setEnabled(size > 0 && !running); // not greyed while working: the focus would leave it
         button(L.t("استيراد ذاكرة الـ Shaders…", "Import shader cache…"), v -> pickCache(IMPORT_CACHE, new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .setType("*/*"))).setEnabled(known && !running && !cacheWorking);
+            .setType("*/*"))).setEnabled(known && !running);
         if (running) text(L.t("اللعبة تعمل: التصدير والاستعادة متوقفان حتى تخرج منها.", "The game is running: export and restore are off until you leave it (Exit Game)."), 12, warn);
         details("cache.more", () -> text(L.t("ما جهّزته اللعبة من الرسوم لهذا الهاتف، في ملف zip واحد تعيده بعد حذفها أو بعد إعادة تثبيت التطبيق. تناسب النسخة نفسها من اللعبة ومعالج الرسوم نفسه فقط، ويُفحص كل ملف قبل الاستبدال. ",
                 "What the game has prepared to draw on this phone, as one zip file to put back after deleting it or reinstalling the app. It fits only the same edition and the same GPU, and every file is checked before anything is replaced. ")
             + L.t("صُنعت من Shaders لعبتك أنت: احتفظ بها لنفسك ولا تنشرها.", "It is made from your own game's shaders: keep it for yourself, do not publish it."), 12, grey));
     }
     private void pickCache(int code, Intent i) {
+        if (cacheWorking) return;
         try { startActivityForResult(i.addCategory(Intent.CATEGORY_OPENABLE), code); }
         catch (android.content.ActivityNotFoundException e) { cacheSays(L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"), warn); }
     }
@@ -2306,7 +2316,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 cacheWorking = false;
                 if (bad != null) cacheSays((export ? L.t("خطأ: لم يكتمل التصدير: ", "Error: the export did not finish: ") : L.t("خطأ: لم يتم الاستيراد: ", "Error: not imported: ")) + bad
                     + (export ? "" : ". " + L.t("لم يتغير شيء.", "Nothing was changed.")), warn);
-                else if (export) cacheSays(L.t("تم التصدير وفُحص الملف: ", "Exported, and the file was checked: ") + m.files + L.t(" ملف (", " files (") + Saves.human(m.bytes) + ")", good);
+                else if (export) cacheSays(L.t("تم التصدير وفُحص الملف: ", "Exported, and the file was checked: ") + m.files + L.t(" ملف (", " files (") + L.ltr(Saves.human(m.bytes)) + ")", good);
                 else askCache(live, m);
             });
         }, "shader-cache").start();
@@ -2317,8 +2327,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         long now = Saves.size(live);
         new Popup(this).setTitle(L.t("استيراد ذاكرة الـ Shaders؟", "Import this shader cache?"))
             .setMessage(L.t("التاريخ: ", "Date: ") + L.ltr(m.exported) + "\n" + L.t("إصدار التطبيق: ", "App version: ") + L.ltr(m.app) + "\n"
-                + L.t("الملفات: ", "Files: ") + m.files + " (" + Saves.human(m.bytes) + ")\n\n"
-                + L.t("تحل محل الذاكرة الحالية لهذه النسخة", "It replaces this edition's present cache") + (now > 0 ? " (" + Saves.human(now) + "). " : ". ")
+                + L.t("الملفات: ", "Files: ") + m.files + " (" + L.ltr(Saves.human(m.bytes)) + ")\n\n"
+                + L.t("تحل محل الذاكرة الحالية لهذه النسخة", "It replaces this edition's present cache") + (now > 0 ? " (" + L.ltr(Saves.human(now)) + "). " : ". ")
                 + L.t("لا يمس الحفظ. استورد فقط ملفًا صدّرته أنت أو تثق بصاحبه.", "Saves are not touched. Import only a file you exported yourself or whose maker you trust."))
             .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> ShaderCache.recover(live))
             .setOnCancelListener(d -> ShaderCache.recover(live))

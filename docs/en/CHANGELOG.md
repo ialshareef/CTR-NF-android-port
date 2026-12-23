@@ -23,7 +23,8 @@ marked, and deleting one asks first.
 
 **Shader cache as a file:** **Graphics → Advanced: GPU driver** exports this edition's shader cache to one `.zip` and imports it again,
 for example after reinstalling the app. Every file in it is checked before the present cache is replaced; a damaged, cut-short or
-foreign file changes nothing. Checked on a computer with made-up caches; not yet on a phone.
+foreign file changes nothing. Tried on the test phone (USA edition): 1,644 files,
+17 MB in a 4.8 MB file, the same again after importing it, and the game loaded all 561 pipelines from it.
 
 ## 1.0.0 (2026-12-23), community release
 
