@@ -9,6 +9,9 @@ mod on the phone, from your own copy, for both editions. Your game folder is onl
 replaced ones are kept. Compared on a computer: byte for byte the same as the computer tools' files. Importing boot files still
 works.
 
+**Suggested resolution:** on a phone with an Adreno 7xx where no graphics settings were ever chosen, the Play page suggests 720p with
+one tap. Nothing changes by itself.
+
 **GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are
 marked, and deleting one asks first.
 

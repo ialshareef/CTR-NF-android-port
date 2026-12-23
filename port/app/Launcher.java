@@ -766,6 +766,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             outer.addView(two);
             page = left;
             playStatus(g);
+            adviseGraphics();
             playDetails(g);
             page = right;
             playButton(g);
@@ -773,6 +774,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             return;
         }
         playStatus(g);
+        adviseGraphics();
         playButton(g);
         playDetails(g);
     }
@@ -813,6 +815,25 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             setup.setOnClickListener(v -> { if (!steady()) return; setupOpen = true; build(); });
             change.setOnClickListener(v -> { if (steady()) chooseRegion(g); });
             page.addView(links, new LinearLayout.LayoutParams(-1, -2));
+        });
+    }
+    /** First use on an Adreno 7xx: Performance (720p) suggested, one tap to take it (GpuAdvice). */
+    private void adviseGraphics() {
+        File state = Mods.graphicsState(this);
+        Properties app = Mods.load(appState(this));
+        if (state.exists() || app.getProperty(GpuAdvice.ANSWERED) != null) return;
+        String gpu = GpuAdvice.renderer(() -> runOnUiThread(() -> { if (!isDestroyed() && current.equals("play") && !setupOpen) build(); }));
+        if (!GpuAdvice.suggest(gpu, false, null, Mods.resolutionProblem(this, "720"))) return;
+        panel(() -> {
+            text(L.t("مقترح لهاتفك: 720p", "Suggested for your phone: 720p"), 16, white).setTypeface(Typeface.DEFAULT_BOLD);
+            text(L.t("دقة 720p أبرد وأثبت من 1080p في اللعبة. قيست على Adreno 750، ومعالج الرسوم في هاتفك: ", "720p runs cooler and steadier than the game's own 1080p. Measured on an Adreno 750; your phone's GPU: ") + L.ltr("Adreno " + GpuAdvice.adreno(gpu))
+                 + L.t(". يمكنك تغييرها في أي وقت من صفحة الرسوم.", ". You can change it at any time on the Graphics page."), 13, grey);
+            button(L.t("استعمل 720p", "Use 720p"), v -> act(io(() -> {
+                Properties g = Mods.load(state);
+                Mods.setPreset(g, "performance");
+                Mods.store(state, g);
+                build(); })));
+            button(L.t("أبقِ 1080p", "Keep 1080p"), v -> act(io(() -> { app.setProperty(GpuAdvice.ANSWERED, "kept"); Mods.store(appState(this), app); build(); })));
         });
     }
     /** Everything the app knows about the next start, one line each. */

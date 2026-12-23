@@ -17,6 +17,7 @@ Two separate things, both on the **Graphics** page:
 | Ultra | 2160p | not available on the test phone: the game crashes at start |
 | Custom | your values | |
 
+- On an Adreno 7xx, before you choose anything here, the **Play** page suggests 720p with one tap (from 1.1.0). It was measured on an Adreno 750.
 - **Motion blur** can be turned off.
 - Lowering quality is never required. It is there for heat and battery.
 - Resolutions other than 1080p need the resolution files that **Game setup → Prepare game files** makes from your own game (from 1.1.0; in 1.0.0,
