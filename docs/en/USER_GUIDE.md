@@ -133,6 +133,8 @@ Bluetooth and USB (OTG) controllers are detected automatically and listed with t
 - **Remapping:** tap a PS4 button, then press the controller button you want for it. *Restore default buttons* undoes
   this. Sticks and analog triggers stay on their axes.
 - The game reads one controller (player 1). With several connected, any of them drives player 1.
+- **The app itself by controller** (from 1.1.0): the D-pad or left stick moves a white frame, ✕ or A selects, ○ or B goes back to
+  Play, L1 and R1 turn the pages. Dialogs and the pause menu work the same way. The touch controls editor is by touch only.
 - The touch controls hide while you use a controller and come back when you touch the screen.
 
 ## Saves & Mods

@@ -251,6 +251,7 @@ public final class MainActivity extends Activity {
 
     /** A controller (Gamepad.java) plays as the pad while the game screen is in front and no dialog has the keys. */
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (ending != null) return super.dispatchKeyEvent(PadFocus.translate(e)); // its buttons, not the game
         if (Gamepad.fromPad(e.getSource()) && !exiting && gamepad.key(e, this::showMenu)) {
             if (e.getAction() != KeyEvent.ACTION_MULTIPLE) controls.gamepad(gamepad.words());
             return true;
@@ -258,7 +259,7 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        if (!exiting && gamepad.motion(e)) { controls.gamepad(gamepad.words()); return true; }
+        if (ending == null && !exiting && gamepad.motion(e)) { controls.gamepad(gamepad.words()); return true; }
         return super.dispatchGenericMotionEvent(e);
     }
 
@@ -267,6 +268,7 @@ public final class MainActivity extends Activity {
         if (Game.current == null || !Game.current.running()) { finish(); return; }
         if (menu || exiting) return;
         quick.close();
+        if (!gamepad.words().isEmpty()) { gamepad.clear(); controls.gamepad(""); } // a button let go while the menu is open is not seen here
         menu = true;
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
@@ -363,7 +365,9 @@ public final class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.addView(button(L.t("نسخ السجل", "Copy log"), v -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("game.log", log))));
         bar.addView(button(L.t("إعادة التشغيل", "Restart"), v -> start(getIntent().getStringExtra("mode")))); // the same start again (was the test program)
-        bar.addView(button(L.t("إغلاق", "Close"), v -> finish()));
+        Button close = button(L.t("إغلاق", "Close"), v -> finish());
+        close.setFocusedByDefault(true);
+        bar.addView(close);
         panel.addView(bar);
         TextView text = new TextView(this);
         text.setText(log);
@@ -376,6 +380,7 @@ public final class MainActivity extends Activity {
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         root.addView(ending = panel);
+        PadFocus.frame(panel);
     }
     private Button button(String label, View.OnClickListener action) {
         Button b = new Button(this);

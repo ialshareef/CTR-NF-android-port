@@ -131,7 +131,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         out.putStringArrayList("open", new ArrayList<>(open));
         if (navChoice != null) out.putBoolean("nav", navChoice);
     }
-    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { byPad = false; SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
     @Override protected void onResume() {
         super.onResume();
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(this, null);
@@ -161,7 +161,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void build() {
         if (scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
         shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : "");
+        PadFocus.Kept kept = byPad && !turned ? PadFocus.Kept.of(shell, getCurrentFocus()) : null;
         FrameLayout root = new FrameLayout(this);
+        shell = root;
         root.setBackgroundColor(bg);
         root.setLayoutDirection(L.direction());
         root.setTextDirection(L.en() ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL); // paragraphs follow the language, not their first letter
@@ -243,8 +245,17 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         localize(root);
         setContentView(root);
+        PadFocus.frame(root);
         Integer y = scrollAt.get(shown);
         if (y != null) scroll.post(() -> { scroll.scrollTo(0, y); settle(); });
+        if (byPad) { // the focus stays where it was; on a page turned to with L1 or R1, on its first item
+            LinearLayout top = page;
+            scroll.post(() -> {
+                if (kept != null) kept.restore(root);
+                else if (top.restoreDefaultFocus() && root.findFocus() != null) PadFocus.show(root.findFocus());
+            });
+        }
+        turned = false;
         scroll.setOnScrollChangeListener((v, x1, y1, x0, y0) -> settle());
         settle();
         padTest = onGamepad() ? new Gamepad(this) : null;
@@ -255,7 +266,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private long quietUntil;
     private int navY; // scroll position of the menu, kept across rebuilds
     private void settle() { quietUntil = android.os.SystemClock.uptimeMillis() + SETTLE_MS; }
-    private boolean steady() { return android.os.SystemClock.uptimeMillis() >= quietUntil; }
+    private FrameLayout shell;       // the screen as built last
+    private boolean byPad, turned;   // the last input was a controller's; the page was turned with L1 or R1
+    private boolean steady() { return byPad || android.os.SystemClock.uptimeMillis() >= quietUntil; }
 
     /** Every text on the page shaped for the chosen language (the right Chinese, Japanese or Korean glyphs, which share
      *  code points but differ by locale), whatever the phone's own language is. */
@@ -877,6 +890,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             }).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
     }
 
+    private long playedAt = -1000;
     private void playButton(GameInfo g) {
         Properties app = Mods.load(appState(this));
         Button p = new Button(this);
@@ -887,9 +901,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         p.setTextColor(g.ready() ? Color.BLACK : grey);
         p.setBackground(round(g.ready() ? accent : Color.rgb(60, 64, 72), dp(16)));
         p.setEnabled(g.ready());
+        p.setFocusedByDefault(true); // what a controller is on first
         p.setOnClickListener(v -> {
             if (!steady()) return; // a tap that landed while the page moved does not start the game
-            settle();               // nor does a second tap right after the first
+            if (android.os.SystemClock.uptimeMillis() - playedAt < 1000) return; // nor does a second press right after the first
+            playedAt = android.os.SystemClock.uptimeMillis();
+            settle();
             StringBuilder mode = new StringBuilder("game");
             if (app.getProperty("pacing", "1").equals("0")) mode.append(" BB_PRESENT_PACING=0");
             if (app.getProperty("perf", "0").equals("1")) mode.append(" BB_PERF=1");
@@ -1624,11 +1641,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             for (InputDevice d : pads) status(L.t("متصلة", "Connected"), Gamepad.describe(d), good);
             text(L.t("اللعبة تقرأ يد تحكم واحدة: أي يد متصلة تتحكم باللاعب الأول. أزرار اللمس تختفي عند استعمال اليد وتعود عند لمس الشاشة. ", "The game reads one gamepad: any connected gamepad controls player 1. Touch controls hide while the gamepad is used and come back when you touch the screen. ")
                  + L.t("زر Home/Mode في اليد يفتح قائمة الإيقاف.", "The gamepad's Home/Mode button opens the pause menu."), 13, grey);
+            text(L.t("في التطبيق: الأسهم أو العصا اليسرى للتنقل، و✕ أو A للاختيار، و○ أو B للرجوع إلى اللعب، وL1 وR1 لتبديل الصفحات.",
+                     "In the app: the D-pad or left stick moves, ✕ or A selects, ○ or B goes back to Play, L1 and R1 turn the pages."), 13, grey);
         });
         panel(() -> {
             text(L.t("اختبار الأزرار", "Button test"), 17, white);
             text(L.t("اضغط أي زر أو حرّك العصا في يد التحكم:", "Press any button or move a stick on the gamepad:"), 13, grey);
             padView = mono("—");
+            padView.setTextIsSelectable(false); // a controller would move a cursor in it
+            padView.setFocusable(false);
         });
         Map<Integer, String> map = Gamepad.mapping(this);
         panel(() -> {
@@ -1663,12 +1684,33 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 lastKey = KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "") + " → " + (to == null ? L.t("(غير مخصص)", "(not mapped)") : to);
             }
             showPad(e.getDevice());
-            return true;
+            // Opened by touch, the page only shows what is pressed. Reached by controller, the D-pad and ✕ also move and
+            // press, or there would be no way out.
+            int k = e.getKeyCode();
+            if (remapping != null || !byPad || k != KeyEvent.KEYCODE_BUTTON_A && (k < KeyEvent.KEYCODE_DPAD_UP || k > KeyEvent.KEYCODE_DPAD_CENTER)) return true;
+            return super.dispatchKeyEvent(PadFocus.translate(e));
         }
-        return super.dispatchKeyEvent(e);
+        if (!Gamepad.fromPad(e.getSource()) || e.getKeyCode() == KeyEvent.KEYCODE_BACK || e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) return super.dispatchKeyEvent(e);
+        byPad = true;
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_R1:
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                    turned = true;
+                    turnTo(PAGES[PadFocus.page(index(current), PAGES.length, e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_R1, !wide() && L.direction() == View.LAYOUT_DIRECTION_RTL)]);
+                }
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_B: // back to Play; it never closes the app
+                if (e.getAction() == KeyEvent.ACTION_UP && (setupOpen || !current.equals("play"))) {
+                    setupNote = filesNote = null;
+                    turned = true;
+                    turnTo("play");
+                }
+                return true;
+        }
+        return super.dispatchKeyEvent(PadFocus.translate(e));
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
-        if (padTest != null && padTest.motion(e)) { showPad(e.getDevice()); return true; }
+        if (padTest != null && padTest.motion(e)) { showPad(e.getDevice()); if (!byPad || remapping != null) return true; }
         return super.dispatchGenericMotionEvent(e);
     }
     private void showPad(InputDevice d) {

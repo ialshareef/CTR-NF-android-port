@@ -15,6 +15,9 @@ one tap. Nothing changes by itself.
 **Measurement panel:** a one-line view (FPS and surface temperature), drag it to any corner, and both choices are remembered. Tap changes
 the view; the quick settings have the same choices.
 
+**The app by controller:** move, select, go back and turn the pages with a gamepad, in the pages, the dialogs, the pause menu and the
+screen after the game ends. What is chosen has a white frame.
+
 **GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are
 marked, and deleting one asks first.
 

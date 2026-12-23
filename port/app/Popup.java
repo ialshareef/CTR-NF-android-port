@@ -33,6 +33,7 @@ final class Popup extends AlertDialog.Builder {
     static Window.Callback watched(Window.Callback to, String where) {
         return (Window.Callback) Proxy.newProxyInstance(Window.Callback.class.getClassLoader(), new Class<?>[] {Window.Callback.class}, (p, m, args) -> {
             if (m.getName().equals("dispatchTouchEvent") && args[0] != null) SettingsLog.touchedPopup(where, (MotionEvent) args[0]);
+            if (m.getName().equals("dispatchKeyEvent") && args[0] != null) args[0] = PadFocus.translate((android.view.KeyEvent) args[0]); // ✕ presses, ○ goes back
             try { return m.invoke(to, args); }
             catch (InvocationTargetException e) { throw e.getCause(); }
         });
