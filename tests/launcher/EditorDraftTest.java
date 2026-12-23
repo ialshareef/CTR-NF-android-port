@@ -22,31 +22,31 @@ public class EditorDraftTest {
         check(dir.list().length == 0, "looking stores nothing");
 
         // ---- the whole setup, left without saving, and found again ----
-        d.layout.toggle.enabled = true; d.layout.toggle.primary = CROSS; d.layout.toggle.secondary = DOWN; d.layout.toggle.mode = ButtonToggle.HOLD;
+        d.layout.hold.set(CROSS, true);
         d.layout.x[L2] = .2f;
         check(d.dirty() && d.edited(), "changes are seen");
         d.keep();
-        check(draft.isFile() && !new File(dir, "default.properties").exists() && !Controls.load(dir, "default").toggle.enabled, "the draft is kept apart: the game still gets the stored layout");
+        check(draft.isFile() && !new File(dir, "default.properties").exists() && !Controls.load(dir, "default").hold.used(), "the draft is kept apart: the game still gets the stored layout");
         d = new EditorDraft(dir);
-        check(d.restored && d.dirty() && d.layout.toggle.active() && ButtonToggle.HOLD.equals(d.layout.toggle.mode) && d.layout.x[L2] == .2f, "opened again: the unsaved work is back");
+        check(d.restored && d.dirty() && d.layout.hold.on(CROSS) && d.layout.x[L2] == .2f, "opened again: the unsaved work is back");
 
         // ---- save ----
         d.save();
         check(!d.dirty() && !draft.exists(), "saved: nothing left to save, no draft");
         d = new EditorDraft(dir);
-        ButtonToggle t = d.layout.toggle;
-        check(!d.restored && !d.dirty() && t.active() && t.primary == CROSS && t.secondary == DOWN && ButtonToggle.HOLD.equals(t.mode) && d.layout.x[L2] == .2f, "after a restart: every setting as saved");
-        check(Controls.load(dir, Controls.active(dir)).toggle.active(), "the game gets it");
+        HoldToggle t = d.layout.hold;
+        check(!d.restored && !d.dirty() && t.on(CROSS) && !t.on(DOWN) && d.layout.x[L2] == .2f, "after a restart: every setting as saved");
+        check(Controls.load(dir, Controls.active(dir)).hold.on(CROSS), "the game gets it");
 
         // ---- discard ----
-        t.mode = ButtonToggle.TAP; d.layout.size[CROSS] = 1.5f; d.keep();
+        t.set(CROSS, false); d.layout.size[CROSS] = 1.5f; d.keep();
         d.discard();
-        check(!d.dirty() && !draft.exists() && ButtonToggle.HOLD.equals(d.layout.toggle.mode) && d.layout.size[CROSS] == 1, "discard: the saved layout, no draft");
+        check(!d.dirty() && !draft.exists() && d.layout.hold.on(CROSS) && d.layout.size[CROSS] == 1, "discard: the saved layout, no draft");
         check(!new EditorDraft(dir).restored, "and nothing comes back later");
 
         // ---- reset is a change like any other until it is saved ----
         d.reset();
-        check(d.dirty() && Controls.load(dir, "default").toggle.enabled, "reset: on the screen only");
+        check(d.dirty() && Controls.load(dir, "default").hold.used(), "reset: on the screen only");
         d.keep();
         check(new EditorDraft(dir).restored, "an unsaved reset is a draft too");
         d.save();
@@ -71,19 +71,19 @@ public class EditorDraftTest {
         check(!draft.exists() && !new EditorDraft(dir).restored, "restoring this layout removes its draft: the old work does not come back");
         Files.write(draft.toPath(), "layout=nothing\ncross=x\n".getBytes());
         check(!new EditorDraft(dir).restored, "a draft for an unknown layout is ignored");
-        Files.write(draft.toPath(), "layout=custom2\ncross=x,y\ntoggle.on=1\ntoggle.primary=down\n".getBytes());
+        Files.write(draft.toPath(), "layout=custom2\ncross=x,y\nhold=x lstick\n".getBytes());
         d = new EditorDraft(dir);
-        check(d.id.equals("custom2") && !d.layout.toggle.enabled && d.layout.x[CROSS] == Controls.CONTROLS[CROSS].x, "broken values in a draft fall back to the original ones");
+        check(d.id.equals("custom2") && !d.layout.hold.used() && d.layout.x[CROSS] == Controls.CONTROLS[CROSS].x, "broken values in a draft fall back to the original ones");
 
         // ---- a layout stored by an earlier version opens unchanged and is not "changed" by looking ----
         Properties old = new Controls.Layout().toProperties();
         old.setProperty("l2", "0.15,0.88,1.3,0.7,0");
-        for (String k : new String[] {"toggle", "toggle.on", "toggle.primary", "toggle.secondary", "toggle.mode", "toggle.default"}) old.remove(k);
+        for (String k : new String[] {"toggle", HoldToggle.KEY}) old.remove(k);
         draft.delete();
         Mods.store(new File(dir, "custom1.properties"), old);
         byte[] before = Files.readAllBytes(new File(dir, "custom1.properties").toPath());
         d = new EditorDraft(dir); d.keep();
-        check(d.id.equals("custom1") && !d.dirty() && d.layout.size[L2] == 1.3f && !d.layout.toggle.enabled && java.util.Arrays.equals(before, Files.readAllBytes(new File(dir, "custom1.properties").toPath())), "an earlier version's layout: as it was");
+        check(d.id.equals("custom1") && !d.dirty() && d.layout.size[L2] == 1.3f && !d.layout.hold.used() && java.util.Arrays.equals(before, Files.readAllBytes(new File(dir, "custom1.properties").toPath())), "an earlier version's layout: as it was");
 
         // ---- the picture of the screen keeps the screen's shape ----
         int[] s = ControlsEditor.Stage.fit(500, 300, 2480 / 1116f);

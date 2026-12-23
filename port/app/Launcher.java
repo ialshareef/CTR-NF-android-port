@@ -2638,9 +2638,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page.addView(g);
         button(L.t("فتح محرر أزرار اللمس", "Open the touch controls editor"), v -> startActivity(new Intent(this, ControlsEditor.class)));
         button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v ->
-            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين، ويتوقف الزر بوظيفتين.", "Every button returns to its original place and size, and Button Toggle is turned off."),
+            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين، وتعود كل الأزرار عادية.", "Every button returns to its original place and size and is a normal button again."),
                 () -> { Controls.reset(this, active); build(); }));
-        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره، أو أعطه وظيفتين (زر بوظيفتين). ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility, or give it two functions (Button Toggle). ")
+        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره، أو اجعله يبقى مضغوطًا بعد لمسة (تثبيت باللمس). ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility, or make it stay pressed after a tap (Toggle Hold). ")
              + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
     }
 

@@ -2,6 +2,19 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.0-beta.2 (pre-release): Toggle Hold for touch buttons
+
+**Not tried on a phone yet.** Checked by automated tests on a computer that send touches through the app's own input code.
+
+- **Toggle Hold:** a touch button can stay pressed after one tap and be released by the next, for example ✕ to keep
+  accelerating while the thumb does D-pad ▼ and jump. Chosen for each button in the editor; its function never changes.
+- Held buttons are amber with a closed lock. **OFF** releases them all. Menus, leaving the app, hiding or changing the
+  controls, a gamepad and exiting release them too. **The end of a race does not:** tap the button or **OFF** at the results.
+- **It replaces Button Toggle**, which switched a button between two functions. Layouts keep every place, size and opacity; a button
+  that had two functions keeps its primary one.
+
+See [Touch controls](TOUCH_CONTROLS.md).
+
 ## Unreleased: GPU driver manager
 
 **Not tried on a phone yet.** Checked by automated tests on a computer and against the real packages on GitHub.

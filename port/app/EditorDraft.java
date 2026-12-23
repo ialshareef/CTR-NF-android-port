@@ -78,8 +78,8 @@ final class EditorDraft {
         for (int i = 0; i < a.x.length; ++i)
             if (far(a.x[i], b.x[i]) || far(a.y[i], b.y[i]) || far(a.size[i], b.size[i]) || far(a.alpha[i], b.alpha[i]) || a.hidden[i] != b.hidden[i]) return false;
         Properties p = new Properties(), q = new Properties();
-        a.toggle.store(p, Controls.NAMES);
-        b.toggle.store(q, Controls.NAMES);
+        a.hold.store(p, Controls.NAMES);
+        b.hold.store(q, Controls.NAMES);
         return p.equals(q);
     }
     private static boolean far(float a, float b) { return Math.abs(a - b) > .001f; }

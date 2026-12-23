@@ -37,9 +37,11 @@ final class Controls extends View {
         new Control("l3", "L3", .30, .62, .045, false), new Control("r3", "R3", -.85, .34, .045, false),
         new Control("lstick", "", .27, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
         new Control("menu", "☰", .30, .92, .045, false),
-        new Control("toggle", "⇄", -.42, .09, .06, false), // the Button Toggle's switch (ButtonToggle): shown only when it is on
+        new Control("toggle", "OFF", -.42, .09, .06, false), // releases the held buttons (HoldToggle); shown only when the layout has one (its name in the
+                                                             // file is that of the switch which was here up to 1.2.0-beta.1: a place chosen for it is kept)
     };
-    static final int LSTICK = 16, RSTICK = 17, MENU = 18, TOGGLE = 19;
+    static final int LSTICK = 16, RSTICK = 17, MENU = 18, RELEASE = 19;
+    private static final int OPTIONS = 13;
     /** The control names, by index (the pad file's button names for 0..15). */
     static final String[] NAMES = new String[CONTROLS.length];
     static { for (int i = 0; i < CONTROLS.length; ++i) NAMES[i] = CONTROLS[i].name; }
@@ -50,8 +52,8 @@ final class Controls extends View {
     static final class Layout {
         final float[] x = new float[CONTROLS.length], y = new float[CONTROLS.length], size = new float[CONTROLS.length], alpha = new float[CONTROLS.length];
         final boolean[] hidden = new boolean[CONTROLS.length];
-        /** The Button Toggle's settings (off in the built-in layouts and in layouts saved before it). */
-        ButtonToggle toggle = new ButtonToggle();
+        /** The buttons that stay pressed after a tap (none in the built-in layouts and in layouts saved before it). */
+        HoldToggle hold = new HoldToggle();
         Layout() {
             for (int i = 0; i < CONTROLS.length; ++i) { x[i] = CONTROLS[i].x; y[i] = CONTROLS[i].y; size[i] = 1; alpha[i] = 1; }
         }
@@ -60,7 +62,7 @@ final class Controls extends View {
             System.arraycopy(x, 0, l.x, 0, x.length); System.arraycopy(y, 0, l.y, 0, y.length);
             System.arraycopy(size, 0, l.size, 0, size.length); System.arraycopy(alpha, 0, l.alpha, 0, alpha.length);
             System.arraycopy(hidden, 0, l.hidden, 0, hidden.length);
-            l.toggle = toggle.copy();
+            l.hold = hold.copy();
             return l;
         }
         /** Smaller controls, nearer the edges (and so further from the picture's middle). */
@@ -69,13 +71,13 @@ final class Controls extends View {
             for (int i = 0; i < CONTROLS.length; ++i) { l.x[i] *= .85f; l.y[i] = CONTROLS[i].y >= .5f ? 1 - (1 - CONTROLS[i].y) * .85f : CONTROLS[i].y * .85f; l.size[i] = .8f; }
             return l;
         }
-        /** Whether control i is on the screen: not hidden, and the toggle's switch only while the toggle is on. */
-        boolean shown(int i) { return !hidden[i] && (i != TOGGLE || toggle.active()); }
+        /** Whether control i is on the screen: not hidden, and OFF only when there can be a held button. */
+        boolean shown(int i) { return !hidden[i] && (i != RELEASE || hold.used()); }
         Properties toProperties() {
             Properties p = new Properties();
             for (int i = 0; i < CONTROLS.length; ++i)
                 p.setProperty(CONTROLS[i].name, x[i] + "," + y[i] + "," + size[i] + "," + alpha[i] + "," + (hidden[i] ? 1 : 0));
-            toggle.store(p, NAMES);
+            hold.store(p, NAMES);
             return p;
         }
         static Layout from(Properties p, Layout base) {
@@ -87,10 +89,10 @@ final class Controls extends View {
                 try {
                     l.x[i] = Float.parseFloat(f[0]); l.y[i] = Float.parseFloat(f[1]);
                     l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
-                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != TOGGLE; // the menu stays: it is the way to the editor and to Exit
+                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != RELEASE; // the menu stays: it is the way to the editor and to Exit
                 } catch (RuntimeException ignored) { }
             }
-            l.toggle = ButtonToggle.from(p, NAMES);
+            l.hold = HoldToggle.from(p, NAMES);
             return l;
         }
     }
@@ -98,7 +100,7 @@ final class Controls extends View {
     static String title(int i) {
         String word = i == 8 ? L.t("سهم أعلى", "D-pad up") : i == 9 ? L.t("سهم أسفل", "D-pad down") : i == 10 ? L.t("سهم أيسر", "D-pad left") : i == 11 ? L.t("سهم أيمن", "D-pad right")
             : i == 12 ? L.t("لوحة اللمس", "Touchpad") : i == LSTICK ? L.t("العصا اليسرى", "Left stick") : i == RSTICK ? L.t("العصا اليمنى", "Right stick")
-            : i == MENU ? L.t("زر القائمة", "Menu button") : i == TOGGLE ? L.t("زر التبديل", "Switch button") : "";
+            : i == MENU ? L.t("زر القائمة", "Menu button") : i == RELEASE ? L.t("إفلات الأزرار المثبّتة", "Release held buttons") : "";
         return i == 12 || CONTROLS[i].stick ? word : i == 13 ? "OPTIONS" : word.isEmpty() ? CONTROLS[i].label : CONTROLS[i].label + " " + word;
     }
     static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -137,8 +139,8 @@ final class Controls extends View {
         if (draft.isFile() && id.equals(Mods.load(draft).getProperty("layout"))) draft.delete();
     }
 
-    /** held: a finger on the Button Toggle's button (what it sends: layout.toggle.sending(finger)). */
-    private static final int NONE = -1, STICK = 100, DUAL = 200;
+    /** TAPPED + i: a finger that landed on Toggle Hold button i. Its landing changed what is held; the finger itself presses nothing. */
+    private static final int NONE = -1, STICK = 100, TAPPED = 200;
     private final File file, next;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseArray<Integer> held = new SparseArray<>(); // pointer -> control index (sticks: STICK + 0 or 1)
@@ -153,20 +155,30 @@ final class Controls extends View {
         next = file == null ? null : new File(file.getPath() + ".new");
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
         layout = load(context, active(context));
-        second = layout.toggle.secondaryNow();
     }
     void onMenu(Runnable r) { onMenu = r; }
     /** The stored layout again (after the editor). */
-    void reload() { release(); layout = load(getContext(), active(getContext())); second = layout.toggle.secondaryNow(); invalidate(); }
+    void reload() { release(); layout = load(getContext(), active(getContext())); invalidate(); }
 
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
         held.clear();
-        if (layout != null) { layout.toggle.reset(); second = layout.toggle.secondaryNow(); }
+        if (layout != null) layout.hold.release();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         pad = "";
         hold("");
     }
+
+    /** Lets go of the buttons that Toggle Hold keeps pressed; the fingers on the screen go on. */
+    void releaseHeld() {
+        if (!layout.hold.anyHeld()) return;
+        layout.hold.release();
+        publish();
+    }
+    // Whoever takes the screen away, and whether or not it says so first (MainActivity does): nothing stays pressed.
+    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (!focus) release(); }
+    @Override protected void onVisibilityChanged(View of, int visibility) { super.onVisibilityChanged(of, visibility); if (visibility != VISIBLE && held != null) release(); }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); release(); }
 
     /** For tests by adb ("pad ..."): a held state besides the touches, in the pad file's own words (button names,
      *  lx= ly= rx= ry= l2= r2= from 0 to 255, 128 centred), until the next "pad" command; "ms=N" first lets go after
@@ -204,6 +216,9 @@ final class Controls extends View {
 
     private int find(float x, float y) {
         if (touchHidden && !editing) return !layout.hidden[MENU] && Math.hypot(x - px(MENU), y - py(MENU)) < pr(MENU) * 1.25 ? MENU : NONE;
+        // While a button is held, OFF comes before whatever a layout has put over it (a stick would take the touch): the app cannot see
+        // the end of a race, so the way to let go must always answer.
+        if (!editing && layout.hold.anyHeld() && Math.hypot(x - px(RELEASE), y - py(RELEASE)) < pr(RELEASE)) return RELEASE;
         for (int s = 0; s < 2; ++s) {
             int i = LSTICK + s;
             if (layout.shown(i) && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
@@ -230,13 +245,12 @@ final class Controls extends View {
     void setTouchHidden(boolean hide) {
         touchHidden = hide;
         held.clear();
-        layout.toggle.reset();
-        second = layout.toggle.secondaryNow();
+        layout.hold.release();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         publish();
     }
     void gamepad(String words) {
-        if (!padMode) { padMode = true; invalidate(); }
+        if (!padMode) { padMode = true; releaseHeld(); invalidate(); } // the touch buttons are not drawn now: none may stay held unseen
         if (words.equals(pad)) return;
         pad = words;
         publish();
@@ -268,7 +282,7 @@ final class Controls extends View {
                 int best = NONE;
                 double nearest = 1.3;
                 for (int i = 0; i < CONTROLS.length; ++i) {
-                    if (i == TOGGLE && !layout.toggle.active()) continue;
+                    if (i == RELEASE && !layout.hold.used()) continue;
                     double d = Math.hypot(x - px(i), y - py(i)) / Math.max(pr(i), Math.max(getHeight() * .04f, dp(16)));
                     if (d < nearest) { nearest = d; best = i; }
                 }
@@ -302,13 +316,12 @@ final class Controls extends View {
         switch (action) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e); // not once per display refresh: as the screen reports them
-                held.put(id, land(id, find(e.getX(index), e.getY(index))));
+                held.put(id, land(find(e.getX(index), e.getY(index))));
                 break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: {
                 Integer was = held.get(id);
-                if (was != null && was >= STICK && was < DUAL) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
+                if (was != null && was >= STICK && was < TAPPED) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
                 held.remove(id);
-                leave(id, was, was != null && was == TOGGLE && find(e.getX(index), e.getY(index)) == TOGGLE);
                 if (was != null && was == MENU && find(e.getX(index), e.getY(index)) == MENU && onMenu != null) post(onMenu);
                 break;
             }
@@ -318,12 +331,11 @@ final class Controls extends View {
             Integer what = held.get(e.getPointerId(p));
             if (what == null) continue;
             float x = e.getX(p), y = e.getY(p);
-            if (what == DUAL || what < STICK) { // a finger may slide from button to button, but not into a stick or the switch
-                int now = find(x, y), finger = e.getPointerId(p);
-                if (now >= STICK || (now == TOGGLE && what != TOGGLE) || (what == TOGGLE && now != TOGGLE)) continue;
-                if (what == DUAL && now == layout.toggle.primary && layout.toggle.active()) continue; // still on the button: same function
-                leave(finger, what, false);
-                held.put(finger, land(finger, now));
+            if (what >= TAPPED || what < STICK) { // a finger may slide from button to button, but not into a stick or onto OFF
+                int now = find(x, y);
+                if (now >= STICK || (now == RELEASE) != (what == RELEASE)) continue;
+                if (what >= TAPPED && (now == NONE || now == what - TAPPED)) continue; // still that tap, also a little beside the button
+                held.put(e.getPointerId(p), now); // sliding is no tap: a Toggle Hold button is pressed while the finger is on it, and what is held stays
                 continue;
             }
             int s = LSTICK + what - STICK;
@@ -339,32 +351,21 @@ final class Controls extends View {
     void forget(int finger) {
         Integer was = held.get(finger);
         held.remove(finger);
-        leave(finger, was, false);
+        if (was != null && was >= TAPPED) layout.hold.release(was - TAPPED); // it was a drag, no tap: it must not leave a button held
         publish();
     }
-    /** What a finger landing on control c holds: the toggle's button latches its function; the switch counts it. */
-    private int land(int finger, int c) {
-        ButtonToggle t = layout.toggle;
-        if (!t.active() || editing) return c;
-        if (c == t.primary) { t.press(finger); return DUAL; }
-        if (c == TOGGLE) { t.switchDown(); switched(); }
-        return c;
-    }
-    /** A finger leaving what it held ("tapped": lifted on the switch). */
-    private void leave(int finger, Integer was, boolean tapped) {
-        if (was == null) return;
-        if (was == DUAL) layout.toggle.lift(finger);
-        else if (was == TOGGLE) { layout.toggle.switchUp(tapped); switched(); invalidate(); }
-    }
-    /** The function shown last, and when the player last changed it: the button then says so for a moment. */
-    private boolean second;
-    private long switchedAt = -FLASH_MS;
-    static final long FLASH_MS = 900;
-    private void switched() {
-        if (layout.toggle.secondaryNow() == second) return;
-        second = !second;
-        switchedAt = android.os.SystemClock.uptimeMillis();
-        invalidate();
+    /** A finger lands on control c: returns what it holds. A Toggle Hold button changes here, at once, and only here. */
+    private int land(int c) {
+        HoldToggle h = layout.hold;
+        if (c == RELEASE) h.release();
+        if (c == OPTIONS) { // the game's own pause screen, which the app cannot see: it is not entered with a button held
+            boolean was = h.held(OPTIONS);
+            h.release();
+            if (was) h.tap(OPTIONS); // its own tap follows
+        }
+        if (!h.on(c)) return c;
+        h.tap(c);
+        return TAPPED + c;
     }
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
 
@@ -399,11 +400,10 @@ final class Controls extends View {
         e.recycle();
     }
 
-    private boolean down(int control) {
-        for (int i = 0; i < held.size(); ++i) {
-            int v = held.valueAt(i);
-            if (v == control || (v == DUAL && layout.toggle.sending(held.keyAt(i)) == control)) return true;
-        }
+    /** Whether the pad's button is pressed: a finger is on it, or Toggle Hold keeps it. */
+    private boolean down(int control) { return layout.hold.held(control) || touched(control); }
+    private boolean touched(int control) {
+        for (int i = 0; i < held.size(); ++i) if (held.valueAt(i) == control) return true;
         return false;
     }
 
@@ -428,16 +428,8 @@ final class Controls extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (editing && layout.toggle.active()) { // which button the switch belongs to
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(stroke());
-            paint.setColor(0x90ffb020);
-            paint.setPathEffect(new DashPathEffect(new float[] {dp(5), dp(4)}, 0));
-            canvas.drawLine(px(layout.toggle.primary), py(layout.toggle.primary), px(TOGGLE), py(TOGGLE), paint);
-            paint.setPathEffect(null);
-        }
         for (int i = 0; i < CONTROLS.length; ++i) {
-            if (i == TOGGLE && !layout.toggle.active()) continue;
+            if (i == RELEASE && !layout.hold.used()) continue;
             boolean hidden = layout.hidden[i];
             if (hidden && !editing) continue;
             if ((padMode || touchHidden) && !editing && i != MENU) continue;
@@ -450,43 +442,49 @@ final class Controls extends View {
                 circle(canvas, x + kx, y + ky, r * .42f, axes[s * 2] != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
                 continue;
             }
-            ButtonToggle t = layout.toggle;
-            boolean dual = t.active() && i == t.primary, second = !editing && t.active() && t.secondaryNow();
-            if (dual || i == TOGGLE) {
-                String now = i == TOGGLE ? CONTROLS[i].label : CONTROLS[second ? t.secondary : t.primary].label;
-                twoWay(canvas, paint, x, y, r, now, i == TOGGLE ? "" : CONTROLS[second ? t.primary : t.secondary].label,
-                    dual ? heldDual() : isDown(TOGGLE), second, a, editing ? ring : 0, stroke());
-                if (editing && (overlapping(i) || i == selected)) circle(canvas, x, y, r * 1.06f, false, a, ring, false);
+            if (i == RELEASE) { // faint while there is nothing to release
+                boolean any = editing || layout.hold.anyHeld();
+                if (!editing && any) a = Math.max(a, OFF_SEEN); // however faint the layout has it, it is seen when it is needed
+                circle(canvas, x, y, r, touched(i), any ? a : a * .5f, editing ? ring : any ? AMBER : ring, false);
+                letters(canvas, paint, CONTROLS[i].label, x, y, r * .62f, scale(any ? 0xffffe0a0 : 0xe0ffffff, any ? a : a * .5f));
+                continue;
+            }
+            if (layout.hold.on(i)) {
+                boolean on = !editing && layout.hold.held(i);
+                sticky(canvas, paint, x, y, r, CONTROLS[i].label, on, on || down(i), a, editing ? ring : 0, stroke(), hidden);
                 continue;
             }
             circle(canvas, x, y, r, down(i), a, ring, hidden);
             letters(canvas, paint, CONTROLS[i].label, x, y, r * (CONTROLS[i].label.length() > 1 ? .7f : 1), scale(0xe0ffffff, a));
         }
-        ButtonToggle t = layout.toggle;
-        if (editing || padMode || touchHidden || !t.active() || layout.hidden[t.primary]) return;
-        long since = android.os.SystemClock.uptimeMillis() - switchedAt;
-        if (since < 0 || since >= FLASH_MS) return;
-        changed(canvas, since / (float) FLASH_MS, t);
-        postInvalidateOnAnimation();
     }
     private float stroke() { return Math.max(2, getHeight() / (editing ? 250f : 400f)); }
 
-    /** The Button Toggle's button or its switch. The function a touch sends now is the large sign, the other one the
-     *  small sign under it. The second function differs from the first by more than its colour: a filled amber button
-     *  with a second ring. Also the editor's live example (ToggleViews). ring: its colour, 0 for the state's own. */
-    static void twoWay(Canvas canvas, Paint paint, float x, float y, float r, String now, String other, boolean on, boolean second, float a, int ring, float stroke) {
+    private static final int AMBER = 0xffffb020;
+    static final float OFF_SEEN = .7f;
+    /** A Toggle Hold button: its sign as always, and a small lock under it, open or closed. Held, it differs by more than
+     *  its colour: filled amber, a second ring, the lock closed. ring: its colour in the editor, 0 for the state's own. */
+    static void sticky(Canvas canvas, Paint paint, float x, float y, float r, String label, boolean held, boolean down, float a, int ring, float stroke, boolean dashed) {
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(scale(on ? second ? 0xc0ffb020 : 0x90ffffff : second ? 0x66ffa000 : 0x28ffffff, a));
+        paint.setColor(scale(held ? 0xb0ffa000 : down ? 0x90ffffff : 0x28ffffff, a));
         canvas.drawCircle(x, y, r, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(second ? stroke * 1.6f : stroke);
-        paint.setColor(scale(ring != 0 ? (ring & 0xffffff) | 0xc0000000 : second ? 0xf0ffb020 : 0x80ffffff, a));
+        paint.setStrokeWidth(held ? stroke * 1.6f : stroke);
+        paint.setColor(scale(ring != 0 ? (ring & 0xffffff) | 0xc0000000 : held ? 0xf0ffb020 : 0x80ffffff, a));
+        if (dashed) paint.setPathEffect(new DashPathEffect(new float[] {12, 10}, 0));
         canvas.drawCircle(x, y, r, paint);
-        if (second) { paint.setStrokeWidth(stroke); canvas.drawCircle(x, y, r * .86f, paint); }
-        boolean two = !other.isEmpty();
-        letters(canvas, paint, now, x, two ? y - r * .12f : y, r * (now.length() > 1 ? .7f : 1), scale(second ? 0xffffe0a0 : 0xe0ffffff, a));
-        if (two) letters(canvas, paint, "⇄ " + other, x, y + r * .62f, r * .38f, scale(0xc0ffffff, a));
+        paint.setPathEffect(null);
+        if (held) { paint.setStrokeWidth(stroke); canvas.drawCircle(x, y, r * .86f, paint); }
+        letters(canvas, paint, label, x, y - r * .14f, r * (label.length() > 1 ? .62f : .9f), scale(held ? 0xffffffff : 0xe0ffffff, a));
+        // the lock: a body and a shackle, which stands open to the side while the button is free
+        float w = r * .17f, top = y + r * .5f, open = held ? 0 : w * .9f;
+        paint.setColor(scale(held ? 0xffffffff : 0xc0ffffff, a));
+        paint.setStyle(Paint.Style.FILL);
+        canvas.drawRoundRect(x - w, top, x + w, top + w * 1.5f, w * .3f, w * .3f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1.5f, w * .32f));
+        canvas.drawArc(x - w * .65f + open, top - w * 1.1f, x + w * .65f + open, top + w * .5f, 180, 180, false, paint);
     }
     private static void letters(Canvas canvas, Paint paint, String s, float x, float middle, float size, int color) {
         paint.setPathEffect(null);
@@ -495,33 +493,6 @@ final class Controls extends View {
         paint.setColor(color);
         paint.setTextSize(size);
         canvas.drawText(s, x, middle - (paint.ascent() + paint.descent()) / 2, paint);
-    }
-    /** For a moment after the function changed: a ring that opens around the button, and the new function above it,
-     *  where the finger on the button does not cover it. It takes no touches. */
-    private void changed(Canvas canvas, float at, ButtonToggle t) {
-        float x = px(t.primary), y = py(t.primary), r = pr(t.primary), a = at < .6f ? 1 : (1 - at) / .4f;
-        int color = second ? 0xffffb020 : 0xffffffff;
-        paint.setPathEffect(null);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(stroke() * 2);
-        paint.setColor(scale(color, 1 - at));
-        canvas.drawCircle(x, y, r * (1 + .5f * at), paint);
-        String s = CONTROLS[second ? t.secondary : t.primary].label;
-        float h = r * .85f, w = Math.max(h * 1.5f, h * (.9f + .5f * s.length())), top = y - r * 1.35f - h;
-        if (top < 0) top = y + r * 1.35f;
-        float cx = clamp(x, w / 2, Math.max(w / 2, getWidth() - w / 2));
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(scale(second ? 0xf0ffb020 : 0xf0ffffff, a));
-        canvas.drawRoundRect(cx - w / 2, top, cx + w / 2, top + h, h / 2, h / 2, paint);
-        letters(canvas, paint, s, cx, top + h / 2, h * .72f, scale(0xff101418, a));
-    }
-    private boolean isDown(int control) {
-        for (int k = 0; k < held.size(); ++k) if (held.valueAt(k) == control) return true;
-        return false;
-    }
-    private boolean heldDual() {
-        for (int k = 0; k < held.size(); ++k) if (held.valueAt(k) == DUAL) return true;
-        return false;
     }
     private static int scale(int argb, float a) { return ((int) ((argb >>> 24) * a) << 24) | (argb & 0xffffff); }
     private void circle(Canvas canvas, float x, float y, float r, boolean on, float a, int ring, boolean dashed) {

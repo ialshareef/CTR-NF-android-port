@@ -25,15 +25,14 @@ next time the game screen opens. **Restore the chosen layout to its original for
 Open it from **Controls → Touch controls → Open the touch controls editor**, or from the game's pause menu (**Edit Touch
 Controls**). The game is paused while you edit, and goes on with the new layout when you come back.
 
-![The editor: a live preview of the controls beside the Button Toggle settings](../../analysis/screenshots/launcher-1.0.0/editor-en.png)
+![The editor in 1.0.0: a live preview of the controls beside the settings (its Button Toggle tab is gone since)](../../analysis/screenshots/launcher-1.0.0/editor-en.png)
 
 The preview shows the controls as they are in the game. Touch a button to choose it, then drag it to move it. **Full
-screen** shows the preview at the size of the game screen. The settings are in three tabs:
+screen** shows the preview at the size of the game screen. The settings are in two tabs:
 
 | Tab | What it does |
 |---|---|
-| **Chosen button** | **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons** |
-| **Button Toggle** | One button with two functions (below) |
+| **Chosen button** | **When you touch it**: Normal or **Toggle Hold** (below). **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons** |
 | **Layout** | The layout you are editing, and **Reset this layout…** (it asks first) |
 
 - **Saving:** the bar at the top says **Unsaved changes** or **Everything is saved**. The stored layout does not change
@@ -48,34 +47,38 @@ screen** shows the preview at the size of the game screen. The settings are in t
   portrait or landscape).
 - **Settings → Restore Defaults** resets the layouts. Saves are never touched.
 
-## Button Toggle (one button, two functions)
+## Toggle Hold (a button that stays pressed)
 
-One touch button does two things, and a small **⇄** button switches between them. For example: ✕ to accelerate and □ to
-brake under the same thumb. Off by default.
+Tap a button once and it stays pressed after you lift your finger; tap it again to release it. For example ✕: one tap keeps
+you accelerating, and the thumb is free for D-pad ▼ and jump together in a U-turn. Each button is chosen on its own, and
+every button is **Normal** until you change it.
 
-| Setting | Choices |
+**To set it up:** open the editor, touch the button, and under **When you touch it** choose:
+
+| Choice | What it does |
 |---|---|
-| **Primary function** | the button you touch in the game (default ✕) |
-| **Secondary function** | what the same button does after switching (default D-pad ▼). Any two different buttons: ✕ ○ □ △, L1 R1 L2 R2, the D-pad, L3 R3, Options, the touchpad button |
-| **How to switch** | **Tap to switch**: a tap on **⇄** changes the function, and it stays until you tap again. **Hold to switch**: the other function works while your finger is on **⇄**, and goes back when you lift it |
-| **Function at the start** | which function the button starts with, and goes back to after the ☰ menu or leaving the app |
+| **Normal** | pressed while your finger is on it |
+| **Toggle Hold** | one tap holds it, the next tap releases it |
 
-**Try it here**, further down the tab, lets you press both buttons before you save.
+- **A button's function never changes.** ✕ always sends ✕.
+- Any of the 16 pad buttons can use it, and several can be held at once, each on its own. The sticks and all other
+  buttons work as before while something is held.
+- A Toggle Hold button shows a small **open lock**. While held it turns **amber**, with a second ring and the lock closed.
+- **OFF**, a small button shown when the layout has a Toggle Hold button, releases every held button at once. Move and
+  resize it like any control. It can't be hidden, and while something is held it is always clearly visible and answers first,
+  even where another control lies over it.
+- The button changes at the moment you touch it, on both taps. Sliding a finger over it is not a tap.
+- **Everything held is released** when you open the ☰ menu or the quick settings, leave the app or get a call, lose the
+  focus (the notification shade), hide the controls, edit or change the layout, use a gamepad, or exit the game, and when
+  Android cancels a touch. Nothing is held again by itself when you return.
+- Touching **OPT** (the game's own pause screen) also releases held buttons.
+- **Known limitation: the end of a race does not release held buttons.** The app can't see the game's own screens, and the game
+  gives no reliable sign when a race ends. When the results or a menu appear by themselves, tap the button or **OFF**.
+- Each layout keeps its own choice. In layouts saved by older versions every button is Normal, with its place, size and
+  opacity as saved.
 
-![In a race: the button sends ✕ (left); after a tap on ⇄ it is amber and shows □ (right)](../../analysis/screenshots/launcher-1.0.0/toggle.jpg)
-
-- In the game the button shows the function it will send now, with the other one small below it. It turns **amber** while
-  the second function is active, and the new function appears above it for a moment when you switch.
-- A press keeps the function it started with until you lift your finger, even if you tap or release **⇄** meanwhile,
-  so nothing gets stuck down and a held accelerator never changes into another button mid-turn.
-- Everything is released and the button goes back to its **Function at the start** when you open the **☰** menu (which pauses the
-  game), the app goes to the background or loses focus, the controls are hidden or the layout is reloaded. The game's
-  own pause screen (Options) and its menus are drawn by the game, so the app can't see them: there the button simply
-  keeps its current function (shown on it).
-- **⇄** can be moved and resized like any control; it can't be hidden while Button Toggle is on.
-- No delay is added: the button sends its function at the moment of the touch, like any other.
-- Layouts saved by older versions open unchanged (Button Toggle off). Each layout keeps its own Button Toggle
-  settings.
+**Replaces Button Toggle** (versions 0.9.0 to 1.2.0-beta.1), where a **⇄** button switched one button between two functions.
+A layout that used it opens with that button in its primary function; the second function and **⇄** are gone.
 
 ## Three fingers at once
 
