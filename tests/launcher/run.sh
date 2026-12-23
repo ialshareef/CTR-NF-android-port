@@ -1,6 +1,7 @@
 #!/bin/bash
 # Launcher tests on a computer: game discovery, boot-file pairing, import bookkeeping, param.sfo reading, edition
-# folders, the touch Button Toggle, the interface languages (every *Test.java here).
+# folders, the touch Button Toggle, the interface languages, the GPU driver manager (every *Test.java here).
+# The GPU driver manager's DriverMatchTest also reads real packages when DRIVER_PACKAGES names the folder of tools/drivers/scan.py.
 # Synthetic folders only (made in a temporary folder and removed); no game data. Needs a JDK 11+, an Android SDK
 # platform (android.jar) and, as port/app/build.sh, BBA's BbPresent.java (BBA_ANDROID: BBA's tools/android).
 # Usage: tests/launcher/run.sh [path/to/android.jar]

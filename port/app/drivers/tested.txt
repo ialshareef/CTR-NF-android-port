@@ -1,0 +1,4 @@
+# Drivers this game was really run with (DriverMatch.tested). Tab-separated: driver, Adreno number, works or fails, where it is written down.
+# driver: "bundled" and its Mesa version, "system" (the phone's own), or the SHA-256 of the driver library. Add a row only after races on a phone.
+bundled 26.3.2	750	works	analysis/TURNIP_DRIVER_TEST.md
+system	750	fails	analysis/TURNIP_DRIVER_TEST.md

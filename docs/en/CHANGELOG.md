@@ -2,6 +2,22 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## Unreleased: GPU driver manager
+
+**Not tried on a phone yet.** Checked by automated tests on a computer and against the real packages on GitHub.
+
+**Graphics → GPU Driver Manager** replaces the GPU driver page. It shows your GPU, the driver in use and the one to start with; finds Turnip drivers in five
+independent GitHub repositories; says for each whether it is recommended, compatible but not tested, experimental or not supported, and why;
+and downloads, checks and installs one only after you ask. The bundled Turnip 26.3.2 stays the default, and nothing is switched on by itself.
+
+- The phone's own driver can now be chosen, with a warning where the game is known to stop with it.
+- A driver that shows no picture, or with which the GPU stops twice in a row, is left by itself for the bundled one (or the phone's own where
+  the bundled one does not support the GPU).
+- Each driver keeps its own shader cache, so trying one no longer costs the cache built with another.
+- Two drivers can be compared from measured races. The app gives no verdict from too few races or races under different conditions.
+
+See [GPU driver manager](DRIVER_INSTALLATION.md).
+
 ## 1.1.0 (2026-12-23)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.0.0; settings, saves, mods, touch layouts and game setup are

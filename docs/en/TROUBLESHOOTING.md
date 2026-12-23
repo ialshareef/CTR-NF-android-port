@@ -26,8 +26,8 @@
 | "Update check unavailable" | No internet, or GitHub can't be reached. The game is not affected. Try **Settings → Check for Updates** later. |
 | Update: "SHA-256 does not match" or "signature differs" | The download is damaged or not the official file. Nothing was installed. Try again; if it repeats, download from the Releases page and check `SHA256SUMS.txt`. |
 | Update: Android asks to "allow from this source" | Android needs your permission once for this app to install its update. Allow it, come back, tap **Install the downloaded file**. |
-| Black screen after PLAY | The first start takes about 40 s. If it stays black, the end screen shows the reason; press **Copy log**. If you imported a driver, go back to the bundled Turnip (Graphics → Advanced: GPU driver). |
-| Black screen or wrong graphics after a driver change | The app falls back to the bundled driver when the imported one fails at start. If graphics are wrong, delete the shader cache (**Settings → Files and shader cache**) and use the bundled driver. |
+| Black screen after PLAY | The first start takes about 40 s. If it stays black, the end screen shows the reason; press **Copy log**. If you chose another driver, go back to the bundled Turnip (Graphics → GPU Driver Manager). |
+| Black screen or wrong graphics after a driver change | The app goes back to the bundled driver when another one fails at start. If graphics are wrong, delete the shader cache (**Settings → Files and shader cache**) and use the bundled driver. |
 | A mod shows as refused | It was built for another executable or edition. The reason is shown. For *Unlock Everything*, press **Prepare game files** in Game setup. |
 | Phone gets hot / FPS drops after a while | Use **Saver 900p** (26 % less power and 37 % slower heating than 1080p in our test) or Performance 720p. Remove the case, avoid charging while playing. Don't play while the phone is very hot. |
 | Stutter | Keep **Frame pacing** on (Graphics → Smoothness). It is the default. |

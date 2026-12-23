@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -88,6 +89,43 @@ final class Monitor {
     private final TreeMap<String, float[]> ranges = new TreeMap<>(); // name -> {min, max}
     private int deviceLost, scenes, errorLines, timeouts;
     private String scene = "start", firstLost = null;
+    /** For comparing drivers (DriverRuns): Game puts the conditions in before start(); the numbers follow at the end. Those of the frames are of the
+     *  longest scene only: loading and menus are not driving. */
+    final Properties run = new Properties();
+    private int sceneFrom, bestFrom, bestTo; // indexes into frameMs
+    private double busySum, wattSum; private int busyCount, wattCount;
+    private boolean charged;
+    /** A new scene: the frames so far belong to the earlier one (synchronized on frameMs). */
+    private void closeScene() {
+        if (frameMs.size() - sceneFrom > bestTo - bestFrom) { bestFrom = sceneFrom; bestTo = frameMs.size(); }
+        sceneFrom = frameMs.size();
+    }
+    private void writeRun(int code) {
+        float[] f;
+        synchronized (frameMs) {
+            closeScene();
+            f = new float[bestTo - bestFrom];
+            for (int i = 0; i < f.length; ++i) f[i] = frameMs.get(bestFrom + i);
+        }
+        double[] n = DriverRuns.frames(f);
+        double ms = 0;
+        for (float x : f) ms += x;
+        run.setProperty("started", info.getOrDefault("started", ""));
+        run.setProperty("gpu", now.getOrDefault("gpu_line", ""));
+        run.setProperty("seconds", fmt(ms / 1000));
+        run.setProperty("code", String.valueOf(code));
+        if (n != null) { run.setProperty("fps", fmt(n[0])); run.setProperty("low1", fmt(n[1])); run.setProperty("median_ms", fmt(n[2])); run.setProperty("p99_ms", fmt(n[3])); run.setProperty("worst_ms", fmt(n[4])); }
+        if (busyCount > 0) run.setProperty("gpu_pct", fmt(busySum / busyCount));
+        if (wattCount > 0) run.setProperty("watts", fmt(wattSum / wattCount));
+        float[] skin = ranges.get("zone skin-msm-therm c"), battery = ranges.get("battery_c"), hot = skin != null ? skin : battery;
+        if (hot != null) run.setProperty("max_c", fmt(hot[1]));
+        run.setProperty("charging", charged ? "1" : "0");
+        run.setProperty("lost", String.valueOf(Math.max(code == 23 ? 1 : 0, deviceLost > 0 ? 1 : 0)));
+        run.setProperty("errors", String.valueOf(errorLines));
+        final Properties copy = new Properties();
+        copy.putAll(run);
+        writer.execute(() -> { try { Mods.store(new File(dir, DriverRuns.FILE), copy); } catch (Exception ignored) { } });
+    }
     private double fpsSum; private int fpsCount;
     private long lastShotMs;
 
@@ -144,6 +182,7 @@ final class Monitor {
         sampler.post(() -> {
             readFrames();
             writeSummary(code);
+            synchronized (ranges) { writeRun(code); }
             writer.execute(() -> { perf.close(); thermal.close(); events.close(); errors.close(); });
             writer.shutdown();
             samplerThread.quitSafely();
@@ -281,6 +320,7 @@ final class Monitor {
         row.append(',').append(gpuMhz).append(',').append(busy);
         now.put("gpu_mhz", gpuMhz);
         now.put("gpu_busy", busy);
+        if (!NA.equals(busy) && !paused) try { busySum += Double.parseDouble(busy); ++busyCount; } catch (NumberFormatException ignored) { }
         // Memory.
         String rss = NA, pss = NA;
         String status = read("/proc/" + pid + "/status");
@@ -313,6 +353,13 @@ final class Monitor {
         Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         String bat = battery == null ? NA : fmt(battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0);
         if (!NA.equals(bat)) range("battery_c", Float.parseFloat(bat));
+        if (battery != null) { // the power leaves the battery only while nothing charges it
+            boolean plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            charged |= plugged;
+            long current = Math.abs((long) context.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)), mv = battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+            if (current > 0 && current < 20000) current *= 1000; // some phones give mA where Android asks for uA
+            if (!plugged && !paused && current > 0 && current < 20_000_000 && mv > 2500 && mv < 20000) { wattSum += current / 1e6 * mv / 1000; ++wattCount; }
+        }
         StringBuilder tr = new StringBuilder(fmt(t())).append(',').append(ts).append(',').append(Float.isNaN(head) ? NA : fmt(head));
         float hottest = Float.NaN; String hottestName = NA;
         float cpuZones = Float.NaN, gpussZones = Float.NaN, skin = Float.NaN; // grouped by the raw zone names only
@@ -345,6 +392,7 @@ final class Monitor {
         row.append(',').append(ts).append(',').append(bat).append(',').append(kgslTemp).append(',').append(Float.isNaN(cpuZones) ? NA : fmt(cpuZones))
            .append(',').append(Float.isNaN(gpussZones) ? NA : fmt(gpussZones)).append(',').append(Float.isNaN(skin) ? NA : fmt(skin));
         now.put("kgsl_temp", kgslTemp);
+        if (!run.containsKey("start_c") && (!Float.isNaN(skin) || !NA.equals(bat))) run.setProperty("start_c", Float.isNaN(skin) ? bat : fmt(skin));
         now.put("cpu_zones", Float.isNaN(cpuZones) ? NA : fmt(cpuZones));
         now.put("gpuss_zones", Float.isNaN(gpussZones) ? NA : fmt(gpussZones));
         now.put("skin", Float.isNaN(skin) ? NA : fmt(skin));
@@ -489,6 +537,7 @@ final class Monitor {
             now.put("pacing", s.substring(14));
         } else if (s.contains("level finished loading") || s.contains("Loading level") || s.startsWith("Scene: ")) {
             ++scenes;
+            synchronized (frameMs) { closeScene(); }
             scene = "scene" + scenes;
             event("scene", s.length() > 160 ? s.substring(0, 160) : s);
             shot("scene");
