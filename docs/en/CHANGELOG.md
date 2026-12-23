@@ -21,6 +21,10 @@ screen after the game ends. What is chosen has a white frame.
 **GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are
 marked, and deleting one asks first.
 
+**Shader cache as a file:** **Graphics → Advanced: GPU driver** exports this edition's shader cache to one `.zip` and imports it again,
+for example after reinstalling the app. Every file in it is checked before the present cache is replaced; a damaged, cut-short or
+foreign file changes nothing. Checked on a computer with made-up caches; not yet on a phone.
+
 ## 1.0.0 (2026-12-23), community release
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 0.9.6-beta; settings, saves, mods, touch layouts and

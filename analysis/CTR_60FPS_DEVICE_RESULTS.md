@@ -454,3 +454,45 @@ At 480p and vblank 60 Hz the European edition lost the GPU in 2 of 8 sessions, s
 evidence of stability than they looked. A 30-against-60 driving comparison also showed the kart falling behind after wall
 contact. The corrections OCTR has for more than 30 FPS are not in the Android build for either edition.
 Details: [EU_PARITY.md](EU_PARITY.md).
+
+## GPU losses at 60 FPS: all recorded sessions compared (2026-12-23)
+
+**Method:** recorded data and source code only; no new phone run. 42 recorded sessions (three unusable ones left out of the counts
+below), the logs of the five sessions that lost the GPU, the emulator's Vulkan code and Turnip's kernel interface.
+
+**The root cause is not proven.** What the data says:
+
+| Question | Finding |
+|---|---|
+| How often | 5 losses in about 90 minutes of 60 FPS play (5,418 s after the first 35 s of each session): roughly one per 18 minutes, a rough figure from five events. None in 46 minutes at 30 FPS. |
+| Heat | Thermal status 0 at every loss, skin 38–48 °C. Not a thermal shutdown. |
+| Memory | 5–8.6 GB available and Vulkan memory level (1.2–2.3 GB) at every loss. Not memory pressure. |
+| Picture output | The losses are in the game's own drawing. The presenter's streams (Mailbox) had nothing pending. |
+| GPU load | 480p at 60 FPS keeps the GPU 92–95% busy at 880–903 MHz: no reserve. At 30 FPS: 74% at 540 MHz. |
+| Just before | In 4 of 5 the log shows slow frames (27–68 ms) in the last second or so. Slow seconds are 10% of all 60 FPS play, so this is unlikely to be chance, but they may be the first sign of the fault and not its cause. |
+| Against load alone | The fifth loss (`nocb2`) came after 30 s in a light scene at 310 MHz and 38 °C. |
+| What was drawn | The draws that did not finish are ordinary ones and differ every time. No fault address was reported. |
+
+**Two explanations remain:** a command that reads or writes something at the wrong moment, exposed when frames overlap tightly
+(a synchronisation fault), or the GPU stopping during a sudden clock change. The present logs cannot tell them apart:
+- Turnip opens its kernel context without `KGSL_CONTEXT_FAULT_INFO`, so a memory fault and a hang look the same.
+- Turnip reports the device as lost at the first GPU reset. In earlier runs Qualcomm's driver went on after four.
+
+**540p or 600p at 60 FPS: not recommended.** The GPU is already full at 480p; the estimates are about 57 and 53 FPS, with no reserve
+and more heat. They would be less steady.
+
+**A lower frame rate is the better balance.** One race capped at 45 FPS: 44.6 FPS, GPU 83% busy at 737 MHz, 45 °C, no loss. One race
+proves nothing about losses: at one loss per 18 minutes, a 3-minute race is clean 85% of the time anyway. About 54 minutes
+without a loss are needed to say with 95% confidence that it is rarer than now. Every rate above 30 FPS also keeps the known driving
+difference ([EU_PARITY.md](EU_PARITY.md)).
+
+**Proposed order, safest first (none of it is done):**
+1. **A 45 FPS cap at 480p, by settings only** (`BB_FPS_LIMIT`, already in the library). No native change. Several races per edition with
+   the test save, 52 °C stop. Offered in the app only if about 54 minutes stay clean.
+2. **A diagnostic driver, test build only:** Turnip with `KGSL_CONTEXT_FAULT_INFO`, writing the kernel's fault report when the GPU is lost. It
+   changes no drawing and decides between the two explanations. Whether this phone's kernel fills the report is unknown.
+3. **Then the real fix:** the missing synchronisation if it is a memory fault; surviving a single reset (one lost frame, with a
+   limit) if it is a hang. Both change native libraries and need their own approval.
+
+Not proposed: asking for the highest GPU clock all the time (more heat, and changing clocks is ruled out for now). 30 FPS stays
+the default and the recommended choice.

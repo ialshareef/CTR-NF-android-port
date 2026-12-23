@@ -115,6 +115,7 @@ A swipe inward from the right edge opens the
 | Measurements while playing | Device indicators (on by default) and the detailed measurement panel (off by default) |
 | ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
 | ▸ Advanced: GPU driver | Bundled Turnip (default). Import a newer Turnip (`.so` or an adrenotools `.zip`); if it fails at start, the app falls back to the bundled one by itself. |
+| ▸ Advanced: GPU driver → Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
 
 More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLATION.md).
 

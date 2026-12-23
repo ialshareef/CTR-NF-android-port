@@ -108,6 +108,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         Mods.lookAtSettings(this);
         L.init(this);
         testProgress = getIntent().getStringExtra("progress");
+        if (!cacheWorking && (Game.current == null || !Game.current.running())) // an import cut short, or its question left open
+            for (String t : GameFolder.EDITIONS) ShaderCache.recover(ShaderCache.folder(new File(getFilesDir(), "user"), t));
         // For screenshots by adb in both shapes without touching the phone's settings: "orientation" portrait|landscape.
         String o = getIntent().getStringExtra("orientation");
         if ("portrait".equals(o)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -987,7 +989,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     // Shown by itself while no game is found (first start), and from Play ("Game setup") at any time. Every step is
     // worked out again from the files each time the page is built, so a step already done is shown as done and
     // never repeated; a copy that stopped goes on from where it was.
-    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6, EXPORT_EDITION = 7, RESTORE_EDITION = 8;
+    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6, EXPORT_EDITION = 7, RESTORE_EDITION = 8, EXPORT_CACHE = 9, IMPORT_CACHE = 10;
     private boolean setupOpen;
     private Runnable copyTick;
     private static Importer.Inspection inspected; // the last folder picked for a game
@@ -2057,7 +2059,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         String active = Drivers.active(this);
         Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
         fold("driver", L.t("متقدم: تعريف الرسوم", "Advanced: GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
-            d == null || d.status.equals("ok") ? good : warn, this::driver);
+            d == null || d.status.equals("ok") ? good : warn, () -> { driver(); shaderCache(game); });
         Button reset = button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));
         ((LinearLayout.LayoutParams) reset.getLayoutParams()).topMargin = dp(14);
     }
@@ -2247,6 +2249,90 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             text(L.t("يُقبل التعريف إذا كان مكتبة ARM64 تصدّر مدخل تعريف Vulkan (ICD أو حزمة adrenotools). لا يُستبدل أي ملف في النظام ولا يلزم Root. ", "A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed. ").trim(), 12, grey);
         });
     }
+    // ---- the shader cache as a file (ShaderCache.java); deleting it is under Settings ----
+    private static volatile boolean cacheWorking;
+    private static String cacheMessage;
+    private static int cacheColor;
+    private void shaderCache(GameInfo game) {
+        head(L.t("ذاكرة الـ Shaders المؤقتة", "Shader cache"));
+        boolean known = game.usa() || GameInfo.EUROPE.equals(game.title), running = Game.current != null && Game.current.running();
+        long size = known ? Saves.size(ShaderCache.folder(new File(getFilesDir(), "user"), game.title)) : 0;
+        status(L.t("لهذه النسخة", "For this edition"), size > 0 ? Saves.human(size) : L.t("لم تُبنَ بعد", "Not built yet"), size > 0 ? good : grey);
+        if (cacheMessage != null) text(cacheMessage, 13, cacheColor);
+        button(L.t("تصدير ذاكرة الـ Shaders…", "Export shader cache…"), v -> pickCache(EXPORT_CACHE, new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, ShaderCache.fileName(game.title, new Date())))).setEnabled(size > 0 && !running && !cacheWorking);
+        button(L.t("استيراد ذاكرة الـ Shaders…", "Import shader cache…"), v -> pickCache(IMPORT_CACHE, new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .setType("*/*"))).setEnabled(known && !running && !cacheWorking);
+        if (running) text(L.t("اللعبة تعمل: التصدير والاستعادة متوقفان حتى تخرج منها.", "The game is running: export and restore are off until you leave it (Exit Game)."), 12, warn);
+        details("cache.more", () -> text(L.t("ما جهّزته اللعبة من الرسوم لهذا الهاتف، في ملف zip واحد تعيده بعد حذفها أو بعد إعادة تثبيت التطبيق. تناسب النسخة نفسها من اللعبة ومعالج الرسوم نفسه فقط، ويُفحص كل ملف قبل الاستبدال. ",
+                "What the game has prepared to draw on this phone, as one zip file to put back after deleting it or reinstalling the app. It fits only the same edition and the same GPU, and every file is checked before anything is replaced. ")
+            + L.t("صُنعت من Shaders لعبتك أنت: احتفظ بها لنفسك ولا تنشرها.", "It is made from your own game's shaders: keep it for yourself, do not publish it."), 12, grey));
+    }
+    private void pickCache(int code, Intent i) {
+        try { startActivityForResult(i.addCategory(Intent.CATEGORY_OPENABLE), code); }
+        catch (android.content.ActivityNotFoundException e) { cacheSays(L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"), warn); }
+    }
+    private void cacheSays(String m, int color) { cacheMessage = m; cacheColor = color; build(); }
+    /** The picked file, on a thread: the cache written to it and read back, or it checked and then asked about. */
+    private void cacheFile(android.net.Uri uri, boolean export) {
+        String title = GameInfo.read(this).title;
+        if (cacheWorking || title.isEmpty()) return;
+        cacheWorking = true;
+        String doing = export ? L.t("جارٍ التصدير…", "Exporting…") : L.t("جارٍ فحص الملف…", "Checking the file…"), app = versionName();
+        cacheSays(doing, grey);
+        File live = ShaderCache.folder(new File(getFilesDir(), "user"), title);
+        long[] shown = {0};
+        ShaderCache.Progress progress = n -> {
+            if (android.os.SystemClock.uptimeMillis() - shown[0] < 700) return;
+            shown[0] = android.os.SystemClock.uptimeMillis();
+            runOnUiThread(() -> { if (cacheWorking && current.equals("graphics")) cacheSays(doing + " " + n, grey); });
+        };
+        new Thread(() -> {
+            ShaderCache.Info info = null;
+            String error = null;
+            try {
+                if (export) {
+                    java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt");
+                    if (out == null) throw new java.io.IOException(L.t("لا يمكن إنشاء ", "Cannot create ") + uri.getLastPathSegment());
+                    ShaderCache.export(live, title, app, new Date(), out, progress);
+                }
+                java.io.InputStream in = getContentResolver().openInputStream(uri);
+                if (in == null) throw new java.io.IOException(L.t("لا يمكن القراءة", "Cannot read"));
+                info = export ? ShaderCache.read(in, title, null, null, progress) : ShaderCache.stage(in, title, live, progress);
+            } catch (Exception e) { error = e.getMessage() == null ? e.toString() : e.getMessage(); }
+            final ShaderCache.Info m = info;
+            final String bad = error;
+            runOnUiThread(() -> {
+                cacheWorking = false;
+                if (bad != null) cacheSays((export ? L.t("خطأ: لم يكتمل التصدير: ", "Error: the export did not finish: ") : L.t("خطأ: لم يتم الاستيراد: ", "Error: not imported: ")) + bad
+                    + (export ? "" : ". " + L.t("لم يتغير شيء.", "Nothing was changed.")), warn);
+                else if (export) cacheSays(L.t("تم التصدير وفُحص الملف: ", "Exported, and the file was checked: ") + m.files + L.t(" ملف (", " files (") + Saves.human(m.bytes) + ")", good);
+                else askCache(live, m);
+            });
+        }, "shader-cache").start();
+    }
+    private void askCache(File live, ShaderCache.Info m) {
+        cacheSays(null, grey);
+        if (isFinishing() || isDestroyed()) { ShaderCache.recover(live); return; }
+        long now = Saves.size(live);
+        new Popup(this).setTitle(L.t("استيراد ذاكرة الـ Shaders؟", "Import this shader cache?"))
+            .setMessage(L.t("التاريخ: ", "Date: ") + L.ltr(m.exported) + "\n" + L.t("إصدار التطبيق: ", "App version: ") + L.ltr(m.app) + "\n"
+                + L.t("الملفات: ", "Files: ") + m.files + " (" + Saves.human(m.bytes) + ")\n\n"
+                + L.t("تحل محل الذاكرة الحالية لهذه النسخة", "It replaces this edition's present cache") + (now > 0 ? " (" + Saves.human(now) + "). " : ". ")
+                + L.t("لا يمس الحفظ. استورد فقط ملفًا صدّرته أنت أو تثق بصاحبه.", "Saves are not touched. Import only a file you exported yourself or whose maker you trust."))
+            .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> ShaderCache.recover(live))
+            .setOnCancelListener(d -> ShaderCache.recover(live))
+            .setPositiveButton(L.t("استيراد", "Import"), (d, w) -> {
+                try {
+                    if (Game.current != null && Game.current.running()) throw new java.io.IOException(L.t("اللعبة تعمل: التصدير والاستعادة متوقفان حتى تخرج منها.", "The game is running: export and restore are off until you leave it (Exit Game)."));
+                    ShaderCache.put(live);
+                    cacheSays(L.t("تم الاستيراد. تستعملها اللعبة من التشغيل القادم.", "Imported. The game uses it from its next start."), good);
+                } catch (java.io.IOException e) {
+                    ShaderCache.recover(live);
+                    cacheSays(L.t("خطأ: لم يتم الاستيراد: ", "Error: not imported: ") + e.getMessage(), warn);
+                }
+            }).show();
+    }
     /** A driver's name, and under it smaller lines (text, colour, text, colour…); the empty ones are left out. */
     private CharSequence driverLines(String name, int color, Object... more) {
         android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(name);
@@ -2266,6 +2352,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (request == EXPORT_SAVES) { if (result == RESULT_OK && data != null && data.getData() != null) exportSaves(data.getData()); return; }
         if (request == EXPORT_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) exportEdition(data.getData()); return; }
         if (request == RESTORE_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) restorePicked(data.getData()); return; }
+        if (request == EXPORT_CACHE || request == IMPORT_CACHE) { if (result == RESULT_OK && data != null && data.getData() != null) cacheFile(data.getData(), request == EXPORT_CACHE); return; }
         if (request != PICK_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
         driverMessage = L.t("جارٍ الفحص…", "Checking…");
         build();
