@@ -50,7 +50,7 @@ final class Mods {
     static String[] presetLabels() {
         return new String[] {L.t("الأداء — تصيير 720p، دون ضبابية الحركة (أبرد: سخونة أقل بنحو 70%)", "Performance — 720p rendering, no motion blur (coolest: about 70% less heat)"),
                            L.t("موفّر — تصيير 900p مكبَّرًا بـ FSR 1 إلى 1080p (سخونة أقل بنحو 35%، و1.9 واط أقل)", "Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)"),
-                           L.t("متوازن — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Balanced — 1080p, the game's own setting (default)"),
+                           L.t("الأصلية — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Native — 1080p, the game's own setting (default)"),
                            L.t("جودة — 1440p (مسار PS4 Pro؛ بطيء جدًا: نحو 19 إطارًا في سباق على هاتف الاختبار، النسخة الأوروبية)", "Quality — 1440p (PS4 Pro path; very slow: about 19 FPS in a race on the test phone, European edition)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
                            L.t("‏60 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
                            L.t("مخصص", "Custom")};
@@ -165,6 +165,30 @@ final class Mods {
             case "custom": return !"0".equals(g.getProperty("motion_blur"));
             default: return true;
         }
+    }
+
+    // The switches of the Graphics page, on the same stored keys as always (preset, render_res, motion_blur). A choice
+    // that a preset already describes is stored as that preset; any other is "custom", with its two values.
+    static void setPreset(Properties g, String preset) { g.setProperty("preset", preset); g.remove(BEFORE_60); }
+    static void setMotionBlur(Properties g, boolean on) {
+        if (fps60(g) || on == motionBlur(g)) return; // 60 FPS is always without it
+        String res = resolution(g);
+        for (String p : PRESETS) {
+            Properties x = new Properties();
+            x.setProperty("preset", p);
+            if (!p.equals("custom") && !p.equals("fps60") && resolution(x).equals(res) && motionBlur(x) == on) { setPreset(g, p); return; }
+        }
+        g.setProperty("preset", "custom");
+        g.setProperty("render_res", res);
+        g.setProperty("motion_blur", on ? "1" : "0");
+    }
+    /** What to go back to when 60 FPS is turned off (only kept while it is on; older versions pass over it). */
+    static final String BEFORE_60 = "before_fps60";
+    static void setFps60(Properties g, boolean on) {
+        if (on == fps60(g)) return;
+        String before = g.getProperty(on ? "preset" : BEFORE_60, on ? "balanced" : "performance");
+        setPreset(g, on ? "fps60" : Arrays.asList(PRESETS).contains(before) && !before.equals("fps60") ? before : "performance");
+        if (on) g.setProperty(BEFORE_60, before);
     }
 
     /** The 60 FPS preset: 480p, no motion blur and the game's 30 FPS limit lifted. 480p is the resolution at which this

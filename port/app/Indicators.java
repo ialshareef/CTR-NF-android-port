@@ -319,8 +319,8 @@ final class Indicators {
             line(s, "CPU", in.cpu.limits);
             line(s, L.t("GPU (الرسوميات)", "GPU (graphics)"), in.gpu.limits);
             line(s, L.t("RAM (المستعمل من ذاكرة الجهاز)", "RAM (used of the device's memory)"), in.ram.limits);
-            s.append(L.t("\nاللعبة: ذاكرة عملية اللعبة نفسها (RSS).\nالحرارة من حساسات النظام بأسمائها، والحدود من نقاط التقييد الحراري للجهاز نفسه (إلا البطارية: حدود الشحن المعتادة). يتغير اللون صعودًا فورًا، ونزولًا بعد هبوط واضح فقط.\nلإيقاف المؤشرات: الإعدادات ← الأداء.",
-                "\nGame: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Settings → Performance."));
+            s.append(L.t("\nاللعبة: ذاكرة عملية اللعبة نفسها (RSS).\nالحرارة من حساسات النظام بأسمائها، والحدود من نقاط التقييد الحراري للجهاز نفسه (إلا البطارية: حدود الشحن المعتادة). يتغير اللون صعودًا فورًا، ونزولًا بعد هبوط واضح فقط.\nلإيقاف المؤشرات: صفحة «الرسوم والأداء».",
+                "\nGame: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Graphics & Performance."));
             new Popup(getContext()).setTitle(L.t("معنى الألوان", "What the colours mean")).setMessage(s).setPositiveButton(L.t("حسنًا", "OK"), null).show();
         }
         private static void line(StringBuilder s, String name, String limits) {

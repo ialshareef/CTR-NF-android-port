@@ -3,11 +3,13 @@ package dev.ctrnf.testapp;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.Window;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 
-/** The app's dialogs: Android's own, whose touches SettingsLog also sees. */
+/** The app's dialogs: Android's own, laid out in the direction of the app's language (not the phone's), whose touches
+ *  SettingsLog also sees. */
 final class Popup extends AlertDialog.Builder {
     private final String where;
     Popup(Context c) { super(c); where = c.getClass().getSimpleName(); }
@@ -18,6 +20,14 @@ final class Popup extends AlertDialog.Builder {
         Window w = d.getWindow();
         if (w != null && w.getCallback() != null) w.setCallback(watched(w.getCallback(), where));
         return d;
+    }
+    @Override public AlertDialog show() { AlertDialog d = super.show(); direct(d); return d; }
+    /** After show(): before it the window has no content yet, and asking for it would be too early. Set on the content,
+     *  not on the window's outermost view: Android gives that one the phone's direction again at its first layout. */
+    static void direct(AlertDialog d) {
+        Window w = d.getWindow();
+        View content = w == null ? null : w.findViewById(android.R.id.content);
+        if (content != null) content.setLayoutDirection(L.direction());
     }
     /** Passes everything on unchanged; notes a touch first, so that what it presses finds it in the log. */
     static Window.Callback watched(Window.Callback to, String where) {

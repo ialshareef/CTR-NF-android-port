@@ -120,10 +120,10 @@ final class QuickPanel {
             button(box, L.t("لوحة القياس: عرض مختصر", "Measurement panel: compact"), () -> overlay.command("short"));
             button(box, L.t("لوحة القياس: عرض تفصيلي", "Measurement panel: detailed"), () -> overlay.command("detail"));
             if (overlay.getVisibility() == View.VISIBLE) button(box, L.t("إخفاء لوحة القياس", "Hide measurement panel"), () -> overlay.command("off"));
-        } else label(box, L.t("لوحة القياس ورسم زمن الإطار: فعّلها من الإعدادات ← الأداء، ثم أعد تشغيل اللعبة.",
-            "Measurement panel and frame-time graph: turn it on in Settings → Performance, then restart the game."), 12);
-        label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من الإعدادات قبل تشغيل اللعبة.",
-            "These change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver are changed in Settings before starting the game."), 12);
+        } else label(box, L.t("لوحة القياس ورسم زمن الإطار: فعّلها من صفحة «الرسوم والأداء»، ثم أعد تشغيل اللعبة.",
+            "Measurement panel and frame-time graph: turn it on under Graphics & Performance, then restart the game."), 12);
+        label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من التطبيق قبل تشغيل اللعبة.",
+            "These change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver are changed in the app before starting the game."), 12);
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(0xee18212b);
         scroll.setClickable(true); // a finger on the panel presses nothing under it

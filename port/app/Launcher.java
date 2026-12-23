@@ -19,7 +19,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -43,27 +42,29 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
-/** The app's start screen, organised like OCTR's PC launcher for a phone or tablet: a side navigation (a rail on wide
- *  screens, a drawer on narrow ones) with Play (the game's state and the PLAY button), Settings, Online, Gamepad,
- *  Mods, Saves, DLC, Achievements and Tools. Every option is tied to what the game or the app really does; what the
+/** The app's start screen: five pages, in a bar at the bottom of a narrow screen and at the side of a wide one. Play
+ *  (the game's state and the PLAY button), Graphics & Performance, Controls (touch, gamepad), Saves & Mods (saves,
+ *  mods, DLC, achievements) and Settings & About (language, updates, logs, files, defaults, licences). What is rarely
+ *  needed is folded under its title (fold, details). Every option is tied to what the game or the app really does; what the
  *  Android port cannot do is said so, never offered. Every choice is stored under settings/ (beside the saves, never
  *  in them). Tests by adb still start MainActivity directly with their own words, or this screen with the extra
  *  "progress" (a test save folder: then Play, Saves and Achievements use only that folder). */
 public final class Launcher extends Activity implements InputManager.InputDeviceListener {
     private static final int PICK_DRIVER = 1;
-    private static final String[] PAGES = {"play", "settings", "online", "gamepad", "mods", "saves", "dlc", "achievements", "tools", "about"};
-    private static final String[] PAGE_ICONS = {"▶", "⚙", "🌐", "🎮", "🧩", "💾", "📦", "🏆", "🛠", "ℹ"};
-    private static String[] pageNames() { return new String[] {L.t("اللعب", "Play"), L.t("الإعدادات", "Settings"), L.t("اللعب عبر الإنترنت", "Online"), L.t("يد التحكم", "Gamepad"), L.t("المودات", "Mods"), L.t("الحفظ", "Saves"), L.t("المحتوى الإضافي", "DLC"), L.t("الإنجازات", "Achievements"), L.t("الأدوات", "Tools"), L.t("حول", "About")}; }
-    private static final String[] TABS = {"graphics", "display", "driver", "touch", "performance", "defaults"};
-    private static String[] tabNames() { return new String[] {L.t("الرسوم", "Graphics"), L.t("العرض", "Display"), L.t("تعريف الرسوم", "GPU driver"), L.t("أزرار اللمس", "Touch controls"), L.t("الأداء", "Performance"), L.t("الافتراضي", "Defaults")}; }
+    private static final String[] PAGES = {"play", "graphics", "controls", "saves", "settings"};
+    private static final String[] PAGE_ICONS = {"▶", "🎨", "🎮", "💾", "⚙"};
+    private static String[] pageNames() { return new String[] {L.t("اللعب", "Play"), L.t("الرسوم والأداء", "Graphics & Performance"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات وحول التطبيق", "Settings & About")}; }
+    /** The names under the icons of the bottom bar and in the side menu: one or two words. */
+    private static String[] navNames() { return new String[] {L.t("اللعب", "Play"), L.t("الرسوم", "Graphics"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات", "Settings")}; }
 
     private final int white = Color.WHITE, grey = Color.rgb(170, 178, 190), warn = Color.rgb(255, 190, 90), good = Color.rgb(140, 220, 150),
         bad = Color.rgb(255, 120, 120), bg = Color.rgb(16, 20, 28), card = Color.rgb(28, 34, 46), rail = Color.rgb(22, 27, 37),
         accent = Color.rgb(255, 138, 31);
     private LinearLayout page;
     private ScrollView scroll;
-    private String current = "play", tab = "graphics", driverMessage, saveMessage, testProgress;
-    private boolean navOpen, logOpen;
+    private String current = "play", controlsTab = "touch", savesTab = "saves", driverMessage, saveMessage, testProgress;
+    private boolean navOpen;
+    private final java.util.Set<String> open = new java.util.HashSet<>(); // the folded parts that are open
     private Boolean navChoice; // the user's open/close of the navigation; else open on wide screens, closed on narrow
     private final Map<String, Integer> scrollAt = new HashMap<>();
     private String shown;
@@ -112,8 +113,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if ("portrait".equals(o)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
         if ("landscape".equals(o)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         if (state != null) {
-            current = state.getString("page", current);
-            tab = state.getString("tab", tab);
+            current = PAGES[index(state.getString("page", current))]; // a page of an older version: Play
+            controlsTab = state.getString("controls", controlsTab);
+            savesTab = state.getString("saves", savesTab);
+            if (state.getStringArrayList("open") != null) open.addAll(state.getStringArrayList("open"));
             if (state.containsKey("nav")) navChoice = state.getBoolean("nav");
         }
         registerReceiver(installStatus, new android.content.IntentFilter(Updater.STATUS_ACTION), RECEIVER_NOT_EXPORTED);
@@ -123,7 +126,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString("page", current);
-        out.putString("tab", tab);
+        out.putString("controls", controlsTab);
+        out.putString("saves", savesTab);
+        out.putStringArrayList("open", new ArrayList<>(open));
         if (navChoice != null) out.putBoolean("nav", navChoice);
     }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
@@ -137,14 +142,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         super.onPause();
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(this);
     }
-    @Override public void onInputDeviceAdded(int id) { if (current.equals("gamepad")) build(); }
-    @Override public void onInputDeviceRemoved(int id) { if (current.equals("gamepad")) build(); }
+    @Override public void onInputDeviceAdded(int id) { if (onGamepad()) build(); }
+    @Override public void onInputDeviceRemoved(int id) { if (onGamepad()) build(); }
     @Override public void onInputDeviceChanged(int id) { }
+    private boolean onGamepad() { return current.equals("controls") && controlsTab.equals("gamepad"); }
 
     private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
     /** A rail beside the page on screens 600 dp wide or more (landscape phones, tablets); a drawer otherwise. */
     private boolean wide() { return getResources().getConfiguration().screenWidthDp >= 600; }
-    private static GradientDrawable round(int color, float radius) {
+    static GradientDrawable round(int color, float radius) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(radius);
@@ -154,7 +160,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     // ---- the shell: navigation, top bar, page ----
     private void build() {
         if (scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
-        shown = current + "/" + tab;
+        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : "");
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(bg);
         root.setLayoutDirection(L.direction());
@@ -166,8 +172,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         });
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(row, new FrameLayout.LayoutParams(-1, -1));
         boolean wide = wide();
+        if (wide) root.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        else { // the page with the bar of pages under it
+            LinearLayout all = new LinearLayout(this);
+            all.setOrientation(LinearLayout.VERTICAL);
+            all.addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
+            all.addView(bottomBar(), new LinearLayout.LayoutParams(-1, -2));
+            root.addView(all, new FrameLayout.LayoutParams(-1, -1));
+        }
         navOpen = navChoice != null ? navChoice : wide;
         if (wide) row.addView(nav(navOpen), new LinearLayout.LayoutParams(navOpen ? dp(180) : dp(56), -1));
 
@@ -176,7 +189,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         row.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8), dp(6), dp(16), dp(6));
+        bar.setPadding(dp(wide ? 8 : 18), dp(6), dp(16), dp(6));
         TextView menu = new TextView(this);
         menu.setText("☰");
         menu.setTextSize(20);
@@ -184,7 +197,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         menu.setPadding(dp(12), dp(4), dp(12), dp(4));
         menu.setContentDescription(L.t("القائمة", "Menu"));
         menu.setOnClickListener(v -> { navChoice = !navOpen; build(); });
-        bar.addView(menu);
+        if (wide) bar.addView(menu);
         int at = index(current);
         TextView title = new TextView(this);
         title.setText(pageNames()[at]);
@@ -199,7 +212,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         chip.setTextSize(12);
         chip.setPadding(dp(10), dp(4), dp(10), dp(4));
         chip.setBackground(round(card, dp(12)));
-        bar.addView(chip);
+        if (!current.equals("play") || setupOpen || !g.ready()) bar.addView(chip); // the Play page's first lines say it
         TextView lang = new TextView(this); // the language, by its own name: a list of all (kept in settings/app.properties)
         lang.setText("🌐 " + L.current().nativeName);
         lang.setTextColor(white);
@@ -212,7 +225,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
-        fitTitle(title, menu, chip, lang, wide ? navOpen ? 180 : 56 : 0);
+        fitTitle(title, wide ? menu : null, chip, lang, wide ? navOpen ? 180 : 56 : 10);
         column.addView(bar);
 
         scroll = new ScrollView(this);
@@ -223,23 +236,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         switch (current) {
             case "play": play(g); break;
-            case "settings": settings(); break;
-            case "online": online(); break;
-            case "gamepad": gamepadPage(); break;
-            case "mods": modsPage(g); break;
-            case "saves": savesPage(); break;
-            case "dlc": dlc(g); break;
-            case "achievements": achievements(g); break;
-            case "tools": tools(g); break;
-            case "about": about(); break;
-        }
-        if (!wide && navOpen) { // the drawer over the page
-            View scrim = new View(this);
-            scrim.setBackgroundColor(0x99000000);
-            scrim.setOnClickListener(v -> { navChoice = false; build(); });
-            root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(250), -1, Gravity.START);
-            root.addView(nav(true), lp);
+            case "graphics": graphics(g); break;
+            case "controls": controlsPage(); break;
+            case "saves": savesAndMods(g); break;
+            case "settings": settings(g); break;
         }
         localize(root);
         setContentView(root);
@@ -247,7 +247,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (y != null) scroll.post(() -> { scroll.scrollTo(0, y); settle(); });
         scroll.setOnScrollChangeListener((v, x1, y1, x0, y0) -> settle());
         settle();
-        padTest = current.equals("gamepad") ? new Gamepad(this) : null;
+        padTest = onGamepad() ? new Gamepad(this) : null;
     }
     /** Taps that come while the page is being rebuilt or scrolled are not acted on: what is under the finger then is
      *  not what the person saw when they aimed (a list that moved, a page that replaced another). */
@@ -259,7 +259,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     /** Every text on the page shaped for the chosen language (the right Chinese, Japanese or Korean glyphs, which share
      *  code points but differ by locale), whatever the phone's own language is. */
-    private static void localize(View v) {
+    static void localize(View v) {
         if (v instanceof TextView) ((TextView) v).setTextLocale(L.locale());
         if (v instanceof android.view.ViewGroup)
             for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); ++i) localize(((android.view.ViewGroup) v).getChildAt(i));
@@ -284,6 +284,45 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
+    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; build(); }
+
+    /** The five pages at the bottom of a narrow screen, always in reach of the thumb: icon and name. The names keep one
+     *  size whatever the phone's font size, small enough for the longest of them, so that the bar stays a bar. */
+    private View bottomBar() {
+        LinearLayout l = new LinearLayout(this);
+        l.setBackgroundColor(rail);
+        l.setPadding(dp(4), dp(4), dp(4), dp(4));
+        String[] names = navNames();
+        float room = dp((getResources().getConfiguration().screenWidthDp - 8) / (float) PAGES.length - 6), size = dp(12);
+        android.text.TextPaint p = new android.text.TextPaint();
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        for (String n : names) for (String w : n.split(" ")) for (p.setTextSize(size); size > dp(8) && p.measureText(w) > room; p.setTextSize(size)) size -= dp(.5f);
+        for (int i = 0; i < PAGES.length; ++i) {
+            final String to = PAGES[i];
+            boolean here = to.equals(current);
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setPadding(dp(2), dp(5), dp(2), dp(5));
+            if (here) item.setBackground(round(accent, dp(12)));
+            for (int k = 0; k < 2; ++k) {
+                TextView t = new TextView(this);
+                t.setText(k == 0 ? PAGE_ICONS[i] : names[i]);
+                t.setTextSize(TypedValue.COMPLEX_UNIT_PX, k == 0 ? dp(19) : size);
+                t.setTextColor(here ? Color.BLACK : k == 0 ? white : grey);
+                if (here) t.setTypeface(Typeface.DEFAULT_BOLD);
+                t.setGravity(Gravity.CENTER);
+                t.setMaxLines(k == 0 ? 1 : 2);
+                item.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            }
+            item.setContentDescription(pageNames()[i]);
+            item.setSelected(here);
+            item.setOnClickListener(v -> turnTo(to));
+            l.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
+        }
+        return l;
+    }
+
     private View nav(boolean labels) {
         ScrollView s = new ScrollView(this);
         LinearLayout l = new LinearLayout(this);
@@ -307,15 +346,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         for (int i = 0; i < PAGES.length; ++i) {
             final String p = PAGES[i];
             TextView t = new TextView(this);
-            t.setText(labels ? PAGE_ICONS[i] + "   " + pageNames()[i] : PAGE_ICONS[i]);
+            t.setText(labels ? PAGE_ICONS[i] + "   " + navNames()[i] : PAGE_ICONS[i]);
             t.setTextSize(labels ? 14 : 18);
-            if (labels) for (int sp = 13; sp >= 10 && t.getPaint().measureText(t.getText().toString()) > dp((wide() ? 180 : 250) - 36); --sp) t.setTextSize(sp); // the name stays beside its icon
+            if (labels) for (int sp = 13; sp >= 10 && t.getPaint().measureText(t.getText().toString()) > dp(180 - 36); --sp) t.setTextSize(sp); // the name stays beside its icon
             t.setTextColor(p.equals(current) ? Color.BLACK : white);
             t.setGravity(labels ? Gravity.CENTER_VERTICAL | Gravity.START : Gravity.CENTER);
-            t.setPadding(dp(10), dp(8), dp(10), dp(8));
+            t.setPadding(dp(10), dp(12), dp(10), dp(12));
             t.setBackground(p.equals(current) ? round(accent, dp(10)) : null);
             t.setContentDescription(pageNames()[i]);
-            t.setOnClickListener(v -> { if (!steady()) return; current = p; setupOpen = false; if (!wide()) navChoice = false; build(); });
+            t.setOnClickListener(v -> turnTo(p));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = dp(4);
             l.addView(t, lp);
@@ -342,11 +381,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         t.setPadding(0, dp(5), 0, dp(5));
         page.addView(t);
         return t;
-    }
-    private void section(String title) {
-        TextView t = text(title, 16, white);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(18), 0, dp(4));
     }
     private Button button(String s, View.OnClickListener l) {
         Button b = new Button(this);
@@ -384,12 +418,82 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         try { inside.run(); } finally { page = outer; }
         return p;
     }
+    /** A panel that shows only its title, and its present value under it, until it is touched. */
+    private void fold(String key, String title, String value, int color, Runnable inside) {
+        panel(() -> {
+            boolean on = open.contains(key);
+            LinearLayout head = new LinearLayout(this), outer = page;
+            head.setOrientation(LinearLayout.VERTICAL);
+            head.setPadding(0, dp(4), 0, dp(4));
+            page = head;
+            TextView t = text((on ? "▾  " : L.ar() ? "◂  " : "▸  ") + title, 16, white);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            if (value != null && !value.isEmpty()) text(value, 13, color).setPadding(dp(20), 0, 0, dp(2));
+            page = outer;
+            page.addView(head, new LinearLayout.LayoutParams(-1, -2));
+            head.setOnClickListener(v -> toggle(key));
+            if (on) inside.run();
+        });
+    }
+    /** The long explanation of what stands above it, shown on request. */
+    private void details(String key, Runnable inside) {
+        boolean on = open.contains(key);
+        TextView t = text((on ? "▾  " : L.ar() ? "◂  " : "▸  ") + L.t("التفاصيل", "Details"), 13, accent);
+        t.setPadding(0, dp(8), 0, dp(8));
+        t.setOnClickListener(v -> toggle(key));
+        if (on) inside.run();
+    }
+    private void toggle(String key) { if (!steady()) return; if (!open.remove(key)) open.add(key); build(); }
+    /** The parts of a page as buttons above it, all in sight: in one row where the names fit, else two to a row. */
+    private void chips(String[] keys, String[] names, String at, java.util.function.Consumer<String> to) {
+        android.text.TextPaint p = new android.text.TextPaint();
+        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, getResources().getDisplayMetrics()));
+        float widest = 0;
+        for (String n : names) widest = Math.max(widest, p.measureText(n));
+        float room = dp(getResources().getConfiguration().screenWidthDp - (wide() ? navOpen ? 180 : 56 : 0) - 36);
+        int inRow = (widest + dp(28)) * keys.length <= room ? keys.length : 2;
+        LinearLayout row = null;
+        for (int i = 0; i < keys.length; ++i) {
+            final String k = keys[i];
+            if (i % inRow == 0) {
+                row = new LinearLayout(this);
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+                rp.topMargin = i == 0 ? 0 : dp(6);
+                page.addView(row, rp);
+            }
+            TextView c = new Words(this);
+            c.setText(names[i]);
+            c.setTextSize(14);
+            c.setGravity(Gravity.CENTER);
+            c.setTextColor(k.equals(at) ? Color.BLACK : white);
+            c.setPadding(dp(8), dp(9), dp(8), dp(9));
+            c.setBackground(round(k.equals(at) ? accent : card, dp(18)));
+            c.setOnClickListener(v -> { if (!steady()) return; to.accept(k); build(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+            if (i % inRow > 0) lp.setMarginStart(dp(6));
+            row.addView(c, lp);
+        }
+    }
+    private Switch toggleRow(String label, boolean on, boolean enabled, java.util.function.Consumer<Boolean> set) {
+        Switch s = new Switch(this);
+        s.setText(label);
+        s.setTextColor(enabled ? white : grey);
+        s.setTextSize(15);
+        s.setPadding(0, dp(8), 0, dp(4));
+        s.setChecked(on);
+        s.setEnabled(enabled);
+        s.setOnCheckedChangeListener((v, to) -> act(() -> set.accept(to)));
+        page.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        return s;
+    }
+    private void head(String title) { text(title, 17, white).setTypeface(Typeface.DEFAULT_BOLD); }
+
     /** A long page name in a long-worded language stays on one line, never cut inside a word: where it does not fit, the
      *  edition's chip goes first (the Play page's card and the Mods page say it too), then the letters get smaller. */
     private void fitTitle(TextView title, TextView menu, TextView chip, TextView lang, int railDp) {
         int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-        for (View v : new View[] {menu, chip, lang}) v.measure(any, any);
-        float room = dp(getResources().getConfiguration().screenWidthDp - railDp - 8 - 16 - 8) - menu.getMeasuredWidth() - lang.getMeasuredWidth();
+        for (View v : new View[] {menu, chip, lang}) if (v != null) v.measure(any, any);
+        float room = dp(getResources().getConfiguration().screenWidthDp - railDp - 8 - 16 - 8) - (menu == null ? 0 : menu.getMeasuredWidth()) - lang.getMeasuredWidth();
         String s = title.getText().toString();
         if (title.getPaint().measureText(s) > room - chip.getMeasuredWidth() - dp(6)) chip.setVisibility(View.GONE);
         else return;
@@ -488,7 +592,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             ui.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (r.newer && r.latest != null) offer(r.latest);
-                else if (current.equals("play") || current.equals("about")) build(); // shows "check unavailable" if it failed
+                else if (current.equals("play") || current.equals("settings")) build(); // shows "check unavailable" if it failed
             });
         }, "update-check").start();
     }
@@ -497,11 +601,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         AlertDialog dialog = new Popup(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channelName() + ")"))
             .setMessage(L.t("المثبت الآن: ", "Installed: ") + L.ltr(Updater.installedName(this)) + "\n" + L.t("المتاح: ", "Available: ") + L.ltr(rel.versionName
                 + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "")) + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
-            .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "about"; build(); startDownload(rel); })
+            .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "settings"; build(); startDownload(rel); })
             .setNegativeButton(L.t("لاحقًا", "Later"), null)
             .setNeutralButton(L.t("ملاحظات الإصدار", "Release Notes"), (d, w) -> notes(rel)).create();
         dialog.setCanceledOnTouchOutside(false); // a stray touch beside it is not an answer; Later and Back are
         dialog.show();
+        Popup.direct(dialog);
     }
     private static String firstLines(String s, int n) {
         String[] l = s.split("\n");
@@ -520,11 +625,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             .setNeutralButton("GitHub", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(rel.url)))).show();
     }
 
-    private void about() {
+    private void updates() {
         panel(() -> {
-            TextView t = text("CTR Nitro-Fueled Android", 18, white);
-            t.setTypeface(Typeface.DEFAULT_BOLD);
-            text(L.t("مشروع مفتوح المصدر يشغّل نسختك من اللعبة على Android. لا يحتوي التطبيق أي ملف من اللعبة.", "An open-source project that runs your own copy of the game on Android. The app contains no game file."), 13, grey);
+            head(L.t("التحديثات", "Updates"));
             String mine = Updater.installedName(this);
             status(L.t("الإصدار المثبت", "Installed Version"), L.ltr(mine + " (" + Updater.installedCode(this) + ")") + " · " + Updater.channelName(mine.contains("-")), good);
             Updater.Result r = Updater.last;
@@ -552,8 +655,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 button(L.t("إلغاء التنزيل", "Cancel download"), v -> cancelDownload.set(true));
             }
             if (updateNote != null) text(updateNote, 13, updateNote.startsWith("✓") ? good : warn);
-        });
-        panel(() -> {
             Properties app = Mods.load(appState(this));
             Switch auto = new Switch(this);
             auto.setText(L.t("التحقق من التحديثات عند فتح التطبيق", "Check for updates when the app opens"));
@@ -561,16 +662,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             auto.setChecked(autoOn(this));
             auto.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("update_check", on ? "1" : "0"); Mods.store(appState(this), app); })));
             page.addView(auto);
-            text(L.t("يسأل GitHub عن أحدث إصدار في ", "Asks GitHub for the newest release of ") + L.ltr(Updater.REPO) + L.t(" فقط (طلب صغير واحد). لا يُنزَّل شيء ولا يُثبَّت دون موافقتك، "
+            details("updates", () -> text(L.t("يسأل GitHub عن أحدث إصدار في ", "Asks GitHub for the newest release of ") + L.ltr(Updater.REPO) + L.t(" فقط (طلب صغير واحد). لا يُنزَّل شيء ولا يُثبَّت دون موافقتك، "
                 + "ولا يمنع فشل التحقق تشغيل اللعبة. التحديث لا يحذف الإعدادات ولا الحفظ ولا المودات ولا التعريفات.",
                 " only (one small request). Nothing is downloaded or installed "
-                + "without your yes, and a failed check never stops the game. Updating keeps settings, saves, mods and drivers."), 12, grey);
-        });
-        panel(() -> {
-            text(L.t("الروابط", "Links"), 15, white);
-            text(L.ltr(Updater.PAGE), 12, grey).setTextIsSelectable(true);
-            text(L.ltr("https://github.com/" + Updater.REPO + "/issues") + "  " + L.t("(الملاحظات والأخطاء)", "(feedback and bugs)"), 12, grey).setTextIsSelectable(true);
-            text(L.t("التراخيص والمصدر: الأدوات ← التراخيص والمصدر.", "Licences and source: Tools → Licences and source."), 12, grey);
+                + "without your yes, and a failed check never stops the game. Updating keeps settings, saves, mods and drivers."), 12, grey));
         });
     }
 
@@ -671,6 +766,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             outer.addView(two);
             page = left;
             playStatus(g);
+            playDetails(g);
             page = right;
             playButton(g);
             page = outer;
@@ -678,7 +774,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         playStatus(g);
         playButton(g);
+        playDetails(g);
     }
+    /** What a player asks before PLAY: which game, are its boot files there, which graphics. Anything that needs attention
+     *  (a driver that failed, a refused mod, a test start) is shown here too; all the rest is under Details. */
     private void playStatus(GameInfo g) {
         Properties app = Mods.load(appState(this));
         Properties gr = Mods.load(Mods.graphicsState(this));
@@ -686,28 +785,49 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             TextView t = text("Crash Team Racing Nitro-Fueled", 18, white);
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setTextDirection(View.TEXT_DIRECTION_LTR);
-            text(L.t("تشغيل نسختك من اللعبة (PS4) على Android عبر OCTR وFEX وshadPS4", "Runs your own copy of the game (PS4) on Android through OCTR, FEX and shadPS4"), 12, grey);
-            status(L.t("الحالة العامة", "Overall"), overallText(g.overall()), overallColor(g.overall()));
-            TextView setup = text(L.t("إعداد اللعبة…", "Game setup…"), 13, accent);
-            setup.setPadding(dp(16), dp(2), 0, dp(6));
-            setup.setOnClickListener(v -> { setupOpen = true; build(); });
-            status(L.t("ملفات اللعبة", "Game files"), g.ready() ? L.t("جاهزة", "Ready") : g.problem, g.ready() ? good : bad);
-            status(L.t("الإصدار", "Version"), g.sfo ? g.version + "  (" + g.title + ")" : L.t("غير معروف", "Unknown"), g.sfo && "01.21".equals(g.version) ? good : warn);
-            status(L.t("المنطقة", "Region"), g.regionLine() + (GameInfo.EUROPE.equals(g.region) ? L.t(" — تجريبية، اختُبرت على هاتف واحد", " — experimental, tested on one phone") : ""),
-                   g.source.equals("conflict") || g.source.equals("manual") ? warn : g.usa() ? good : GameInfo.EUROPE.equals(g.region) ? warn : bad);
-            TextView change = text(L.t("تغيير المنطقة…", "Change region…"), 13, accent);
-            change.setPadding(dp(16), dp(2), 0, dp(6));
-            change.setOnClickListener(v -> chooseRegion(g));
+            boolean fine = g.sfo && "01.21".equals(g.version) && !g.source.equals("conflict") && !g.source.equals("manual");
+            status(L.t("نسخة اللعبة", "Game edition"), g.sfo ? GameInfo.regionArabic(g.region) + " " + L.ltr(g.version + " (" + g.title + ")")
+                + (GameInfo.EUROPE.equals(g.region) ? L.t(" — تجريبية، اختُبرت على هاتف واحد", " — experimental, tested on one phone") : "") : g.regionLine(), fine && g.usa() ? good : warn);
+            if (!g.ready()) status(L.t("ملفات اللعبة", "Game files"), g.problem, bad);
             int bootOk = 0;
             for (boolean b : g.boot.values()) if (b) ++bootOk;
             status(L.t("ملفات الإقلاع", "Boot files"), bootOk + L.t(" من ", " of ") + g.boot.size(), g.bootReady() ? good : bad);
+            String res = Mods.resolution(gr), why = Mods.resolutionProblem(this, res);
+            status(L.t("الرسوم", "Graphics"), Mods.presetName(gr) + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")) + (Mods.fps60(gr) && Mods.fps60Problem(GameInfo.read(this).usa(), why) == null ? " · 60 FPS" : ""),
+                   why == null ? good : warn);
+            String active = Drivers.active(this);
+            Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
+            if (d != null && !d.status.equals("ok")) status(L.t("تعريف الرسوم", "GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
+                   d == null || d.status.equals("ok") ? good : warn);
+            int on = 0, broken = 0;
+            for (Mods.Mod m : Mods.list(this)) { if (m.enabled && m.problem == null) ++on; if (m.enabled && m.problem != null) ++broken; }
+            if (broken > 0) status(L.t("المودات", "Mods"), on + L.t(" مفعّل", " on") + (broken > 0 ? L.t("، ", ", ") + broken + L.t(" مرفوض", " refused") : ""), broken > 0 ? warn : good);
+            if (testProgress != null) status(L.t("مجلد الحفظ", "Save folder"), L.t("اختبار: ", "Test: ") + L.ltr(testProgress), warn);
+            LinearLayout links = new LinearLayout(this), outer = page; // side by side where they fit, else one under the other
+            page = links;
+            TextView setup = text(L.t("إعداد اللعبة…", "Game setup…"), 14, accent), change = text(L.t("تغيير المنطقة…", "Change region…"), 14, accent);
+            page = outer;
+            setup.setPadding(0, dp(10), dp(12), dp(8));
+            change.setPadding(dp(12), dp(10), 0, dp(8));
+            for (TextView x : new TextView[] {setup, change}) x.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            setup.setOnClickListener(v -> { if (!steady()) return; setupOpen = true; build(); });
+            change.setOnClickListener(v -> { if (steady()) chooseRegion(g); });
+            page.addView(links, new LinearLayout.LayoutParams(-1, -2));
+        });
+    }
+    /** Everything the app knows about the next start, one line each. */
+    private void playDetails(GameInfo g) {
+        Properties app = Mods.load(appState(this));
+        fold("play", L.t("التفاصيل", "Details"), null, grey, () -> {
+            text(L.t("تشغيل نسختك من اللعبة (PS4) على Android عبر OCTR وFEX وshadPS4", "Runs your own copy of the game (PS4) on Android through OCTR, FEX and shadPS4"), 12, grey);
+            status(L.t("الحالة العامة", "Overall"), overallText(g.overall()), overallColor(g.overall()));
+            status(L.t("ملفات اللعبة", "Game files"), g.ready() ? L.t("جاهزة", "Ready") : g.problem, g.ready() ? good : bad);
+            status(L.t("المنطقة", "Region"), g.regionLine(),
+                   g.source.equals("conflict") || g.source.equals("manual") ? warn : g.usa() ? good : GameInfo.EUROPE.equals(g.region) ? warn : bad);
             String active = Drivers.active(this);
             Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
             status(L.t("تعريف الرسوم", "GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
                    d == null || d.status.equals("ok") ? good : warn);
-            String res = Mods.resolution(gr), why = Mods.resolutionProblem(this, res);
-            status(L.t("الرسوم", "Graphics"), Mods.presetName(gr) + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")) + (Mods.fps60(gr) && Mods.fps60Problem(GameInfo.read(this).usa(), why) == null ? " · 60 FPS" : ""),
-                   why == null ? good : warn);
             status(L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good);
             int on = 0, broken = 0;
             for (Mods.Mod m : Mods.list(this)) { if (m.enabled && m.problem == null) ++on; if (m.enabled && m.problem != null) ++broken; }
@@ -715,7 +835,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             int pads = Gamepad.connected().size();
             status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(Controls.active(this))) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
             status(L.t("انتظام الإطارات", "Frame pacing"), app.getProperty("pacing", "1").equals("0") ? L.t("متوقف", "Off") : L.t("يعمل", "On"), good);
-            if (testProgress != null) status(L.t("مجلد الحفظ", "Save folder"), L.t("اختبار: ", "Test: ") + L.ltr(testProgress), warn);
+            if (GameInfo.EUROPE.equals(g.title))
+                text(L.t("النسخة الأوروبية تجريبية: اختُبرت على هاتف واحد فقط. تدعم اختيار دقة التصيير وإيقاف ضبابية الحركة والمودات المصنوعة لها (مجلد \u2066mods-CUSA14876\u2069). الملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is experimental: tested on one phone only. It has the rendering resolutions, motion blur off, and mods made for it (folder mods-CUSA14876). Files made for the USA edition are never applied to it."), 13, warn);
         });
     }
     /** Auto (from the files), USA or Europe. The files win when they name a known edition: the save folder and the
@@ -763,20 +884,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (!g.ready()) button(g.unsupported() ? L.t("لماذا؟ (إعداد اللعبة)", "Why? (Game setup)") : L.t("إصلاح: إعداد اللعبة", "Fix it: Game setup"), v -> { setupOpen = true; build(); });
         Updater.Result ur = Updater.last;
         if (ur != null && ur.newer && ur.latest != null) {
-            TextView u = text("⬆ " + L.t("تحديث متاح: ", "Update available: ") + L.ltr(ur.latest.versionName) + L.t(" — حول", " — About"), 13, warn);
-            u.setOnClickListener(v -> { current = "about"; build(); });
+            TextView u = text("⬆ " + L.t("تحديث متاح: ", "Update available: ") + L.ltr(ur.latest.versionName), 14, warn);
+            u.setPadding(0, dp(12), 0, dp(12));
+            u.setOnClickListener(v -> turnTo("settings"));
         } else if (ur != null && ur.error != null)
             text(L.t("التحقق من التحديثات غير متاح الآن (", "Update check unavailable now (") + ur.error + ")", 12, grey);
-        if (GameInfo.EUROPE.equals(g.title))
-            text(L.t("النسخة الأوروبية تجريبية: اختُبرت على هاتف واحد فقط. تدعم اختيار دقة التصيير وإيقاف ضبابية الحركة والمودات المصنوعة لها (مجلد \u2066mods-CUSA14876\u2069). الملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is experimental: tested on one phone only. It has the rendering resolutions, motion blur off, and mods made for it (folder mods-CUSA14876). Files made for the USA edition are never applied to it."), 13, warn);
-        panel(() -> {
-            TextView head = text((logOpen ? "▾" : "▸") + L.t("  سجل التشغيل (game.log)", "  Run log (game.log)"), 16, white);
-            head.setOnClickListener(v -> { logOpen = !logOpen; build(); });
-            if (logOpen) {
-                mono(tail(new File(getExternalFilesDir(null), "game.log"), 60));
-                button(L.t("نسخ السجل", "Copy log"), v -> copy("game.log", tail(new File(getExternalFilesDir(null), "game.log"), 400)));
-            }
-        });
     }
     private static volatile boolean preparing;
     /** Before a start from the player's folder: the folder is still there and readable, the executable is the one the
@@ -1332,56 +1444,121 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("لهذه النسخة", "For this edition"), mine > 0 ? gb(mine) : L.t("لم تُبنَ بعد", "Not built yet"), mine > 0 ? good : grey);
             text(L.t("هذه ذاكرة Vulkan للـ Shaders وتُصنع على الهاتف تلقائيًا. تختلف عن ملفات الإقلاع (الخطوة ٣، تُصنع على الحاسب) وعن ذاكرة FEX JIT على القرص (متوقفة افتراضيًا ولا تحتاج شيئًا).",
                      "This is the Vulkan shader cache, made on the phone by itself. It is not the boot files (step 3, made on a computer), nor FEX's JIT disk cache (off by default, nothing to do)."), 12, grey);
-            text(L.t("تُبنى أثناء اللعب وتُحفظ لكل نسخة: في أول السباقات قد تتوقف الصورة لحظة عند أول ظهور مؤثر جديد، ثم يقل ذلك. يُعاد بناؤها تلقائيًا إذا تغيّر تنسيقها في تحديث للتطبيق. احذفها (الأدوات) فقط إذا ظهرت رسوم خاطئة بعد تغيير التعريف.",
-                     "It is built while you play and kept per edition: in the first races the picture may pause briefly when a new effect first appears, then less. It is rebuilt by itself if an app update changes its format. Delete it (Tools) only if graphics look wrong after a driver change."), 12, grey);
+            text(L.t("تُبنى أثناء اللعب وتُحفظ لكل نسخة: في أول السباقات قد تتوقف الصورة لحظة عند أول ظهور مؤثر جديد، ثم يقل ذلك. يُعاد بناؤها تلقائيًا إذا تغيّر تنسيقها في تحديث للتطبيق. احذفها (الإعدادات) فقط إذا ظهرت رسوم خاطئة بعد تغيير التعريف.",
+                     "It is built while you play and kept per edition: in the first races the picture may pause briefly when a new effect first appears, then less. It is rebuilt by itself if an app update changes its format. Delete it (Settings) only if graphics look wrong after a driver change."), 12, grey);
         });
     }
 
     // ================================ Settings ================================
-    private void settings() {
-        Button language = button("🌐 " + L.t("اللغة: ", "Language: ") + L.current().nativeName, v -> chooseLanguage());
-        language.setTextSize(13);
-        LinearLayout chips = new LinearLayout(this);
-        chips.setOrientation(LinearLayout.HORIZONTAL);
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(chips);
-        for (int i = 0; i < TABS.length; ++i) {
-            final String t = TABS[i];
-            TextView c = new TextView(this);
-            c.setText(tabNames()[i]);
-            c.setTextSize(14);
-            c.setTextColor(t.equals(tab) ? Color.BLACK : white);
-            c.setPadding(dp(14), dp(8), dp(14), dp(8));
-            c.setBackground(round(t.equals(tab) ? accent : card, dp(18)));
-            c.setOnClickListener(v -> { tab = t; build(); });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.setMarginEnd(dp(8));
-            chips.addView(c, lp);
-        }
-        page.addView(hs);
-        switch (tab) {
-            case "graphics": graphics(); break;
-            case "display": display(); break;
-            case "driver": driver(); break;
-            case "touch": controls(); break;
-            case "performance": performance(Mods.load(appState(this))); break;
-            case "defaults": defaults(); break;
-        }
-    }
-
-    // ================================ Online ================================
-    private void online() {
+    private void settings(GameInfo g) {
         panel(() -> {
-            text(L.t("غير متاح في نسخة Android", "Not available in the Android version"), 18, warn);
+            head(L.t("اللغة", "Language"));
+            button("🌐 " + L.t("اللغة: ", "Language: ") + L.current().nativeName, v -> chooseLanguage());
+        });
+        updates();
+        File crash = new File(getExternalFilesDir(null), "crash.txt");
+        fold("logs", L.t("سجل التشغيل والتشخيص", "Run log and diagnostics"), crash.isFile() ? "game.log · crash.txt" : "game.log", crash.isFile() ? warn : grey, () -> {
+            head(L.t("سجل التشغيل (game.log)", "Run log (game.log)"));
+            mono(tail(new File(getExternalFilesDir(null), "game.log"), 60));
+            File log = new File(getExternalFilesDir(null), "game.log"), old = new File(getExternalFilesDir(null), "game.log.old");
+            status("game.log", log.isFile() ? Saves.human(log.length()) : L.t("لا يوجد", "None"), grey);
+            status("game.log.old", old.isFile() ? Saves.human(old.length()) : L.t("لا يوجد", "None"), grey);
+            button(L.t("نسخ آخر تشغيل (game.log)", "Copy last run (game.log)"), v -> copy("game.log", tail(log, 600)));
+            button(L.t("نسخ التشغيل السابق (game.log.old)", "Copy previous run (game.log.old)"), v -> copy("game.log.old", tail(old, 600)));
+            status("crash.txt", crash.isFile() ? Saves.human(crash.length()) + L.t(" (أعطال التطبيق)", " (app crashes)") : L.t("لا أعطال مسجلة", "No crashes recorded"), crash.isFile() ? warn : good);
+            if (crash.isFile()) button(L.t("نسخ سجل الأعطال (crash.txt)", "Copy crash log (crash.txt)"), v -> copy("crash.txt", tail(crash, 300)));
+            head(L.t("التشخيص", "Diagnostics"));
+            mono(diagnostics(g, false));
+            button(L.t("تصدير تقرير التشخيص", "Export diagnostics report"), v -> act(io(() -> {
+                String report = diagnostics(g, true);
+                File dir = new File(getExternalFilesDir(null), "diagnostics");
+                dir.mkdirs();
+                File out = new File(dir, "report-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".txt");
+                Files.write(out.toPath(), report.getBytes(StandardCharsets.UTF_8));
+                copy("diagnostics", report);
+                text(L.t("حُفظ في Android/data/", "Saved to Android/data/") + getPackageName() + "/files/diagnostics/" + out.getName() + L.t(" ونُسخ إلى الحافظة.", " and copied to the clipboard."), 13, good);
+            })));
+            text(L.t("التقرير: الجهاز، والتعريف، والإعدادات، وحالة الملفات، وآخر 150 سطرًا من السجل. لا يحتوي اسمك ولا ملفات اللعبة ولا الحفظ.", "The report: device, driver, settings, file status and the last 150 log lines. It contains no name, no game files and no saves."), 12, grey);
+        });
+        fold("files", L.t("الملفات وذاكرة الـ Shaders", "Files and shader cache"), null, grey, () -> {
+            head(L.t("التحقق من الملفات", "File check"));
+            if (g.inPlace()) status(L.t("مجلد اللعبة", "Game folder"), g.folderProblem.isEmpty() ? L.t("يُقرأ في مكانه: ", "Read in place: ") + g.reg.where : g.folderProblem, g.folderProblem.isEmpty() ? good : bad);
+            else status("game/eboot.bin", g.eboot ? Saves.human(g.ebootSize) : L.t("غير موجود", "Missing"), g.eboot ? good : bad);
+            if (g.inPlace() && g.folderProblem.isEmpty()) {
+                button(L.t("قياس سرعة القراءة من المجلد", "Measure reading speed from the folder"), v -> speedTest());
+                if (setupNote != null && setupNote.contains("MB/s")) mono(setupNote);
+            }
+            status("param.sfo", g.sfo ? g.title + " " + g.version : L.t("غير موجود", "Missing"), g.sfo ? good : bad);
+            for (Map.Entry<String, Boolean> b : g.boot.entrySet()) status("boot/" + b.getKey(), b.getValue() ? magic(new File(GameInfo.bootDir(this), b.getKey())) : L.t("ناقص", "Incomplete"), b.getValue() ? good : bad);
+            Button sha = button(L.t("حساب بصمة eboot.bin (SHA-256) ومطابقتها مع المودات", "Compute eboot.bin's fingerprint (SHA-256) and match it against the mods"), null);
+            sha.setOnClickListener(v -> {
+                sha.setText(L.t("جارٍ الحساب…", "Computing…"));
+                sha.setEnabled(false);
+                new Thread(() -> {
+                    String m;
+                    try {
+                        String s = Mods.gameSha(this);
+                        String want = "";
+                        try { want = new org.json.JSONObject(new String(Files.readAllBytes(new File(new File(getExternalFilesDir(null), Mods.graphicsFolder(GameInfo.read(this).title)), "graphics.json").toPath()), StandardCharsets.UTF_8)).optString("eboot_sha256"); }
+                        catch (Exception ignored) { }
+                        m = "SHA-256: " + s + "\n" + (want.isEmpty() ? L.t("لا توجد ملفات دقة لمقارنتها", "No resolution files to compare with") : want.equalsIgnoreCase(s) ? L.t("يطابق ملفات الدقة والمودات", "Matches the resolution files and mods") : L.t("لا يطابق ملفات الدقة (صُنعت لملف آخر)", "Does not match the resolution files (made for another file)"));
+                    } catch (Exception e) { m = L.t("تعذر: ", "Failed: ") + e.getMessage(); }
+                    final String msg = m;
+                    runOnUiThread(() -> { sha.setText(msg); sha.setTextSize(12); });
+                }).start();
+            });
+            head(L.t("ذاكرة الـ Shaders المؤقتة", "Shader cache"));
+            File user = new File(getFilesDir(), "user");
+            long size = Saves.size(new File(user, "shader")) + Saves.size(new File(user, "cache"));
+            status(L.t("الحجم", "Size"), Saves.human(size), grey);
+            text(L.t("تسرّع التحميل والسباقات بعد أول مرة. احذفها فقط إذا ظهرت رسوم خاطئة بعد تحديث تعريف؛ أول تشغيل بعدها أبطأ.", "Speeds up loading and races after the first time. Delete it only if wrong graphics appear after a driver update; the first start after that is slower."), 12, grey);
+            boolean running = Game.current != null && Game.current.running();
+            Button clear = button(L.t("حذف ذاكرة الـ Shaders", "Delete shader cache"), v -> confirm(L.t("حذف ذاكرة الـ Shaders", "Delete shader cache"), L.t("حذف ", "Delete ") + Saves.human(size) + L.t("؟ لا يمس الحفظ.", "? Saves are not touched."), () -> {
+                Saves.deleteTree(new File(user, "shader"));
+                Saves.deleteTree(new File(user, "cache"));
+                build();
+            }));
+            clear.setEnabled(size > 0 && !running);
+        });
+        fold("defaults", L.t("استعادة الافتراضي", "Restore Defaults"), null, grey, this::defaults);
+        fold("online", L.t("اللعب عبر الإنترنت", "Online play"), L.t("غير متاح في نسخة Android", "Not available in the Android version"), grey, () -> {
             text(L.t("اللعب عبر الإنترنت في نسخة الكمبيوتر يمر بمكوّنات خاصة بها (خدمة Epic Online Services عبر جسر eosbridge، ", "Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, ")
                  + L.t("وخادم RyuNet للمطابقة، وتسجيل الدخول بـ Discord). هذه المكوّنات لم تُنقل إلى Android، والتطبيق يستعمل الإنترنت ", "the RyuNet matchmaking server and Discord sign-in). These components were not ported to Android; the app uses the internet ")
                  + L.t("فقط للتحقق من تحديثات التطبيق وتنزيلها. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only to check for and download app updates. So there is no online play option here."), 14, grey);
             text(L.t("المتاح: كل أنماط اللعب دون اتصال (المغامرة، السباق الفردي، الكؤوس، التحديات).", "Available: every offline mode (Adventure, single race, cups, challenges)."), 14, white);
         });
+        panel(() -> {
+            head("CTR Nitro-Fueled Android");
+            text(L.t("مشروع مفتوح المصدر يشغّل نسختك من اللعبة على Android. لا يحتوي التطبيق أي ملف من اللعبة.", "An open-source project that runs your own copy of the game on Android. The app contains no game file."), 13, grey);
+            text(L.t("الروابط", "Links"), 15, white);
+            text(L.ltr(Updater.PAGE), 12, grey).setTextIsSelectable(true);
+            text(L.ltr("https://github.com/" + Updater.REPO + "/issues") + "  " + L.t("(الملاحظات والأخطاء)", "(feedback and bugs)"), 12, grey).setTextIsSelectable(true);
+        });
+        fold("licences", L.t("التراخيص والمصدر", "Licences and source"), "GPL-2.0-or-later", grey, () -> {
+            text(L.t("التطبيق ومكتباته مرخّصة بـ GPL-2.0 أو أحدث، مع مكونات MIT وBSD وApache مذكورة في الإشعارات. الشيفرة المصدرية الكاملة ", "The app and its libraries are licensed under GPL-2.0 or later, with MIT, BSD and Apache components listed in the notices. The complete corresponding ")
+                 + L.t("المطابقة لكل إصدار مرفقة بإصداره في GitHub (ملف ‎-source.tar.xz). لا يحتوي التطبيق أي ملف من اللعبة.", "source of each version is attached to its GitHub release (the -source.tar.xz file). The app contains no game file."), 12, grey);
+            button(L.t("إشعارات المكونات (THIRD_PARTY_NOTICES)", "Component notices (THIRD_PARTY_NOTICES)"), v -> showAsset("THIRD_PARTY_NOTICES.md"));
+            button(L.t("نص رخصة GPL-2.0", "GPL-2.0 licence text"), v -> showAsset("GPL-2.0.txt"));
+            button(L.t("المصدر والبناء", "Source and build (SOURCE)"), v -> showAsset("SOURCE.md"));
+            button(L.t("نصوص تراخيص المكتبات المضمّنة", "Licence texts of bundled libraries"), v -> {
+                StringBuilder all = new StringBuilder();
+                try {
+                    for (String n : getAssets().list("licenses/third-party")) {
+                        all.append("==== ").append(n).append(" ====\n");
+                        all.append(new String(readAll(getAssets().open("licenses/third-party/" + n)), StandardCharsets.UTF_8)).append("\n\n");
+                    }
+                } catch (Exception e) { all.append(e.getMessage()); }
+                showText(L.t("نصوص تراخيص المكتبات المضمّنة", "Licence texts of bundled libraries"), all.toString());
+            });
+        });
     }
 
-    // ================================ Gamepad ================================
+    // ================================ Controls: touch and gamepad ================================
+    private void controlsPage() {
+        int pads = Gamepad.connected().size();
+        chips(new String[] {"touch", "gamepad"}, new String[] {"👆 " + L.t("أزرار اللمس", "Touch controls"), "🎮 " + L.t("يد التحكم", "Gamepad") + (pads > 0 ? " (" + pads + ")" : "")}, controlsTab, k -> controlsTab = k);
+        if (onGamepad()) gamepadPage(); else panel(this::controls);
+    }
     private void gamepadPage() {
         List<InputDevice> pads = Gamepad.connected();
         panel(() -> {
@@ -1443,15 +1620,25 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         padView.setText((d == null ? "" : d.getName() + "\n") + (w.isEmpty() ? L.t("(لا شيء مضغوط)", "(nothing pressed)") : w) + (lastKey == null ? "" : L.t("\nآخر زر: ", "\nLast button: ") + lastKey));
     }
 
-    // ================================ Mods ================================
+    // ================================ Saves & Mods ================================
+    private void savesAndMods(GameInfo g) {
+        chips(new String[] {"saves", "mods", "dlc", "achievements"},
+            new String[] {L.t("الحفظ", "Saves"), L.t("المودات", "Mods"), L.t("المحتوى الإضافي", "DLC"), L.t("الإنجازات", "Achievements")}, savesTab, k -> savesTab = k);
+        switch (savesTab) {
+            case "mods": modsPage(g); break;
+            case "dlc": dlc(g); break;
+            case "achievements": achievements(g); break;
+            default: savesPage();
+        }
+    }
     private void modsPage(GameInfo g) {
         panel(() -> {
             status(L.t("لعبتك", "Your game"), GameInfo.regionArabic(g.title) + " " + g.version + " (" + (g.title.isEmpty() ? "?" : g.title) + ")", g.usa() ? good : warn);
-            text(L.t("كل مود مربوط بنسخة اللعبة (الأمريكية أو الأوروبية) وإصدارها وبصمة SHA-256 لملف تشغيلك. مودات نسختك في المجلد ", "Each mod is tied to the game's edition (USA or European), its version and your executable's SHA-256. Your edition's mods are in the folder ")
+            details("mods", () -> text(L.t("كل مود مربوط بنسخة اللعبة (الأمريكية أو الأوروبية) وإصدارها وبصمة SHA-256 لملف تشغيلك. مودات نسختك في المجلد ", "Each mod is tied to the game's edition (USA or European), its version and your executable's SHA-256. Your edition's mods are in the folder ")
                  + L.ltr(Mods.modsFolder(g.title)) + L.t("، ولكل نسخة اختياراتها. ", ", and each edition keeps its own choices. ")
-                 + L.t("ويرفض التطبيق أي مود لا يطابق لعبتك ويذكر السبب. لا يغيّر أي مود ملفات اللعبة، والمود الذي يغيّر التقدم يستعمل حفظًا منفصلًا.", "The app refuses any mod that does not match your game and says why. No mod changes the game files, and a mod that changes progress uses a separate save."), 13, grey);
+                 + L.t("ويرفض التطبيق أي مود لا يطابق لعبتك ويذكر السبب. لا يغيّر أي مود ملفات اللعبة، والمود الذي يغيّر التقدم يستعمل حفظًا منفصلًا.", "The app refuses any mod that does not match your game and says why. No mod changes the game files, and a mod that changes progress uses a separate save."), 13, grey));
         });
-        mods();
+        panel(this::mods);
     }
 
     // ================================ Saves ================================
@@ -1459,21 +1646,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (saveMessage != null) text(saveMessage, 14, saveMessage.startsWith(L.t("خطأ", "Error")) ? bad : good);
         boolean running = Game.current != null && Game.current.running();
         if (running) text(L.t("اللعبة تعمل الآن: الاستعادة متوقفة حتى تخرج منها.", "The game is running: restore is off until you leave it (Exit Game)."), 14, warn);
-        text(L.t("كل حفظ داخل مجلد رقم نسخته (CUSA13795 أمريكية، CUSA14876 أوروبية)، فلا يختلط حفظ النسختين، ولا تنسخ الاستعادة إلا داخل نفس النسخة ونفس الخانة. ", "Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the two editions' saves never mix, and restore copies only within the same edition and slot. ")
-             + L.t("قبل كل استعادة تُؤخذ نسخة يدوية مما هو موجود.", "Before each restore, a manual backup of what is there is made."), 13, grey);
-        panel(() -> {
-            text(L.t("نسخة خارج الهاتف", "A copy off the phone"), 17, white);
-            text(L.t("الحفظ ونسخه داخل مجلدات لا يقرؤها الكمبيوتر مباشرة. «تصدير الحفظ» ينسخ الحفظ الأساسي ونسخه التلقائية واليدوية وحفظ المودات إلى مجلد تختاره، ", "Saves and their backups are in folders a computer cannot read directly. \"Export saves\" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose, ")
-                 + L.t("داخل مجلد جديد CTRNF-saves-<التاريخ> مع SHA256SUMS.txt. لا يُغيَّر الحفظ ولا يُستبدل أي ملف. في المنتقي أنشئ مجلدًا جديدًا (مثل Download/CTRNF-saves) واختره: Android لا يسمح باختيار Download نفسه.", "inside a new folder CTRNF-saves-<date> with SHA256SUMS.txt. The saves are not changed and no file is replaced. In the picker, create a new folder (such as Download/CTRNF-saves) and choose it: Android does not allow choosing Download itself."), 13, grey);
-            Button ex = button(L.t("تصدير الحفظ إلى مجلد…", "Export saves to a folder…"), v -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                try { startActivityForResult(i, EXPORT_SAVES); }
-                catch (android.content.ActivityNotFoundException e) { saveMessage = L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"); build(); }
-            });
-            ex.setEnabled(!running && !exporting && !backupWorking);
-        });
-        editionBackups(running);
         for (Saves.Profile p : Saves.profiles(this, testProgress)) {
             List<Saves.Slot> slots = Saves.slots(p);
             panel(() -> {
@@ -1500,6 +1672,22 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 }
             });
         }
+        editionBackups(running);
+        fold("out", L.t("نسخة خارج الهاتف", "A copy off the phone"), null, grey, () -> {
+            text(L.t("الحفظ ونسخه داخل مجلدات لا يقرؤها الكمبيوتر مباشرة. «تصدير الحفظ» ينسخ الحفظ الأساسي ونسخه التلقائية واليدوية وحفظ المودات إلى مجلد تختاره، ", "Saves and their backups are in folders a computer cannot read directly. \"Export saves\" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose, ")
+                 + L.t("داخل مجلد جديد CTRNF-saves-<التاريخ> مع SHA256SUMS.txt. لا يُغيَّر الحفظ ولا يُستبدل أي ملف. في المنتقي أنشئ مجلدًا جديدًا (مثل Download/CTRNF-saves) واختره: Android لا يسمح باختيار Download نفسه.", "inside a new folder CTRNF-saves-<date> with SHA256SUMS.txt. The saves are not changed and no file is replaced. In the picker, create a new folder (such as Download/CTRNF-saves) and choose it: Android does not allow choosing Download itself."), 13, grey);
+            Button ex = button(L.t("تصدير الحفظ إلى مجلد…", "Export saves to a folder…"), v -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try { startActivityForResult(i, EXPORT_SAVES); }
+                catch (android.content.ActivityNotFoundException e) { saveMessage = L.t("خطأ: لا يوجد منتقي مجلدات في هذا الجهاز", "Error: this device has no folder picker"); build(); }
+            });
+            ex.setEnabled(!running && !exporting && !backupWorking);
+        });
+        panel(() -> details("saves", () -> {
+            text(L.t("كل حفظ داخل مجلد رقم نسخته (CUSA13795 أمريكية، CUSA14876 أوروبية)، فلا يختلط حفظ النسختين، ولا تنسخ الاستعادة إلا داخل نفس النسخة ونفس الخانة. ", "Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the two editions' saves never mix, and restore copies only within the same edition and slot. ")
+                 + L.t("قبل كل استعادة تُؤخذ نسخة يدوية مما هو موجود.", "Before each restore, a manual backup of what is there is made."), 13, grey);
+        }));
     }
 
     // ---- Export Save / Import / Restore Save: one edition, any folder the user picks (SaveBackup, SaveExport) ----
@@ -1515,10 +1703,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         for (String t : GameFolder.EDITIONS) SaveBackup.recover(new File(p.root, "savedata/1"), t); // a restore cut short
         panel(() -> {
             text(L.t("تصدير الحفظ واستعادته", "Export and restore a save"), 17, white);
-            text(L.t("يبقى حفظك داخل التطبيق ويُستعمل كالمعتاد. «تصدير الحفظ» ينسخ حفظ نسخة واحدة ونسخه الاحتياطية إلى مجلد تختاره في الهاتف، داخل مجلد جديد CTR-port-Save-Backup-<التاريخ> مع قائمة بصمات SHA-256. ",
-                     "Your save stays inside the app and is used as usual. \"Export Save\" copies one edition's save and its backups to a folder you choose on the phone, inside a new folder CTR-port-Save-Backup-<date> with a list of SHA-256 fingerprints. ")
-                 + L.t("«استيراد / استعادة الحفظ» يقرأ مجلد نسخة كهذا ويتحقق منه كاملًا، ويعرض تفاصيله ويطلب تأكيدك، ويحفظ حفظك الحالي نسخةً احتياطية قبل وضعه مكانه. نسخة الأمريكية لا تُستعاد في الأوروبية ولا العكس.",
-                       "\"Import / Restore Save\" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round."), 12, grey);
             if (testProgress != null) text(L.t("وضع الاختبار: الأزرار تعمل على مجلد الاختبار فقط.", "Test mode: these buttons act on the test folder only."), 12, warn);
             if (backupWorking) {
                 android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -1537,6 +1721,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 im.setEnabled(!running && !backupWorking && !exporting);
             }
             if (running) text(L.t("اللعبة تعمل: التصدير والاستعادة متوقفان حتى تخرج منها.", "The game is running: export and restore are off until you leave it (Exit Game)."), 12, warn);
+            details("export", () -> text(L.t("يبقى حفظك داخل التطبيق ويُستعمل كالمعتاد. «تصدير الحفظ» ينسخ حفظ نسخة واحدة ونسخه الاحتياطية إلى مجلد تختاره في الهاتف، داخل مجلد جديد CTR-port-Save-Backup-<التاريخ> مع قائمة بصمات SHA-256. ",
+                     "Your save stays inside the app and is used as usual. \"Export Save\" copies one edition's save and its backups to a folder you choose on the phone, inside a new folder CTR-port-Save-Backup-<date> with a list of SHA-256 fingerprints. ")
+                 + L.t("«استيراد / استعادة الحفظ» يقرأ مجلد نسخة كهذا ويتحقق منه كاملًا، ويعرض تفاصيله ويطلب تأكيدك، ويحفظ حفظك الحالي نسخةً احتياطية قبل وضعه مكانه. نسخة الأمريكية لا تُستعاد في الأوروبية ولا العكس.",
+                       "\"Import / Restore Save\" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round."), 12, grey));
         });
     }
 
@@ -1703,103 +1891,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
     }
 
-    // ================================ Tools ================================
-    private void tools(GameInfo g) {
-        panel(() -> {
-            text(L.t("التشخيص", "Diagnostics"), 17, white);
-            mono(diagnostics(g, false));
-            button(L.t("تصدير تقرير التشخيص", "Export diagnostics report"), v -> act(io(() -> {
-                String report = diagnostics(g, true);
-                File dir = new File(getExternalFilesDir(null), "diagnostics");
-                dir.mkdirs();
-                File out = new File(dir, "report-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date()) + ".txt");
-                Files.write(out.toPath(), report.getBytes(StandardCharsets.UTF_8));
-                copy("diagnostics", report);
-                text(L.t("حُفظ في Android/data/", "Saved to Android/data/") + getPackageName() + "/files/diagnostics/" + out.getName() + L.t(" ونُسخ إلى الحافظة.", " and copied to the clipboard."), 13, good);
-            })));
-            text(L.t("التقرير: الجهاز، والتعريف، والإعدادات، وحالة الملفات، وآخر 150 سطرًا من السجل. لا يحتوي اسمك ولا ملفات اللعبة ولا الحفظ.", "The report: device, driver, settings, file status and the last 150 log lines. It contains no name, no game files and no saves."), 12, grey);
-        });
-        panel(() -> {
-            text(L.t("التحقق من الملفات", "File check"), 17, white);
-            if (g.inPlace()) status(L.t("مجلد اللعبة", "Game folder"), g.folderProblem.isEmpty() ? L.t("يُقرأ في مكانه: ", "Read in place: ") + g.reg.where : g.folderProblem, g.folderProblem.isEmpty() ? good : bad);
-            else status("game/eboot.bin", g.eboot ? Saves.human(g.ebootSize) : L.t("غير موجود", "Missing"), g.eboot ? good : bad);
-            if (g.inPlace() && g.folderProblem.isEmpty()) {
-                button(L.t("قياس سرعة القراءة من المجلد", "Measure reading speed from the folder"), v -> speedTest());
-                if (setupNote != null && setupNote.contains("MB/s")) mono(setupNote);
-            }
-            status("param.sfo", g.sfo ? g.title + " " + g.version : L.t("غير موجود", "Missing"), g.sfo ? good : bad);
-            for (Map.Entry<String, Boolean> b : g.boot.entrySet()) status("boot/" + b.getKey(), b.getValue() ? magic(new File(GameInfo.bootDir(this), b.getKey())) : L.t("ناقص", "Incomplete"), b.getValue() ? good : bad);
-            Button sha = button(L.t("حساب بصمة eboot.bin (SHA-256) ومطابقتها مع المودات", "Compute eboot.bin's fingerprint (SHA-256) and match it against the mods"), null);
-            sha.setOnClickListener(v -> {
-                sha.setText(L.t("جارٍ الحساب…", "Computing…"));
-                sha.setEnabled(false);
-                new Thread(() -> {
-                    String m;
-                    try {
-                        String s = Mods.gameSha(this);
-                        String want = "";
-                        try { want = new org.json.JSONObject(new String(Files.readAllBytes(new File(new File(getExternalFilesDir(null), Mods.graphicsFolder(GameInfo.read(this).title)), "graphics.json").toPath()), StandardCharsets.UTF_8)).optString("eboot_sha256"); }
-                        catch (Exception ignored) { }
-                        m = "SHA-256: " + s + "\n" + (want.isEmpty() ? L.t("لا توجد ملفات دقة لمقارنتها", "No resolution files to compare with") : want.equalsIgnoreCase(s) ? L.t("يطابق ملفات الدقة والمودات", "Matches the resolution files and mods") : L.t("لا يطابق ملفات الدقة (صُنعت لملف آخر)", "Does not match the resolution files (made for another file)"));
-                    } catch (Exception e) { m = L.t("تعذر: ", "Failed: ") + e.getMessage(); }
-                    final String msg = m;
-                    runOnUiThread(() -> { sha.setText(msg); sha.setTextSize(12); });
-                }).start();
-            });
-        });
-        panel(() -> {
-            text(L.t("السجلات", "Logs"), 17, white);
-            File log = new File(getExternalFilesDir(null), "game.log"), old = new File(getExternalFilesDir(null), "game.log.old");
-            status("game.log", log.isFile() ? Saves.human(log.length()) : L.t("لا يوجد", "None"), grey);
-            status("game.log.old", old.isFile() ? Saves.human(old.length()) : L.t("لا يوجد", "None"), grey);
-            button(L.t("نسخ آخر تشغيل (game.log)", "Copy last run (game.log)"), v -> copy("game.log", tail(log, 600)));
-            button(L.t("نسخ التشغيل السابق (game.log.old)", "Copy previous run (game.log.old)"), v -> copy("game.log.old", tail(old, 600)));
-            File crash = new File(getExternalFilesDir(null), "crash.txt");
-            status("crash.txt", crash.isFile() ? Saves.human(crash.length()) + L.t(" (أعطال التطبيق)", " (app crashes)") : L.t("لا أعطال مسجلة", "No crashes recorded"), crash.isFile() ? warn : good);
-            if (crash.isFile()) button(L.t("نسخ سجل الأعطال (crash.txt)", "Copy crash log (crash.txt)"), v -> copy("crash.txt", tail(crash, 300)));
-        });
-        panel(() -> {
-            text(L.t("تعريف الرسوم", "GPU driver"), 17, white);
-            String active = Drivers.active(this);
-            Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
-            status(L.t("الجهاز", "Device"), Drivers.device(), grey);
-            status(L.t("المستعمل", "In use"), d == null ? L.t("Turnip المدمج، Mesa ", "Bundled Turnip, Mesa ") + Drivers.bundledVersion(this) : d.name + " " + d.version, good);
-            if (d != null) { status(L.t("الحالة", "Status"), d.state() + (d.error.isEmpty() ? "" : ": " + Drivers.reason(d.error)), d.status.equals("ok") ? good : warn); status("GPU", d.gpu, grey); }
-            button(L.t("إدارة التعريفات (الإعدادات ← تعريف الرسوم)", "Manage drivers (Settings → GPU driver)"), v -> { current = "settings"; tab = "driver"; build(); });
-        });
-        panel(() -> {
-            text(L.t("ذاكرة الـ Shaders المؤقتة", "Shader cache"), 17, white);
-            File user = new File(getFilesDir(), "user");
-            long size = Saves.size(new File(user, "shader")) + Saves.size(new File(user, "cache"));
-            status(L.t("الحجم", "Size"), Saves.human(size), grey);
-            text(L.t("تسرّع التحميل والسباقات بعد أول مرة. احذفها فقط إذا ظهرت رسوم خاطئة بعد تحديث تعريف؛ أول تشغيل بعدها أبطأ.", "Speeds up loading and races after the first time. Delete it only if wrong graphics appear after a driver update; the first start after that is slower."), 12, grey);
-            boolean running = Game.current != null && Game.current.running();
-            Button clear = button(L.t("حذف ذاكرة الـ Shaders", "Delete shader cache"), v -> confirm(L.t("حذف ذاكرة الـ Shaders", "Delete shader cache"), L.t("حذف ", "Delete ") + Saves.human(size) + L.t("؟ لا يمس الحفظ.", "? Saves are not touched."), () -> {
-                Saves.deleteTree(new File(user, "shader"));
-                Saves.deleteTree(new File(user, "cache"));
-                build();
-            }));
-            clear.setEnabled(size > 0 && !running);
-        });
-        panel(() -> {
-            text(L.t("التراخيص والمصدر", "Licences and source"), 17, white);
-            text(L.t("التطبيق ومكتباته مرخّصة بـ GPL-2.0 أو أحدث، مع مكونات MIT وBSD وApache مذكورة في الإشعارات. الشيفرة المصدرية الكاملة ", "The app and its libraries are licensed under GPL-2.0 or later, with MIT, BSD and Apache components listed in the notices. The complete corresponding ")
-                 + L.t("المطابقة لكل إصدار مرفقة بإصداره في GitHub (ملف ‎-source.tar.xz). لا يحتوي التطبيق أي ملف من اللعبة.", "source of each version is attached to its GitHub release (the -source.tar.xz file). The app contains no game file."), 12, grey);
-            button(L.t("إشعارات المكونات (THIRD_PARTY_NOTICES)", "Component notices (THIRD_PARTY_NOTICES)"), v -> showAsset("THIRD_PARTY_NOTICES.md"));
-            button(L.t("نص رخصة GPL-2.0", "GPL-2.0 licence text"), v -> showAsset("GPL-2.0.txt"));
-            button(L.t("المصدر والبناء", "Source and build (SOURCE)"), v -> showAsset("SOURCE.md"));
-            button(L.t("نصوص تراخيص المكتبات المضمّنة", "Licence texts of bundled libraries"), v -> {
-                StringBuilder all = new StringBuilder();
-                try {
-                    for (String n : getAssets().list("licenses/third-party")) {
-                        all.append("==== ").append(n).append(" ====\n");
-                        all.append(new String(readAll(getAssets().open("licenses/third-party/" + n)), StandardCharsets.UTF_8)).append("\n\n");
-                    }
-                } catch (Exception e) { all.append(e.getMessage()); }
-                showText(L.t("نصوص تراخيص المكتبات المضمّنة", "Licence texts of bundled libraries"), all.toString());
-            });
-        });
-    }
     private static byte[] readAll(java.io.InputStream in) throws java.io.IOException {
         try (java.io.InputStream i = in) {
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
@@ -1855,49 +1946,99 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         return s.toString();
     }
 
-    // ---- Graphics: the render resolution and motion blur (game patches, Mods.java) ----
-    private void graphics() {
-        section(L.t("الرسوم — دقة التصيير داخل اللعبة", "Graphics — rendering resolution in the game"));
+    // ================================ Graphics & Performance ================================
+    /** In order of what matters most to the player: the resolution, then smoothness, the picture on the screen, the
+     *  measurements, and last the driver. The stored keys are those of every earlier version (Mods.java, Display.java). */
+    private void graphics(GameInfo game) {
         Properties g = Mods.load(Mods.graphicsState(this));
+        panel(() -> resolution(g));
+        panel(() -> smoothness(game, g));
+        fold("display", L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good, this::display);
+        panel(() -> measurement(Mods.load(appState(this))));
+        String active = Drivers.active(this);
+        Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
+        fold("driver", L.t("متقدم: تعريف الرسوم", "Advanced: GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
+            d == null || d.status.equals("ok") ? good : warn, this::driver);
+        Button reset = button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));
+        ((LinearLayout.LayoutParams) reset.getLayoutParams()).topMargin = dp(14);
+    }
+
+    // ---- Resolution, 60 FPS and motion blur (game patches, Mods.java) ----
+    private void resolution(Properties g) {
+        head(L.t("دقة التصيير", "Rendering resolution"));
         String preset = g.getProperty("preset", "balanced");
         String[] labels = Mods.presetLabels();
         RadioGroup presets = new RadioGroup(this);
         for (int i = 0; i < Mods.PRESETS.length; ++i) {
-            RadioButton r = radio(presets, 100 + i, labels[i], Mods.PRESETS[i].equals(preset));
-            String res = i == 0 ? "720" : i == 1 ? "900" : i == 3 ? "1440" : i == 4 ? "2160" : i == 5 ? "480" : null;
-            String why = res == null ? null : Mods.resolutionProblem(this, res);
-            if (Mods.PRESETS[i].equals("fps60")) why = Mods.fps60Problem(GameInfo.read(this).usa(), why);
-            if (why != null) { r.setEnabled(false); r.setText(labels[i] + L.t("\n  غير متاح: ", "\n  Not available: ") + why); }
+            if (Mods.PRESETS[i].equals("fps60")) continue; // the switch below
+            Properties p = new Properties();
+            p.setProperty("preset", Mods.PRESETS[i]);
+            boolean custom = Mods.PRESETS[i].equals("custom");
+            String why = custom ? null : Mods.resolutionProblem(this, Mods.resolution(p));
+            String name = custom ? labels[i] : L.ltr(Mods.resolution(p) + "p") + "  ·  " + L.head(labels[i]), what = labels[i].contains(" — ") ? labels[i].substring(labels[i].indexOf(" — ") + 3) : "";
+            android.text.SpannableString t = new android.text.SpannableString(name + (why != null ? L.t("\n  غير متاح: ", "\n  Not available: ") + why : what.isEmpty() ? "" : "\n" + what));
+            t.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, name.length(), 0);
+            if (t.length() > name.length()) {
+                t.setSpan(new android.text.style.RelativeSizeSpan(.85f), name.length(), t.length(), 0);
+                t.setSpan(new android.text.style.ForegroundColorSpan(grey), name.length(), t.length(), 0);
+            }
+            RadioButton r = radio(presets, 100 + i, "", Mods.PRESETS[i].equals(preset));
+            r.setText(t);
+            r.setEnabled(why == null);
         }
-        presets.setOnCheckedChangeListener((grp, id) -> act(() -> { g.setProperty("preset", Mods.PRESETS[id - 100]); saveGraphics(g); }));
+        presets.setOnCheckedChangeListener((grp, id) -> act(() -> { Mods.setPreset(g, Mods.PRESETS[id - 100]); saveGraphics(g); }));
         page.addView(presets);
         if (preset.equals("custom")) {
             text(L.t("دقة التصيير الداخلية", "Internal rendering resolution"), 15, white);
-            RadioGroup res = new RadioGroup(this);
-            res.setOrientation(LinearLayout.HORIZONTAL);
+            RadioGroup res = new RadioGroup(this); // three to a row would need two groups: a list, as above
             for (int i = 0; i < Mods.RESOLUTIONS.length; ++i)
                 radio(res, 200 + i, Mods.RESOLUTIONS[i] + "p", Mods.RESOLUTIONS[i].equals(Mods.resolution(g)))
                     .setEnabled(Mods.resolutionProblem(this, Mods.RESOLUTIONS[i]) == null);
             res.setOnCheckedChangeListener((grp, id) -> act(() -> { g.setProperty("render_res", Mods.RESOLUTIONS[id - 200]); saveGraphics(g); }));
+            res.setPadding(dp(18), 0, 0, 0);
             page.addView(res);
-            CheckBox blur = new CheckBox(this);
-            blur.setText(L.t("ضبابية الحركة", "Motion blur"));
-            blur.setTextColor(white);
-            blur.setChecked(Mods.motionBlur(g));
-            blur.setOnCheckedChangeListener((v, on) -> act(() -> { g.setProperty("motion_blur", on ? "1" : "0"); saveGraphics(g); }));
-            page.addView(blur);
         }
-        text(L.t("الحالي: تصيير ", "Now: rendering ") + Mods.resolution(g) + L.t("p، ضبابية الحركة ", "p, motion blur ") + (Mods.motionBlur(g) ? L.t("تعمل", "on") : L.t("متوقفة", "off"))
-             + (Mods.fps60(g) ? L.t("، حد الإطارات 60 (يرتفع الحِمل والحرارة؛ عُد إلى الأداء للعب الطويل)", ", frame limit 60 (more load and heat; go back to Performance for long play)") : "")
-             + L.t(".\nالإخراج: 1920×1080 حتى 1080p، و3840×2160 فوقها. طريقة وضعه على الشاشة في قسم العرض.\n", ".\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.\n")
-             + L.t("غير متاح في هذه النسخة: جودة الخامات، الظلال، تنعيم الحواف، الترشيح، وجودة المؤثرات (الأسباب في التقرير).", "Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report)."), 13, grey);
-        button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));
+        if (Mods.fps60(g)) text(L.t("خيار \u206660 FPS\u2069 يعمل دائمًا بدقة 480p. اختيار دقة من هنا يوقفه.", "The 60 FPS option always renders at 480p. Choosing a resolution here turns it off."), 13, warn);
+        details("graphics", () -> {
+            text(L.t("الحالي: تصيير ", "Now: rendering ") + Mods.resolution(g) + L.t("p، ضبابية الحركة ", "p, motion blur ") + (Mods.motionBlur(g) ? L.t("تعمل", "on") : L.t("متوقفة", "off"))
+                 + (Mods.fps60(g) ? L.t("، حد الإطارات 60 (يرتفع الحِمل والحرارة؛ عُد إلى الأداء للعب الطويل)", ", frame limit 60 (more load and heat; go back to Performance for long play)") : "")
+                 + L.t(".\nالإخراج: 1920×1080 حتى 1080p، و3840×2160 فوقها. طريقة وضعه على الشاشة في قسم العرض.\n", ".\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.\n")
+                 + L.t("غير متاح في هذه النسخة: جودة الخامات، الظلال، تنعيم الحواف، الترشيح، وجودة المؤثرات (الأسباب في التقرير).", "Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report)."), 13, grey);
+        });
     }
+    private void smoothness(GameInfo game, Properties g) {
+        head(L.t("السلاسة", "Smoothness"));
+        String why = Mods.fps60Problem(game.usa(), Mods.resolutionProblem(this, "480")), all = Mods.presetLabels()[java.util.Arrays.asList(Mods.PRESETS).indexOf("fps60")];
+        boolean on = Mods.fps60(g);
+        toggleRow(L.t("\u206660 FPS\u2069 (بدقة 480p، تجريبي)", "60 FPS (480p, experimental)"), on, why == null || on, to -> { Mods.setFps60(g, to); saveGraphics(g); });
+        text(why != null ? L.t("غير متاح: ", "Not available: ") + why : all.substring(all.indexOf(" — ") + 3), 12, why != null || on ? warn : grey);
+        toggleRow(L.t("ضبابية الحركة", "Motion blur"), Mods.motionBlur(g), !on, to -> { Mods.setMotionBlur(g, to); saveGraphics(g); });
+        if (on) text(L.t("ضبابية الحركة متوقفة دائمًا مع \u206660 FPS\u2069.", "Motion blur is always off with 60 FPS."), 12, grey);
+        Properties app = Mods.load(appState(this));
+        toggleRow(L.t("انتظام الإطارات", "Frame pacing"), !app.getProperty("pacing", "1").equals("0"), true, to -> saveApp(app, "pacing", to));
+        details("pacing", () -> text(L.t("يعمل: كل إطار 33.3 ms على الشاشة (95.9% مقابل 90% دونه، وتقطع أقل بنحو 3 أضعاف)، مقابل نحو 15 ms تأخير عرض. متوقف: أقل تأخير، وتقطع أكثر.", "On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter."), 12, grey));
+    }
+    private void saveApp(Properties app, String key, boolean on) { io(() -> { app.setProperty(key, on ? "1" : "0"); Mods.store(appState(this), app); }).run(); build(); }
     private void saveGraphics(Properties g) { io(() -> Mods.store(Mods.graphicsState(this), g)).run(); build(); }
+
+    // ---- The measurements shown over the game ----
+    private void measurement(Properties app) {
+        head(L.t("القياس أثناء اللعب", "Measurements while playing"));
+        toggleRow(L.t("مؤشرات الجهاز أثناء اللعب (FPS، الحرارة، الذاكرة)", "Device indicators while playing (FPS, temperature, memory)"), !app.getProperty("stats", "1").equals("0"), true, to -> saveApp(app, "stats", to));
+        toggleRow(L.t("لوحة القياس التفصيلية (FPS، المعالج، الرسوم، الحرارة)", "Detailed measurement panel (FPS, CPU, GPU, temperature)"), app.getProperty("perf", "0").equals("1"), true, to -> saveApp(app, "perf", to));
+        details("measurement", () -> {
+            text(L.t("أعلى الشاشة: أخضر مريح، أبيض طبيعي، برتقالي يقترب من الحد، أحمر عند الحد. قراءات حقيقية فقط (N/A إن لم يتوفر الحساس)، والحدود من نقاط التقييد الحراري لهذا الجهاز. المس المؤشرات أثناء اللعب لعرض الحدود.",
+                "At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits."), 12, grey);
+            text(L.t("يبدأ تفعيل اللوحة أو إيقافها هنا مع تشغيل اللعبة التالي. المس اللوحة للتبديل بين العرض المختصر والتفصيلي، والمسها مرتين لتصغيرها إلى شارة، واضغط مطولًا لتغيير حجم النص. الرسم يعرض الزمن الحقيقي لكل إطار من آخر 240 إطارًا، والأعلى أبطأ: البرتقالي إطار بطيء، والأحمر هبوط شديد (3 أضعاف الزمن المستهدف أو أكثر)، والرمادي يعني أن لا إطارات جديدة تصل.",
+                "Turning the panel on or off here takes effect the next time the game starts. Tap the panel to switch between compact and detailed, double-tap to shrink it to a tag, hold it to change the text size. The graph shows the real time of each of the last 240 frames, higher is slower: orange is a slow frame, red a severe drop (3 times the target time or more), grey means no new frames are arriving."), 12, grey);
+            text(L.t("القائمة السريعة أثناء اللعب: اسحب من الحافة اليمنى إلى الداخل، بعيدًا عن الأزرار. تغيّر فورًا مستوى الصوت وأزرار اللمس ومؤشرات الجهاز وعرض لوحة القياس. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتحتاج إعادة تشغيل اللعبة، وانتظام الإطارات يحتاج إغلاق التطبيق كاملًا ثم فتحه.",
+                "Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again."), 12, grey);
+            text(L.t("تكتب أيضًا جلسة قياس في ", "Also writes a measurement session to ") + new File(Mods.root(this), "perf") + ".", 12, grey);
+        });
+    }
 
     // ---- Display: where the picture goes on the screen (Display.java, the presenter's geometry) ----
     private void display() {
-        section(L.t("العرض — طريقة وضع الصورة على الشاشة", "Display — how the picture is placed on the screen"));
         text(L.t("لا يغيّر دقة التصيير ولا يكلّف شيئًا من الأداء: يغيّر مكان الصورة وحجمها فقط. يُطبَّق عند فتح شاشة اللعب التالية.", "It changes neither the rendering resolution nor performance: only the picture's place and size. It applies the next time the game screen opens."), 13, grey);
         Properties d = Mods.load(Display.state(this));
         Display.Preview preview = new Display.Preview(this);
@@ -1961,7 +2102,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ---- GPU Driver: the bundled Turnip or an added one (Drivers.java) ----
     private void driver() {
-        section(L.t("تعريف الرسوم", "GPU driver"));
         text(L.t("الجهاز: ", "Device: ") + Drivers.device(), 13, grey);
         String problem = Drivers.deviceProblem();
         if (problem != null) text(problem, 13, warn);
@@ -2045,7 +2185,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ---- Touch Controls: the layouts (Controls.java) and their editor ----
     private void controls() {
-        section(L.t("أزرار اللمس", "Touch controls"));
+        head(L.t("أزرار اللمس", "Touch controls"));
         String active = Controls.active(this);
         RadioGroup g = new RadioGroup(this);
         for (int i = 0; i < Controls.LAYOUTS.length; ++i)
@@ -2053,14 +2193,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         g.setOnCheckedChangeListener((grp, id) -> act(io(() -> { Controls.setActive(this, Controls.LAYOUTS[id - 600]); build(); })));
         page.addView(g);
         button(L.t("فتح محرر أزرار اللمس", "Open the touch controls editor"), v -> startActivity(new Intent(this, ControlsEditor.class)));
-        button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v -> act(() -> { Controls.reset(this, active); build(); }));
-        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره، و«Spacing» يباعد أزرار المجموعة (أزرار الوجه، الأسهم). ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility; \"Spacing\" spreads a group (face buttons, D-pad). ")
+        button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v ->
+            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين، ويتوقف الزر بوظيفتين.", "Every button returns to its original place and size, and Button Toggle is turned off."),
+                () -> { Controls.reset(this, active); build(); }));
+        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره، أو أعطه وظيفتين (زر بوظيفتين). ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility, or give it two functions (Button Toggle). ")
              + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
     }
 
     // ---- Mods (Mods.java) ----
     private void mods() {
-        section(L.t("المودات", "Mods"));
         List<Mods.Mod> mods = Mods.list(this);
         if (mods.isEmpty()) text(L.t("لا توجد مودات في ", "No mods in ") + Mods.root(this) + "/" + Mods.modsFolder(GameInfo.read(this).title), 14, grey);
         for (Mods.Mod m : mods) {
@@ -2081,6 +2222,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 ask.setOnCancelListener(d -> build());
                 ask.setCanceledOnTouchOutside(false);
                 ask.show();
+                Popup.direct(ask);
             });
             s.setPadding(0, dp(14), 0, 0); // space above each mod, so a mod's status line never reads as the next mod's
             page.addView(s);
@@ -2105,40 +2247,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         button(L.t("إيقاف كل المودات", "Turn off all mods"), v -> act(io(() -> { Mods.disableAll(this); build(); })));
     }
 
-    // ---- Performance ----
-    private void performance(Properties app) {
-        section(L.t("الأداء", "Performance"));
-        Switch pacing = new Switch(this);
-        pacing.setText(L.t("انتظام الإطارات", "Frame pacing"));
-        pacing.setTextColor(white);
-        pacing.setChecked(!app.getProperty("pacing", "1").equals("0"));
-        pacing.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("pacing", on ? "1" : "0"); Mods.store(appState(this), app); build(); })));
-        page.addView(pacing);
-        text(L.t("يعمل: كل إطار 33.3 ms على الشاشة (95.9% مقابل 90% دونه، وتقطع أقل بنحو 3 أضعاف)، مقابل نحو 15 ms تأخير عرض. متوقف: أقل تأخير، وتقطع أكثر.", "On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter."), 12, grey);
-        Switch stats = new Switch(this);
-        stats.setText(L.t("مؤشرات الجهاز أثناء اللعب (FPS، الحرارة، الذاكرة)", "Device indicators while playing (FPS, temperature, memory)"));
-        stats.setTextColor(white);
-        stats.setChecked(!app.getProperty("stats", "1").equals("0"));
-        stats.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("stats", on ? "1" : "0"); Mods.store(appState(this), app); build(); })));
-        page.addView(stats);
-        text(L.t("أعلى الشاشة: أخضر مريح، أبيض طبيعي، برتقالي يقترب من الحد، أحمر عند الحد. قراءات حقيقية فقط (N/A إن لم يتوفر الحساس)، والحدود من نقاط التقييد الحراري لهذا الجهاز. المس المؤشرات أثناء اللعب لعرض الحدود.",
-            "At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits."), 12, grey);
-        Switch perf = new Switch(this);
-        perf.setText(L.t("لوحة القياس التفصيلية (FPS، المعالج، الرسوم، الحرارة)", "Detailed measurement panel (FPS, CPU, GPU, temperature)"));
-        perf.setTextColor(white);
-        perf.setChecked(app.getProperty("perf", "0").equals("1"));
-        perf.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("perf", on ? "1" : "0"); Mods.store(appState(this), app); build(); })));
-        page.addView(perf);
-        text(L.t("يبدأ تفعيل اللوحة أو إيقافها هنا مع تشغيل اللعبة التالي. المس اللوحة للتبديل بين العرض المختصر والتفصيلي، والمسها مرتين لتصغيرها إلى شارة، واضغط مطولًا لتغيير حجم النص. الرسم يعرض الزمن الحقيقي لكل إطار من آخر 240 إطارًا، والأعلى أبطأ: البرتقالي إطار بطيء، والأحمر هبوط شديد (3 أضعاف الزمن المستهدف أو أكثر)، والرمادي يعني أن لا إطارات جديدة تصل.",
-            "Turning the panel on or off here takes effect the next time the game starts. Tap the panel to switch between compact and detailed, double-tap to shrink it to a tag, hold it to change the text size. The graph shows the real time of each of the last 240 frames, higher is slower: orange is a slow frame, red a severe drop (3 times the target time or more), grey means no new frames are arriving."), 12, grey);
-        text(L.t("القائمة السريعة أثناء اللعب: اسحب من الحافة اليمنى إلى الداخل، بعيدًا عن الأزرار. تغيّر فورًا مستوى الصوت وأزرار اللمس ومؤشرات الجهاز وعرض لوحة القياس. أما الدقة وضبابية الحركة و60 FPS والمودات ووضع العرض وتعريف الرسوم فتحتاج إعادة تشغيل اللعبة، وانتظام الإطارات يحتاج إغلاق التطبيق كاملًا ثم فتحه.",
-            "Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, 60 FPS, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again."), 12, grey);
-        text(L.t("تكتب أيضًا جلسة قياس في ", "Also writes a measurement session to ") + new File(Mods.root(this), "perf") + ".", 12, grey);
-    }
-
     // ---- Restore Defaults ----
     private void defaults() {
-        section(L.t("استعادة الافتراضي", "Restore Defaults"));
         text(L.t("يعيد الرسوم والعرض وأزرار اللمس (كل التخطيطات) وأزرار يد التحكم والتعريف المدمج والأداء، ويوقف المودات. لا يحذف ملفات الحفظ ولا التعريفات المضافة ولا المودات.", "Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted."), 12, grey);
         button(L.t("استعادة كل الإعدادات الافتراضية", "Restore all default settings"), v -> new Popup(this).setTitle(L.t("استعادة الافتراضي", "Restore Defaults"))
             .setMessage(L.t("إعادة كل الإعدادات إلى الافتراضي؟", "Restore all settings to their defaults?")).setNegativeButton(L.t("لا", "No"), null)
