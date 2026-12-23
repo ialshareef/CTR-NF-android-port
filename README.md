@@ -2,7 +2,7 @@
 
 **English** · [العربية](README_AR.md)
 
-[![Latest release](https://img.shields.io/github/v/release/ialshareef/CTR-NF-android-port?include_prereleases&label=latest%20beta)](https://github.com/ialshareef/CTR-NF-android-port/releases)
+[![Latest release](https://img.shields.io/github/v/release/ialshareef/CTR-NF-android-port?include_prereleases&label=latest%20release)](https://github.com/ialshareef/CTR-NF-android-port/releases)
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](docs/en/INSTALLATION.md#requirements)
 [![Architecture: ARM64](https://img.shields.io/badge/arch-ARM64-0091BD)](docs/en/INSTALLATION.md#requirements)
 [![GPU: Adreno 7xx](https://img.shields.io/badge/GPU-Adreno%207xx-BC0024)](docs/en/INSTALLATION.md#requirements)
@@ -15,7 +15,7 @@ It is not a native rewrite of the game either. The app translates the game's x86
 its PS4 graphics through **Vulkan** with the **shadPS4** renderer and the **Mesa Turnip** driver. The loader comes from
 the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
-> **Public beta, tested on one phone model. The game is not included.** You need your own legal dump of the PS4 game with
+> **Community release, tested on one phone model. The game is not included.** You need your own legal dump of the PS4 game with
 > update **1.21**, and a computer once to prepare it. Nothing in this project downloads game files. This project is not
 > affiliated with Activision, Beenox or Sony.
 
@@ -34,7 +34,7 @@ the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
 ![Touch controls editor: a live preview beside the Button Toggle settings](analysis/screenshots/launcher-1.0.0/editor-en.png)
 
-Version 1.0.0 (test build) on a REDMAGIC 9 Pro. The race runs at 720p and 30 FPS, with the optional measurement panel on (top left)
+Version 1.0.0 on a REDMAGIC 9 Pro. The race runs at 720p and 30 FPS, with the optional measurement panel on (top left)
 and one touch button set up with two functions (✕ and □, switched with ⇄).
 
 ## Supported versions

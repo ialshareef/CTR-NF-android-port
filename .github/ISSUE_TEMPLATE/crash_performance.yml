@@ -40,7 +40,7 @@ body:
   - type: input
     id: driver
     attributes:
-      label: Turnip driver version (Settings → GPU driver) / إصدار تعريف Turnip (الإعدادات ← تعريف الرسوم)
+      label: Turnip driver version (Graphics → GPU driver) / إصدار تعريف Turnip (الرسوم ← تعريف الرسوم)
       placeholder: e.g. bundled Turnip (Mesa 26.3.2), or the name of the driver you imported
     validations:
       required: true
@@ -90,9 +90,9 @@ body:
     attributes:
       label: Logs (required for crashes) / السجلات (مطلوبة للانهيار)
       description: |
-        The error screen's **Copy log**, or files/game.log; the diagnostic report (Tools → Logs); files/crash.txt if the
+        The error screen's **Copy log**, or files/game.log; the diagnostic report (Settings → Run log and diagnostics); files/crash.txt if the
         app itself closed. With a computer: adb pull /sdcard/Android/data/dev.ctrnf.testapp/files/diagnostics/
-        من شاشة الخطأ **Copy log** أو files/game.log؛ وتقرير التشخيص («الأدوات ← السجلات»)؛ وfiles/crash.txt إن أُغلق
+        من شاشة الخطأ **Copy log** أو files/game.log؛ وتقرير التشخيص («الإعدادات ← سجل التشغيل والتشخيص»)؛ وfiles/crash.txt إن أُغلق
         التطبيق نفسه.
     validations:
       required: true

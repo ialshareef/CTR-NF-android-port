@@ -4,7 +4,7 @@
 
 [English](README.md) · **العربية**
 
-[![أحدث إصدار](https://img.shields.io/github/v/release/ialshareef/CTR-NF-android-port?include_prereleases&label=latest%20beta)](https://github.com/ialshareef/CTR-NF-android-port/releases)
+[![أحدث إصدار](https://img.shields.io/github/v/release/ialshareef/CTR-NF-android-port?include_prereleases&label=latest%20release)](https://github.com/ialshareef/CTR-NF-android-port/releases)
 [![Android 11 أو أحدث](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](docs/ar/INSTALLATION.md#المتطلبات)
 [![المعمارية ARM64](https://img.shields.io/badge/arch-ARM64-0091BD)](docs/ar/INSTALLATION.md#المتطلبات)
 [![معالج الرسوم Adreno 7xx](https://img.shields.io/badge/GPU-Adreno%207xx-BC0024)](docs/ar/INSTALLATION.md#المتطلبات)
@@ -17,7 +17,7 @@
 **Vulkan** برسام **shadPS4** وتعريف **Mesa Turnip**. أما المشغّل فمن مشروع الكمبيوتر
 [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 
-> **نسخة تجريبية عامة، اختُبرت على طراز هاتف واحد. اللعبة غير مضمّنة.** تحتاج نسختك القانونية من لعبة PS4 مع تحديث
+> **إصدار مجتمعي، اختُبر على طراز هاتف واحد. اللعبة غير مضمّنة.** تحتاج نسختك القانونية من لعبة PS4 مع تحديث
 > **1.21**، وكمبيوتر مرة واحدة لتجهيزها. لا شيء في المشروع يحمّل ملفات اللعبة. المشروع غير مرتبط بـ Activision أو Beenox
 > أو Sony.
 
@@ -36,7 +36,7 @@
 
 ![محرر أزرار اللمس: معاينة حية بجانب إعدادات الزر بوظيفتين](analysis/screenshots/launcher-1.0.0/editor-ar.png)
 
-الإصدار ‎1.0.0‎ (نسخة اختبار) على هاتف REDMAGIC 9 Pro. السباق بدقة 720p و30 إطارًا، ولوحة القياس الاختيارية ظاهرة أعلى
+الإصدار ‎1.0.0‎ على هاتف REDMAGIC 9 Pro. السباق بدقة 720p و30 إطارًا، ولوحة القياس الاختيارية ظاهرة أعلى
 اليسار، وأحد أزرار اللمس مضبوط بوظيفتين (✕ و□، والتبديل بزر ⇄). التُقطت صورة السباق وواجهة التطبيق بالإنجليزية.
 
 ## النسخ المدعومة

@@ -1,0 +1,3 @@
+f57cbd632f4b02fbbb7e08b8516ba9241caf151f3f4727af5b414271e31ba642  CTR-NF-Android-1.0.0.apk
+4b65b79882d62ce909744049253a3c83d23bf885d6e69aacabb88aa53847cef3  CTR-NF-Android-1.0.0-source.tar.xz
+cf214541fdcc525151e0466f7c460d99f5d7917b63b32e3ab0f566bed6af70dc  update.json

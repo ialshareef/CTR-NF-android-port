@@ -40,14 +40,14 @@ body:
   - type: input
     id: app
     attributes:
-      label: App version (About page) / إصدار التطبيق (صفحة «حول»)
+      label: App version (Settings page) / إصدار التطبيق (صفحة «الإعدادات»)
       placeholder: e.g. 0.9.5-beta
     validations:
       required: true
   - type: input
     id: driver
     attributes:
-      label: Turnip driver version (Settings → GPU driver) / إصدار تعريف Turnip (الإعدادات ← تعريف الرسوم)
+      label: Turnip driver version (Graphics → GPU driver) / إصدار تعريف Turnip (الرسوم ← تعريف الرسوم)
       placeholder: e.g. bundled Turnip (Mesa 26.3.2), or the name of the driver you imported
     validations:
       required: true
@@ -95,9 +95,9 @@ body:
     attributes:
       label: Logs / السجلات
       description: |
-        Needed if the game does not work: **Tools → Export diagnostic report**, or **Tools → Logs → Copy game.log**.
+        Needed if the game does not work: **Settings → Run log and diagnostics**, then **Export diagnostics report** or **Copy last run**.
         Attach them as files. The logs contain no name or account.
-        مطلوبة إن لم تعمل اللعبة: «الأدوات ← تصدير تقرير التشخيص»، أو السجل من «الأدوات ← السجلات». أرفقها ملفات.
+        مطلوبة إن لم تعمل اللعبة: «الإعدادات ← سجل التشغيل والتشخيص»، ثم «تصدير تقرير التشخيص» أو «نسخ آخر تشغيل». أرفقها ملفات.
   - type: checkboxes
     id: checks
     attributes:
