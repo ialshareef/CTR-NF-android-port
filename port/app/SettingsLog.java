@@ -89,10 +89,10 @@ final class SettingsLog {
         }
         return null;
     }
-    /** Folders and long values stay out of the log: only that they changed. */
+    /** Folders, long values and the player's name stay out of the log: only that they changed. */
     private static String value(String key, String v) {
         if (v == null) return "(none)";
-        return v.length() > 24 || v.indexOf('/') >= 0 ? "(not shown)" : v.replaceAll("[\\r\\n#]", " ");
+        return v.length() > 24 || key.equals(PlayerName.KEY) || v.indexOf('/') >= 0 ? "(not shown)" : v.replaceAll("[\\r\\n#]", " ");
     }
     private static String caller() {
         StringBuilder s = new StringBuilder();

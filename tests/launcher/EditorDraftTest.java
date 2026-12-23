@@ -22,31 +22,30 @@ public class EditorDraftTest {
         check(dir.list().length == 0, "looking stores nothing");
 
         // ---- the whole setup, left without saving, and found again ----
-        d.layout.hold.set(CROSS, true);
+        d.layout.alpha[CROSS] = .5f;
         d.layout.x[L2] = .2f;
         check(d.dirty() && d.edited(), "changes are seen");
         d.keep();
-        check(draft.isFile() && !new File(dir, "default.properties").exists() && !Controls.load(dir, "default").hold.used(), "the draft is kept apart: the game still gets the stored layout");
+        check(draft.isFile() && !new File(dir, "default.properties").exists() && Controls.load(dir, "default").alpha[CROSS] == 1, "the draft is kept apart: the game still gets the stored layout");
         d = new EditorDraft(dir);
-        check(d.restored && d.dirty() && d.layout.hold.on(CROSS) && d.layout.x[L2] == .2f, "opened again: the unsaved work is back");
+        check(d.restored && d.dirty() && d.layout.alpha[CROSS] == .5f && d.layout.x[L2] == .2f, "opened again: the unsaved work is back");
 
         // ---- save ----
         d.save();
         check(!d.dirty() && !draft.exists(), "saved: nothing left to save, no draft");
         d = new EditorDraft(dir);
-        HoldToggle t = d.layout.hold;
-        check(!d.restored && !d.dirty() && t.on(CROSS) && !t.on(DOWN) && d.layout.x[L2] == .2f, "after a restart: every setting as saved");
-        check(Controls.load(dir, Controls.active(dir)).hold.on(CROSS), "the game gets it");
+        check(!d.restored && !d.dirty() && d.layout.alpha[CROSS] == .5f && d.layout.alpha[DOWN] == 1 && d.layout.x[L2] == .2f, "after a restart: every setting as saved");
+        check(Controls.load(dir, Controls.active(dir)).alpha[CROSS] == .5f, "the game gets it");
 
         // ---- discard ----
-        t.set(CROSS, false); d.layout.size[CROSS] = 1.5f; d.keep();
+        d.layout.alpha[CROSS] = 1; d.layout.size[CROSS] = 1.5f; d.keep();
         d.discard();
-        check(!d.dirty() && !draft.exists() && d.layout.hold.on(CROSS) && d.layout.size[CROSS] == 1, "discard: the saved layout, no draft");
+        check(!d.dirty() && !draft.exists() && d.layout.alpha[CROSS] == .5f && d.layout.size[CROSS] == 1, "discard: the saved layout, no draft");
         check(!new EditorDraft(dir).restored, "and nothing comes back later");
 
         // ---- reset is a change like any other until it is saved ----
         d.reset();
-        check(d.dirty() && Controls.load(dir, "default").hold.used(), "reset: on the screen only");
+        check(d.dirty() && Controls.load(dir, "default").alpha[CROSS] == .5f, "reset: on the screen only");
         d.keep();
         check(new EditorDraft(dir).restored, "an unsaved reset is a draft too");
         d.save();
@@ -73,17 +72,18 @@ public class EditorDraftTest {
         check(!new EditorDraft(dir).restored, "a draft for an unknown layout is ignored");
         Files.write(draft.toPath(), "layout=custom2\ncross=x,y\nhold=x lstick\n".getBytes());
         d = new EditorDraft(dir);
-        check(d.id.equals("custom2") && !d.layout.hold.used() && d.layout.x[CROSS] == Controls.CONTROLS[CROSS].x, "broken values in a draft fall back to the original ones");
+        check(d.id.equals("custom2") && d.layout.x[CROSS] == Controls.CONTROLS[CROSS].x, "broken values in a draft fall back to the original ones");
 
         // ---- a layout stored by an earlier version opens unchanged and is not "changed" by looking ----
         Properties old = new Controls.Layout().toProperties();
         old.setProperty("l2", "0.15,0.88,1.3,0.7,0");
-        for (String k : new String[] {"toggle", HoldToggle.KEY}) old.remove(k);
+        old.remove("toggle");
+        old.setProperty("hold", "cross"); // 1.2.0-beta.2
         draft.delete();
         Mods.store(new File(dir, "custom1.properties"), old);
         byte[] before = Files.readAllBytes(new File(dir, "custom1.properties").toPath());
         d = new EditorDraft(dir); d.keep();
-        check(d.id.equals("custom1") && !d.dirty() && d.layout.size[L2] == 1.3f && !d.layout.hold.used() && java.util.Arrays.equals(before, Files.readAllBytes(new File(dir, "custom1.properties").toPath())), "an earlier version's layout: as it was");
+        check(d.id.equals("custom1") && !d.dirty() && d.layout.size[L2] == 1.3f && java.util.Arrays.equals(before, Files.readAllBytes(new File(dir, "custom1.properties").toPath())), "an earlier version's layout: as it was");
 
         // ---- the picture of the screen keeps the screen's shape ----
         int[] s = ControlsEditor.Stage.fit(500, 300, 2480 / 1116f);

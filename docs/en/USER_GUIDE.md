@@ -80,6 +80,10 @@ The card shows what matters before a start: the game's **edition** and version, 
 **graphics** in use. Below it are **Game setup…** and **Change region…** (the region is used only when the files do not say
 which edition they are).
 
+**Player name** is the name the game shows for you, **Player** until you choose one. Touch the card to change it: up to 16
+characters, English letters, digits, spaces, `_` and `-`. The game uses it from its next start. It is kept in the app's settings
+only (**Restore Defaults** keeps it too); saves and game files are not changed.
+
 **▸ Details** lists the rest:
 
 | Line | Meaning |
@@ -124,7 +128,7 @@ More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLA
 ### Touch controls
 
 Choose a layout (Default, Compact, Custom 1, Custom 2) and open the editor, which moves, resizes and hides each control,
-changes its opacity, and can give one button two functions: [touch controls guide](TOUCH_CONTROLS.md).
+and changes its opacity. During a race, **Sticky Hold** can keep buttons pressed: [touch controls guide](TOUCH_CONTROLS.md).
 
 ### Gamepad
 

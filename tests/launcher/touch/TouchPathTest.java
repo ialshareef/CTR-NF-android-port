@@ -19,9 +19,10 @@ import java.util.Random;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-/** Toggle Hold along the way a touch really takes: touch events into the app's own pad view (Controls.onTouchEvent) and
+/** Sticky Hold and ordinary touches along the way a touch really takes: touch events into the app's own pad view (Controls.onTouchEvent) and
  *  game screen (MainActivity), and out of them the pad file, read here by the loader's rules (read_inject in
- *  runtime_pad.c): that file is all the game knows of the touch controls. Android itself is stood in for by the small
+ *  runtime_pad.c): that file is all the game knows of the touch controls. Whether there is a race is told as the loader
+ *  tells it, by its own lines (Game.line); that side itself is tests/race-state. Android itself is stood in for by the small
  *  classes beside this file, so what a phone does with fingers and windows is still to be tried on one.
  *  Run: tests/launcher/run.sh */
 public class TouchPathTest {
@@ -38,6 +39,9 @@ public class TouchPathTest {
     static final List<String> seen = new ArrayList<>();
     static TreeSet<String> pressed = new TreeSet<>();
     static int writes;
+    /** What the loader itself sees: a held button counts only then, and one held when it stops is gone until the file says it anew. */
+    static boolean race;
+    static final TreeSet<String> dropped = new TreeSet<>();
     static Object fileKey;
 
     /** One look of the game at the pad file, after every event. */
@@ -47,11 +51,15 @@ public class TouchPathTest {
         if (!key.equals(fileKey)) { ++writes; fileKey = key; }
         String text = new String(Files.readAllBytes(pad.toPath()), "US-ASCII");
         List<String> names = Arrays.asList(Controls.NAMES).subList(0, 16);
-        TreeSet<String> now = new TreeSet<>();
+        TreeSet<String> now = new TreeSet<>(), hold = new TreeSet<>();
         for (String t : text.trim().split("\\s+")) {
             if (names.contains(t)) check(now.add(t), "a button is named once in the pad file: " + text.trim());
+            else if (t.startsWith("hold=") && names.contains(t.substring(5))) check(hold.add(t.substring(5)), "a held button is named once: " + text.trim());
             else check(t.matches("(lx|ly|rx|ry|l2|r2)=\\d+"), "a word the game knows: " + t);
         }
+        check(!hold.contains("options"), "OPTIONS is never held");
+        dropped.retainAll(hold);
+        if (race) { for (String b : hold) if (!dropped.contains(b)) now.add(b); } else dropped.addAll(hold);
         for (String b : now) if (!pressed.contains(b)) seen.add("+" + b);
         for (String b : pressed) if (!now.contains(b)) seen.add("-" + b);
         pressed = now;
@@ -76,17 +84,19 @@ public class TouchPathTest {
     static void up(int finger) throws Exception { send(fingers.size() == 1 ? MotionEvent.UP : MotionEvent.POINTER_UP, finger); fingers.remove(finger); }
     static void tap(int finger, int control) throws Exception { down(finger, control); up(finger); }
 
-    /** The stored layout with Toggle Hold on these buttons, and a new pad view reading it. */
-    static Controls.Layout layout(int... hold) throws Exception {
-        Controls.Layout l = new Controls.Layout();
-        for (int b : hold) l.hold.set(b, true);
-        Controls.save(dir(), "default", l);
-        return l;
-    }
+    /** The loader sees that a race goes on, or not; the app hears it, at once or later (tell). */
+    static void sees(boolean now) throws Exception { race = now; look(); }
+    static void race(boolean now) throws Exception { sees(now); c.racing(now); look(); }
+    static void turn() throws Exception { tap(0, Controls.SWITCH); }
+    static boolean drawn(String text) { Canvas k = new Canvas(); c.draw(k); return k.texts.contains(text); }
+    static boolean file(String word) throws Exception { return Arrays.asList(new String(Files.readAllBytes(pad.toPath()), "US-ASCII").trim().split("\\s+")).contains(word); }
+
     static File dir() { File d = Controls.layoutDir(new Context()); return d; }
-    static void fresh(int... hold) throws Exception {
-        layout(hold);
-        fingers.clear(); pressed.clear(); seen.clear(); fileKey = null; screen = null;
+    /** A new game screen, not in a race. */
+    static void menu() throws Exception {
+        Controls.save(dir(), "default", new Controls.Layout());
+        fingers.clear(); pressed.clear(); dropped.clear(); seen.clear(); fileKey = null; screen = null; race = false;
+        View.later.clear();
         pad.delete();
         c = new Controls(new Context(), pad);
         c.size(2480, 1116);
@@ -94,36 +104,39 @@ public class TouchPathTest {
         look();
         writes = 0;
     }
+    /** In a race, Sticky Hold off; and on. */
+    static void off() throws Exception { menu(); race(true); }
+    static void on() throws Exception { off(); turn(); same(log(), "", "the switch sends nothing"); writes = 0; }
 
-    /** The app cannot see the end of a race: wherever a layout has put OFF, it is on the screen and lets go. */
-    static void offAlwaysAnswers() throws Exception {
-        int off = Controls.RELEASE;
+    /** Wherever a layout has put the switch, it is on the screen during a race and lets go. */
+    static void switchAlwaysAnswers() throws Exception {
+        int sw = Controls.SWITCH;
         for (int[] size : new int[][] {{2480, 1116}, {1920, 1080}, {1280, 720}, {2400, 1080}, {1600, 1200}}) for (boolean compact : new boolean[] {false, true}) {
-            fresh(CROSS);
+            off();
             c.size(size[0], size[1]);
-            Controls.Layout l = compact ? Controls.Layout.compact() : new Controls.Layout();
-            l.hold.set(CROSS, true);
-            c.layout = l;
+            c.layout = compact ? Controls.Layout.compact() : new Controls.Layout();
             String where = size[0] + "x" + size[1] + (compact ? " compact" : "");
-            check(c.px(off) - c.pr(off) >= 0 && c.px(off) + c.pr(off) <= size[0] && c.py(off) - c.pr(off) >= 0 && c.py(off) + c.pr(off) <= size[1], "OFF is whole on the screen, " + where);
-            if (size[0] * 9 >= size[1] * 16) for (int[] p : c.overlaps()) // (on a 4:3 tablet the built-in layouts are crowded: there OFF answers first)
-                check(p[0] != off && p[1] != off, "OFF has its place to itself, " + where);
-            tap(0, CROSS); same(now(), "cross", "held, " + where); tap(0, off); same(now(), "", "OFF lets go, " + where);
+            check(c.px(sw) - c.pr(sw) >= 0 && c.px(sw) + c.pr(sw) <= size[0] && c.py(sw) - c.pr(sw) >= 0 && c.py(sw) + c.pr(sw) <= size[1], "the switch is whole on the screen, " + where);
+            if (size[0] * 9 >= size[1] * 16) for (int[] p : c.overlaps()) // (on a 4:3 tablet the built-in layouts are crowded: there it answers first while on)
+                check(p[0] != sw && p[1] != sw, "it has its place to itself, " + where);
+            turn(); tap(0, CROSS); same(now(), "cross", "held, " + where); turn(); same(now(), "", "off lets go, " + where);
         }
         for (int over = 0; over < Controls.CONTROLS.length; ++over) { // put exactly on another control, small and faint, and set as hidden in the file
-            if (over == off) continue;
+            if (over == sw) continue;
             int hold = over == L2 ? SQUARE : L2;
-            fresh(hold);
+            off();
             Properties p = c.layout.toProperties();
             p.setProperty("toggle", c.layout.x[over] + "," + c.layout.y[over] + ",0.5,0.1,1");
             c.layout = Controls.Layout.from(p, new Controls.Layout());
-            check(c.layout.shown(off), "OFF cannot be hidden");
-            tap(0, hold); same(now(), Controls.NAMES[hold], "held"); log();
-            down(1, off); same(now(), "", "OFF on top of " + Controls.NAMES[over] + " lets go"); same(log(), "-" + Controls.NAMES[hold], "and presses nothing else"); up(1); same(log(), "", "nothing after it");
-            if (over < 16) { tap(0, over); same(log(), "+" + Controls.NAMES[over] + " -" + Controls.NAMES[over], "with nothing held, " + Controls.NAMES[over] + " under it works as before"); }
+            String o = Controls.NAMES[over];
+            check(!c.layout.hidden[sw], "it cannot be hidden");
+            check(Math.hypot(c.px(sw) - c.px(over), c.py(sw) - c.py(over)) >= c.pr(sw), "moved off " + o);
+            if (over < 16) { tap(0, over); same(log(), "+" + o + " -" + o, o + " under it works as before"); }
+            turn(); same(log(), "", "on, over " + o); tap(0, hold); same(now(), Controls.NAMES[hold], "held"); log();
+            down(1, sw); same(now(), "", "off lets go"); same(log(), "-" + Controls.NAMES[hold], "and presses nothing else"); up(1); same(log(), "", "nothing after it");
         }
-        fresh(CROSS); // a finger already on another button or steering, in play when the race ends
-        tap(0, CROSS); down(0, Controls.LSTICK); down(1, R1); tap(2, off); same(now(), "r1", "OFF with two other fingers down"); up(1); up(0);
+        on(); // a finger already on another button or steering
+        tap(0, CROSS); turn(); down(0, Controls.LSTICK); down(1, R1); tap(2, sw); same(now(), "r1", "on with two other fingers down"); up(1); same(now(), "r1", "the button under a finger is now one that stays"); tap(2, sw); same(now(), "", "off"); up(0);
     }
 
     public static void main(String[] args) throws Exception {
@@ -135,9 +148,11 @@ public class TouchPathTest {
 
         asked();
         normal();
-        independent();
+        theSwitch();
+        outsideARace();
+        lateNews();
         fingersThatMove();
-        offAlwaysAnswers();
+        switchAlwaysAnswers();
         releases();
         lifecycle();
         drawing();
@@ -150,104 +165,164 @@ public class TouchPathTest {
 
     /** What was asked for: ✕ stays, D-pad down + jump beside it, ✕ again lets go. */
     static void asked() throws Exception {
-        fresh(CROSS);
+        on();
         down(0, CROSS); same(log(), "+cross", "a touch on X presses it at once");
-        up(0); same(log(), "", "the finger lifts: nothing changes"); same(now(), "cross", "X is still pressed");
+        up(0); same(log(), "", "the finger lifts: nothing changes"); same(now(), "cross", "X is still pressed"); turn(); same(log(), "-cross", "the switch lets go"); turn(); tap(0, CROSS); log();
         int w = writes;
-        down(0, DOWN); down(1, R1); same(now(), "cross down r1", "D-pad down and jump together while X is held");
-        up(1); up(0); same(log(), "+down +r1 -r1 -down", "both released, X untouched"); same(now(), "cross", "X still pressed after the U-turn");
-        same(writes - w, 4, "one new pad file for each change");
-        down(0, DOWN); tap(1, R1); tap(1, R1); up(0); same(log(), "+down +r1 -r1 +r1 -r1 -down", "jumping twice in the turn");
+        tap(0, DOWN); tap(1, R1); same(now(), "cross down r1", "D-pad down and jump held besides X");
+        tap(1, R1); tap(0, DOWN); same(log(), "+down +r1 -r1 -down", "each released by its own second tap"); same(now(), "cross", "X still held after the U-turn");
+        check(writes - w <= 8, "at most one new pad file for each finger that lands or lifts");
         down(0, CROSS); same(log(), "-cross", "the second touch releases X at once");
         up(0); same(log(), "", "and its finger lifting does nothing more"); same(now(), "", "nothing is pressed");
         tap(0, CROSS); tap(0, CROSS); tap(0, CROSS); same(log(), "+cross -cross +cross", "every tap turns it over once");
         for (String b : pressed) check(b.equals("cross"), "only X is ever sent by X");
 
         // The stick steers with one thumb meanwhile.
-        fresh(CROSS);
+        on();
         down(0, Controls.LSTICK); tap(1, CROSS); move(0, c.px(16) - 150, c.py(16)); down(1, DOWN); down(2, R1);
         same(now(), "cross down r1", "held X, steering, D-pad down and jump");
         String text = new String(Files.readAllBytes(pad.toPath()));
         check(!text.contains("lx=128") && text.contains("ly=128"), "and the stick is off its middle: " + text.trim());
-        up(2); up(1); up(0); same(now(), "cross", "all fingers gone: X alone");
+        up(2); up(1); up(0); same(now(), "cross down r1", "all fingers gone: all three held");
         check(new String(Files.readAllBytes(pad.toPath())).contains("lx=128"), "the stick is centred again");
     }
 
+    /** Off in a race, and outside one: every button is pressed while a finger is on it, and never longer. */
     static void normal() throws Exception {
-        for (int[] hold : new int[][] {{}, {CROSS}}) {
-            fresh(hold);
-            for (int i = hold.length; i < 16; ++i) {
+        for (boolean racing : new boolean[] {true, false}) {
+            if (racing) off(); else menu();
+            for (int round = 0; round < 3; ++round) for (int i = 0; i < 16; ++i) {
                 String n = Controls.NAMES[i];
-                down(0, i); same(now(), n, "normal button pressed");
-                up(0); same(log(), "+" + n + " -" + n, "normal button, " + (hold.length == 0 ? "no" : "one") + " Toggle Hold button in the layout");
+                down(0, i); same(now(), n, "pressed"); check(!file("hold=" + n), "by the finger alone: " + n);
+                up(0); same(log(), "+" + n + " -" + n, "tapped, " + (racing ? "racing, off" : "no race"));
             }
+            down(0, CROSS); down(1, DOWN); down(2, R1); same(now(), "cross down r1", "three at once"); up(0); up(1); up(2); same(now(), "", "none left");
+            log();
         }
-        fresh();
-        check(!c.layout.shown(Controls.RELEASE), "no OFF button in a layout without Toggle Hold");
-        down(0, Controls.RELEASE); same(log(), "", "and its place presses nothing"); up(0);
     }
 
-    static void independent() throws Exception {
-        for (int i = 0; i < 16; ++i) { // any button can be one
-            fresh(i);
-            tap(0, i); same(log(), "+" + Controls.NAMES[i], "held"); tap(0, i); same(log(), "-" + Controls.NAMES[i], "released");
+    static void theSwitch() throws Exception {
+        for (int i = 0; i < 16; ++i) { // any button can be held but OPTIONS
+            on(); String n = Controls.NAMES[i];
+            tap(0, i); same(log(), i == OPTIONS ? "+options -options" : "+" + n, "tapped while on"); if (i != OPTIONS) { tap(0, i); same(log(), "-" + n, "released"); }
         }
-        fresh(CROSS, SQUARE, L2);
+        on(); check(drawn("ON") && !drawn("OFF"), "it says ON");
         tap(0, CROSS); tap(0, L2); same(now(), "cross l2", "two held buttons");
         tap(0, CROSS); same(now(), "l2", "one released, the other stays");
         tap(0, SQUARE); tap(0, CROSS); same(now(), "cross l2 square", "three");
         same(log(), "+cross +l2 -cross +square +cross", "each on its own");
-        down(0, Controls.RELEASE); same(now(), "", "OFF releases all of them at once"); same(log(), "-cross -l2 -square", "each once"); up(0); same(log(), "", "lifting off OFF does nothing");
-        down(0, CROSS); down(1, SQUARE); same(now(), "cross square", "two fingers at the same time"); up(1); up(0); same(now(), "cross square", "both held");
-        down(0, DOWN); tap(1, Controls.RELEASE); same(now(), "down", "OFF leaves the button under a finger alone"); up(0); same(now(), "", "none");
-        tap(0, CROSS); log(); tap(0, OPTIONS); same(log(), "+options -cross -options", "OPTIONS opens the game's own pause screen: held buttons go with it, in one change"); same(now(), "", "none held there");
-        fresh(CROSS, OPTIONS); tap(0, CROSS); tap(0, OPTIONS); same(now(), "options", "OPTIONS itself can be held"); tap(0, OPTIONS); same(now(), "", "and released");
+        down(0, Controls.SWITCH); same(now(), "", "off releases all of them at once"); same(log(), "-cross -l2 -square", "each once"); up(0); same(log(), "", "lifting off it does nothing");
+        check(drawn("OFF") && !drawn("ON"), "it says OFF"); tap(0, CROSS); same(log(), "+cross -cross", "and X is ordinary again");
+        for (int n = 0; n < 7; ++n) { turn(); same(log(), "", "turning it over sends nothing"); check(c.hold.on() == (n % 2 == 0), "every tap turns it over once"); }
+        for (float dx : new float[] {-.9f, 0, .9f}) { down(0, c.px(Controls.SWITCH) + dx * c.pr(Controls.SWITCH), c.py(Controls.SWITCH)); up(0); same(log(), "", "anywhere on it: nothing sent"); }
+        on(); down(0, Controls.SWITCH); move(0, c.px(CROSS), c.py(CROSS)); move(0, c.px(Controls.LSTICK), c.py(Controls.LSTICK)); same(log(), "", "a finger that slides from the switch onto X or a stick presses nothing"); check(file("lx=128") && file("ly=128"), "nor steers"); up(0);
+        on(); down(0, SQUARE); move(0, c.px(Controls.SWITCH), c.py(Controls.SWITCH)); check(c.hold.on(), "a finger that slides onto it does not turn it over"); up(0);
+        on(); down(0, CROSS); down(1, SQUARE); same(now(), "cross square", "two fingers at the same time"); up(1); up(0); same(now(), "cross square", "both held");
+        off(); down(0, DOWN); tap(1, Controls.SWITCH); same(log(), "+down", "turned on under a finger: no second press"); up(0); same(now(), "down", "that button is held");
+        down(0, CROSS); tap(1, Controls.SWITCH); same(now(), "cross", "turned off: a button a finger is still on stays pressed by it"); same(log(), "+cross -down", "without a gap"); up(0); same(now(), "", "until it is lifted");
+        on(); tap(0, CROSS); log(); down(0, OPTIONS); same(log(), "+options -cross", "OPTIONS opens the game's own pause menu: held buttons go with it, in one change"); check(!c.hold.on(), "and Sticky Hold is off"); up(0);
+    }
+
+    /** What the loader says (runtime_race_state.c) in the game's screens, where no race is on. */
+    static final String[] SCREENS = {"no race", "no race clock", "before the start", "paused", "finished", "the adventure hub", "a battle", "no kart", "no racer", "not the player's kart"};
+    static Game game() throws Exception {
+        Game g = (Game) raw(Game.class);
+        set(g, Game.class, "main", new android.os.Handler()); set(g, Game.class, "tail", new java.util.ArrayDeque<String>()); set(g, Game.class, "log", new java.io.PrintWriter(new java.io.StringWriter()));
+        return g;
+    }
+    static void run() throws Exception { while (!View.later.isEmpty()) View.later.poll().run(); look(); }
+    static void downIsNormal(String where) throws Exception {
+        for (int n = 0; n < 3; ++n) { down(0, DOWN); same(now(), "down", "D-pad down pressed, " + where); check(!file("hold=down"), "by the finger, " + where); up(0); same(now(), "", "D-pad down released, " + where); }
+        same(log(), "+down -down +down -down +down -down", "D-pad down moves the menu once a tap, " + where);
+    }
+    /** Main menu, selection, loading, countdown, pause menu, results: no switch, nothing held, every button ordinary. */
+    static void outsideARace() throws Exception {
+        menu(); check(!drawn("ON") && !drawn("OFF"), "a new game screen shows no switch"); downIsNormal("before the loader says anything");
+        for (String why : SCREENS) {
+            menu(); Game g = game(); g.whenRacing(c::racing); look();
+            g.line("Race state: not racing (" + why + ")"); run();
+            for (int k = 0; k < 2; ++k) { // the screen as it comes, and after a race with everything held
+                check(!drawn("ON") && !drawn("OFF") && !c.hold.on() && !c.hold.racing(), "no switch: " + why);
+                down(0, Controls.SWITCH); check(!c.hold.on(), "its place turns nothing on: " + why); up(0); same(log(), "", "and presses nothing: " + why);
+                check(!c.hits(c.px(Controls.SWITCH), c.py(Controls.SWITCH)), "its place belongs to whatever is under it: " + why);
+                for (int i = 0; i < 16; ++i) { tap(0, i); same(log(), "+" + Controls.NAMES[i] + " -" + Controls.NAMES[i], "ordinary: " + why); }
+                downIsNormal(why);
+                if (k == 1) break;
+                g.line("Race state: racing"); run(); race = true; look();
+                check(drawn("OFF") && !c.hold.on(), "the race begins: the switch is there, off");
+                turn(); for (int i = 0; i < 16; ++i) if (i != OPTIONS) tap(0, i);
+                same(pressed.size(), 15, "everything held"); check(drawn("ON"), "on");
+                down(0, DOWN); down(1, DOWN); log(); // held again by a finger that stays on it
+                g.line("Race state: not racing (" + why + ")"); sees(false); same(now(), "down", "the loader stops passing them on, before the app has heard: " + why); check(c.hold.on(), "it has not"); log();
+                run(); same(log(), "", "the app hears it: nothing more changes"); same(now(), "down", "the finger's button is still pressed: " + why);
+                for (int i = 0; i < 16; ++i) check(!file("hold=" + Controls.NAMES[i]), "nothing held in the pad file: " + why);
+                up(1); up(0); same(now(), "", "none left: " + why); log();
+            }
+        }
+        // the race goes on after a pause: off, whatever it was
+        menu(); Game g = game(); g.whenRacing(c::racing); g.line("Race state: racing"); run(); race = true;
+        turn(); tap(0, CROSS); g.line("Race state: not racing (paused)"); g.line("Race state: racing"); sees(false); sees(true); same(now(), "", "a short pause: X is let go"); run();
+        same(now(), "", "and not held again by itself"); check(!c.hold.on() && c.hold.racing() && !file("hold=cross"), "the app has heard both: there is a switch, off"); turn(); tap(0, CROSS); same(now(), "cross", "turned on again it works");
+        g.line("Race state: not known for this executable"); run(); check(!c.hold.racing() && !file("hold=cross"), "any other word of the loader is no race");
+        for (String odd : new String[] {"Race state: racing ", "race state: racing", "X Race state: racing", "Race state: racing (no)", "A| Race state: racing"}) { g.line(odd); run(); check(!c.hold.racing(), "not the word: " + odd); }
+        g.line("Race state: racing"); run(); c = new Controls(new Context(), pad); c.size(2480, 1116); check(!c.hold.racing(), "a new pad view"); g.whenRacing(c::racing); check(c.hold.racing() && !c.hold.on(), "hears at once that there is a race");
+        set(g, Game.class, "ended", true); g.whenRacing(c::racing); check(!c.hold.racing(), "a game that has ended has none");
+    }
+    /** The app hears of the race's end late: what a finger does meanwhile. */
+    static void lateNews() throws Exception {
+        on(); tap(0, CROSS); sees(false); same(now(), "", "gone at the loader's first look"); log();
+        tap(0, DOWN); same(log(), "+down -down", "D-pad down tapped before the app has heard: an ordinary press, not held"); c.racing(false); look(); same(now(), "", "nothing left");
+        on(); down(0, Controls.SWITCH); race(false); move(0, c.px(CROSS), c.py(CROSS)); same(log(), "", "a finger still on the switch when the race ends presses nothing any more"); up(0);
+        on(); down(0, Controls.SWITCH); race(false); race(true); c.forget(0); check(!c.hold.on(), "nor turns the next race's on"); up(0);
+        on(); tap(0, CROSS); down(0, CROSS); race(false); same(now(), "", "a finger that has just let go of X presses nothing"); up(0); same(now(), "", "nor lifted");
+        off(); c.racing(true); check(!c.hold.on(), "said twice"); turn(); tap(0, CROSS); c.racing(true); check(c.hold.on() && file("hold=cross"), "said again in the middle: nothing changes");
     }
 
     static void fingersThatMove() throws Exception {
-        fresh(CROSS);
+        on();
         float x = c.px(CROSS), y = c.py(CROSS), r = c.pr(CROSS);
         down(0, x, y); int w = writes;
         for (int i = 0; i < 40; ++i) move(0, x + (i % 5) * r / 10, y - (i % 3) * r / 10);
         same(writes - w, 0, "a finger that trembles on the button writes nothing"); up(0); same(log(), "+cross", "one tap");
         down(0, x, y); move(0, x + r * 1.1f, y); move(0, x, y); move(0, x, y + r * 3); up(0); same(log(), "-cross", "a finger that leaves the button and comes back is still one tap");
-        down(0, SQUARE); move(0, x, y); same(now(), "cross", "slid from square onto X: pressed while the finger is there"); up(0); same(log(), "+square +cross -square -cross", "and released with it");
-        tap(0, CROSS); log(); down(0, SQUARE); move(0, x, y); move(0, c.px(SQUARE), c.py(SQUARE)); up(0); same(now(), "cross", "sliding over a held X does not release it");
-        same(log(), "+square -square +square -square", "and sends no second press of it");
+        down(0, SQUARE); move(0, x, y); same(now(), "cross square", "slid from square, now held, onto X: pressed while the finger is there"); up(0); same(log(), "+square +cross -cross", "and released with it"); tap(0, SQUARE);
+        tap(0, CROSS); log(); down(0, SQUARE); move(0, x, y); move(0, c.px(SQUARE), c.py(SQUARE)); up(0); same(now(), "cross square", "sliding over a held X does not release it");
+        same(log(), "+square", "and sends no second press of it"); tap(0, SQUARE);
         tap(0, CROSS); down(0, CROSS); move(0, c.px(1), c.py(1)); same(now(), "circle cross", "a tap that slides on to circle: X stays held, circle under the finger"); up(0); same(now(), "cross", "then X alone");
         log(); down(0, CROSS); down(1, CROSS); same(log(), "-cross +cross", "two fingers one after the other are two taps"); up(0); up(1); same(now(), "cross", "held after them");
-        c.release(); look(); log();
+        c.release(); look(); turn(); log();
         // The measurement panel takes a finger that turns out to be a drag.
         down(0, CROSS); c.forget(0); look(); same(now(), "", "a drag of the measurement panel leaves no button held"); up(0); same(now(), "", "nor when it ends");
+        down(0, Controls.SWITCH); c.forget(0); look(); check(c.hold.on(), "nor turns the switch over"); up(0);
     }
 
     interface Step { void run() throws Exception; }
-    /** Two buttons held and one under a finger; after the step the game must see nothing pressed, each released once. */
+    /** Two buttons held and one held under a finger; after the step the game must see nothing pressed, each released once, and Sticky Hold off. */
     static void lets(String what, Step step) throws Exception {
         MainActivity s = screen;
         fingers.clear();
+        if (!c.hold.on()) turn();
         tap(0, CROSS); tap(0, L2); down(0, SQUARE); same(now(), "cross l2 square", what + ": before"); log();
         step.run(); look();
-        same(now(), "", what + ": nothing pressed"); same(log(), "-cross -l2 -square", what + ": each released once");
+        same(now(), "", what + ": nothing pressed"); same(log(), "-cross -l2 -square", what + ": each released once"); check(!c.hold.on(), what + ": Sticky Hold is off");
         if (!fingers.isEmpty() && screen == s) { up(0); same(log(), "", what + ": the finger that lifts later releases nothing twice"); }
         fingers.clear();
         c.dispatchWindowFocusChanged(true);
     }
     /** The pad view alone. */
     static void releases() throws Exception {
-        fresh(CROSS, L2);
+        off();
         lets("touch cancelled by Android", () -> send(MotionEvent.CANCEL, 0));
         lets("window loses the focus", () -> c.dispatchWindowFocusChanged(false));
         lets("view hidden", () -> c.setVisibility(View.GONE)); c.setVisibility(View.VISIBLE);
         lets("view taken off the screen", () -> c.detach());
         lets("touch controls hidden", () -> c.setTouchHidden(true));
-        tap(0, CROSS); same(now(), "", "hidden: a tap holds nothing"); c.setTouchHidden(false); look(); same(now(), "", "shown again: still nothing held");
+        turn(); tap(0, CROSS); same(now(), "", "hidden: a tap holds nothing"); check(!c.hold.on() && !drawn("OFF"), "and there is no switch"); c.setTouchHidden(false); look(); same(now(), "", "shown again: still nothing held");
         lets("reload", () -> c.reload());
         lets("another layout chosen", () -> { Controls.setActive(dir(), "compact"); c.reload(); });
-        check(!c.layout.hold.on(CROSS), "the other layout has its own choice"); down(0, CROSS); up(0); same(log(), "+cross -cross", "X is normal there");
-        Controls.setActive(dir(), "default"); c.reload(); look(); same(now(), "", "back in the first layout: nothing held"); tap(0, CROSS); tap(0, CROSS); same(log(), "+cross -cross", "and Toggle Hold works again");
+        Controls.setActive(dir(), "default"); c.reload(); look(); same(now(), "", "back in the first layout: nothing held"); turn(); tap(0, CROSS); tap(0, CROSS); same(log(), "+cross -cross", "and Sticky Hold works again");
         tap(0, CROSS); log(); c.gamepad(""); look(); same(log(), "-cross", "a controller is used: the hidden touch buttons hold nothing");
-        tap(0, CROSS); c.gamepad("circle"); look(); same(now(), "circle", "a controller's own button goes on"); c.gamepad(""); look(); same(now(), "", "until it is let go");
+        down(0, Controls.LSTICK); up(0); check(!c.hold.on(), "and it is off"); turn(); tap(0, CROSS); c.gamepad("circle"); look(); same(now(), "circle", "a controller's own button goes on"); c.gamepad(""); look(); same(now(), "", "until it is let go");
     }
 
     static Object get(Object o, Class<?> k, String n) throws Exception { Field f = k.getDeclaredField(n); f.setAccessible(true); return f.get(o); }
@@ -260,13 +335,14 @@ public class TouchPathTest {
     static java.util.function.Consumer<Boolean> paused;
     /** The game screen itself, over a game that "runs": pause menu, home, notification shade, editor, quick panel, exit. */
     static void lifecycle() throws Exception {
-        fresh(CROSS, L2);
-        Game game = (Game) raw(Game.class);
+        off();
+        Game game = game();
         Game.current = game;
         paused = on -> { try { set(game, Game.class, "stopped", on); } catch (Exception e) { throw new RuntimeException(e); } }; // the state it is about to be asked for: no signal to a process
         MainActivity a = screen = new MainActivity();
         FrameLayout root = new FrameLayout(a);
         c = new Controls(a, pad); c.size(2480, 1116);
+        game.whenRacing(b -> c.racing(b)); game.line("Race state: racing"); run();
         root.size(2480, 1116); root.addView(c); a.content = c;
         java.lang.reflect.Method menu = MainActivity.class.getDeclaredMethod("showMenu"); menu.setAccessible(true);
         c.onMenu(() -> { try { menu.invoke(a); } catch (Exception e) { throw new RuntimeException(e.getCause()); } });
@@ -292,18 +368,17 @@ public class TouchPathTest {
         paused.accept(true);
         lets("back gesture: the pause menu", () -> a.onBackPressed()); paused.accept(false); AlertDialog.last.choose(-1); look(); same(now(), "", "Continue: nothing held");
 
-        tap(0, CROSS); log(); paused.accept(true);
-        tap(0, Controls.MENU); while (!View.later.isEmpty()) View.later.poll().run(); look();
+        turn(); tap(0, CROSS); log(); paused.accept(true);
+        tap(0, Controls.MENU); run();
         same(log(), "-cross", "the menu button: X released"); same(now(), "", "in the menu nothing is pressed");
         AlertDialog.last.choose(1); check(Context.started != null && Context.started.to == ControlsEditor.class, "on to the editor"); a.onPause(); look(); same(now(), "", "in the editor nothing is pressed");
-        layout(R1); front.run(); same(now(), "", "back with the edited layout: nothing held"); log();
-        tap(0, R1); tap(0, CROSS); same(log(), "+r1 +cross -cross", "the edited choice counts: R1 is held, X is normal"); tap(0, R1);
-        layout(CROSS, L2); c.reload(); log();
+        Controls.Layout edited = new Controls.Layout(); edited.x[CROSS] = -.5f; Controls.save(dir(), "default", edited);
+        front.run(); same(now(), "", "back with the edited layout: nothing held"); check(c.layout.x[CROSS] == -.5f && !c.hold.on() && c.hold.racing(), "the edited place counts; the switch is there, off"); log();
 
         lets("a controller key", () -> { a.dispatchKeyEvent(new KeyEvent(KeyEvent_DOWN, 96)); a.dispatchKeyEvent(new KeyEvent(KeyEvent_UP, 96)); c.release(); });
-        tap(0, CROSS); tap(0, L2); down(1, DOWN); log(); quick[0].open(); look(); check(quick[0].isOpen(), "the quick panel opens"); same(log(), "-cross -l2", "the quick panel releases what is held, not what a finger presses"); up(1); quick[0].close();
+        turn(); tap(0, CROSS); tap(0, L2); down(1, DOWN); log(); quick[0].open(); look(); check(quick[0].isOpen(), "the quick panel opens"); same(log(), "-cross -l2", "the quick panel releases what is held, not what a finger presses"); check(!c.hold.on(), "off"); up(1); same(now(), "", "lifted"); quick[0].close();
 
-        tap(0, CROSS); tap(0, L2); log(); paused.accept(true); a.onBackPressed(); AlertDialog.last.choose(2); look(); same(log(), "-cross -l2", "Exit Game asks: released"); paused.accept(false); AlertDialog.last.yes(); look();
+        turn(); tap(0, CROSS); tap(0, L2); log(); paused.accept(true); a.onBackPressed(); AlertDialog.last.choose(2); look(); same(log(), "-cross -l2", "Exit Game asks: released"); paused.accept(false); AlertDialog.last.yes(); look();
         same(now(), "", "while the game ends: nothing pressed"); check(c.getVisibility() == View.GONE, "the touch controls are gone");
         fingers.clear(); View.later.clear(); screen = null; Game.current = null;
     }
@@ -315,39 +390,49 @@ public class TouchPathTest {
         return false;
     }
     static void drawing() throws Exception {
-        fresh(CROSS, L2);
-        check(!amber(CROSS) && !amber(L2), "nothing held: no amber");
-        tap(0, CROSS); check(amber(CROSS) && !amber(L2), "held X is amber, L2 is not");
-        down(0, SQUARE); check(!amber(SQUARE), "a pressed normal button is not"); up(0);
-        Canvas k = new Canvas(); c.draw(k); check(k.texts.contains("OFF") && k.texts.contains("✕"), "OFF is drawn, and X keeps its sign");
-        tap(0, Controls.RELEASE); check(!amber(CROSS), "released: plain again");
-        fresh(); k = new Canvas(); c.draw(k); check(!k.texts.contains("OFF") && k.amber.isEmpty(), "a layout without Toggle Hold is drawn without OFF");
+        off(); Canvas k = new Canvas(); c.draw(k);
+        check(k.amber.isEmpty() && k.texts.contains("OFF") && !k.texts.contains("ON"), "off: the word OFF, no amber");
+        down(0, SQUARE); check(!amber(SQUARE), "a pressed ordinary button is not amber"); up(0);
+        turn(); check(amber(Controls.SWITCH) && !amber(CROSS), "on: the switch is amber, nothing else"); check(drawn("ON") && !drawn("OFF"), "the word ON");
+        tap(0, CROSS); check(amber(CROSS) && !amber(L2) && drawn("✕"), "held X is amber and keeps its sign, L2 is not");
+        turn(); check(!amber(CROSS) && !amber(Controls.SWITCH), "off: plain again");
+        turn(); tap(0, CROSS); race(false); k = new Canvas(); c.draw(k); check(k.amber.isEmpty() && !k.texts.contains("ON") && !k.texts.contains("OFF"), "no race: no switch, no amber");
+        c.editing = true; k = new Canvas(); c.draw(k); check(k.texts.contains("OFF"), "in the editor it is there to be moved");
     }
 
-    /** Thousands of made-up touches against a plain model: what is pressed is what is held plus what a finger is on. */
+    /** Thousands of made-up touches, races that begin and end, against a plain model of who presses what. */
     static void random() throws Exception {
         Random rnd = new Random(20261223);
-        fresh(CROSS, L2, R1);
+        menu();
+        boolean racing = false, on = false;
         boolean[] held = new boolean[16];
-        TreeMap<Integer, Integer> on = new TreeMap<>(); // finger -> normal button under it
-        int bad = 0, presses = 0, lets = 0;
-        for (int n = 0; n < 6000; ++n) {
-            int f = rnd.nextInt(5), what = rnd.nextInt(200);
-            if (what == 0) { c.release(); look(); fingers.clear(); on.clear(); Arrays.fill(held, false); }
-            else if (what == 1 && !fingers.isEmpty()) { send(MotionEvent.CANCEL, fingers.firstKey()); fingers.clear(); on.clear(); Arrays.fill(held, false); }
-            else if (fingers.containsKey(f)) { up(f); on.remove(f); }
+        TreeMap<Integer, Integer> at = new TreeMap<>(); // finger -> the button it presses, or 100 + the button it tapped
+        int bad = 0, presses = 0, lets = 0, races = 0, most = 0;
+        for (int n = 0; n < 12000; ++n) {
+            int f = rnd.nextInt(5), what = rnd.nextInt(200), b = -1;
+            boolean end = false, stop = false; // end: Sticky Hold goes off; stop: everything is let go of
+            if (what == 0) { c.release(); look(); fingers.clear(); stop = true; }
+            else if (what == 1 && !fingers.isEmpty()) { send(MotionEvent.CANCEL, fingers.firstKey()); fingers.clear(); stop = true; }
+            else if (what == 2 || what == 3 && !racing) { racing = !racing; race(racing); if (racing) ++races; end = true; }
+            else if (fingers.containsKey(f)) { up(f); at.remove(f); }
             else {
-                int b = rnd.nextInt(17); if (b == 16) b = Controls.RELEASE;
-                down(f, b);
-                if (b == Controls.RELEASE) Arrays.fill(held, false);
-                else { if (b == OPTIONS) Arrays.fill(held, false); if (b == CROSS || b == L2 || b == R1) held[b] = !held[b]; else on.put(f, b); }
+                b = rnd.nextInt(17);
+                down(f, b == 16 ? Controls.SWITCH : b);
+                if (b == OPTIONS || b == 16 && on) end = true;
             }
+            if (stop) { at.clear(); end = true; }
+            if (end) { for (Map.Entry<Integer, Integer> e : at.entrySet()) if (e.getValue() >= 100 && held[e.getValue() - 100]) e.setValue(e.getValue() - 100); Arrays.fill(held, false); on = false; }
+            else if (b == 16 && racing) { on = true; for (Map.Entry<Integer, Integer> e : at.entrySet()) if (e.getValue() < 100 && e.getValue() != OPTIONS) { held[e.getValue()] = true; e.setValue(100 + e.getValue()); } }
+            if (b >= 0 && b < 16) { if (on && b != OPTIONS) { held[b] = !held[b]; at.put(f, 100 + b); } else at.put(f, b); }
             TreeSet<String> want = new TreeSet<>();
-            for (int b = 0; b < 16; ++b) if (held[b] || on.containsValue(b)) want.add(Controls.NAMES[b]);
-            if (!want.equals(pressed)) ++bad;
+            int count = 0;
+            for (int i = 0; i < 16; ++i) { if (held[i]) ++count; if (held[i] || at.containsValue(i)) want.add(Controls.NAMES[i]); }
+            most = Math.max(most, count);
+            if (!want.equals(pressed) || c.hold.on() != on || !racing && c.hold.anyHeld()) { if (++bad < 4) System.out.println("step " + n + ": " + pressed + ", expected " + want); }
         }
         c.release(); look();
-        same(bad, 0, "random touches: the game sees exactly the held and the touched buttons");
+        same(bad, 0, "random touches and races: the game sees exactly the held and the touched buttons");
+        check(races > 20 && most > 4, races + " races, up to " + most + " buttons held at once");
         TreeSet<String> open = new TreeSet<>();
         for (String s : seen) { String b = s.substring(1); if (s.charAt(0) == '+') { ++presses; check(open.add(b), "no second press of " + b); } else { ++lets; check(open.remove(b), "no release without a press of " + b); } }
         check(open.isEmpty() && presses == lets && presses > 1000, presses + " presses, " + lets + " releases, none left over");

@@ -47,6 +47,15 @@ final class Game {
      *  black frames, 60 a second, which are no speed of the game's. */
     volatile boolean drawing;
     int pid() { return pid; }
+    /** Whether the player is racing, by the loader's word (runtime_race_state.c), told on the main thread at every change
+     *  and once at the beginning. A loader that does not know never says it. */
+    private volatile boolean racing;
+    private volatile java.util.function.Consumer<Boolean> onRace;
+    void whenRacing(java.util.function.Consumer<Boolean> r) { onRace = r; if (r != null) r.accept(racing && !ended); }
+    private void race(boolean now) {
+        racing = now;
+        main.post(() -> { if (onRace != null) onRace.accept(now && !ended); }); // each change, in its order: also a short pause must be heard
+    }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
     int code = -1;
@@ -141,7 +150,7 @@ final class Game {
             env.put("BB_VULKAN_DRIVER", driverPath);
         }
         if (game) { // as run.py offline: base PS4, 60 Hz
-            env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", "Player"); env.put("BB_LANGUAGE", "1");
+            env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", PlayerName.of(Mods.load(Launcher.appState(c)))); env.put("BB_LANGUAGE", "1");
             env.put("BB_NEO", "0"); env.put("BB_VBLANK_HZ", "60");
             String perfName = null; long perfMs = 1000;
             for (String w : words) {
@@ -231,9 +240,11 @@ final class Game {
         return to.getPath();
     }
 
+    private static final String RACE = "Race state: ";
     /** A line for the log, from the loader or from the app itself ("A| ", "S| "). */
     void line(String s) {
         if (s.startsWith("P| ")) lastPad = s;
+        if (s.startsWith(RACE)) race(s.equals(RACE + "racing"));
         if (s.startsWith("Frame stats: ")) { // "Frame stats: 30.0 FPS, ..."
             int e = s.indexOf(" FPS");
             drawing = true;
@@ -267,6 +278,7 @@ final class Game {
         final int c = result;
         main.post(() -> {
             code = c; ended = true;
+            if (onRace != null) onRace.accept(false);
             if (driver != null && !driverLeft) {
                 if (!driverChecked && ro.cobrabm.fexdroid.BbPresent.framesIfLoaded() > framesAtStart) driverWorks();
                 if (!driverChecked) driverFailed(vulkanLine != null ? vulkanLine : Drivers.ENDED + c);

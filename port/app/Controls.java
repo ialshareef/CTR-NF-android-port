@@ -37,11 +37,9 @@ final class Controls extends View {
         new Control("l3", "L3", .30, .62, .045, false), new Control("r3", "R3", -.85, .34, .045, false),
         new Control("lstick", "", .27, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
         new Control("menu", "☰", .30, .92, .045, false),
-        new Control("toggle", "OFF", -.42, .09, .06, false), // releases the held buttons (HoldToggle); shown only when the layout has one (its name in the
-                                                             // file is that of the switch which was here up to 1.2.0-beta.1: a place chosen for it is kept)
+        new Control("toggle", "OFF", -.42, .09, .06, false), // the app's own too: Sticky Hold on or off (HoldToggle), never sent to the game
     };
-    static final int LSTICK = 16, RSTICK = 17, MENU = 18, RELEASE = 19;
-    private static final int OPTIONS = 13;
+    static final int LSTICK = 16, RSTICK = 17, MENU = 18, SWITCH = 19;
     /** The control names, by index (the pad file's button names for 0..15). */
     static final String[] NAMES = new String[CONTROLS.length];
     static { for (int i = 0; i < CONTROLS.length; ++i) NAMES[i] = CONTROLS[i].name; }
@@ -52,8 +50,6 @@ final class Controls extends View {
     static final class Layout {
         final float[] x = new float[CONTROLS.length], y = new float[CONTROLS.length], size = new float[CONTROLS.length], alpha = new float[CONTROLS.length];
         final boolean[] hidden = new boolean[CONTROLS.length];
-        /** The buttons that stay pressed after a tap (none in the built-in layouts and in layouts saved before it). */
-        HoldToggle hold = new HoldToggle();
         Layout() {
             for (int i = 0; i < CONTROLS.length; ++i) { x[i] = CONTROLS[i].x; y[i] = CONTROLS[i].y; size[i] = 1; alpha[i] = 1; }
         }
@@ -62,7 +58,6 @@ final class Controls extends View {
             System.arraycopy(x, 0, l.x, 0, x.length); System.arraycopy(y, 0, l.y, 0, y.length);
             System.arraycopy(size, 0, l.size, 0, size.length); System.arraycopy(alpha, 0, l.alpha, 0, alpha.length);
             System.arraycopy(hidden, 0, l.hidden, 0, hidden.length);
-            l.hold = hold.copy();
             return l;
         }
         /** Smaller controls, nearer the edges (and so further from the picture's middle). */
@@ -71,13 +66,10 @@ final class Controls extends View {
             for (int i = 0; i < CONTROLS.length; ++i) { l.x[i] *= .85f; l.y[i] = CONTROLS[i].y >= .5f ? 1 - (1 - CONTROLS[i].y) * .85f : CONTROLS[i].y * .85f; l.size[i] = .8f; }
             return l;
         }
-        /** Whether control i is on the screen: not hidden, and OFF only when there can be a held button. */
-        boolean shown(int i) { return !hidden[i] && (i != RELEASE || hold.used()); }
         Properties toProperties() {
             Properties p = new Properties();
             for (int i = 0; i < CONTROLS.length; ++i)
                 p.setProperty(CONTROLS[i].name, x[i] + "," + y[i] + "," + size[i] + "," + alpha[i] + "," + (hidden[i] ? 1 : 0));
-            hold.store(p, NAMES);
             return p;
         }
         static Layout from(Properties p, Layout base) {
@@ -89,10 +81,9 @@ final class Controls extends View {
                 try {
                     l.x[i] = Float.parseFloat(f[0]); l.y[i] = Float.parseFloat(f[1]);
                     l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
-                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != RELEASE; // the menu stays: it is the way to the editor and to Exit
+                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
                 } catch (RuntimeException ignored) { }
             }
-            l.hold = HoldToggle.from(p, NAMES);
             return l;
         }
     }
@@ -100,8 +91,8 @@ final class Controls extends View {
     static String title(int i) {
         String word = i == 8 ? L.t("سهم أعلى", "D-pad up") : i == 9 ? L.t("سهم أسفل", "D-pad down") : i == 10 ? L.t("سهم أيسر", "D-pad left") : i == 11 ? L.t("سهم أيمن", "D-pad right")
             : i == 12 ? L.t("لوحة اللمس", "Touchpad") : i == LSTICK ? L.t("العصا اليسرى", "Left stick") : i == RSTICK ? L.t("العصا اليمنى", "Right stick")
-            : i == MENU ? L.t("زر القائمة", "Menu button") : i == RELEASE ? L.t("إفلات الأزرار المثبّتة", "Release held buttons") : "";
-        return i == 12 || CONTROLS[i].stick ? word : i == 13 ? "OPTIONS" : word.isEmpty() ? CONTROLS[i].label : CONTROLS[i].label + " " + word;
+            : i == MENU ? L.t("زر القائمة", "Menu button") : i == SWITCH ? L.t("مفتاح التثبيت باللمس", "Sticky Hold switch") : "";
+        return i == 12 || i == SWITCH || CONTROLS[i].stick ? word : i == 13 ? "OPTIONS" : word.isEmpty() ? CONTROLS[i].label : CONTROLS[i].label + " " + word;
     }
     static float clamp(float v, float lo, float hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -139,7 +130,7 @@ final class Controls extends View {
         if (draft.isFile() && id.equals(Mods.load(draft).getProperty("layout"))) draft.delete();
     }
 
-    /** TAPPED + i: a finger that landed on Toggle Hold button i. Its landing changed what is held; the finger itself presses nothing. */
+    /** TAPPED + i: a finger that landed on button i while Sticky Hold is on. Its landing changed what is held; the finger itself presses nothing. */
     private static final int NONE = -1, STICK = 100, TAPPED = 200;
     private final File file, next;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -147,6 +138,8 @@ final class Controls extends View {
     private final int[] axes = {128, 128, 128, 128};
     private String written = "";
     Layout layout;
+    /** Works only while the game says that a race is on (racing). */
+    final HoldToggle hold = new HoldToggle();
     private Runnable onMenu;
 
     Controls(Context context, File file) {
@@ -163,17 +156,34 @@ final class Controls extends View {
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
         held.clear();
-        if (layout != null) layout.hold.release();
+        hold.off();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         pad = "";
         hold("");
     }
 
-    /** Lets go of the buttons that Toggle Hold keeps pressed; the fingers on the screen go on. */
-    void releaseHeld() {
-        if (!layout.hold.anyHeld()) return;
-        layout.hold.release();
+    /** The game says that a race goes on now, or that it does not (Game.whenRacing): outside a race there is no Sticky
+     *  Hold, and nothing of it is left. */
+    void racing(boolean now) {
+        if (now == hold.racing()) return;
+        for (int i = held.size() - 1; i >= 0; --i) if (held.valueAt(i) == SWITCH) held.remove(held.keyAt(i)); // its switch is gone
+        ordinary();
+        hold.racing(now);
         publish();
+    }
+    /** Sticky Hold off: lets go of the buttons it keeps pressed; the fingers on the screen go on. */
+    void holdOff() {
+        if (!hold.on()) return;
+        ordinary();
+        hold.off();
+        publish();
+    }
+    /** The fingers whose button is held become ordinary ones: lifted, they release it. */
+    private void ordinary() {
+        for (int i = 0; i < held.size(); ++i) {
+            int what = held.valueAt(i);
+            if (what >= TAPPED && hold.held(what - TAPPED)) held.put(held.keyAt(i), what - TAPPED);
+        }
     }
     // Whoever takes the screen away, and whether or not it says so first (MainActivity does): nothing stays pressed.
     @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (!focus) release(); }
@@ -200,8 +210,10 @@ final class Controls extends View {
     }
 
     // ---- geometry: the layout's place of control i, in pixels ----
-    float px(int i) { float x = layout.x[i]; return x < 0 ? getWidth() + x * getHeight() : x * getHeight(); }
-    float py(int i) { return (1 - layout.y[i]) * getHeight(); }
+    float px(int i) { return i == SWITCH ? spot()[0] : ownX(i); }
+    float py(int i) { return i == SWITCH ? spot()[1] : ownY(i); }
+    private float ownX(int i) { float x = layout.x[i]; return x < 0 ? getWidth() + x * getHeight() : x * getHeight(); }
+    private float ownY(int i) { return (1 - layout.y[i]) * getHeight(); }
     float pr(int i) { return CONTROLS[i].r * layout.size[i] * getHeight(); }
     /** Puts control i's centre at pixel (cx, cy), kept whole on the screen, in the layout's units (from the nearer edge). */
     void place(int i, float cx, float cy) {
@@ -211,27 +223,63 @@ final class Controls extends View {
         layout.y[i] = 1 - cy / h;
     }
 
+    /** The switch's place: the layout's own, or the nearest free one where another control is already there (a button moved
+     *  to it in a layout made before there was a switch, a 4:3 screen): it must neither take a button's touches
+     *  nor be out of reach. In the editor only until the player has put the switch somewhere: then it stays there, in red. */
+    private float[] spot() {
+        int key = java.util.Arrays.hashCode(new int[] {getWidth(), getHeight(), editing ? 1 : 0, java.util.Arrays.hashCode(layout.x),
+            java.util.Arrays.hashCode(layout.y), java.util.Arrays.hashCode(layout.size), java.util.Arrays.hashCode(layout.hidden)});
+        if (spot != null && key == spotKey) return spot;
+        float x = ownX(SWITCH), y = ownY(SWITCH), r = pr(SWITCH), w = getWidth(), h = getHeight(), step = h / 60;
+        float[] at = {x, y};
+        if (h > 0 && !free(x, y) && !(editing && moved())) {
+            double nearest = Double.MAX_VALUE;
+            for (float cy = r; cy <= h - r; cy += step) for (float cx = r; cx <= w - r; cx += step) {
+                double d = Math.hypot(cx - x, cy - y);
+                if (d < nearest && free(cx, cy)) { nearest = d; at = new float[] {cx, cy}; }
+            }
+        }
+        spotKey = key;
+        return spot = at;
+    }
+    private float[] spot;
+    private int spotKey;
+    /** Whether the switch would touch no other shown control here. */
+    private boolean free(float x, float y) {
+        for (int i = 0; i < SWITCH; ++i) if (!layout.hidden[i] && Math.hypot(x - ownX(i), y - ownY(i)) < pr(i) + pr(SWITCH)) return false;
+        return true;
+    }
+    /** Whether the switch has another place than in the built-in layouts. */
+    private boolean moved() {
+        for (Layout l : new Layout[] {new Layout(), Layout.compact()})
+            if (Math.abs(layout.x[SWITCH] - l.x[SWITCH]) < .001f && Math.abs(layout.y[SWITCH] - l.y[SWITCH]) < .001f) return false;
+        return true;
+    }
+
     /** Whether a finger landing here would press a control. */
     boolean hits(float x, float y) { return find(x, y) != NONE; }
 
     private int find(float x, float y) {
         if (touchHidden && !editing) return !layout.hidden[MENU] && Math.hypot(x - px(MENU), y - py(MENU)) < pr(MENU) * 1.25 ? MENU : NONE;
-        // While a button is held, OFF comes before whatever a layout has put over it (a stick would take the touch): the app cannot see
-        // the end of a race, so the way to let go must always answer.
-        if (!editing && layout.hold.anyHeld() && Math.hypot(x - px(RELEASE), y - py(RELEASE)) < pr(RELEASE)) return RELEASE;
+        // While Sticky Hold is on, its switch comes before whatever is over it on a screen without a free place (a stick would take the
+        // touch): the way to let go must always answer.
+        if (!editing && hold.on() && Math.hypot(x - px(SWITCH), y - py(SWITCH)) < pr(SWITCH)) return SWITCH;
         for (int s = 0; s < 2; ++s) {
             int i = LSTICK + s;
-            if (layout.shown(i) && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
+            if (!layout.hidden[i] && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
         }
         int best = NONE;
         double nearest = 1.25; // a little beyond the drawn edge still counts
         for (int i = 0; i < CONTROLS.length; ++i) {
-            if (CONTROLS[i].stick || !layout.shown(i)) continue;
+            if (CONTROLS[i].stick || layout.hidden[i] || i == SWITCH && !switchShown()) continue;
             double d = Math.hypot(x - px(i), y - py(i)) / pr(i);
             if (d < nearest) { nearest = d; best = i; }
         }
         return best;
     }
+
+    /** The switch is there in a race, and in the editor to be moved. */
+    private boolean switchShown() { return editing || hold.racing(); }
 
     // ---- edit mode (ControlsEditor) ----
     boolean editing;
@@ -245,12 +293,12 @@ final class Controls extends View {
     void setTouchHidden(boolean hide) {
         touchHidden = hide;
         held.clear();
-        layout.hold.release();
+        hold.off();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         publish();
     }
     void gamepad(String words) {
-        if (!padMode) { padMode = true; releaseHeld(); invalidate(); } // the touch buttons are not drawn now: none may stay held unseen
+        if (!padMode) { padMode = true; holdOff(); invalidate(); } // the touch buttons are not drawn now: none may stay held unseen
         if (words.equals(pad)) return;
         pad = words;
         publish();
@@ -265,7 +313,7 @@ final class Controls extends View {
     List<int[]> overlaps() {
         List<int[]> out = new ArrayList<>();
         for (int i = 0; i < CONTROLS.length; ++i) for (int j = i + 1; j < CONTROLS.length; ++j) {
-            if (!layout.shown(i) || !layout.shown(j)) continue;
+            if (layout.hidden[i] || layout.hidden[j]) continue;
             if (Math.hypot(px(i) - px(j), py(i) - py(j)) < pr(i) + pr(j)) out.add(new int[] {i, j});
         }
         return out;
@@ -282,7 +330,6 @@ final class Controls extends View {
                 int best = NONE;
                 double nearest = 1.3;
                 for (int i = 0; i < CONTROLS.length; ++i) {
-                    if (i == RELEASE && !layout.hold.used()) continue;
                     double d = Math.hypot(x - px(i), y - py(i)) / Math.max(pr(i), Math.max(getHeight() * .04f, dp(16)));
                     if (d < nearest) { nearest = d; best = i; }
                 }
@@ -331,11 +378,11 @@ final class Controls extends View {
             Integer what = held.get(e.getPointerId(p));
             if (what == null) continue;
             float x = e.getX(p), y = e.getY(p);
-            if (what >= TAPPED || what < STICK) { // a finger may slide from button to button, but not into a stick or onto OFF
+            if (what >= TAPPED || what < STICK) { // a finger may slide from button to button, but not into a stick or onto the switch
                 int now = find(x, y);
-                if (now >= STICK || (now == RELEASE) != (what == RELEASE)) continue;
+                if (now >= STICK || (now == SWITCH) != (what == SWITCH)) continue;
                 if (what >= TAPPED && (now == NONE || now == what - TAPPED)) continue; // still that tap, also a little beside the button
-                held.put(e.getPointerId(p), now); // sliding is no tap: a Toggle Hold button is pressed while the finger is on it, and what is held stays
+                held.put(e.getPointerId(p), now); // sliding is no tap: the button is pressed while the finger is on it, and what is held stays
                 continue;
             }
             int s = LSTICK + what - STICK;
@@ -351,21 +398,30 @@ final class Controls extends View {
     void forget(int finger) {
         Integer was = held.get(finger);
         held.remove(finger);
-        if (was != null && was >= TAPPED) layout.hold.release(was - TAPPED); // it was a drag, no tap: it must not leave a button held
+        if (was != null && was >= TAPPED) hold.release(was - TAPPED); // it was a drag, no tap: it must not leave a button held
+        if (was != null && was == SWITCH) turn(); // nor Sticky Hold turned over
         publish();
     }
-    /** A finger lands on control c: returns what it holds. A Toggle Hold button changes here, at once, and only here. */
+    /** A finger lands on control c: returns what it holds. The switch and a held button change here, at once, and only here. */
     private int land(int c) {
-        HoldToggle h = layout.hold;
-        if (c == RELEASE) h.release();
-        if (c == OPTIONS) { // the game's own pause screen, which the app cannot see: it is not entered with a button held
-            boolean was = h.held(OPTIONS);
-            h.release();
-            if (was) h.tap(OPTIONS); // its own tap follows
-        }
-        if (!h.on(c)) return c;
-        h.tap(c);
+        if (c == SWITCH) turn();
+        if (c == HoldToggle.OPTIONS) holdOff(); // the game's own pause menu: not a moment of it with a button held
+        if (!hold.on(c)) return c;
+        hold.tap(c);
         return TAPPED + c;
+    }
+    /** Sticky Hold on or off. A finger that is on a button meanwhile goes on pressing it: lifted, it leaves the button held
+     *  when it is now on, and released when it is now off. */
+    private void turn() {
+        ordinary();
+        hold.turn();
+        for (int i = 0; i < held.size(); ++i) { // on: the ordinary ones hold
+            int what = held.valueAt(i);
+            if (!hold.on(what)) continue;
+            if (!hold.held(what)) hold.tap(what);
+            held.put(held.keyAt(i), TAPPED + what);
+        }
+        invalidate();
     }
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
 
@@ -400,16 +456,19 @@ final class Controls extends View {
         e.recycle();
     }
 
-    /** Whether the pad's button is pressed: a finger is on it, or Toggle Hold keeps it. */
-    private boolean down(int control) { return layout.hold.held(control) || touched(control); }
+    /** Whether the pad's button is pressed: a finger is on it, or Sticky Hold keeps it. */
+    private boolean down(int control) { return hold.held(control) || touched(control); }
     private boolean touched(int control) {
-        for (int i = 0; i < held.size(); ++i) if (held.valueAt(i) == control) return true;
+        for (int i = 0; i < held.size(); ++i) if (held.valueAt(i) == control || held.valueAt(i) == TAPPED + control && hold.held(control)) return true;
         return false;
     }
 
     private void publish() {
         StringBuilder text = new StringBuilder();
-        for (int i = 0; i < LSTICK; ++i) if (down(i)) text.append(CONTROLS[i].name).append(' ');
+        for (int i = 0; i < LSTICK; ++i) {
+            if (touched(i)) text.append(CONTROLS[i].name).append(' ');
+            if (hold.held(i)) text.append("hold=").append(CONTROLS[i].name).append(' '); // the loader drops these the moment there is no race, before this app hears of it
+        }
         text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]);
         if (!pad.isEmpty()) text.append(' ').append(pad);
         if (!script.isEmpty()) text.append(' ').append(script); // later words win in the loader
@@ -429,10 +488,9 @@ final class Controls extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         for (int i = 0; i < CONTROLS.length; ++i) {
-            if (i == RELEASE && !layout.hold.used()) continue;
             boolean hidden = layout.hidden[i];
             if (hidden && !editing) continue;
-            if ((padMode || touchHidden) && !editing && i != MENU) continue;
+            if ((padMode || touchHidden) && !editing && i != MENU || i == SWITCH && !switchShown()) continue;
             float x = px(i), y = py(i), r = pr(i), a = hidden ? .35f : layout.alpha[i];
             int ring = !editing ? 0xffffffff : i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0xffffffff;
             if (CONTROLS[i].stick) {
@@ -442,16 +500,10 @@ final class Controls extends View {
                 circle(canvas, x + kx, y + ky, r * .42f, axes[s * 2] != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
                 continue;
             }
-            if (i == RELEASE) { // faint while there is nothing to release
-                boolean any = editing || layout.hold.anyHeld();
-                if (!editing && any) a = Math.max(a, OFF_SEEN); // however faint the layout has it, it is seen when it is needed
-                circle(canvas, x, y, r, touched(i), any ? a : a * .5f, editing ? ring : any ? AMBER : ring, false);
-                letters(canvas, paint, CONTROLS[i].label, x, y, r * .62f, scale(any ? 0xffffe0a0 : 0xe0ffffff, any ? a : a * .5f));
-                continue;
-            }
-            if (layout.hold.on(i)) {
-                boolean on = !editing && layout.hold.held(i);
-                sticky(canvas, paint, x, y, r, CONTROLS[i].label, on, on || down(i), a, editing ? ring : 0, stroke(), hidden);
+            if (i == SWITCH || hold.on(i)) { // the switch says its state by its word, its colour and its lock; while it is on every button it works on has a lock
+                boolean on = i == SWITCH ? hold.on() : hold.held(i);
+                if (i == SWITCH && !editing) a = Math.max(a, on ? ON_SEEN : OFF_SEEN);
+                sticky(canvas, paint, x, y, r, i != SWITCH ? CONTROLS[i].label : on ? "ON" : "OFF", on, on || down(i), a, editing ? ring : 0, stroke(), hidden);
                 continue;
             }
             circle(canvas, x, y, r, down(i), a, ring, hidden);
@@ -460,9 +512,9 @@ final class Controls extends View {
     }
     private float stroke() { return Math.max(2, getHeight() / (editing ? 250f : 400f)); }
 
-    private static final int AMBER = 0xffffb020;
-    static final float OFF_SEEN = .7f;
-    /** A Toggle Hold button: its sign as always, and a small lock under it, open or closed. Held, it differs by more than
+    /** However faint the layout has the switch, it is seen: well while it is on, enough to be found while it is off. */
+    static final float ON_SEEN = .8f, OFF_SEEN = .5f;
+    /** The switch, or a button that a tap holds: its sign as always, and a small lock under it, open or closed. Held, it differs by more than
      *  its colour: filled amber, a second ring, the lock closed. ring: its colour in the editor, 0 for the state's own. */
     static void sticky(Canvas canvas, Paint paint, float x, float y, float r, String label, boolean held, boolean down, float a, int ring, float stroke, boolean dashed) {
         paint.setPathEffect(null);

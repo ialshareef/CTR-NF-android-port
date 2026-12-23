@@ -1,6 +1,6 @@
 #!/bin/bash
 # Launcher tests on a computer: game discovery, boot-file pairing, import bookkeeping, param.sfo reading, edition
-# folders, the touch Toggle Hold, the interface languages, the GPU driver manager (every *Test.java here), and
+# folders, the touch controls' Sticky Hold, the player's name, the interface languages, the GPU driver manager (every *Test.java here), and
 # touch/: real touch events through the pad view and the game screen into the pad file, with stand-ins for Android's classes.
 # The GPU driver manager's DriverMatchTest also reads real packages when DRIVER_PACKAGES names the folder of tools/drivers/scan.py.
 # Synthetic folders only (made in a temporary folder and removed); no game data. Needs a JDK 11+, an Android SDK

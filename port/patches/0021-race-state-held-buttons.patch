@@ -1,0 +1,287 @@
+Loader: whether the player is racing, and held buttons that count only then (Sticky Hold)
+
+On top of 0020 (applies with `git apply`; touches src/ and tests/core/build.sh only).
+
+The app's Sticky Hold keeps touch buttons pressed after the finger has left. That may happen only in an actual race,
+never in menus, selection or loading screens, the pause menu or the results. Only the game knows which it is:
+- src/runtime_race_state.c looks at the game's own data each time the game reads the pad (its own thread, before the
+  buttons are put together): a race mode, time that is not paused, a race clock that has started (GO), and the first
+  player's racer, not finished. It only reads (process_vm_readv, so a stale pointer cannot stop the game), changes
+  nothing and calls no code of the game. Whatever is missing or not understood means "not racing";
+- each change is printed ("Race state: racing", "Race state: not racing (paused)"): the app offers its switch by it;
+- runtime_pad.c knows a new word in the pad file, hold=<button>: a button held without a finger. It is passed on only
+  while racing, and dropped at the first look that says otherwise, whatever the app does meanwhile. Words of fingers
+  and controllers are as before.
+Where the data is comes from OCTR's race recorder (runtime_replay.c, runtime_replay_play.c, not in this build); the
+places are those of 1.21, USA and Europe. Another version: "Race state: not known for this executable", never racing.
+Not a race here: battles (the game marks nobody as done there, so their results cannot be told from play) and the
+adventure hub. Tested on a computer with tests/race-state (made-up game data, the real pad code).
+diff --git a/src/probe.c b/src/probe.c
+index f1b5ddc..ae7f887 100644
+--- a/src/probe.c
++++ b/src/probe.c
+@@ -7,6 +7,7 @@
+ #include <inttypes.h>
+ #include "runtime.h"
+ #include "runtime_broker.h"
++#include "runtime_race_state.h"
+ #ifdef GUEST_CPU_NATIVE
+ #include <cpuid.h>
+ #endif
+@@ -1590,6 +1591,7 @@ int main(int argc, char **argv) {
+     if (!runtime_nsane_start(image, size)) fail("native N.Sane item callbacks could not be installed");
+     if (!runtime_hero_guard_start(image, size)) fail("start screen racer guard could not be installed");
+ #endif
++    runtime_race_state_start(image, size);
+     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
+     entered_game=1;
+     static struct { uint64_t argc; const char *argv[2]; } params = {1, {"/app0/eboot.bin", NULL}};
+diff --git a/src/runtime_pad.c b/src/runtime_pad.c
+index e3d2d6b..e328f6b 100644
+--- a/src/runtime_pad.c
++++ b/src/runtime_pad.c
+@@ -22,6 +22,7 @@
+ #define _GNU_SOURCE
+ #include "runtime.h"
+ #include "gpu/bbgpu.h"
++#include "runtime_race_state.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -947,11 +948,13 @@ static void sample_port(PadData *d, int p) { sample_host_from(d,p); }
+  * tokens, re-read when it changes: button names (cross circle square triangle l1 r1 l2 r2 l3 r3
+  * options touchpad touchpad_left touchpad_right up down left right) are held while listed;
+  * touchpad defaults to a left-side click; lx= ly= rx= ry= l2= r2= (0..255) override
+- * the sticks and triggers. An empty file releases everything. Without SDL it is the player's own
++ * the sticks and triggers. hold=<button> is a button the app keeps pressed without a finger on it: it counts
++ * only while the player is racing (runtime_race_state.c), and never outlives a race: one that was held when the
++ * race stopped is gone also when it goes on, until the file says it again. An empty file releases everything. Without SDL it is the player's own
+  * input, replaced (rename) by the app for every change: looked at for every read of the pad, a new
+  * file is also told by its number (two within one clock tick have the same time), and changes are
+  * not printed when BB_PAD_QUIET is set. */
+-static struct { uint32_t buttons; int stick[4]; int touch_side; int triggers[2]; } injected={0,{-1,-1,-1,-1},-1,{-1,-1}};
++static struct { uint32_t buttons; int stick[4]; int touch_side; int triggers[2]; uint32_t held; } injected={0,{-1,-1,-1,-1},-1,{-1,-1},0};
+ #ifdef BB_NO_SDL
+ enum { PAD_FILE_US=1000 };
+ #else
+@@ -986,7 +989,7 @@ static void read_inject(void) {
+         {"up",BTN_UP}, {"down",BTN_DOWN}, {"left",BTN_LEFT}, {"right",BTN_RIGHT},
+     };
+     static const char *sticks[]={"lx=","ly=","rx=","ry="};
+-    injected.buttons=0;
++    injected.buttons=injected.held=0;
+     injected.touch_side=-1;
+     for (int i=0;i<4;++i) injected.stick[i]=-1;
+     injected.triggers[0]=injected.triggers[1]=-1;
+@@ -998,6 +1001,7 @@ static void read_inject(void) {
+             injected.touch_side=!strcmp(token,"touchpad_right");
+         }
+         for (size_t i=0;i<sizeof(names)/sizeof(*names);++i) if (!strcmp(token,names[i].name)) injected.buttons|=names[i].ps;
++            else if (!strncmp(token,"hold=",5) && !strcmp(token+5,names[i].name)) injected.held|=names[i].ps;
+         for (int i=0;i<4;++i) if (!strncmp(token,sticks[i],3)) { int v=atoi(token+3); injected.stick[i]=v<0 ? 0 : v>255 ? 255 : v; }
+         for (int i=0;i<2;++i) if (!strncmp(token,i ? "r2=" : "l2=",3)) { int v=atoi(token+3); injected.triggers[i]=v<0 ? 0 : v>255 ? 255 : v; }
+     }
+@@ -1090,16 +1094,20 @@ static void touch_ids(PadData *d) {
+     d->touch_held_time=d->touch_count ? (uint32_t)(d->timestamp-since) : 0;
+ }
+ static void sample(PadData *d) {
++    static int was_racing;
++    const int racing=runtime_race_state_look(); /* first: the race may have ended since the last read */
++    if (racing!=was_racing) { injected.held=0; was_racing=racing; }
+     sample_host(d);
+     if (bbgpu_overlay_captures_input()) return;
+     record_sample(d);
+     read_inject();
+     replay_sample(d);
+-    d->buttons|=injected.buttons;
++    const uint32_t pressed=injected.buttons | (racing ? injected.held : 0);
++    d->buttons|=pressed;
+     if (injected.touch_side>=0) touch_click(d,injected.touch_side);
+     else if ((d->buttons & BTN_TOUCHPAD) && !d->touch_count) touch_click(d,0);
+-    if (injected.buttons & BTN_L2) d->l2=255;
+-    if (injected.buttons & BTN_R2) d->r2=255;
++    if (pressed & BTN_L2) d->l2=255;
++    if (pressed & BTN_R2) d->r2=255;
+     if (injected.triggers[0]>=0) d->l2=(uint8_t)injected.triggers[0];
+     if (injected.triggers[1]>=0) d->r2=(uint8_t)injected.triggers[1];
+     uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
+diff --git a/src/runtime_race_state.c b/src/runtime_race_state.c
+new file mode 100755
+index 0000000..65406eb
+--- /dev/null
++++ b/src/runtime_race_state.c
+@@ -0,0 +1,146 @@
++/* Whether the player is racing right now, for controls that may work only then (the app's Sticky Hold).
++ *
++ * Read from the game's own data, never written, and no code of the game is called or changed. "Racing" needs all of
++ * this at the same look; whatever is missing or cannot be read makes it "no":
++ *   1. a race mode: [game]+0xd4c above 0, not the adventure hub (7), not a battle mode (9..13: they do not mark a
++ *      player who is done, so their results screen could not be told from play);
++ *   2. the game's time runs: [frame]+0x28 is 0. The game's main loop writes it in every frame, 1 while anything has
++ *      paused the game (its pause menu), and its play code takes such a frame as 0 seconds long;
++ *   3. a level's world with a race clock (CRaceClockComponent) that has started: it does at GO. Menus, character and
++ *      track selection and loading screens have none, the start's countdown has one that has not started;
++ *   4. the first player's kart, driven by a player of this console, whose racer has not finished (+0x8c): from the
++ *      finish line on, the drive after it, the results and the podium are not a race.
++ * Where these are is from OCTR's race recorder (runtime_replay.c, runtime_replay_play.c; there after Erluinzo's Replay
++ * Mode, MIT), whose conditions for a race are 3 and 4; its hook also runs at the pad read. The addresses are those of
++ * 1.21, the same in the USA and Europe (CUSA13795, CUSA14876); start() checks that it is that image.
++ *
++ * Every read goes through process_vm_readv on this process, which fails for a bad address instead of stopping the
++ * game: a pointer being changed by another thread costs one answer "no". SPDX-License-Identifier: GPL-2.0-or-later */
++#define _GNU_SOURCE
++#include "runtime_race_state.h"
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#ifndef _WIN32
++#include <sys/uio.h>
++#include <unistd.h>
++#endif
++
++enum {
++    D_GAME = 0x2acde48, D_FRAME = 0x2ab4100, D_KART_MANAGER = 0x2ac57c0, D_RACER_MANAGER = 0x2ad4b70,
++    D_WORLD_READY = 0x2a92868, D_WORLD_ID = 0x2a92888, D_WORLD_NO_ID = 0x2a922d0, D_ENTITY_TABLE = 0x2a92880,
++    CLOCK_CLASS = 0x2592f98,                              /* CRaceClockComponent's virtual functions ... */
++    CLOCK_META_USA = 0xf2e930, CLOCK_META_EU = 0xf2e920,  /* ... of which this is the first */
++    IMAGE_END = 0x2ae0000,
++    MANY = 4096,                                          /* a longer list is not one */
++};
++
++static uintptr_t image;     /* 0: not the game */
++static int told = -1;
++
++static int get(uintptr_t at, void *out, size_t size) {
++#ifdef _WIN32
++    (void)at; (void)out; (void)size;
++    return 0;
++#else
++    if (at < 0x10000) return 0;
++    struct iovec to = {out, size}, from = {(void *)at, size};
++    return process_vm_readv(getpid(), &to, 1, &from, 1, 0) == (ssize_t)size;
++#endif
++}
++static uintptr_t pointer(uintptr_t at) { uint64_t v = 0; return get(at, &v, sizeof v) ? (uintptr_t)v : 0; }
++/* -1 where it cannot be read: no field looked at here has that value */
++static int32_t number(uintptr_t at) { int32_t v = -1; return get(at, &v, sizeof v) ? v : -1; }
++static int byte(uintptr_t at) { uint8_t v = 0; return get(at, &v, sizeof v) ? v : -1; }
++/* A list of the game: its length at +0xc, its pointers at [+0x20] */
++static int length(uintptr_t list) { const int32_t n = list ? number(list + 0xc) : 0; return n > 0 && n <= MANY ? n : 0; }
++static uintptr_t item(uintptr_t list, int i) { const uintptr_t items = pointer(list + 0x20); return items ? pointer(items + 8 * (uintptr_t)i) : 0; }
++
++/* The object a handle field points to, 0 for none; also for one the game has yet to resolve (it does at its next use) */
++static uintptr_t object_of(uintptr_t slot) {
++    for (int depth = 0; depth < 8; ++depth) {
++        const uintptr_t handle = pointer(slot);
++        if (handle < 0x10000) return 0;
++        uint32_t flags;
++        if (!get(handle, &flags, sizeof flags) || (flags & 0x10000000)) return 0;
++        const uintptr_t object = pointer(handle + 0x28);
++        if (!(flags & 0x20000000) || !object) return object;
++        slot = object + 0x10;
++    }
++    return 0;
++}
++
++static uintptr_t world(void) {
++    uint32_t id, none;
++    if (byte(image + D_WORLD_READY) <= 0 || !get(image + D_WORLD_ID, &id, sizeof id) || !get(image + D_WORLD_NO_ID, &none, sizeof none)) return 0;
++    const uintptr_t table = pointer(image + D_ENTITY_TABLE);
++    if (id == none || !(id & 0x8000) || !table) return 0;
++    const int i = id & 0x7fff;
++    const uintptr_t generations = pointer(table + 0x28), entities = pointer(table + 0x20);
++    uint16_t generation;
++    if (!generations || !entities || i >= number(generations + 0xc)) return 0;
++    const uintptr_t numbers = pointer(generations + 0x20);
++    if (!numbers || !get(numbers + 2 * (uintptr_t)i, &generation, sizeof generation) || generation != (i | 0x8000)) return 0;
++    return pointer(entities + 8 * (uintptr_t)i);
++}
++/* The timer of the world's race clock, 0 without one */
++static uintptr_t clock_timer(uintptr_t w) {
++    const uintptr_t components = pointer(w + 0x18);
++    for (int i = 0, n = length(components); i < n; ++i) {
++        const uintptr_t c = item(components, i);
++        if (!c || pointer(c) != image + CLOCK_CLASS) continue;
++        const int removed = byte(c + 0x20);
++        if (removed < 0 || (removed & 0x10)) continue;
++        const uintptr_t timer = pointer(c + 0x28);
++        return timer && pointer(timer) ? timer : 0;
++    }
++    return 0;
++}
++
++/* Why the player is not racing, NULL when they are */
++static const char *why_not(void) {
++    const uintptr_t game = pointer(image + D_GAME), frame = pointer(image + D_FRAME);
++    const int32_t mode = game ? number(game + 0xd4c) : 0;
++    if (mode <= 0) return "no race";
++    if (mode == 7) return "the adventure hub";
++    if (mode >= 9 && mode <= 13) return "a battle";
++    const uintptr_t w = world(), timer = w ? clock_timer(w) : 0;
++    if (!timer) return "no race clock";
++    if (!frame || byte(frame + 0x28) != 0) return "paused";
++    if (byte(timer + 0x14) <= 0) return "before the start";
++    const uintptr_t karts = pointer(image + D_KART_MANAGER), first = karts ? pointer(karts + 0x10) : 0;
++    const uintptr_t kart = first ? object_of(first + 0x10) : 0;
++    if (!kart) return "no kart";
++    const uintptr_t manager = pointer(image + D_RACER_MANAGER), racers = manager ? pointer(manager + 0x10) : 0;
++    for (int i = 0, n = length(racers); i < n; ++i) {
++        const uintptr_t racer = item(racers, i);
++        if (!racer || object_of(racer + 0x20) != kart) continue;
++        const uintptr_t player = object_of(racer + 0x10);
++        if (!player || (uint32_t)number(player + 0x20) > 7) return "not the player's kart";
++        return byte(racer + 0x8c) != 0 ? "finished" : NULL;
++    }
++    return "no racer";
++}
++
++void runtime_race_state_start(const unsigned char *at, size_t size) {
++    image = 0;
++    told = -1;
++    if (!at || size < IMAGE_END) return;
++    const uintptr_t base = (uintptr_t)at, first = pointer(base + CLOCK_CLASS);
++    if (first != base + CLOCK_META_USA && first != base + CLOCK_META_EU) {
++        puts("Race state: not known for this executable");
++        return;
++    }
++    image = base;
++}
++int runtime_race_state_look(void) {
++    if (!image) return 0;
++    const char *why = why_not();
++    const int racing = !why;
++    if (racing != told) { /* the app reads these lines (Game.java) */
++        told = racing;
++        if (racing) puts("Race state: racing"); else printf("Race state: not racing (%s)\n", why);
++        fflush(stdout);
++    }
++    return racing;
++}
+diff --git a/src/runtime_race_state.h b/src/runtime_race_state.h
+new file mode 100755
+index 0000000..5306488
+--- /dev/null
++++ b/src/runtime_race_state.h
+@@ -0,0 +1,9 @@
++/* Whether the player is racing right now (runtime_race_state.c). SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef RUNTIME_RACE_STATE_H
++#define RUNTIME_RACE_STATE_H
++#include <stddef.h>
++/* The game's image is loaded and relocated. Another program, or another version of the game: the answer stays "no". */
++void runtime_race_state_start(const unsigned char *image, size_t size);
++/* Looks at the game's data; called on the game's thread, each time it reads the pad. 1: racing. */
++int runtime_race_state_look(void);
++#endif
+diff --git a/tests/core/build.sh b/tests/core/build.sh
+index a0b003e..908bfa6 100755
+--- a/tests/core/build.sh
++++ b/tests/core/build.sh
+@@ -15,7 +15,7 @@ if [[ -n ${BBCPU_DIR:-} ]]; then
+ fi
+ atrac9=${ATRAC9_DIR:-third_party/LibAtrac9}  # .../third_party/LibAtrac9
+ core=(ajm audio audio_fifo broker content content_crypt core_stubs cpu eventflag file http json2 kernel memory mutex net net_bridge net_eos
+-      net_overrides net_ping net_tunnel np_online pad rtc rwlock savedata sema services text thread time)
++      net_overrides net_ping net_tunnel np_online pad race_state rtc rwlock savedata sema services text thread time)
+ gpu=(); program=bb-core-test
+ if [[ -n ${BBGPU_DIR:-} ]]; then gpu=(-L"$BBGPU_DIR" -lbbgpu -Wl,--allow-shlib-undefined); program=bb-gfx-test; else no_gpu=tests/core/gpu_none.c; fi
+ mkdir -p "$out/obj"

@@ -2,6 +2,17 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.0-beta.3 (pre-release): Sticky Hold in races, player name
+
+**Beta for testing: not tried on a phone or with the real game yet. Back up your saves first.** Checked by automated tests on a computer.
+
+- **Sticky Hold** is now one ON/OFF switch, and it exists only during a race. On, every button you tap stays pressed until the next
+  tap; off, all are released. In menus, selection, loading, the countdown, the pause menu and the results every button is ordinary.
+  It replaces the choice for each button of 1.2.0-beta.2.
+- The loader reads from the game's own data whether you are racing, and drops held buttons itself the moment you are not
+  (patch 0021). Not available in battles and the adventure hub.
+- **Player name:** choose the name the game shows for you on the Play page, instead of "Player". Saves are not changed.
+
 ## 1.2.0-beta.2 (pre-release): Toggle Hold for touch buttons
 
 **Not tried on a phone yet.** Checked by automated tests on a computer that send touches through the app's own input code.

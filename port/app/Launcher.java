@@ -791,6 +791,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             outer.addView(two);
             page = left;
             playStatus(g);
+            playerName();
             adviseGraphics();
             playDetails(g);
             page = right;
@@ -799,6 +800,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             return;
         }
         playStatus(g);
+        playerName();
         adviseGraphics();
         playButton(g);
         playDetails(g);
@@ -839,6 +841,73 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             change.setOnClickListener(v -> { if (steady()) chooseRegion(g); });
             page.addView(links, new LinearLayout.LayoutParams(-1, -2));
         });
+    }
+    /** The name the game shows for the player (PlayerName); a touch anywhere on the card changes it. */
+    private void playerName() {
+        String name = PlayerName.of(Mods.load(appState(this)));
+        LinearLayout p = panel(() -> {
+            LinearLayout row = new LinearLayout(this), outer = page;
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout who = new LinearLayout(this);
+            who.setOrientation(LinearLayout.VERTICAL);
+            row.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+            page = who;
+            text("👤 " + L.t("اسم اللاعب", "Player name"), 12, grey).setPadding(0, 0, 0, 0);
+            TextView n = text(L.ltr(name), 15, white);
+            n.setTypeface(Typeface.DEFAULT_BOLD);
+            n.setPadding(0, 0, 0, 0);
+            page = row;
+            text(L.t("تغيير…", "Change…"), 14, accent).setPaddingRelative(dp(12), dp(5), 0, dp(5));
+            page = outer;
+            page.addView(row);
+        });
+        p.setContentDescription(L.t("اسم اللاعب", "Player name") + ": " + name + ". " + L.t("تغيير…", "Change…"));
+        p.setOnClickListener(v -> { if (steady()) askPlayerName(); });
+    }
+    private void askPlayerName() {
+        Properties now = Mods.load(appState(this));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setTextDirection(View.TEXT_DIRECTION_LTR);
+        field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)}); // more than a name: what is too long is said, not cut
+        field.setText(PlayerName.of(now));
+        field.setSelectAllOnFocus(true);
+        box.addView(field);
+        TextView wrong = new TextView(this), note = new TextView(this);
+        wrong.setTextColor(bad);
+        wrong.setVisibility(View.GONE);
+        box.addView(wrong);
+        note.setText(L.t("حتى 16 حرفًا: حروف إنجليزية وأرقام ومسافات و _ و -.", "Up to 16 characters: English letters, digits, spaces, _ and -.") + "\n"
+            + L.t("تعرضه اللعبة بدءًا من تشغيلها التالي. لا يتغير الحفظ.", "The game shows it from its next start. Saves are not changed."));
+        note.setTextSize(13);
+        box.addView(note);
+        android.app.AlertDialog.Builder b = new Popup(this).setTitle(L.t("اسم اللاعب", "Player name")).setView(box)
+            .setPositiveButton(L.t("حفظ", "Save"), null).setNegativeButton(L.t("إلغاء", "Cancel"), null);
+        if (!PlayerName.of(now).equals(PlayerName.DEFAULT)) b.setNeutralButton(L.t("إعادة ", "Back to ") + L.ltr(PlayerName.DEFAULT), (d, w) -> act(io(() -> storePlayerName(PlayerName.DEFAULT))));
+        android.app.AlertDialog d = b.show();
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> { // set here, so that a name that cannot be used keeps the dialog open
+            String name = PlayerName.clean(field.getText().toString());
+            int problem = PlayerName.problem(name);
+            if (problem != PlayerName.FINE) {
+                wrong.setText(problem == PlayerName.EMPTY ? L.t("اكتب اسمًا أولًا.", "Type a name first.")
+                    : problem == PlayerName.LONG ? L.t("الاسم طويل: 16 حرفًا على الأكثر.", "The name is too long: 16 characters at most.")
+                    : L.t("لا يمكن استعمال هذا الحرف في الاسم: ", "This character cannot be used in the name: ") + PlayerName.unknown(name));
+                wrong.setVisibility(View.VISIBLE);
+                return;
+            }
+            d.dismiss();
+            act(io(() -> storePlayerName(name)));
+        });
+    }
+    private void storePlayerName(String name) throws Exception {
+        Properties app = Mods.load(appState(this));
+        PlayerName.set(app, name);
+        Mods.store(appState(this), app);
+        build();
     }
     /** First use on an Adreno 7xx: Performance (720p) suggested, one tap to take it (GpuAdvice). */
     private void adviseGraphics() {
@@ -2050,7 +2119,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
          .append(g.ready() ? "ready" : "problem: " + g.problem).append('\n');
         s.append("graphics: ").append(Mods.load(Mods.graphicsState(this))).append('\n');
         s.append("display: ").append(Display.describe(Mods.load(Display.state(this)))).append('\n');
-        s.append("app: ").append(Mods.load(appState(this))).append('\n');
+        Properties app = Mods.load(appState(this));
+        if (app.containsKey(PlayerName.KEY)) app.setProperty(PlayerName.KEY, "(chosen)"); // a report is for others: not the name itself
+        s.append("app: ").append(app).append('\n');
         StringBuilder mods = new StringBuilder();
         for (Mods.Mod m : Mods.list(this)) mods.append(m.id).append(m.enabled ? "+" : "-").append(m.problem == null ? "" : "(" + m.problem + ")").append(' ');
         s.append("mods: ").append(mods.length() == 0 ? "none" : mods.toString().trim()).append('\n');
@@ -2638,9 +2709,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page.addView(g);
         button(L.t("فتح محرر أزرار اللمس", "Open the touch controls editor"), v -> startActivity(new Intent(this, ControlsEditor.class)));
         button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v ->
-            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين، وتعود كل الأزرار عادية.", "Every button returns to its original place and size and is a normal button again."),
+            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size."),
                 () -> { Controls.reset(this, active); build(); }));
-        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره، أو اجعله يبقى مضغوطًا بعد لمسة (تثبيت باللمس). ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility, or make it stay pressed after a tap (Toggle Hold). ")
+        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره. ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. ")
              + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
     }
 
@@ -2699,8 +2770,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             .setPositiveButton(L.t("نعم", "Yes"), (dlg, w) -> act(io(() -> {
                 Mods.store(Mods.graphicsState(this), new Properties());
                 Mods.store(Display.state(this), new Properties());
-                Properties kept = new Properties(); // the interface language is a choice, not a setting to reset
+                Properties kept = new Properties(); // the interface language and the player's name are choices, not settings to reset
                 kept.setProperty("lang", L.code());
+                PlayerName.set(kept, PlayerName.of(Mods.load(appState(this))));
                 Mods.store(appState(this), kept);
                 Mods.disableAllEditions(this);
                 for (String id : Controls.LAYOUTS) Controls.reset(this, id);

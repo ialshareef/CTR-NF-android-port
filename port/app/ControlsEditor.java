@@ -26,7 +26,7 @@ import java.util.List;
 
 /** Edit Touch Controls: a bar with Back and Save, the pad as it is in the game (a smaller picture of the whole screen,
  *  or the whole screen itself on request), and beside it one part of the settings at a time: the chosen button
- *  (with its touch: Normal or Toggle Hold, HoldToggle), the layout. Touch a control to choose it, drag it to move it.
+ *  or the layout. Touch a control to choose it, drag it to move it.
  *
  *  Nothing is lost without a question: Back, Android's back gesture and the Back button all lead to leave(), and
  *  unsaved work is kept in a draft (EditorDraft) until it is saved or thrown away. Opened from the start screen or
@@ -417,23 +417,14 @@ public final class ControlsEditor extends Activity {
             card(() -> {
                 head(L.t("لم تختر زرًا بعد", "No button chosen yet"));
                 text(L.t("المس زرًا في المعاينة لتغيير حجمه وشفافيته أو إخفائه، واسحبه لنقله.", "Touch a button in the preview to change its size and opacity or to hide it, and drag it to move it."), 13, GREY);
-                text(L.t("ومنه تختار أيضًا «تثبيت باللمس»: لمسة واحدة تبقي الزر مضغوطًا.", "There you can also choose Toggle Hold: one tap keeps the button pressed."), 13, GREY);
             });
         }
-        final boolean two = i >= 0 && i < HoldToggle.BUTTONS;
-        if (two) card(() -> { // first, so that it is in sight on a phone
-            head(Controls.title(i));
-            text(L.t("عند لمس الزر", "When you touch it"), 13, GREY);
-            mode(i, false, L.t("عادي", "Normal"), L.t("مضغوط ما دام إصبعك عليه.", "Pressed while your finger is on it."));
-            mode(i, true, L.t("تثبيت باللمس", "Toggle Hold"), L.t("لمسة تبقيه مضغوطًا، ولمسة ثانية تفلته.", "Tap once to hold it, tap again to release it."));
-            if (l.hold.on(i)) text(L.t("وظيفة الزر لا تتغير. أثناء تثبيته يصبح كهرمانيًا ويُغلق القفل المرسوم عليه، وزر OFF يفلت كل الأزرار المثبّتة.", "The button's function stays the same. While held it is amber with a closed lock. OFF releases every held button."), 12, GREY);
-        });
         if (i >= 0) card(() -> {
-            if (!two) head(Controls.title(i));
+            head(Controls.title(i));
             slider(L.t("الحجم", "Size"), 50, 200, l.size[i], v -> { l.size[i] = v; pad.place(i, pad.px(i), pad.py(i)); });
             slider(L.t("الشفافية", "Opacity"), 10, 100, l.alpha[i], v -> l.alpha[i] = v);
             if (i == Controls.MENU) text(L.t("هذا الزر يظهر دائمًا: منه تفتح قائمة الإيقاف والخروج.", "This button is always shown: it opens the pause menu and the way out."), 12, GREY);
-            else if (i == Controls.RELEASE) text(L.t("هذا الزر يفلت كل الأزرار المثبّتة، ويظهر ما دام في التخطيط زر «تثبيت باللمس».", "This button releases every held button. It is shown while the layout has a Toggle Hold button."), 12, GREY);
+            else if (i == Controls.SWITCH) text(L.t("هذا المفتاح يظهر أثناء السباق فقط، ويبدأ دائمًا على OFF. المسه ليصير ON: كل زر تلمسه يبقى مضغوطًا حتى تلمسه ثانية. المسه مرة أخرى ليصير OFF فتُفلت كل الأزرار. يتوقف وحده عند الإيقاف المؤقت ونهاية السباق وفي القوائم.", "This switch is shown only during a race and always starts at OFF. Touch it for ON: every button you tap stays pressed until you tap it again. Touch it once more for OFF, and all of them are released. It goes off by itself when you pause, when the race ends and in the menus."), 12, GREY);
             else onOff(L.t("إظهار هذا الزر", "Show this button"), 14, !l.hidden[i], on -> { l.hidden[i] = !on; changed(); });
         });
         more(() -> {
@@ -459,26 +450,6 @@ public final class ControlsEditor extends Activity {
         changed();
     }
 
-    /** One of the two ways the chosen button answers a touch. */
-    private void mode(int button, boolean hold, String name, String what) {
-        boolean on = draft.layout.hold.on(button) == hold;
-        LinearLayout outer = page, r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(dp(10), dp(6), dp(10), dp(6));
-        android.graphics.drawable.GradientDrawable g = Launcher.round(on ? Color.rgb(48, 44, 42) : BG, dp(10));
-        g.setStroke(dp(on ? 2 : 1), on ? ACCENT : FIELD);
-        r.setBackground(g);
-        r.setContentDescription(name + ". " + what);
-        r.setOnClickListener(v -> { if (on) return; draft.layout.hold.set(button, hold); changed(); fill(); });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(8);
-        page.addView(r, p);
-        page = r;
-        text((on ? "◉  " : "○  ") + name, 14, on ? ACCENT : WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-        text(what, 12, GREY);
-        page = outer;
-    }
-
     // ---- the layout ----
     private void layouts() {
         card(() -> {
@@ -492,7 +463,7 @@ public final class ControlsEditor extends Activity {
         card(() -> {
             head(L.t("البدء من جديد", "Start over"));
             action(L.t("استعادة هذا التخطيط…", "Reset this layout…"), () -> new Popup(this).setTitle(L.t("استعادة التخطيط؟", "Reset the layout?"))
-                .setMessage(L.t("يعود كل زر إلى مكانه وحجمه الأصليين، وتعود كل الأزرار عادية.", "Every button returns to its original place and size and is a normal button again.")
+                .setMessage(L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size.")
                     + "\n" + L.t("لا يتغير التخطيط المحفوظ حتى تلمس «حفظ».", "The stored layout does not change until you touch Save."))
                 .setPositiveButton(L.t("استعادة", "Reset"), (d, w) -> { draft.reset(); draft.keep(); show(); })
                 .setNegativeButton(L.t("إلغاء", "Cancel"), null).show());

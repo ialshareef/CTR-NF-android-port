@@ -32,7 +32,7 @@ screen** shows the preview at the size of the game screen. The settings are in t
 
 | Tab | What it does |
 |---|---|
-| **Chosen button** | **When you touch it**: Normal or **Toggle Hold** (below). **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons** |
+| **Chosen button** | **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons** |
 | **Layout** | The layout you are editing, and **Reset this layout…** (it asks first) |
 
 - **Saving:** the bar at the top says **Unsaved changes** or **Everything is saved**. The stored layout does not change
@@ -47,38 +47,34 @@ screen** shows the preview at the size of the game screen. The settings are in t
   portrait or landscape).
 - **Settings → Restore Defaults** resets the layouts. Saves are never touched.
 
-## Toggle Hold (a button that stays pressed)
+## Sticky Hold (buttons that stay pressed, in a race only)
 
-Tap a button once and it stays pressed after you lift your finger; tap it again to release it. For example ✕: one tap keeps
-you accelerating, and the thumb is free for D-pad ▼ and jump together in a U-turn. Each button is chosen on its own, and
-every button is **Normal** until you change it.
+During a race a small switch, **OFF**, appears beside the buttons. Tap it and it turns amber and says **ON**: from then on every
+button you tap stays pressed after you lift your finger, and the next tap releases it. For example ✕: one tap keeps you
+accelerating, and the thumb is free for D-pad ▼ and jump in a U-turn. Tap the switch again: **OFF**, and everything held is
+released at once.
 
-**To set it up:** open the editor, touch the button, and under **When you touch it** choose:
+- **Only in a race.** In the menus, character and track selection, loading screens, the countdown, the pause menu and the results
+  there is no switch, nothing stays pressed, and every button, D-pad ▼ too, works as always.
+- **It starts at OFF every time**, also when a race goes on after a pause. Turn it on again if you want it.
+- **It goes off by itself**, and lets go of everything, when you pause, finish or leave the race, touch **OPT**, open the ☰ menu or
+  the quick settings, leave the app, lose the focus (the notification shade, a call), hide the controls, use a gamepad, and when
+  Android cancels a touch.
+- **The switch sends nothing to the game**, and a button's function never changes: ✕ always sends ✕.
+- Any button can be held and several at once, each on its own, except **OPT** (it opens the game's pause menu). The sticks work
+  as before.
+- While it is on, each button shows a small **open lock**; a held one is **amber** with the lock closed.
+- Move and resize the switch in the editor like any control. It can't be hidden; where another button already is, it moves to the
+  nearest free place.
+- **Not available in battles and in the adventure hub.** The game marks no one as finished in a battle, so the app could not tell
+  its results from play. It needs game version 1.21 (USA or Europe).
 
-| Choice | What it does |
-|---|---|
-| **Normal** | pressed while your finger is on it |
-| **Toggle Hold** | one tap holds it, the next tap releases it |
+**How the app knows:** the part that runs the game looks at the game's own data each time the game reads the controls: a race
+mode, a race clock that has started, no pause, and your kart not yet at the finish. It only reads. If any of it is missing, there
+is no Sticky Hold.
 
-- **A button's function never changes.** ✕ always sends ✕.
-- Any of the 16 pad buttons can use it, and several can be held at once, each on its own. The sticks and all other
-  buttons work as before while something is held.
-- A Toggle Hold button shows a small **open lock**. While held it turns **amber**, with a second ring and the lock closed.
-- **OFF**, a small button shown when the layout has a Toggle Hold button, releases every held button at once. Move and
-  resize it like any control. It can't be hidden, and while something is held it is always clearly visible and answers first,
-  even where another control lies over it.
-- The button changes at the moment you touch it, on both taps. Sliding a finger over it is not a tap.
-- **Everything held is released** when you open the ☰ menu or the quick settings, leave the app or get a call, lose the
-  focus (the notification shade), hide the controls, edit or change the layout, use a gamepad, or exit the game, and when
-  Android cancels a touch. Nothing is held again by itself when you return.
-- Touching **OPT** (the game's own pause screen) also releases held buttons.
-- **Known limitation: the end of a race does not release held buttons.** The app can't see the game's own screens, and the game
-  gives no reliable sign when a race ends. When the results or a menu appear by themselves, tap the button or **OFF**.
-- Each layout keeps its own choice. In layouts saved by older versions every button is Normal, with its place, size and
-  opacity as saved.
-
-**Replaces Button Toggle** (versions 0.9.0 to 1.2.0-beta.1), where a **⇄** button switched one button between two functions.
-A layout that used it opens with that button in its primary function; the second function and **⇄** are gone.
+**Replaces Toggle Hold** (1.2.0-beta.2), chosen for each button in the editor, and **Button Toggle** (0.9.0 to 1.2.0-beta.1). Layouts
+that used them keep every place, size and opacity; all their buttons are ordinary ones.
 
 ## Three fingers at once
 
