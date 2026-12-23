@@ -496,3 +496,38 @@ difference ([EU_PARITY.md](EU_PARITY.md)).
 
 Not proposed: asking for the highest GPU clock all the time (more heat, and changing clocks is ruled out for now). 30 FPS stays
 the default and the recommended choice.
+
+## 45 FPS cap at 480p, USA edition: no loss in 7 races (2026-12-23)
+
+**Setup:** app 1.1.0-test9, the 60 FPS preset (480p, vblank 60 Hz) with `BB_FPS_LIMIT=45`, bundled Turnip, Balance mode, test save, Crash
+Cove, kart left at the start while the others race. USB power. Settings and saves compared before and after: the same.
+
+| Race | Measured | FPS (min second) | p99 frame | GPU | Skin | GPU lost |
+|---|---|---|---|---|---|---|
+| c45_1 | 158 s | 44.52 (38.6) | 32.8 ms | 747 MHz, 83.5% | 31.9 → 36.3 °C | no |
+| c45_2 | 498 s | 44.90 (37.5) | 26.1 ms | 721 MHz, 82.1% | 37.0 → 43.8 °C | no |
+| c45_3 | 498 s | 44.94 (38.3) | 25.8 ms | 715 MHz, 81.9% | 43.9 → 48.0 °C | no |
+| c45_4 | 499 s | 44.90 (36.5) | 26.1 ms | 736 MHz, 82.4% | 44.5 → 49.9 °C | no |
+| c45_5 | 498 s | 44.69 (39.9) | 31.4 ms | 733 MHz, 82.8% | 42.9 → 49.3 °C | no |
+| c45_6 | 499 s | 44.77 (38.2) | 29.0 ms | 726 MHz, 82.7% | 42.5 → 49.2 °C | no |
+| c45_7 | 499 s | 44.85 (41.0) | 26.9 ms | 726 MHz, 83.0% | 42.3 → 49.1 °C | no |
+
+**Total:** 52 minutes of racing; 62 minutes counted as in the table above (everything after the first 35 s of a session). The drawing
+load was the same at the start and the end of each session. Thermal status 0 throughout.
+
+**What it shows**
+- Steady: 44.5–44.9 FPS, and the GPU keeps a reserve of about 17%.
+- Heat is the limit for long play: 49–50 °C after 9 minutes from a phone at 37–40 °C, 2–3 °C under the test's 52 °C stop. It was
+  still rising slowly, so longer sessions may pass 52 °C.
+- The battery fell from 100% to 73% in about 100 minutes, cooling breaks included, although on USB power.
+
+**What it does not show**
+- At one loss per 18 minutes (all 60 FPS sessions together) 62 clean minutes would happen by chance about 3 times in 100. But three of
+  those five losses were with the old 480 Hz vblank. Against 60 FPS at vblank 60 Hz alone (2 losses in about 62 minutes) it is about
+  14 in 100: a good sign, not proof.
+- Both of those losses were in the **European** edition, which has not been run at 45 FPS. The USA edition had none at vblank 60 Hz even
+  at 60 FPS.
+- One track, kart standing still; real driving was not tested, nor the driving difference above 30 FPS.
+
+**Next:** the European edition at the same cap. It lost the GPU about once per 9 minutes at 60 FPS, so about 27 clean minutes (three
+races) would answer it with 95% confidence.
