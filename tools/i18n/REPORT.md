@@ -2,23 +2,23 @@
 
 Made by `tools/i18n/report.py` from the code (`L.t` and `L.pair` calls) and `port/app/i18n/strings.txt`. Do not edit by hand.
 
-The app shows **797** distinct texts: 586 short labels (buttons, titles, settings names, states) and 211 longer texts (instructions, explanations, error messages).
+The app shows **800** distinct texts: 588 short labels (buttons, titles, settings names, states) and 212 longer texts (instructions, explanations, error messages).
 
 | Language | Translated | Labels | Longer texts | Status |
 |---|---|---|---|---|
-| Arabic العربية (right to left) | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete, in the code |
-| English | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete, in the code; the fallback for every other language |
-| Chinese (Simplified) 简体中文 | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Chinese (Traditional) 繁體中文 | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| French Français | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| German Deutsch | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Italian Italiano | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Japanese 日本語 | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Korean 한국어 | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Polish Polski | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Portuguese Português | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Russian Русский | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
-| Spanish Español | 797 of 797 (100%) | 586 of 586 | 211 of 211 | Complete: AI-drafted, not reviewed by a native speaker |
+| Arabic العربية (right to left) | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete, in the code |
+| English | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete, in the code; the fallback for every other language |
+| Chinese (Simplified) 简体中文 | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Chinese (Traditional) 繁體中文 | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| French Français | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| German Deutsch | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Italian Italiano | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Japanese 日本語 | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Korean 한국어 | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Polish Polski | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Portuguese Português | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Russian Русский | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
+| Spanish Español | 800 of 800 (100%) | 588 of 588 | 212 of 212 | Complete: AI-drafted, not reviewed by a native speaker |
 
 ## Good to know
 

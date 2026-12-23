@@ -2107,13 +2107,21 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (problem != null) text(problem, 13, warn);
         String active = Drivers.active(this);
         RadioGroup g = new RadioGroup(this);
-        radio(g, 500, L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + L.t(") — الافتراضي، مختبر", ") — default, tested"), active.equals(Drivers.BUNDLED));
+        String mesa = Drivers.bundledVersion(this);
+        radio(g, 500, "", active.equals(Drivers.BUNDLED)).setText(driverLines(L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + mesa + ")", white, L.t("الافتراضي، مختبر", "Default and tested"), good));
         List<Drivers.Driver> ds = Drivers.list(this);
         for (int i = 0; i < ds.size(); ++i) {
             Drivers.Driver x = ds.get(i);
-            String st = x.status.equals("ok") ? L.t("يعمل", "On") + (x.gpu.isEmpty() ? "" : " (" + x.gpu + ")") : x.status.equals("failed") ? L.t("فشل: ", "Failed: ") + Drivers.reason(x.error) : L.t("لم يُجرَّب بعد", "Not tried yet");
-            RadioButton r = radio(g, 501 + i, x.name + " — " + x.version + "\n  " + st + L.t("\n  من: ", "\n  From: ") + x.source, x.id.equals(active));
-            if (x.status.equals("failed")) r.setTextColor(warn);
+            boolean failed = x.status.equals("failed");
+            String st = failed ? L.t("فشل: ", "Failed: ") + Drivers.reason(x.error) : x.state() + (x.ok() && !x.gpu.isEmpty() ? " (" + x.gpu + ")" : "");
+            radio(g, 501 + i, "", x.id.equals(active)).setText(driverLines(L.ltr(x.name), white, L.ltr(x.version), grey, st, failed ? warn : x.ok() ? good : grey,
+                Drivers.older(x.mesa, mesa) ? L.t("أقدم من التعريف المدمج، ولا يُتوقع منه تحسّن", "Older than the bundled driver: no gain expected") : "", warn,
+                x.source.isEmpty() ? "" : L.t("من: ", "From: ") + L.ltr(x.source), grey));
+        }
+        if (problem == null) { // in the list, so that nobody has to look for it; it cannot be chosen
+            RadioButton r = radio(g, 499, "", false);
+            r.setText(driverLines(L.t("تعريف الهاتف الأصلي (Qualcomm)", "The phone's own driver (Qualcomm)"), grey, L.t("غير متاح: ", "Not available: ") + L.t("تتوقف اللعبة معه", "the game stops with it"), warn));
+            r.setEnabled(false);
         }
         g.setOnCheckedChangeListener((grp, id) -> act(() -> {
             io(() -> Drivers.setActive(this, id == 500 ? Drivers.BUNDLED : ds.get(id - 501).id)).run();
@@ -2132,14 +2140,26 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             List<String> r = Drivers.importFolder(this);
             runOnUiThread(() -> { driverMessage = String.join("\n", r); build(); });
         }).start()).setEnabled(problem == null);
-        text(L.t("المجلد: ", "Folder: ") + Drivers.dropFolder(this), 12, grey);
-        if (!ds.isEmpty()) {
-            Drivers.Driver chosen = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
-            if (chosen != null) button(L.t("حذف التعريف المختار: ", "Delete the chosen driver: ") + chosen.name, v -> act(io(() -> { Drivers.remove(this, chosen.id); build(); })));
+        for (Drivers.Driver x : ds) button(L.t("حذف التعريف: ", "Delete the driver: ") + L.ltr(x.name), v -> confirm(L.t("حذف التعريف: ", "Delete the driver: ").trim(), // a title shows two lines only: the name goes below it
+            L.ltr(x.name) + "\n\n" + L.t("تُحذف نسخة التطبيق فقط، لا الملف الذي أضفته منه.", "Only the app's copy is deleted, not the file you added it from."), io(() -> { Drivers.remove(this, x.id); build(); })));
+        text(L.t("إذا لم تظهر صورة خلال 60 ثانية أو انتهت اللعبة قبل أول صورة، يُعلَّم التعريف «فشل» ويعود التطبيق تلقائيًا إلى المدمج. ", "If no picture appears within 60 seconds or the game ends before the first picture, the driver is marked \"failed\" and the app goes back to the bundled one by itself. ").trim(), 12, grey);
+        details("driver.more", () -> {
+            text(L.t("المجلد: ", "Folder: ") + L.ltr(Drivers.dropFolder(this).toString()), 12, grey);
+            text(L.t("يُقبل التعريف إذا كان مكتبة ARM64 تصدّر مدخل تعريف Vulkan (ICD أو حزمة adrenotools). لا يُستبدل أي ملف في النظام ولا يلزم Root. ", "A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed. ").trim(), 12, grey);
+        });
+    }
+    /** A driver's name, and under it smaller lines (text, colour, text, colour…); the empty ones are left out. */
+    private CharSequence driverLines(String name, int color, Object... more) {
+        android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(name);
+        s.setSpan(new android.text.style.ForegroundColorSpan(color), 0, s.length(), 0);
+        for (int i = 0; i < more.length; i += 2) {
+            if (((String) more[i]).isEmpty()) continue;
+            int from = s.append("\n").length();
+            s.append((String) more[i]);
+            s.setSpan(new android.text.style.ForegroundColorSpan((Integer) more[i + 1]), from, s.length(), 0);
         }
-        text(L.t("يُقبل التعريف إذا كان مكتبة ARM64 تصدّر مدخل تعريف Vulkan (ICD أو حزمة adrenotools). لا يُستبدل أي ملف في النظام ولا يلزم Root. ", "A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed. ")
-             + L.t("إذا لم تظهر صورة خلال 60 ثانية أو انتهت اللعبة قبل أول صورة، يُعلَّم التعريف «فشل» ويعود التطبيق تلقائيًا إلى المدمج. ", "If no picture appears within 60 seconds or the game ends before the first picture, the driver is marked \"failed\" and the app goes back to the bundled one by itself. ")
-             + L.t("تعريف Qualcomm الأصلي غير معروض: يفقد الجهاز (device lost) في هذه اللعبة.", "The stock Qualcomm driver is not listed: it loses the device (device lost) in this game."), 12, grey);
+        if (s.length() > name.length() + 1) s.setSpan(new android.text.style.RelativeSizeSpan(0.86f), name.length() + 1, s.length(), 0); // line ends too: even spacing
+        return s;
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);

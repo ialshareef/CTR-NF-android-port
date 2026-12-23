@@ -36,7 +36,7 @@ import org.json.JSONObject;
 final class Drivers {
     static final String BUNDLED = "bundled";
     static final class Driver {
-        String id, name, version, source, sha, status, error, gpu, entry;
+        String id, name, version, source, sha, status, error, gpu, entry, mesa;
         File lib;
         boolean ok() { return "ok".equals(status); }
         /** The status in the interface's language (the stored word stays as it is). */
@@ -82,6 +82,7 @@ final class Drivers {
         x.id = id; x.name = p.getProperty("name", id); x.version = p.getProperty("version", "?");
         x.source = p.getProperty("source", ""); x.sha = p.getProperty("sha256", ""); x.status = p.getProperty("status", "untested");
         x.error = p.getProperty("error", ""); x.gpu = p.getProperty("gpu", ""); x.entry = p.getProperty("entry", "");
+        x.mesa = p.getProperty("mesa", "");
         x.lib = new File(d, p.getProperty("library", "driver.so"));
         return x.lib.isFile() ? x : null;
     }
@@ -188,7 +189,7 @@ final class Drivers {
     static List<String> importFolder(Context c) {
         List<String> out = new ArrayList<>();
         File[] fs = dropFolder(c).listFiles();
-        if (fs == null || fs.length == 0) { out.add(L.t("لا يوجد ملف \u2066.zip\u2069 أو \u2066.so\u2069 في ", "no .zip or .so in ") + dropFolder(c)); return out; }
+        if (fs == null || fs.length == 0) { out.add(L.t("لا يوجد ملف \u2066.zip\u2069 أو \u2066.so\u2069 في ", "no .zip or .so in ") + L.ltr(dropFolder(c).toString())); return out; }
         for (File f : fs) {
             if (!f.getName().endsWith(".zip") && !f.getName().endsWith(".so")) continue;
             try (InputStream in = new java.io.FileInputStream(f)) {
@@ -242,6 +243,18 @@ final class Drivers {
     }
     static String mesaVersion(File f) {
         try { return f.isFile() ? mesaVersion(Files.readAllBytes(f.toPath())) : null; } catch (Exception e) { return null; }
+    }
+
+    /** Whether Mesa version a ("25.2.0", "26.4.0-devel") is older than b; false when either is unknown. */
+    static boolean older(String a, String b) {
+        int[] x = numbers(a), y = numbers(b);
+        if (x == null || y == null) return false;
+        for (int i = 0; i < 3; ++i) if (x[i] != y[i]) return x[i] < y[i];
+        return false;
+    }
+    private static int[] numbers(String v) {
+        Matcher m = Pattern.compile("(\\d{1,6})\\.(\\d{1,6})(?:\\.(\\d{1,6}))?(?:-devel)?").matcher(v == null ? "" : v);
+        return m.matches() ? new int[] {Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.group(3) == null ? 0 : Integer.parseInt(m.group(3))} : null;
     }
 
     private static byte[] readAll(InputStream in, int limit) throws Exception {
