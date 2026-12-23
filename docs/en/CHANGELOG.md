@@ -2,6 +2,22 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.0 (2026-12-24)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.1.0 and the 1.2.0 betas; settings, saves, mods, touch layouts and game
+setup are kept. The app's code is that of 1.2.0-beta.5. What is new since 1.1.0:
+
+- **Sticky Hold for touch buttons:** a button you choose stays pressed after a tap until you tap it again, for example ✕ to keep
+  accelerating. One ON/OFF switch, there only during a race; every other button stays ordinary. Tried in one race, with touches sent from a
+  computer; not with real fingers, nor to the finish line. Not available in battles and the adventure hub. It replaces **Button Toggle**.
+- **GPU Driver Manager:** see your GPU and driver, download Turnip drivers of six independent developers from GitHub, go back to a safe driver by
+  itself when one fails. The bundled Turnip 26.3.2 stays the default and the only one tested in races. **No downloaded driver was tried with the
+  game.**
+- **Player name:** the name the game shows for you, chosen on the Play page. Saves are not changed.
+- **App updates:** the app tries again when GitHub is not reached, says why, and offers the download page in the browser.
+
+The betas below have the details.
+
 ## 1.2.0-beta.5 (pre-release): choose the Sticky Hold buttons
 
 **Beta for testing. Back up your saves first.** Checked by automated tests and in one race on a REDMAGIC 9 Pro, with touches sent from a computer.
@@ -44,7 +60,7 @@
 
 See [Touch controls](TOUCH_CONTROLS.md).
 
-## Unreleased: GPU driver manager
+## 1.2.0-beta.1 (pre-release): GPU driver manager
 
 **Not tried on a phone yet.** Checked by automated tests on a computer and against the real packages on GitHub.
 
