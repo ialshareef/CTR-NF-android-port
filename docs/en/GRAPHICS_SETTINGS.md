@@ -27,8 +27,8 @@ Two separate things, both on the **Graphics** page:
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.
 - The game runs at its own **30 FPS** cap. **Smoothness → Frame limit** has two experimental ones, both at 480p without motion blur:
   **45 FPS** (both editions, from 1.1.0) and **60 FPS** (USA edition).
-- 45 FPS needs a screen running at 90 Hz for even motion. The game asks for it; if the phone keeps 60 Hz, for example because its
-  own settings hold it there, frames stay on screen for unequal times.
+- 45 FPS needs a screen running at 90 Hz for even motion. The game asks for it, but some phones stay at 60 Hz (the
+  test phone does on *Auto*). Then choose 90 Hz in the phone's display settings, and set it back afterwards if you like.
 
 ## Display: placing the picture
 

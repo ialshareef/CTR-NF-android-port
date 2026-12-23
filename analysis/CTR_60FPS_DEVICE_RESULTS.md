@@ -558,5 +558,11 @@ for a 90 Hz screen mode.
 (45 FPS limit, 480p, no GPU loss), but the phone did **not** grant 90 Hz. The request reached Android (`mAppRequestBaseModeRefreshRate=90`),
 yet the phone's own automatic refresh-rate control (`refresh_rate_mode=0`, `ScreenRefreshRateController_resultFps=60`) held the screen
 at 60 Hz, also after a touch. SurfaceFlinger's present times in the race: of 190 intervals 120 were 17 ms and 70 were 33 ms, so motion is
-uneven. The phone's settings also offer fixed 60, 90 and 120 Hz; whether a fixed 90 Hz holds in the game is not tested, because it is
-a phone setting and the user's to change.
+uneven. The phone's settings also offer fixed 60, 90 and 120 Hz; the user then chose 90 Hz there:
+
+| Screen | Refresh in the race | Time each frame stayed on screen |
+|---|---|---|
+| Auto | 60 Hz | 17 ms: 63%, 33 ms: 37% (190 intervals) |
+| 90 Hz | 90 Hz, all three readings | **22 ms: 92%**, 11 ms: 3%, 33 ms or more: 5% (569 intervals in three samples) |
+
+So with a 90 Hz screen motion is even. The app's text now says to choose 90 Hz when the phone stays at 60.

@@ -19,7 +19,8 @@ the view; the quick settings have the same choices.
 screen after the game ends. What is chosen has a white frame.
 
 **45 FPS (experimental):** **Graphics → Smoothness** now has one *Frame limit* choice: 30 (the default), 45 or 60 FPS. 45 renders at 480p,
-works on both editions and heats the phone less than 60. For even motion the game asks the screen for 90 Hz, and the phone decides.
+works on both editions and heats the phone less than 60. Motion is even only on a 90 Hz screen: the game asks for it, and where the phone
+stays at 60, choose 90 Hz in its display settings.
 Measured with the kart standing still on one track; long play still gets hot.
 
 **GPU driver page:** the phone's own driver is shown with the reason it cannot be used, drivers older than the bundled one are

@@ -2132,7 +2132,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 Mods.limitProblem(fps, game.usa(), low), fps == limit);
         limits.setOnCheckedChangeListener((grp, id) -> act(() -> { Mods.setLimit(g, id - 400); saveGraphics(g); }));
         page.addView(limits);
-        if (limit == 45) text(L.t("تطلب اللعبة من الشاشة العمل بتردد 90 هرتز. إن بقيت على 60 فلن تتوزع الإطارات الـ45 بالتساوي، وقد تبدو الحركة أقل انتظامًا.", "The game asks the screen to run at 90 Hz. If it stays at 60, the 45 frames cannot be spread evenly and motion may look less regular."), 12, warn);
+        if (limit == 45) text(L.t("لا تنتظم الحركة إلا والشاشة تعمل بتردد 90 هرتز. تطلبه اللعبة، لكن بعض الهواتف تبقى على 60: عندها اختر 90 هرتز من إعدادات الشاشة في الهاتف.", "Motion is even only when the screen runs at 90 Hz. The game asks for it, but some phones stay at 60: then choose 90 Hz in the phone's display settings."), 12, warn);
         toggleRow(L.t("ضبابية الحركة", "Motion blur"), Mods.motionBlur(g), limit == 30, to -> { Mods.setMotionBlur(g, to); saveGraphics(g); });
         if (limit > 30) text(L.t("ضبابية الحركة متوقفة دائمًا مع 45 و60 إطارًا.", "Motion blur is always off with 45 and 60 FPS."), 12, grey);
         Properties app = Mods.load(appState(this));
