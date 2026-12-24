@@ -21,6 +21,8 @@
 > **1.21**. لا شيء في المشروع يحمّل ملفات اللعبة. المشروع غير مرتبط بـ Activision أو Beenox
 > أو Sony.
 
+[![مجتمع Discord](https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&logoColor=white)](https://discord.gg/XZSWypEPZ7)
+
 **[التنزيل](https://github.com/ialshareef/CTR-NF-android-port/releases)** ·
 [التثبيت](#التثبيت) · [النسخ المدعومة](#النسخ-المدعومة) · [المزايا](#المزايا) ·
 [الأداء](#الأداء-والحدود) · [حل المشكلات](#حل-المشكلات) · [التوثيق](#التوثيق) ·
