@@ -2,6 +2,24 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.1 (2026-12-24)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.0 and earlier versions; settings, saves, mods, touch layouts and game
+setup are kept. Fixes only, no new game features. What is new since 1.2.0:
+
+- **Picture:** the HUD, smoke and particles no longer vanish or scramble for one picture now and then. In recordings at 720p and 30 FPS: none in
+  25 minutes with the fix, 31 in 21 minutes without it. The cause is narrowed down, not found to the line: the renderer now records its work
+  on one thread instead of two. Not measured at 45 or 60 FPS or above 720p, where it may cost some speed.
+- **Saves:** a restore cut short (the phone turned off) is put right when the app opens and before the game starts, not only on the Saves page;
+  before, the game could have begun a new save. Restoring a backup changes the save and its details together or not at all, and a backup is
+  compared with the save before it counts. Tried on the phone with a made-up save only.
+- **Updates:** a stable version is offered only stable updates unless you turn on **Offer beta versions too**; beta.10 counts as newer than beta.9;
+  a file already downloaded is found again. Installing an update from inside the app would have closed it on Android 11 and 12: corrected,
+  not tried on such a phone.
+- Turning the phone no longer loses a download, a check or the message of a finished backup.
+- The start screen no longer waits for the storage that holds the game folder.
+- Diagnostics to copy leave out where your game folders are.
+
 ## 1.2.0 (2026-12-24)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.1.0 and the 1.2.0 betas; settings, saves, mods, touch layouts and game

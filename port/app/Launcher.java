@@ -62,7 +62,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         accent = Color.rgb(255, 138, 31);
     private LinearLayout page;
     private ScrollView scroll;
-    private String current = "play", controlsTab = "touch", savesTab = "saves", saveMessage, testProgress;
+    private String current = "play", controlsTab = "touch", savesTab = "saves", testProgress;
+    private static String saveMessage; // the outcome of the last save action
+    /** The start screen as it is now: turning the phone makes a new one, and work begun on the earlier one reports to this. */
+    private static java.lang.ref.WeakReference<Launcher> front = new java.lang.ref.WeakReference<>(null);
+    private static Launcher front() { Launcher l = front.get(); return l == null || l.isDestroyed() || l.isFinishing() ? null : l; }
     private boolean navOpen;
     private final java.util.Set<String> open = new java.util.HashSet<>(); // the folded parts that are open
     private Boolean navChoice; // the user's open/close of the navigation; else open on wide screens, closed on narrow
@@ -104,6 +108,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        front = new java.lang.ref.WeakReference<>(this);
+        GameFolder.changed = () -> ui.post(() -> { Launcher l = front(); if (l != null) l.build(); });
         keepCrashes(this);
         Mods.lookAtSettings(this);
         L.init(this);
@@ -111,6 +117,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         learnDrivers(); // before the first start: on a GPU that the bundled driver cannot drive, the phone's own is used
         if (!cacheWorking && (Game.current == null || !Game.current.running())) // an import cut short, or its question left open
             for (String t : GameFolder.EDITIONS) ShaderCache.recover(ShaderCache.folder(new File(getFilesDir(), "user"), t));
+        if (Game.current == null || !Game.current.running()) // a restore of a save cut short
+            for (Saves.Profile p : Saves.profiles(this, testProgress)) SaveBackup.recoverAll(p.root);
         // For screenshots by adb in both shapes without touching the phone's settings: "orientation" portrait|landscape.
         String o = getIntent().getStringExtra("orientation");
         if ("portrait".equals(o)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -162,6 +170,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ---- the shell: navigation, top bar, page ----
     private void build() {
+        if (isDestroyed()) { // the phone was turned meanwhile
+            Launcher l = front();
+            if (l != null) l.build();
+            return;
+        }
         String before = shown;
         if (placed && scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
         shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : fetching() ? FETCH : "");
@@ -197,12 +210,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         row.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(wide ? 8 : 18), dp(6), dp(16), dp(6));
+        bar.setPadding(dp(wide ? 8 : 18), 0, dp(16), 0);
+        bar.setMinimumHeight(dp(48));
         TextView menu = new TextView(this);
         menu.setText("☰");
         menu.setTextSize(20);
         menu.setTextColor(white);
         menu.setPadding(dp(12), dp(4), dp(12), dp(4));
+        finger(menu);
         menu.setContentDescription(L.t("القائمة", "Menu"));
         menu.setOnClickListener(v -> { navChoice = !navOpen; build(); });
         if (wide) bar.addView(menu);
@@ -213,6 +228,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             back.setTextSize(22);
             back.setTextColor(white);
             back.setPadding(dp(4), dp(4), dp(14), dp(4));
+            finger(back);
             back.setContentDescription(L.t("رجوع", "Back"));
             back.setOnClickListener(v -> { if (steady()) leaveFetch(); });
             bar.addView(back);
@@ -237,8 +253,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         lang.setTextColor(white);
         lang.setTextSize(13);
         lang.setTypeface(Typeface.DEFAULT_BOLD);
+        lang.setBackground(new android.graphics.drawable.InsetDrawable(round(Color.rgb(52, 60, 76), dp(12)), 0, dp(10), 0, dp(10))); // looks smaller than it is to touch
         lang.setPadding(dp(12), dp(4), dp(12), dp(4));
-        lang.setBackground(round(Color.rgb(52, 60, 76), dp(12)));
+        finger(lang);
         lang.setContentDescription(L.t("اللغة: ", "Language: ") + L.current().nativeName);
         lang.setOnClickListener(v -> chooseLanguage());
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
@@ -526,6 +543,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     /** A long page name in a long-worded language stays on one line, never cut inside a word: where it does not fit, the
      *  edition's chip goes first (the Play page's card and the Mods page say it too), then the letters get smaller. */
+    /** At least 48 dp each way, the size Android asks for what is touched. */
+    private void finger(TextView t) { t.setMinHeight(dp(48)); t.setMinWidth(dp(48)); t.setGravity(Gravity.CENTER); }
     private void fitTitle(TextView title, TextView menu, TextView chip, TextView lang, int railDp) {
         int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         for (View v : new View[] {menu, chip, lang}) if (v != null) v.measure(any, any);
@@ -606,14 +625,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ================================ About and updates ================================
     private static boolean checkedThisRun; // the automatic check runs once per start of the app
-    private boolean checking;
-    private String updateNote; // About: the last action's outcome
-    private final java.util.concurrent.atomic.AtomicBoolean cancelDownload = new java.util.concurrent.atomic.AtomicBoolean();
-    private Thread downloading;
+    // Of the app, not of one start screen: a download goes on, and its file stays ready, when the phone is turned.
+    private static boolean checking, installing;
+    private static String updateNote; // About: the last action's outcome
+    private static final java.util.concurrent.atomic.AtomicBoolean cancelDownload = new java.util.concurrent.atomic.AtomicBoolean();
+    private static Thread downloading;
+    private static long downloaded, downloadSize;
+    private static File readyApk;
     private TextView progressText;
     private android.widget.ProgressBar progressBar;
-    private File readyApk;
-    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private static boolean autoOn(android.content.Context c) { return !Mods.load(appState(c)).getProperty("update_check", "1").equals("0"); }
 
@@ -621,14 +642,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void autoCheck() {
         if (checkedThisRun) return;
         checkedThisRun = true;
-        new Thread(() -> Updater.cleanup(getApplicationContext()), "update-cleanup").start();
-        if (!autoOn(this)) return;
+        android.content.Context ctx = getApplicationContext();
+        boolean on = autoOn(this);
         new Thread(() -> {
-            Updater.Result r = Updater.check(getApplicationContext());
+            Updater.cleanup(ctx);
+            if (!on) return;
+            Updater.Result r = Updater.check(ctx);
+            File kept = r.newer && r.latest != null ? Updater.kept(ctx, r.latest) : null;
             ui.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (r.newer && r.latest != null) offer(r.latest);
-                else if (current.equals("play") || current.equals("settings")) build(); // shows "check unavailable" if it failed
+                if (downloading == null) readyApk = kept;
+                Launcher l = front();
+                if (l == null) return;
+                if (r.newer && r.latest != null && downloading == null) l.offer(r.latest);
+                else if (l.current.equals("play") || l.current.equals("settings")) l.build(); // shows "check unavailable" if it failed
             });
         }, "update-check").start();
     }
@@ -637,7 +663,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         AlertDialog dialog = new Popup(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channelName() + ")"))
             .setMessage(L.t("المثبت الآن: ", "Installed: ") + L.ltr(Updater.installedName(this)) + "\n" + L.t("المتاح: ", "Available: ") + L.ltr(rel.versionName
                 + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "")) + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
-            .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "settings"; build(); startDownload(rel); })
+            .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "settings"; build(); if (readyApk != null) installNow(readyApk); else startDownload(rel); })
             .setNegativeButton(L.t("لاحقًا", "Later"), null)
             .setNeutralButton(L.t("ملاحظات الإصدار", "Release Notes"), (d, w) -> notes(rel)).create();
         dialog.setCanceledOnTouchOutside(false); // a stray touch beside it is not an answer; Later and Back are
@@ -680,7 +706,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 Button d = button(readyApk != null ? L.t("تثبيت الملف المنزَّل", "Install the downloaded file")
                     : L.t("تنزيل وتثبيت ", "Download and install ") + L.ltr(rel.versionName + (rel.apkSize > 0 ? " (" + Saves.human(rel.apkSize) + ")" : "")),
                     v -> { if (readyApk != null) installNow(readyApk); else startDownload(rel); });
-                d.setEnabled(downloading == null);
+                d.setEnabled(downloading == null && !installing);
                 button(L.t("ملاحظات الإصدار", "Release Notes"), v -> notes(rel));
             }
             if (downloading != null) {
@@ -688,6 +714,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 progressBar.setMax(1000);
                 page.addView(progressBar, new LinearLayout.LayoutParams(-1, dp(18)));
                 progressText = text(L.t("جارٍ التنزيل…", "Downloading…"), 13, white);
+                showDownload();
                 button(L.t("إلغاء التنزيل", "Cancel download"), v -> cancelDownload.set(true));
             }
             if (updateNote != null) text(updateNote, 13, updateNote.startsWith("✓") ? good : warn);
@@ -700,6 +727,13 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             auto.setChecked(autoOn(this));
             auto.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("update_check", on ? "1" : "0"); Mods.store(appState(this), app); })));
             page.addView(auto);
+            Switch betas = new Switch(this); // off for one who has a stable version, until turned on here
+            betas.setText(L.t("عرض الإصدارات التجريبية أيضًا (للاختبار)", "Offer beta versions too (for testing)"));
+            betas.setTextColor(white);
+            betas.setChecked(Updater.betas(app, mine));
+            betas.setEnabled(!checking && downloading == null && !installing);
+            betas.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty(Updater.CHANNEL, on ? "beta" : "stable"); Mods.store(appState(this), app); manualCheck(); })));
+            page.addView(betas);
             details("updates", () -> text(L.t("يسأل GitHub عن أحدث إصدار في ", "Asks GitHub for the newest release of ") + L.ltr(Updater.REPO) + L.t(" فقط (طلب صغير واحد). لا يُنزَّل شيء ولا يُثبَّت دون موافقتك، "
                 + "ولا يمنع فشل التحقق تشغيل اللعبة. التحديث لا يحذف الإعدادات ولا الحفظ ولا المودات ولا التعريفات.",
                 " only (one small request). Nothing is downloaded or installed "
@@ -711,9 +745,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         checking = true;
         updateNote = null;
         build();
+        android.content.Context ctx = getApplicationContext();
         new Thread(() -> {
-            Updater.check(getApplicationContext());
-            ui.post(() -> { checking = false; if (!isDestroyed()) build(); });
+            Updater.Result r = Updater.check(ctx);
+            File kept = r.newer && r.latest != null ? Updater.kept(ctx, r.latest) : null;
+            ui.post(() -> { checking = false; if (downloading == null) readyApk = kept; build(); });
         }, "update-check").start();
     }
 
@@ -722,13 +758,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         cancelDownload.set(false);
         updateNote = null;
         readyApk = null;
+        downloaded = downloadSize = 0;
+        android.content.Context ctx = getApplicationContext();
         downloading = new Thread(() -> {
             String note;
             File got = null;
             try {
-                got = Updater.download(getApplicationContext(), rel, (done, total) -> ui.post(() -> {
-                    if (progressBar != null && total > 0) progressBar.setProgress((int) (done * 1000 / total));
-                    if (progressText != null) progressText.setText(L.ltr(Saves.human(done) + (total > 0 ? " / " + Saves.human(total) + " (" + done * 100 / total + "%)" : "")));
+                got = Updater.download(ctx, rel, (done, total) -> ui.post(() -> {
+                    downloaded = done; downloadSize = total;
+                    Launcher l = front();
+                    if (l != null) l.showDownload();
                 }), cancelDownload);
                 note = "✓ " + L.t("نُزّل وتُحقق منه: الحجم، وبصمة SHA-256", "Downloaded and checked: size, SHA-256")
                     + (Updater.checkedSha == null ? L.t(" (لم تُنشر بصمة لهذا الإصدار)", " (none published for this release)") : "")
@@ -740,27 +779,51 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 downloading = null;
                 updateNote = n;
                 readyApk = apk;
-                if (!isDestroyed()) { build(); if (apk != null) installNow(apk); }
+                build();
+                Launcher l = front();
+                if (apk != null && l != null) l.installNow(apk);
             });
         }, "update-download");
         downloading.start();
         build();
     }
 
+    private void showDownload() {
+        if (downloaded <= 0) return;
+        if (progressBar != null && downloadSize > 0) progressBar.setProgress((int) (downloaded * 1000 / downloadSize));
+        if (progressText != null) progressText.setText(L.ltr(Saves.human(downloaded) + (downloadSize > 0 ? " / " + Saves.human(downloadSize) + " (" + downloaded * 100 / downloadSize + "%)" : "")));
+    }
+
+    /** Hands the file to Android's installer, on a thread (it is copied first). */
     private void installNow(File apk) {
-        try {
-            if (!Updater.install(this, apk)) {
+        if (installing) return;
+        installing = true;
+        updateNote = null;
+        build();
+        android.content.Context ctx = getApplicationContext();
+        new Thread(() -> {
+            boolean asked = false;
+            String why = null;
+            try { asked = Updater.install(ctx, apk); }
+            catch (Exception e) { why = L.t("تعذر بدء التثبيت: ", "Could not start the install: ") + e.getMessage(); }
+            final boolean allowed = asked || why != null;
+            final String problem = why;
+            ui.post(() -> {
+                installing = false;
+                if (problem != null) { updateNote = problem; if (!apk.isFile()) readyApk = null; }
+                build();
+                Launcher l = front();
+                if (!allowed && l != null) l.askToAllow();
+            });
+        }, "update-install").start();
+    }
+    private void askToAllow() {
                 new Popup(this).setTitle(L.t("السماح بتثبيت التحديث", "Allow installing the update"))
                     .setMessage(L.t("يطلب Android أن تسمح لهذا التطبيق بتثبيت التطبيقات مرة واحدة. فعّل «السماح من هذا المصدر» في الصفحة التالية، ثم ارجع واضغط «تثبيت الملف المنزَّل».",
                         "Android asks you to allow this app to install apps, once. Turn on \"Allow from this source\" on the next screen, then come back and tap \"Install the downloaded file\"."))
                     .setPositiveButton(L.t("فتح الإعدادات", "Open settings"), (d, w) -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         android.net.Uri.parse("package:" + getPackageName()))))
                     .setNegativeButton(L.t("لاحقًا", "Later"), null).show();
-            }
-        } catch (Exception e) {
-            updateNote = L.t("تعذر بدء التثبيت: ", "Could not start the install: ") + e.getMessage();
-            build();
-        }
     }
 
     /** Android's installer reports here: it asks the user first; on success this app is replaced and restarted by them. */
@@ -768,7 +831,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         @Override public void onReceive(android.content.Context c, Intent i) {
             int s = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
             if (s == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+                @SuppressWarnings("deprecation") Intent confirm = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT); // the newer form is not on Android 11 and 12
                 if (confirm != null) startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
             }
@@ -996,6 +1059,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (!steady()) return; // a tap that landed while the page moved does not start the game
             if (android.os.SystemClock.uptimeMillis() - playedAt < 1000) return; // nor does a second press right after the first
             playedAt = android.os.SystemClock.uptimeMillis();
+            if (SaveBackup.busy.get()) { android.widget.Toast.makeText(this, L.t("عملية حفظ أخرى جارية", "Another save operation is running"), android.widget.Toast.LENGTH_SHORT).show(); return; }
             settle();
             StringBuilder mode = new StringBuilder("game");
             if (app.getProperty("pacing", "1").equals("0")) mode.append(" BB_PRESENT_PACING=0");
@@ -1054,12 +1118,13 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             final String w = why;
             runOnUiThread(() -> {
                 preparing = false;
-                GameFolder.forget();
                 if (w != null) { setupNote = L.t("لم يتم: ", "Not done: ") + w; setupOpen = true; build(); return; }
                 setupNote = null;
-                Intent i = new Intent(this, MainActivity.class);
+                Launcher l = front();
+                if (l == null) return; // left meanwhile: the game does not start behind the player's back
+                Intent i = new Intent(l, MainActivity.class);
                 i.putExtra("mode", mode);
-                startActivity(i);
+                l.startActivity(i);
             });
         }, "prepare-folder").start();
     }
@@ -1112,13 +1177,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             Importer.Inspection in = null;
             try {
                 in = Importer.inspect(ctx, tree);
-                if (code == PICK_GAME) {
+                if (code == PICK_GAME && in.games.isEmpty()) {
+                    GameFolder.releaseUnused(ctx, Mods.load(appState(ctx)), tree.toString()); // nothing in it to read or copy later
+                    note = L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
+                         + (in.truncated ? L.t(" (المجلد كبير جدًا: اختر مجلدًا أقرب إلى اللعبة)", " (the folder is very large: choose one closer to the game)") : "");
+                } else if (code == PICK_GAME) {
                     Properties a = Mods.load(appState(ctx));
                     a.setProperty("import_uri", tree.toString());
                     Mods.store(appState(ctx), a);
-                    note = in.games.isEmpty() ? L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
-                                                + (in.truncated ? L.t(" (المجلد كبير جدًا: اختر مجلدًا أقرب إلى اللعبة)", " (the folder is very large: choose one closer to the game)") : "")
-                                              : null;
+                    note = null;
                     Importer.Found only = null;
                     int usable = 0;
                     for (Importer.Found f : in.games) if (playable(f)) { ++usable; only = f; }
@@ -1689,7 +1756,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         fold("online", L.t("اللعب عبر الإنترنت", "Online play"), L.t("غير متاح في نسخة Android", "Not available in the Android version"), grey, () -> {
             text(L.t("اللعب عبر الإنترنت في نسخة الكمبيوتر يمر بمكوّنات خاصة بها (خدمة Epic Online Services عبر جسر eosbridge، ", "Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, ")
                  + L.t("وخادم RyuNet للمطابقة، وتسجيل الدخول بـ Discord). هذه المكوّنات لم تُنقل إلى Android، والتطبيق يستعمل الإنترنت ", "the RyuNet matchmaking server and Discord sign-in). These components were not ported to Android; the app uses the internet ")
-                 + L.t("فقط للتحقق من تحديثات التطبيق وتنزيلها. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only to check for and download app updates. So there is no online play option here."), 14, grey);
+                 + L.t("فقط لتحديثات التطبيق ولتعريفات الرسوم التي تختار تنزيلها. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only for app updates and for the GPU drivers you choose to download. So there is no online play option here."), 14, grey);
             text(L.t("المتاح: كل أنماط اللعب دون اتصال (المغامرة، السباق الفردي، الكؤوس، التحديات).", "Available: every offline mode (Adventure, single race, cups, challenges)."), 14, white);
         });
         panel(() -> {
@@ -1844,19 +1911,18 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
                 for (Saves.Slot s : slots) {
                     status(GameInfo.regionArabic(s.title), s.title + " / " + s.name + " · " + Saves.human(s.size()) + " · " + f.format(new Date(s.time())), GameInfo.USA.equals(s.title) ? good : warn);
-                    button(L.t("نسخة احتياطية الآن", "Back up now"), v -> act(io(() -> { File to = Saves.backup(this, p, s); saveMessage = L.t("حُفظت النسخة: ", "Backup saved: ") + to.getName(); build(); })));
+                    button(L.t("نسخة احتياطية الآن", "Back up now"), v -> saveWork(L.t("جارٍ النسخ الاحتياطي…", "Backing up…"), () -> L.t("حُفظت النسخة: ", "Backup saved: ") + Saves.backup(this, p, s).getName())).setEnabled(!backupWorking && !exporting);
                     List<Saves.Backup> bs = Saves.backups(this, p, s);
                     if (bs.isEmpty()) text(L.t("لا توجد نسخ احتياطية.", "No backups."), 12, grey);
                     for (int i = 0; i < Math.min(bs.size(), 6); ++i) {
                         Saves.Backup b = bs.get(i);
                         Button r = button(L.t("استعادة: ", "Restore: ") + b.name.substring(s.name.length() + 1) + " (" + b.kind + ")", v -> confirm(L.t("استعادة الحفظ", "Restore save"),
                             L.t("وضع النسخة ", "Put backup ") + b.name + L.t(" مكان حفظ ", " in place of save ") + s.title + "/" + s.name + L.t("؟ يُحفظ الحالي أولًا نسخةً يدوية.", "? The current one is backed up first."),
-                            io(() -> {
-                                try { File safety = Saves.restore(this, p, s, b); saveMessage = L.t("استُعيدت النسخة. الحفظ السابق في: ", "Restored. The previous save is in: ") + safety.getName(); }
-                                catch (Exception e) { saveMessage = L.t("خطأ: ", "Error: ") + e.getMessage(); }
-                                build();
+                            () -> saveWork(L.t("جارٍ الاستعادة…", "Restoring…"), () -> {
+                                if (Game.current != null && Game.current.running()) throw new java.io.IOException(L.t("اللعبة تعمل الآن: الاستعادة متوقفة حتى تخرج منها.", "The game is running: restore is off until you leave it (Exit Game)."));
+                                return L.t("استُعيدت النسخة. الحفظ السابق في: ", "Restored. The previous save is in: ") + Saves.restore(this, p, s, b).getName();
                             })));
-                        r.setEnabled(!running);
+                        r.setEnabled(!running && !backupWorking && !exporting);
                     }
                     if (bs.size() > 6) text(L.t("و", "and ") + (bs.size() - 6) + L.t(" نسخ أقدم.", " older backups."), 12, grey);
                 }
@@ -1890,7 +1956,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private void editionBackups(boolean running) {
         Saves.Profile p = backupProfile();
-        for (String t : GameFolder.EDITIONS) SaveBackup.recover(new File(p.root, "savedata/1"), t); // a restore cut short
         panel(() -> {
             text(L.t("تصدير الحفظ واستعادته", "Export and restore a save"), 17, white);
             if (testProgress != null) text(L.t("وضع الاختبار: الأزرار تعمل على مجلد الاختبار فقط.", "Test mode: these buttons act on the test folder only."), 12, warn);
@@ -1916,6 +1981,20 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                  + L.t("«استيراد / استعادة الحفظ» يقرأ مجلد نسخة كهذا ويتحقق منه كاملًا، ويعرض تفاصيله ويطلب تأكيدك، ويحفظ حفظك الحالي نسخةً احتياطية قبل وضعه مكانه. نسخة الأمريكية لا تُستعاد في الأوروبية ولا العكس.",
                        "\"Import / Restore Save\" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round."), 12, grey));
         });
+    }
+
+    /** A backup or a restore inside the app, on a thread; what it says at the end is shown at the top of the page. */
+    private void saveWork(String now, java.util.concurrent.Callable<String> work) {
+        if (backupWorking || exporting) return;
+        backupWorking = true; backupDone = 0; backupTotal = 1;
+        saveMessage = now;
+        build();
+        new Thread(() -> {
+            String m;
+            try { m = work.call(); } catch (Exception e) { m = L.t("خطأ: ", "Error: ") + e.getMessage(); }
+            final String msg = m;
+            ui.post(() -> { backupWorking = false; saveMessage = msg; build(); });
+        }, "save-work").start();
     }
 
     private void pickBackupFolder(int code) {
@@ -1963,7 +2042,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         build();
         new Thread(() -> {
             SaveBackup.Check k = SaveExport.checkBackup(this, tree, t);
-            runOnUiThread(() -> { backupWorking = false; saveMessage = null; build(); showBackup(t, k); });
+            runOnUiThread(() -> {
+                backupWorking = false; saveMessage = null;
+                build();
+                Launcher l = front(); // a window cannot open on a screen that is gone
+                if (l != null) l.showBackup(t, k); else new Thread(() -> SaveBackup.deleteTree(SaveExport.staging(getApplicationContext()))).start();
+            });
         }, "save-check").start();
     }
 
@@ -2113,8 +2197,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             return Saves.human(f.length()) + (m.startsWith("BBPROBE") || m.startsWith("BBCONT") ? " · " + m : "");
         } catch (Exception e) { return L.t("لا يُقرأ", "Unreadable"); }
     }
-    /** The device, the driver, the settings and the files; with `full`, the end of the log too. Paths are the app's own
-     *  (no user name on Android); nothing from the game or the saves. */
+    /** The device, the driver, the settings and the files; with `full`, the end of the log too. For others to read: without the
+     *  player's name or where the game's folders are (SettingsLog.forReport), and nothing from the game or the saves. */
     private String diagnostics(GameInfo g, boolean full) {
         StringBuilder s = new StringBuilder();
         s.append("CTR NF Android ").append(versionName()).append('\n');
@@ -2133,8 +2217,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         s.append("graphics: ").append(Mods.load(Mods.graphicsState(this))).append('\n');
         s.append("display: ").append(Display.describe(Mods.load(Display.state(this)))).append('\n');
         Properties app = Mods.load(appState(this));
-        if (app.containsKey(PlayerName.KEY)) app.setProperty(PlayerName.KEY, "(chosen)"); // a report is for others: not the name itself
-        s.append("app: ").append(app).append('\n');
+        s.append("app: ").append(SettingsLog.forReport(app)).append('\n');
         StringBuilder mods = new StringBuilder();
         for (Mods.Mod m : Mods.list(this)) mods.append(m.id).append(m.enabled ? "+" : "-").append(m.problem == null ? "" : "(" + m.problem + ")").append(' ');
         s.append("mods: ").append(mods.length() == 0 ? "none" : mods.toString().trim()).append('\n');
@@ -2467,6 +2550,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         t.setTextSize(19);
         t.setTextColor(white);
         t.setPadding(dp(11), dp(10), dp(11), dp(10));
+        finger(t);
         t.setContentDescription(says);
         t.setOnClickListener(l);
         row.addView(t, new LinearLayout.LayoutParams(-2, -2));

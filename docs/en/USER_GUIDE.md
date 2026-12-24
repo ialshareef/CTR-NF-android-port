@@ -7,7 +7,7 @@ unchanged, so updating keeps everything). The launcher is its start screen, with
 **Controls**, **Saves & Mods** and **Settings**. They are in a bar at the bottom in portrait and in a list at the side in
 landscape. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
-This guide describes **1.2.0**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
+This guide describes **1.2.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
 | In 0.9.6-beta and earlier | From 1.0.0 |
 |---|---|
@@ -213,3 +213,6 @@ On first use, Android asks you to allow this app to install apps.
 Nothing is downloaded or installed without your yes. An older version is never offered. Settings, saves, mods and
 drivers are kept. If the phone is offline or GitHub can't be reached, the launcher opens normally and says the check is
 unavailable. The automatic check at start can be turned off in Settings.
+
+From 1.2.1: a stable version is offered stable versions only. **Offer beta versions too** adds the betas; it is on by itself only where a beta is
+installed.

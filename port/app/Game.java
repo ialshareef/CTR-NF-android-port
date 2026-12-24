@@ -84,6 +84,7 @@ final class Game {
     static File logFile(Context c) { return new File(c.getExternalFilesDir(null), "game.log"); }
 
     Game(Context c, String mode) throws Exception {
+        if (SaveBackup.busy.get()) throw new java.io.IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
         context = c.getApplicationContext();
         this.mode = mode;
         File files = c.getFilesDir(), app0 = new File(files, "app0"), user = new File(files, "user"), home = new File(files, "home");
@@ -152,6 +153,9 @@ final class Game {
         if (game) { // as run.py offline: base PS4, 60 Hz
             env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", PlayerName.of(Mods.load(Launcher.appState(c)))); env.put("BB_LANGUAGE", "1");
             env.put("BB_NEO", "0"); env.put("BB_VBLANK_HZ", "60");
+            // One Vulkan recording thread. With the renderer's own choice (2 on this phone) the HUD and the particles were
+            // gone or scrambled for one picture now and then; with one, not once in 25 minutes (analysis/VISUAL_FLASH_STUDY.md).
+            env.put("BB_VK_RECORD_THREADS", "1");
             String perfName = null; long perfMs = 1000;
             for (String w : words) {
                 if (w.startsWith("BB_PERF=") && !w.equals("BB_PERF=0") && !w.equals("BB_PERF=")) perfName = perfName == null ? "session" : perfName;
@@ -196,6 +200,7 @@ final class Game {
         } catch (java.io.IOException e) { line("A| shader cache: " + e); }
         saves = env.containsKey("BB_PROGRESS_DIR") ? new File(env.get("BB_PROGRESS_DIR")) : user;
         for (String kind : new String[] {"CONFIG", "DATA", "CACHE"}) env.put("FEX_APP_" + kind + "_LOCATION", home.getPath() + "/");
+        SaveBackup.recoverAll(saves); // a restore cut short: else the game would begin a new save
         if (driver != null) drivers.trying(driver);
         try {
             process = b.start();
@@ -211,7 +216,7 @@ final class Game {
         if (monitor != null) { runInfo(c, where, env); monitor.start(pid, words); line("A| performance monitor: " + monitor.dir.getPath()); }
         line("A| started, process " + pid + ", mode " + mode);
         if (folder != null && folderIdentityChange != null) { line("A| game folder now holds " + folderIdentityChange + " (read from its param.sfo)"); folderIdentityChange = null; }
-        if (folder != null) line("A| game read in place from " + folder.where + " (" + (folderIndexMs >= 0 ? folderIndexEntries + " entries listed in " + folderIndexMs + " ms" : "listed") + ")");
+        if (folder != null) line("A| game read in place from the chosen folder (" + (folderIndexMs >= 0 ? folderIndexEntries + " entries listed in " + folderIndexMs + " ms" : "listed") + ")");
         else line("A| game read from " + gameDir.getPath());
         if (drivers.fall != null) line("A| GPU driver \"" + drivers.fall.from + "\" failed: " + drivers.fall.why);
         line("A| GPU driver: " + (driver != null ? Drivers.plain(c, driver) : "chosen by the words of this start") + ", " + env.get("BB_VULKAN_DRIVER"));

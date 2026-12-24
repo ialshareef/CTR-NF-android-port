@@ -120,7 +120,7 @@ final class GamePrep {
     }
 
     /** Puts a finished folder in its place; what was there goes to aside. If the second move fails, the first is undone. */
-    private static void replace(File made, File dest, File aside) throws IOException {
+    static void replace(File made, File dest, File aside) throws IOException {
         dest.getParentFile().mkdirs();
         boolean had = dest.exists();
         if (had) { aside.getParentFile().mkdirs(); if (!dest.renameTo(aside)) throw new IOException("rename " + dest.getName()); }

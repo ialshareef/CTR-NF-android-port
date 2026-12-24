@@ -41,14 +41,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *  against the manifest BEFORE anything is changed. Then a safety backup of the current save is made (as manual
  *  backups, so the Saves page lists them and can put them back), the new save is copied beside the old one, checked,
  *  and swapped in by renames; it is checked again in place, and on any failure the previous save goes back.
- *  A swap cut short (the phone turned off) is put right by recover() before the next save operation. */
+ *  A swap cut short (the phone turned off) is put right by recover(): when the app opens, before the game starts (or it
+ *  would begin a new save where the old one is only set aside), and before the next save operation. */
 final class SaveBackup {
     static final String MANIFEST = "CTR-port-backup.txt", SUMS = "SHA256SUMS.txt", HEADER = "CTR port save backup";
     static final int FORMAT = 1;
     static final String SAVE = "save", AUTO = "automatic-backups", MANUAL = "manual-backups";
 
-    /** One export or restore at a time, whoever starts it. */
+    /** One export, backup or restore at a time, whoever starts it. */
     static final AtomicBoolean busy = new AtomicBoolean();
+    /** Whoever calls it sets busy back to false. */
+    static void begin() throws IOException {
+        if (!busy.compareAndSet(false, true)) throw new IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
+    }
 
     static final class Item {
         final String path, sha; final long size;
@@ -283,19 +288,10 @@ final class SaveBackup {
 
         // 1. safety backup of what is there now, checked
         List<File> safety = new ArrayList<>();
-        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(when);
         File[] slots = live.listFiles(f -> f.isDirectory() && !f.getName().endsWith(".sce_sys"));
         if (slots != null) {
             Arrays.sort(slots);
-            for (File s : slots) {
-                File to = new File(manualDir, s.getName() + "-" + stamp);
-                for (int n = 2; to.exists(); ++n) to = new File(manualDir, s.getName() + "-" + stamp + "-" + n);
-                Saves.copyTree(s, new File(to, "data"));
-                File meta = new File(live, s.getName() + ".sce_sys");
-                if (meta.isDirectory()) Saves.copyTree(meta, new File(to, "meta"));
-                if (Saves.size(new File(to, "data")) != Saves.size(s)) throw new IOException(L.t("النسخة الاحتياطية الوقائية ناقصة: ", "The safety backup is incomplete: ") + to);
-                safety.add(to);
-            }
+            for (File s : slots) safety.add(Saves.keep(manualDir, s.getName(), s, new File(live, s.getName() + ".sce_sys"), when));
         }
         // 2. the new save beside the old one, checked
         File fresh = new File(parent, title + ".restoring"), old = new File(parent, title + ".old");
@@ -304,14 +300,7 @@ final class SaveBackup {
         bad = verify(fresh, want);
         if (bad != null) { deleteTree(fresh); throw new IOException(L.t("النسخ إلى مكان الحفظ لم ينجح: ", "Copying next to the save failed: ") + bad); }
         // 3. swap by renames; 4. check in place; any failure puts the previous save back
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException(L.t("لا يمكن إنشاء ", "Cannot create ") + parent);
-        boolean had = live.exists();
-        if (had && !live.renameTo(old)) { deleteTree(fresh); throw new IOException(L.t("لا يمكن إزاحة الحفظ الحالي؛ لم يتغير شيء", "Cannot move the current save aside; nothing was changed")); }
-        if (!fresh.renameTo(live)) {
-            if (had) old.renameTo(live);
-            deleteTree(fresh);
-            throw new IOException(L.t("لا يمكن وضع النسخة؛ أُعيد الحفظ السابق", "Cannot put the backup in place; the previous save is back"));
-        }
+        boolean had = swap(parent, title);
         bad = verify(live, want);
         if (bad != null) {
             File failed = new File(parent, title + ".failed");
@@ -326,13 +315,52 @@ final class SaveBackup {
         return new Restored(safety, want.size());
     }
 
-    /** After a swap cut short: the previous save comes back if the new one never reached its place; half-copied
-     *  folders are removed. Never touches a complete save in place. */
+    /** title.restoring, complete, becomes the edition's save; the present one goes to title.old, for the caller to delete. On a failure
+     *  the present one is back and title.restoring is gone. Returns whether there was a save before. */
+    static boolean swap(File parent, String title) throws IOException {
+        File live = new File(parent, title), fresh = new File(parent, title + ".restoring"), old = new File(parent, title + ".old");
+        boolean had = live.exists();
+        if (had && !live.renameTo(old)) { deleteTree(fresh); throw new IOException(L.t("لا يمكن إزاحة الحفظ الحالي؛ لم يتغير شيء", "Cannot move the current save aside; nothing was changed")); }
+        if (!fresh.renameTo(live)) {
+            if (had) old.renameTo(live);
+            deleteTree(fresh);
+            throw new IOException(L.t("لا يمكن وضع النسخة؛ أُعيد الحفظ السابق", "Cannot put the backup in place; the previous save is back"));
+        }
+        return had;
+    }
+
+    /** recover() for every edition of a progress folder. Does nothing while a save operation runs: its folders are its own. Not
+     *  while the game runs. */
+    static void recoverAll(File profileRoot) {
+        if (!busy.compareAndSet(false, true)) return;
+        try {
+            File parent = new File(profileRoot, "savedata/1");
+            Set<String> titles = new TreeSet<>();
+            File[] in = parent.listFiles(File::isDirectory);
+            if (in != null) for (File f : in) titles.add(Saves.working(f.getName()) ? f.getName().substring(0, f.getName().lastIndexOf('.')) : f.getName());
+            for (String t : titles) recover(parent, t);
+        } finally { busy.set(false); }
+    }
+    /** After a swap cut short: the previous save comes back if the new one never reached its place (or an empty folder stands there);
+     *  half-copied folders are removed. Never touches a complete save in place. What is removed here was first kept as a manual
+     *  backup (restore, Saves.restore). */
     static void recover(File parent, String title) {
         File live = new File(parent, title), old = new File(parent, title + ".old"), failed = new File(parent, title + ".failed");
-        if (!live.exists() && old.isDirectory()) old.renameTo(live);
+        back(live, old);
+        File[] slots = live.listFiles((d, n) -> n.endsWith(".old") || n.endsWith(".restoring")); // versions up to 1.2.0 changed one slot at a time
+        if (slots != null) for (File s : slots) {
+            String n = s.getName();
+            if (n.endsWith(".old")) back(new File(live, n.substring(0, n.length() - 4)), s);
+            deleteTree(s);
+        }
         if (live.exists()) { deleteTree(old); deleteTree(failed); }
         deleteTree(new File(parent, title + ".restoring"));
+    }
+
+    private static void back(File live, File old) {
+        if (!old.isDirectory() || live.exists() && (Saves.size(live) > 0 || Saves.size(old) == 0)) return;
+        deleteTree(live);
+        old.renameTo(live);
     }
 
     private static Map<String, Item> saveItems(Manifest m) {
