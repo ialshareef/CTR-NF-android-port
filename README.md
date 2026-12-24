@@ -19,6 +19,8 @@ the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 > update **1.21**. Nothing in this project downloads game files. This project is not
 > affiliated with Activision, Beenox or Sony.
 
+[![Discord Community](https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&logoColor=white)](https://discord.gg/XZSWypEPZ7)
+
 **[Download](https://github.com/ialshareef/CTR-NF-android-port/releases)** ·
 [Installation](#installation) · [Supported versions](#supported-versions) · [Features](#features) ·
 [Performance](#performance-and-limitations) · [Troubleshooting](#troubleshooting) · [Documentation](#documentation) ·
