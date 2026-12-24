@@ -92,6 +92,7 @@ final class QuickPanel {
 
     void open() {
         if (panel != null || !host.ready()) return;
+        controls.holdOff(); // the game goes on under the panel, and nobody watches a held button there
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setLayoutDirection(L.direction());

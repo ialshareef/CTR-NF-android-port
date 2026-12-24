@@ -1,0 +1,8 @@
+# The driver to download that is suggested for a GPU (DriverMatch.pick). Tab-separated: Adreno from, to, source id (sources.txt), release, file,
+# SHA-256 and size of the package, its date. The choice is the one the Eden emulator's authors make for their players
+# (driverMap in DriverFetcherFragment.kt, read 2026-12-23); it is not a test of this game, and the app says so.
+# After a change run tools/drivers/scan.py: it reads these packages too.
+600	639	mrpurple	vturnip_mrpurple-EOL-24.3.4.adpkg	turnip_mrpurple-EOL-24.3.4.adpkg.zip	75851eecca564946ed23e20a321a1f3ab1112697d7e0ea045e585990ded9c293	2095320	2025-06-01
+640	699	mrpurple	vturnip_mrpurple-T19-toasted.adpkg	turnip_mrpurple-T19-toasted.adpkg.zip	0963287dfccb08f60f9bcb6810d58a507f9a48a8dbb15aaf3de223595cf3bcb1	2424925	2025-06-01
+700	710	mrpurple	vturnip_mrpurple_T29-toasted.adpkg	turnip_mrpurple_T29-toasted.adpkg.zip	606d5c1d7fa3e54467972d1813682e914565fe6ef8ff4000e320e6ed1a261d05	3272055	2026-07-09
+711	899	mrpurple	vturnip_mrpurple_T30-toasted.adpkg	turnip_mrpurple_T30-toasted.adpkg.zip	f65b2d3353fd4aa7190bb5426b94468e99ffea7a58a830bc0c4651db89353227	3713730	2026-08-17

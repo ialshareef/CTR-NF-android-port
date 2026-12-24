@@ -20,5 +20,5 @@ Results: [port/README.md](../README.md).
 Interface languages: `L.t(arabic, english)` in the code; the other eleven come from `i18n/strings.txt` (packed as
 `assets/i18n/strings.txt`, checked by `tests/launcher/I18nTest.java`, coverage in `tools/i18n/REPORT.md` from
 `tools/i18n/report.py`). The launcher icon is `res/` (vector drawables made by `tools/icon/make_icon.py`), compiled
-with `aapt2 compile --dir res` and linked with `-R`, as `build.sh` does. Launcher, edition-folder and Button Toggle
-tests: `tests/launcher/run.sh`.
+with `aapt2 compile --dir res` and linked with `-R`, as `build.sh` does. Launcher, edition-folder, Sticky Hold
+and player name tests: `tests/launcher/run.sh`; their other half in the loader: `tests/race-state/`, `tests/player-name/`.

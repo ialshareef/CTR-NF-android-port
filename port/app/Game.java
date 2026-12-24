@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.Map;
+import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,18 +47,30 @@ final class Game {
      *  black frames, 60 a second, which are no speed of the game's. */
     volatile boolean drawing;
     int pid() { return pid; }
+    /** Whether the player is racing, by the loader's word (runtime_race_state.c), told on the main thread at every change
+     *  and once at the beginning. A loader that does not know never says it. */
+    private volatile boolean racing;
+    private volatile java.util.function.Consumer<Boolean> onRace;
+    void whenRacing(java.util.function.Consumer<Boolean> r) { onRace = r; if (r != null) r.accept(racing && !ended); }
+    private void race(boolean now) {
+        racing = now;
+        main.post(() -> { if (onRace != null) onRace.accept(now && !ended); }); // each change, in its order: also a short pause must be heard
+    }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
     int code = -1;
-    /** An added GPU driver in use (Drivers.java; null: the bundled one), and what became of it. */
-    private Drivers.Driver driver;
+    /** The GPU driver of this start (Drivers.java; null: the words of a test chose another), and what became of it. */
+    private String driver;
     private final Context context;
     /** Serves the game folder's files when the game is read where the player keeps it (GameFolder). */
     private Broker broker;
     private long framesAtStart, runningMs;
-    private boolean driverChecked;
+    private boolean driverChecked, driverLeft;
+    private static final int GPU_LOST = 23; // the loader's code when Vulkan says the device is lost
     private volatile String gpuLine, vulkanLine;
     String driverNote;
+    private java.util.List<String> modsApplied = new java.util.ArrayList<>();
+    private final String mode;
     /** Where the game writes its saves (BB_PROGRESS_DIR, else the user folder): Exit Game waits until it is quiet. */
     File saves;
 
@@ -71,7 +84,9 @@ final class Game {
     static File logFile(Context c) { return new File(c.getExternalFilesDir(null), "game.log"); }
 
     Game(Context c, String mode) throws Exception {
+        if (SaveBackup.busy.get()) throw new java.io.IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
         context = c.getApplicationContext();
+        this.mode = mode;
         File files = c.getFilesDir(), app0 = new File(files, "app0"), user = new File(files, "user"), home = new File(files, "home");
         app0.mkdirs(); user.mkdirs(); home.mkdirs();
         new File(home, ".local/share").mkdirs(); // the GPU library's default data folder (BB_DUMP_SHADERS creates its folder under it)
@@ -122,16 +137,25 @@ final class Game {
         env.put("BB_PAD_FILE", pad.getPath());
         env.put("BB_PAD_QUIET", "1");
         env.put("BB_FRAME_STATS", "1");
-        // Mesa Turnip, when the APK carries it (build.sh): the stock Adreno 750 driver loses the device in CTR
-        // (analysis/TURNIP_DRIVER_TEST.md). "game BB_VULKAN_DRIVER=" (empty) goes back to the stock driver.
-        File turnip = new File(library, "libvulkan_freedreno.so");
-        if (turnip.exists()) env.put("BB_VULKAN_DRIVER", turnip.getPath());
-        // An added driver chosen on the start screen (Drivers.java); mode words BB_VULKAN_DRIVER=... still win.
-        String chosen = Drivers.active(c);
-        if (!chosen.equals(Drivers.BUNDLED) && (driver = Drivers.get(c, chosen)) != null) env.put("BB_VULKAN_DRIVER", driver.lib.getPath());
+        // The GPU driver: Mesa's Turnip from the APK, the phone's own (an empty name), or an added one, as chosen in the driver manager
+        // (Drivers.java). The stock Adreno 750 driver loses the device in CTR (analysis/TURNIP_DRIVER_TEST.md). Mode words
+        // BB_VULKAN_DRIVER=... still win: "game BB_VULKAN_DRIVER=" (empty) is the phone's own.
+        DriverChoice drivers = Drivers.choice(c);
+        String driverPath = "";
+        for (String w : words) if (game && w.startsWith("BB_VULKAN_DRIVER=")) driverPath = null;
+        if (driverPath != null) {
+            driver = drivers.next(Drivers.bundledFits(c));
+            if (drivers.fall != null) driverNote = Drivers.fallen(c, drivers.fall);
+            if (driver.equals(Drivers.BUNDLED)) driverPath = Drivers.bundled(c).isFile() ? Drivers.bundled(c).getPath() : "";
+            else if (!driver.equals(Drivers.SYSTEM)) driverPath = Drivers.get(c, driver).lib.getPath();
+            env.put("BB_VULKAN_DRIVER", driverPath);
+        }
         if (game) { // as run.py offline: base PS4, 60 Hz
-            env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", "Player"); env.put("BB_LANGUAGE", "1");
+            env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", PlayerName.of(Mods.load(Launcher.appState(c)))); env.put("BB_LANGUAGE", "1");
             env.put("BB_NEO", "0"); env.put("BB_VBLANK_HZ", "60");
+            // One Vulkan recording thread. With the renderer's own choice (2 on this phone) the HUD and the particles were
+            // gone or scrambled for one picture now and then; with one, not once in 25 minutes (analysis/VISUAL_FLASH_STUDY.md).
+            env.put("BB_VK_RECORD_THREADS", "1");
             String perfName = null; long perfMs = 1000;
             for (String w : words) {
                 if (w.startsWith("BB_PERF=") && !w.equals("BB_PERF=0") && !w.equals("BB_PERF=")) perfName = perfName == null ? "session" : perfName;
@@ -149,6 +173,7 @@ final class Game {
                 Mods.Plan plan = Mods.plan(c, this::line);
                 env.putAll(plan.env);
                 fpsLimit = plan.fpsLimit;
+                modsApplied = plan.applied;
                 if (monitor != null) { monitor.now.put("render_setting", plan.renderResolution + "p"); monitor.fpsLimit = plan.fpsLimit; }
                 if (plan.patches != null) { b.command().add("--patches"); b.command().add(plan.patches.getPath()); }
             }
@@ -168,12 +193,19 @@ final class Game {
                 b.command().add("--patches"); b.command().add(blob.getPath());
             }
         }
-        if (driver != null && !driver.lib.getPath().equals(env.get("BB_VULKAN_DRIVER"))) driver = null; // the words chose another
+        if (game && driver != null && where.game != null) try { // each driver has a shader cache of its own: the library clears one that is not its own
+            String was = DriverCache.now(user, where.game.title);
+            if (DriverCache.use(user, where.game.title, driver, drivers.status(driver).equals("ok") ? driver : Drivers.BUNDLED)) // (no note yet: the cache of an earlier version of the app)
+                line("A| shader cache: " + was + " set aside, " + driver + " in place");
+        } catch (java.io.IOException e) { line("A| shader cache: " + e); }
         saves = env.containsKey("BB_PROGRESS_DIR") ? new File(env.get("BB_PROGRESS_DIR")) : user;
         for (String kind : new String[] {"CONFIG", "DATA", "CACHE"}) env.put("FEX_APP_" + kind + "_LOCATION", home.getPath() + "/");
+        SaveBackup.recoverAll(saves); // a restore cut short: else the game would begin a new save
+        if (driver != null) drivers.trying(driver);
         try {
             process = b.start();
         } catch (java.io.IOException e) {
+            if (driver != null) drivers.ended(false); // the game's process could not be made: that says nothing about the driver
             if (broker != null) broker.close();
             sound.stop();
             log.close();
@@ -181,16 +213,30 @@ final class Game {
         }
         Matcher m = Pattern.compile("pid=(\\d+)").matcher(process.toString()); // Process.pid() is newer than Android 11
         pid = m.find() ? Integer.parseInt(m.group(1)) : 0;
-        if (monitor != null) { monitor.start(pid, words); line("A| performance monitor: " + monitor.dir.getPath()); }
+        if (monitor != null) { runInfo(c, where, env); monitor.start(pid, words); line("A| performance monitor: " + monitor.dir.getPath()); }
         line("A| started, process " + pid + ", mode " + mode);
         if (folder != null && folderIdentityChange != null) { line("A| game folder now holds " + folderIdentityChange + " (read from its param.sfo)"); folderIdentityChange = null; }
-        if (folder != null) line("A| game read in place from " + folder.where + " (" + (folderIndexMs >= 0 ? folderIndexEntries + " entries listed in " + folderIndexMs + " ms" : "listed") + ")");
+        if (folder != null) line("A| game read in place from the chosen folder (" + (folderIndexMs >= 0 ? folderIndexEntries + " entries listed in " + folderIndexMs + " ms" : "listed") + ")");
         else line("A| game read from " + gameDir.getPath());
-        line("A| GPU driver: " + (driver != null ? "added \"" + driver.name + "\" " + driver.version + " (" + driver.status + ")"
-            : "bundled Turnip " + Drivers.bundledVersion(c)) + ", " + env.get("BB_VULKAN_DRIVER"));
+        if (drivers.fall != null) line("A| GPU driver \"" + drivers.fall.from + "\" failed: " + drivers.fall.why);
+        line("A| GPU driver: " + (driver != null ? Drivers.plain(c, driver) : "chosen by the words of this start") + ", " + env.get("BB_VULKAN_DRIVER"));
         framesAtStart = ro.cobrabm.fexdroid.BbPresent.framesIfLoaded();
         if (driver != null) main.postDelayed(this::watchDriver, 5000);
         new Thread(this::read, "game-output").start();
+    }
+
+    /** The conditions of this start, for comparing drivers (DriverRuns). */
+    private void runInfo(Context c, GameLocator.Result where, Map<String, String> env) {
+        Properties r = monitor.run;
+        String id = driver != null ? driver : "words";
+        r.setProperty("driver", id);
+        r.setProperty("driver_name", driver != null ? Drivers.plain(c, driver) : String.valueOf(env.get("BB_VULKAN_DRIVER")));
+        r.setProperty("edition", where.game == null ? "" : where.game.title);
+        r.setProperty("resolution", monitor.now.getOrDefault("render_setting", ""));
+        r.setProperty("limit", String.valueOf(fpsLimit));
+        r.setProperty("pacing", mode.contains("BB_PRESENT_PACING=0") ? "0" : "1");
+        r.setProperty("mods", String.join(" ", modsApplied));
+        r.setProperty("power_save", c.getSystemService(android.os.PowerManager.class).isPowerSaveMode() ? "1" : "0");
     }
 
     private static String asset(Context c, File directory, String name) throws Exception {
@@ -199,9 +245,11 @@ final class Game {
         return to.getPath();
     }
 
+    private static final String RACE = "Race state: ";
     /** A line for the log, from the loader or from the app itself ("A| ", "S| "). */
     void line(String s) {
         if (s.startsWith("P| ")) lastPad = s;
+        if (s.startsWith(RACE)) race(s.equals(RACE + "racing"));
         if (s.startsWith("Frame stats: ")) { // "Frame stats: 30.0 FPS, ..."
             int e = s.indexOf(" FPS");
             drawing = true;
@@ -235,35 +283,44 @@ final class Game {
         final int c = result;
         main.post(() -> {
             code = c; ended = true;
-            if (driver != null && !driverChecked) driverFailed(vulkanLine != null ? vulkanLine : Drivers.ENDED + c);
+            if (onRace != null) onRace.accept(false);
+            if (driver != null && !driverLeft) {
+                if (!driverChecked && ro.cobrabm.fexdroid.BbPresent.framesIfLoaded() > framesAtStart) driverWorks();
+                if (!driverChecked) driverFailed(vulkanLine != null ? vulkanLine : Drivers.ENDED + c);
+                else if (c == GPU_LOST) driverFell(Drivers.choice(context).lost(driver, Drivers.bundledFits(context)));
+                else Drivers.choice(context).ended(true);
+            }
             if (onEnd != null) onEnd.run();
         });
     }
 
-    /** Every 5 s while an added driver is unproven: a picture means it works; 60 s of running without one (time
-     *  stopped in the background not counted) means it does not, and the game is stopped. */
+    /** Every 5 s until the first picture: a picture means the driver works; 60 s of running without one (time stopped in the
+     *  background not counted) means that an added driver, or the phone's own, does not, and the game is stopped. The
+     *  bundled driver is not stopped: it is the one that is known to work, and a start may be slow. */
     private void watchDriver() {
-        if (ended || driverChecked) return;
-        if (ro.cobrabm.fexdroid.BbPresent.framesIfLoaded() > framesAtStart) {
-            driverChecked = true;
-            Drivers.mark(context, driver.id, "ok", null, gpuLine);
-            line("A| GPU driver \"" + driver.name + "\" works: " + (gpuLine != null ? gpuLine : "frames arrive"));
-            return;
-        }
+        if (ended || driverChecked || driverLeft) return;
+        if (ro.cobrabm.fexdroid.BbPresent.framesIfLoaded() > framesAtStart) { driverWorks(); return; }
         if (!stopped) runningMs += 5000;
-        if (runningMs >= 60000) {
+        if (runningMs >= 60000 && !driver.equals(Drivers.BUNDLED)) {
             driverFailed(vulkanLine != null ? vulkanLine : Drivers.NO_PICTURE);
             kill();
             return;
         }
         main.postDelayed(this::watchDriver, 5000);
     }
-    private void driverFailed(String why) {
+    private void driverWorks() {
         driverChecked = true;
-        Drivers.mark(context, driver.id, "failed", why, gpuLine);
-        try { Drivers.setActive(context, Drivers.BUNDLED); } catch (Exception ignored) { }
-        driverNote = L.t("التعريف \"", "Driver \"") + driver.name + L.t("\" لم يعمل (", "\" did not work (") + Drivers.reason(why) + L.t("). عاد التطبيق إلى التعريف المدمج للتشغيل التالي.", "). The app went back to the bundled driver for the next start.");
-        line("A| GPU driver \"" + driver.name + "\" failed: " + why + "; the next start uses the bundled driver");
+        Drivers.choice(context).worked(driver, gpuLine);
+        line("A| GPU driver \"" + driver + "\" works: " + (gpuLine != null ? gpuLine : "frames arrive"));
+    }
+    private void driverFailed(String why) {
+        driverLeft = true;
+        driverFell(Drivers.choice(context).failed(driver, why, gpuLine, Drivers.bundledFits(context)));
+    }
+    private void driverFell(DriverChoice.Fall f) {
+        if (f == null) return;
+        driverNote = Drivers.fallen(context, f);
+        line("A| GPU driver \"" + f.from + "\" failed: " + f.why + (f.to == null ? "" : "; the next start uses \"" + f.to + "\""));
     }
 
     /** The newest change in the save folder, in ms since 1970 (0: nothing there). */
@@ -296,6 +353,10 @@ final class Game {
     }
     void kill() {
         if (ended) return;
+        if (driver != null && !driverLeft) { // the player left: that says nothing against the driver
+            driverLeft = true;
+            Drivers.choice(context).ended(driverChecked);
+        }
         line("A| killed by the app");
         if (pid > 0) android.os.Process.sendSignal(pid, SIGKILL); else process.destroyForcibly();
     }

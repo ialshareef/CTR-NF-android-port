@@ -26,7 +26,7 @@ import java.util.List;
 
 /** Edit Touch Controls: a bar with Back and Save, the pad as it is in the game (a smaller picture of the whole screen,
  *  or the whole screen itself on request), and beside it one part of the settings at a time: the chosen button,
- *  Button Toggle, the layout. Touch a control to choose it, drag it to move it.
+ *  the buttons for Sticky Hold or the layout. Touch a control to choose it, drag it to move it.
  *
  *  Nothing is lost without a question: Back, Android's back gesture and the Back button all lead to leave(), and
  *  unsaved work is kept in a draft (EditorDraft) until it is saved or thrown away. Opened from the start screen or
@@ -34,14 +34,16 @@ import java.util.List;
 public final class ControlsEditor extends Activity {
     private static final int WHITE = Color.WHITE, GREY = Color.rgb(170, 178, 190), BG = Color.rgb(16, 20, 28), CARD = Color.rgb(28, 34, 46),
         FIELD = Color.rgb(52, 60, 76), ACCENT = Color.rgb(255, 138, 31), WARN = Color.rgb(255, 190, 90);
-    private static final String BUTTON = "button", TOGGLE = "toggle", LAYOUT = "layout";
+    private static final String BUTTON = "button", STICKY = "sticky", LAYOUT = "layout";
+    /** In the intent: the part to begin with. */
+    static final String TAB = "tab";
     private EditorDraft draft;
     private Controls pad;
     private String tab = BUTTON;
     private boolean full, advanced, left, tell; // tell: earlier work came back and the screen has not said so yet
     private LinearLayout panel, page; // the settings part; where the building blocks add to
     private ScrollView scroll;
-    private TextView state, save;
+    private TextView state, save, hint;
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle saved) {
@@ -56,11 +58,12 @@ public final class ControlsEditor extends Activity {
         pad.onMoved = this::changed;
         // A drag that starts at the screen's edge (L2, the sticks) moves the control; it is not Android's back gesture.
         pad.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.setSystemGestureExclusionRects(java.util.Collections.singletonList(new Rect(0, 0, r - l, b - t))));
-        if (saved != null) tab = saved.getString("tab", BUTTON);
+        String first = saved != null ? saved.getString(TAB) : getIntent() == null ? null : getIntent().getStringExtra(TAB);
+        if (first != null) tab = first;
         show();
         tell = draft.restored && saved == null;
     }
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString("tab", tab); }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString(TAB, tab); }
     @Override protected void onPause() { super.onPause(); if (!left) draft.keep(); }
     @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); build(); }
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -130,8 +133,7 @@ public final class ControlsEditor extends Activity {
     /** After every change: the draft is kept at once, and the bar says that there is something to save. */
     private void changed() { draft.keep(); pad.invalidate(); bar(); }
     private void selected() {
-        int i = pad.selected;
-        if (i >= 0 && !(tab.equals(TOGGLE) && (i == Controls.TOGGLE || i == draft.layout.toggle.primary))) tab = BUTTON;
+        if (pad.selected >= 0) tab = BUTTON;
         if (!full) fill();
     }
     private void bar() {
@@ -145,6 +147,7 @@ public final class ControlsEditor extends Activity {
     // ---- the screen ----
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private void build() {
+        pad.onPick = tab.equals(STICKY) ? this::pick : null; // also at full size
         if (pad.getParent() != null) ((ViewGroup) pad.getParent()).removeView(pad);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BG);
@@ -192,7 +195,7 @@ public final class ControlsEditor extends Activity {
 
         LinearLayout side = new LinearLayout(this);
         side.setOrientation(LinearLayout.VERTICAL);
-        TextView hint = word(L.t("المس زرًا لاختياره، ثم اسحبه لنقله.", "Touch a button to choose it, then drag it to move it."), 12, GREY);
+        hint = word("", 12, GREY);
         TextView whole = word(L.t("ملء الشاشة", "Full screen"), 13, WHITE);
         whole.setGravity(Gravity.CENTER);
         whole.setPadding(dp(12), dp(7), dp(12), dp(7));
@@ -289,21 +292,25 @@ public final class ControlsEditor extends Activity {
         int at = scroll != null && tab.equals(scroll.getTag()) ? scroll.getScrollY() : 0;
         panel.removeAllViews();
         LinearLayout tabs = new LinearLayout(this);
-        String[] keys = {BUTTON, TOGGLE, LAYOUT};
-        String[] names = {L.t("الزر المختار", "Chosen button"), L.t("زر بوظيفتين", "Button Toggle"), L.t("التخطيط", "Layout")};
-        // Each as wide as its longest word asks for, in letters small enough for all three: no word is cut.
+        boolean sticky = tab.equals(STICKY);
+        pad.onPick = sticky ? this::pick : null;
+        if (sticky) pad.selected = -1;
+        pad.invalidate();
+        hint.setText(sticky ? L.t("المس زرًا لتبديله بين عادي وتثبيت.", "Touch a button to switch it between Normal and Sticky.")
+            : L.t("المس زرًا لاختياره، ثم اسحبه لنقله.", "Touch a button to choose it, then drag it to move it."));
+        String[] keys = {BUTTON, STICKY, LAYOUT};
+        String[] names = {L.t("الزر المختار", "Chosen button"), L.t("التثبيت باللمس", "Sticky Hold"), L.t("التخطيط", "Layout")};
+        // Each as wide as its longest word asks for, in letters small enough for all of them: no word is cut.
         float[] widest = new float[names.length];
         float size = 13.5f, all;
         int settings = settingsWidth() - dp(16) - dp(10);
         do {
             size -= .5f;
             all = 0;
-            android.text.TextPaint paint = new android.text.TextPaint();
-            paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, size, getResources().getDisplayMetrics()));
             for (int i = 0; i < names.length; ++i) {
                 widest[i] = 0;
-                for (String s : names[i].split(" ")) widest[i] = Math.max(widest[i], paint.measureText(s));
-                all += widest[i] = widest[i] * 1.04f + dp(9);
+                for (String s : names[i].split(" ")) widest[i] = Math.max(widest[i], wide(s, size));
+                all += widest[i] += dp(9);
             }
         } while (all > settings && size > 9);
         for (int i = 0; i < keys.length; ++i) {
@@ -326,11 +333,17 @@ public final class ControlsEditor extends Activity {
         page.setPadding(0, 0, 0, dp(12));
         scroll.addView(page);
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (tab.equals(TOGGLE)) toggle(); else if (tab.equals(LAYOUT)) layouts(); else button();
+        if (tab.equals(LAYOUT)) layouts(); else if (sticky) sticky(); else button();
         Launcher.localize(panel);
         final ScrollView s = scroll;
         if (at > 0) s.post(() -> s.scrollTo(0, at));
         bar();
+    }
+    /** How wide a text is, a little added for a font that differs. */
+    private float wide(String s, float size) {
+        android.text.TextPaint paint = new android.text.TextPaint();
+        paint.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, size, getResources().getDisplayMetrics()));
+        return paint.measureText(s) * 1.04f;
     }
     private TextView word(String s, float size, int color) {
         TextView t = new Launcher.Words(this);
@@ -414,25 +427,19 @@ public final class ControlsEditor extends Activity {
     private void button() {
         final int i = pad.selected;
         final Controls.Layout l = draft.layout;
-        final ButtonToggle b = l.toggle;
         if (i < 0) {
             card(() -> {
                 head(L.t("لم تختر زرًا بعد", "No button chosen yet"));
                 text(L.t("المس زرًا في المعاينة لتغيير حجمه وشفافيته أو إخفائه، واسحبه لنقله.", "Touch a button in the preview to change its size and opacity or to hide it, and drag it to move it."), 13, GREY);
             });
-        } else card(() -> {
+        }
+        if (i >= 0) card(() -> {
             head(Controls.title(i));
             slider(L.t("الحجم", "Size"), 50, 200, l.size[i], v -> { l.size[i] = v; pad.place(i, pad.px(i), pad.py(i)); });
             slider(L.t("الشفافية", "Opacity"), 10, 100, l.alpha[i], v -> l.alpha[i] = v);
-            boolean both = b.active() && i == b.primary;
             if (i == Controls.MENU) text(L.t("هذا الزر يظهر دائمًا: منه تفتح قائمة الإيقاف والخروج.", "This button is always shown: it opens the pause menu and the way out."), 12, GREY);
-            else if (i == Controls.TOGGLE || both && !l.hidden[i]) text(L.t("هذا الزر جزء من «زر بوظيفتين» ويبقى ظاهرًا ما دامت الخاصية تعمل.", "This button is part of Button Toggle and stays shown while that is on."), 12, GREY);
+            else if (i == Controls.SWITCH) text(L.t("هذا المفتاح يظهر أثناء السباق فقط، ويبدأ دائمًا على OFF. المسه ليصير ON: كل زر اخترته للتثبيت يبقى مضغوطًا بعد لمسه حتى تلمسه ثانية، وبقية الأزرار تعمل كالمعتاد. المسه مرة أخرى ليصير OFF فتُفلت كل الأزرار المثبّتة. يتوقف وحده عند الإيقاف المؤقت ونهاية السباق وفي القوائم.", "This switch is shown only during a race and always starts at OFF. Touch it for ON: a button you chose for Sticky Hold stays pressed after a tap until you tap it again, and all others work as usual. Touch it once more for OFF, and all held buttons are released. It goes off by itself when you pause, when the race ends and in the menus."), 12, GREY);
             else onOff(L.t("إظهار هذا الزر", "Show this button"), 14, !l.hidden[i], on -> { l.hidden[i] = !on; changed(); });
-            if (i < ButtonToggle.BUTTONS && !both) action(L.t("إضافة وظيفة ثانية لهذا الزر", "Add a second function to this button"), () -> {
-                choose(true, i);
-                b.enabled = true;
-                turnedOn();
-            });
         });
         more(() -> {
             if (i >= 0 && group(i) != null) {
@@ -457,120 +464,62 @@ public final class ControlsEditor extends Activity {
         changed();
     }
 
-    // ---- Button Toggle (ButtonToggle): one button, two functions, chosen with the ⇄ switch ----
-    private void toggle() {
-        final ButtonToggle b = draft.layout.toggle;
+    // ---- the buttons for Sticky Hold ----
+    /** As they lie on the pad: face buttons, D-pad, shoulders, the rest. OPTIONS is not among them (HoldToggle.can). */
+    private static final int[][] CHOICE = {{0, 1, 2, 3}, {8, 9, 10, 11}, {5, 7, 4, 6}, {14, 15, 12}};
+    private void sticky() {
         card(() -> {
-            Switch s = onOff(L.t("زر بوظيفتين", "Button Toggle"), 16, b.enabled, on -> {
-                b.enabled = on;
-                if (on) { turnedOn(); return; }
-                if (pad.selected == Controls.TOGGLE) pad.selected = -1;
-                changed();
-                fill();
-            });
-            s.setTypeface(Typeface.DEFAULT_BOLD);
-            text(L.t("زر لمس واحد يؤدي وظيفتين، وزر ⇄ صغير يبدّل بينهما.", "One touch button does two things, and a small ⇄ button switches between them."), 13, GREY);
-            if (b.enabled) {
-                pair(primary -> {
-                    TextView t = text(L.ltr(primary ? "1" : "2") + " · " + (primary ? L.t("الوظيفة الأساسية", "Primary function") : L.t("الوظيفة الثانية", "Secondary function")), 13, primary ? WHITE : WARN);
-                    t.setPadding(0, dp(6), 0, 0);
-                    t.setGravity(Gravity.BOTTOM);
-                });
-                pair(primary -> action(L.ltr(Controls.title(primary ? b.primary : b.secondary)) + "  ▾", () -> pick(primary)));
-                pair(primary -> text(primary ? L.t("الزر الذي تلمسه في اللعبة", "The button you touch in the game") : L.t("ما يؤديه الزر نفسه بعد التبديل", "What the same button does after switching"), 11, GREY));
+            head(L.t("أي الأزرار تبقى مضغوطة؟", "Which buttons stay pressed?"));
+            for (int[] g : CHOICE) {
+                LinearLayout row = new LinearLayout(this);
+                for (int k = 0; k < 4; ++k) {
+                    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+                    if (k > 0) p.setMarginStart(dp(5));
+                    row.addView(k < g.length ? chip(g[k]) : new View(this), p);
+                }
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+                p.topMargin = dp(5);
+                row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // as on the pad
+                page.addView(row, p);
             }
-        });
-        if (!b.enabled) return;
-        card(() -> {
-            head(L.t("طريقة التبديل", "How to switch"));
-            mode(ButtonToggle.TAP, L.t("اللمس للتبديل", "Tap to switch"), L.t("لمسة على ⇄ تبدّل الوظيفة، وتبقى حتى تلمسه مرة أخرى.", "A tap on ⇄ changes the function. It stays until you tap again."));
-            mode(ButtonToggle.HOLD, L.t("الضغط المستمر للتبديل", "Hold to switch"), L.t("الوظيفة الثانية تعمل ما دام إصبعك على ⇄، وتعود الأولى عند رفعه.", "The other function works while your finger is on ⇄, and goes back when you lift it."));
-        });
-        card(() -> {
-            head(L.t("جرّبه هنا", "Try it here"));
-            TextView now = word("", 13, WHITE);
-            ToggleViews.Example[] e = new ToggleViews.Example[1];
-            Runnable say = () -> {
-                boolean second = e[0].toggle.secondaryNow();
-                now.setText(L.t("الزر يؤدي الآن: ", "The button now does: ") + L.ltr(Controls.title(e[0].toggle.now())));
-                now.setTextColor(second ? WARN : WHITE);
-            };
-            e[0] = new ToggleViews.Example(this, b, say);
-            e[0].setContentDescription(L.t("جرّبه هنا", "Try it here"));
-            page.addView(e[0], new LinearLayout.LayoutParams(-1, dp(92)));
-            now.setGravity(Gravity.CENTER);
-            page.addView(now, new LinearLayout.LayoutParams(-1, -2));
-            say.run();
-        });
-        more(() -> {
-            text(L.t("الوظيفة عند بداية اللعب", "Function at the start"), 13, GREY);
-            RadioGroup g = new RadioGroup(this);
-            for (int k = 0; k < 2; ++k) choice(g, 700 + k, L.ltr(Controls.title(k == 0 ? b.primary : b.secondary)), b.startSecondary == (k == 1));
-            g.setOnCheckedChangeListener((v, id) -> { b.startSecondary = id == 701; changed(); fill(); });
-            page.addView(g);
-            text(L.t("يعود الزر إلى هذه الوظيفة بعد قائمة الإيقاف أو مغادرة التطبيق. والزر المضغوط يبقى على وظيفته حتى ترفع إصبعك.", "The button goes back to this function after the pause menu or leaving the app. A pressed button keeps its function until you lift your finger."), 12, GREY);
+            text(L.t("في السباق، عندما يكون المفتاح على ON: زر «تثبيت» يبقى مضغوطًا بعد لمسه حتى تلمسه ثانية. وزر «عادي» يُضغط ما دام إصبعك عليه فقط.",
+                "In a race, with the switch ON: a Sticky button stays pressed after a tap until you tap it again. A Normal button is pressed only while your finger is on it."), 12, GREY);
+            action(L.t("اختيار الكل", "Select All"), () -> chooseAll(true));
+            action(L.t("إلغاء اختيار الكل", "Clear All"), () -> chooseAll(false));
+            text(L.t("زر OPTIONS عادي دائمًا لأنه يفتح قائمة الإيقاف في اللعبة.", "OPTIONS is always Normal: it opens the game's pause menu."), 12, GREY);
         });
     }
-    private void turnedOn() {
-        ButtonToggle b = draft.layout.toggle;
-        b.reset();
-        draft.layout.hidden[b.primary] = false; // a hidden button could not be touched
-        pad.selected = Controls.TOGGLE;         // shows where the switch is
-        tab = TOGGLE;
+    /** One button of the choice: its sign, and in words and colour whether Sticky Hold works on it. Touched, it changes over. */
+    private View chip(int i) {
+        boolean on = draft.layout.sticky[i];
+        String yes = L.t("تثبيت", "Sticky"), no = L.t("عادي", "Normal"), says = on ? yes : no;
+        // Both words in letters small enough for a quarter of the card: none is cut.
+        float room = (settingsWidth() - dp(16) - dp(28) - dp(15)) / 4f - dp(6), size = 11.5f;
+        do size -= .5f; while (size > 7 && Math.max(wide(yes, size), wide(no, size)) > room);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(dp(2), dp(6), dp(2), dp(6));
+        c.setBackground(Launcher.round(on ? ACCENT : FIELD, dp(10)));
+        TextView sign = word(Controls.CONTROLS[i].label, 15, on ? Color.BLACK : WHITE), state = word(says, size, on ? Color.BLACK : GREY);
+        sign.setTypeface(Typeface.DEFAULT_BOLD);
+        for (TextView t : new TextView[] {sign, state}) { t.setGravity(Gravity.CENTER); c.addView(t, new LinearLayout.LayoutParams(-1, -2)); }
+        c.setContentDescription(Controls.title(i) + ": " + says);
+        c.setSelected(on);
+        c.setOnClickListener(v -> pick(i));
+        return c;
+    }
+    /** From the list, or by a touch on the button itself in the picture. */
+    private void pick(int i) {
+        if (!HoldToggle.can(i)) return;
+        draft.layout.sticky[i] = !draft.layout.sticky[i];
+        changed();
+        if (!full) fill();
+    }
+    private void chooseAll(boolean on) {
+        for (int i = 0; i < draft.layout.sticky.length; ++i) draft.layout.sticky[i] = on && HoldToggle.can(i);
         changed();
         fill();
-    }
-    /** One row of the two functions, the first and the second side by side. Both views take the height of the taller
-     *  one, whatever the letters or the number of lines: the names end, and the buttons start, on one level. */
-    private void pair(java.util.function.Consumer<Boolean> make) {
-        LinearLayout outer = page, row = new LinearLayout(this);
-        row.setBaselineAligned(false);
-        outer.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        page = row;
-        make.accept(true);
-        make.accept(false);
-        page = outer;
-        for (int i = 0; i < 2; ++i) {
-            View v = row.getChildAt(i);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
-            p.topMargin = ((LinearLayout.LayoutParams) v.getLayoutParams()).topMargin;
-            if (i == 1) p.setMarginStart(dp(10));
-            v.setLayoutParams(p);
-        }
-    }
-    private void pick(boolean primary) {
-        ButtonToggle b = draft.layout.toggle;
-        String[] items = new String[ButtonToggle.BUTTONS];
-        for (int i = 0; i < items.length; ++i) items[i] = Controls.title(i);
-        new Popup(this).setTitle(primary ? L.t("الوظيفة الأساسية", "Primary function") : L.t("الوظيفة الثانية", "Secondary function"))
-            .setSingleChoiceItems(items, primary ? b.primary : b.secondary, (d, w) -> { d.dismiss(); choose(primary, w); turnedOn(); })
-            .setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
-    }
-    /** Sets one function; choosing the other one's button changes the two over, so they are never the same. */
-    private void choose(boolean primary, int w) {
-        ButtonToggle b = draft.layout.toggle;
-        if (primary) { if (w == b.secondary) b.secondary = b.primary; b.primary = w; }
-        else { if (w == b.primary) b.primary = b.secondary; b.secondary = w; }
-    }
-    private void mode(String key, String name, String what) {
-        ButtonToggle b = draft.layout.toggle;
-        boolean on = key.equals(b.mode);
-        LinearLayout outer = page, r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.VERTICAL);
-        r.setPadding(dp(10), dp(8), dp(10), dp(8));
-        android.graphics.drawable.GradientDrawable g = Launcher.round(on ? Color.rgb(48, 44, 42) : BG, dp(10));
-        g.setStroke(dp(on ? 2 : 1), on ? ACCENT : FIELD);
-        r.setBackground(g);
-        r.setContentDescription(name + ". " + what);
-        r.setOnClickListener(v -> { if (on) return; b.mode = key; b.reset(); changed(); fill(); });
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.topMargin = dp(8);
-        page.addView(r, p);
-        page = r;
-        text((on ? "◉  " : "○  ") + name, 14, on ? ACCENT : WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-        page.addView(new ToggleViews.Strip(this, b, key), new LinearLayout.LayoutParams(-1, dp(46)));
-        text(what, 12, GREY);
-        page = outer;
     }
 
     // ---- the layout ----
@@ -586,7 +535,8 @@ public final class ControlsEditor extends Activity {
         card(() -> {
             head(L.t("البدء من جديد", "Start over"));
             action(L.t("استعادة هذا التخطيط…", "Reset this layout…"), () -> new Popup(this).setTitle(L.t("استعادة التخطيط؟", "Reset the layout?"))
-                .setMessage(L.t("يعود كل زر إلى مكانه وحجمه الأصليين، ويتوقف الزر بوظيفتين.", "Every button returns to its original place and size, and Button Toggle is turned off.")
+                .setMessage(L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size.")
+                    + "\n" + L.t("ويعود التثبيت باللمس إلى الزر ✕ وحده.", "Sticky Hold goes back to ✕ alone.")
                     + "\n" + L.t("لا يتغير التخطيط المحفوظ حتى تلمس «حفظ».", "The stored layout does not change until you touch Save."))
                 .setPositiveButton(L.t("استعادة", "Reset"), (d, w) -> { draft.reset(); draft.keep(); show(); })
                 .setNegativeButton(L.t("إلغاء", "Cancel"), null).show());

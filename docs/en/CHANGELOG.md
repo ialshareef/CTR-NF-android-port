@@ -2,6 +2,98 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.2.1 (2026-12-24)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.0 and earlier versions; settings, saves, mods, touch layouts and game
+setup are kept. Fixes only, no new game features. What is new since 1.2.0:
+
+- **Picture:** the HUD, smoke and particles no longer vanish or scramble for one picture now and then. In recordings at 720p and 30 FPS: none in
+  25 minutes with the fix, 31 in 21 minutes without it. The cause is narrowed down, not found to the line: the renderer now records its work
+  on one thread instead of two. Not measured at 45 or 60 FPS or above 720p, where it may cost some speed.
+- **Saves:** a restore cut short (the phone turned off) is put right when the app opens and before the game starts, not only on the Saves page;
+  before, the game could have begun a new save. Restoring a backup changes the save and its details together or not at all, and a backup is
+  compared with the save before it counts. Tried on the phone with a made-up save only.
+- **Updates:** a stable version is offered only stable updates unless you turn on **Offer beta versions too**; beta.10 counts as newer than beta.9;
+  a file already downloaded is found again. Installing an update from inside the app would have closed it on Android 11 and 12: corrected,
+  not tried on such a phone.
+- Turning the phone no longer loses a download, a check or the message of a finished backup.
+- The start screen no longer waits for the storage that holds the game folder.
+- Diagnostics to copy leave out where your game folders are.
+
+## 1.2.0 (2026-12-24)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.1.0 and the 1.2.0 betas; settings, saves, mods, touch layouts and game
+setup are kept. The app's code is that of 1.2.0-beta.5. What is new since 1.1.0:
+
+- **Sticky Hold for touch buttons:** a button you choose stays pressed after a tap until you tap it again, for example ✕ to keep
+  accelerating. One ON/OFF switch, there only during a race; every other button stays ordinary. Tried in one race, with touches sent from a
+  computer; not with real fingers, nor to the finish line. Not available in battles and the adventure hub. It replaces **Button Toggle**.
+- **GPU Driver Manager:** see your GPU and driver, download Turnip drivers of six independent developers from GitHub, go back to a safe driver by
+  itself when one fails. The bundled Turnip 26.3.2 stays the default and the only one tested in races. **No downloaded driver was tried with the
+  game.**
+- **Player name:** the name the game shows for you, chosen on the Play page. Saves are not changed.
+- **App updates:** the app tries again when GitHub is not reached, says why, and offers the download page in the browser.
+
+The betas below have the details.
+
+## 1.2.0-beta.5 (pre-release): choose the Sticky Hold buttons
+
+**Beta for testing. Back up your saves first.** Checked by automated tests and in one race on a REDMAGIC 9 Pro, with touches sent from a computer.
+
+- **Sticky Hold works only on the buttons you choose**; all others, such as R1, L1 and ○, stay ordinary while it is ON. Choose them in the new
+  **Sticky Hold** tab of the touch controls editor, with **Select All** and **Clear All**. At first only ✕ is chosen.
+
+## 1.2.0-beta.4 (pre-release): drivers to download on a page of their own
+
+**Beta for testing: not tried on a phone yet. Back up your saves first.** Checked by automated tests on a computer and real downloads from GitHub.
+
+- **Graphics → GPU Driver Manager → Download**: each developer's releases with an **Install** button beside every file, progress and Cancel.
+- **Suggested download** for your Adreno model, as the Eden emulator suggests it to its players. Not tried with this game; the bundled driver stays the
+  recommended one where it is tested.
+- Weab-chan is a new source and Mr. Purple comes first; 30 releases of each instead of 15.
+- Drivers on the phone are cards; an added one has ⓘ and 🗑.
+- App updates: if GitHub is not reached the app tries again by itself, says so in your language, and offers the download page in the browser.
+
+## 1.2.0-beta.3 (pre-release): Sticky Hold in races, player name
+
+**Beta for testing: not tried on a phone or with the real game yet. Back up your saves first.** Checked by automated tests on a computer.
+
+- **Sticky Hold** is now one ON/OFF switch, and it exists only during a race. On, every button you tap stays pressed until the next
+  tap; off, all are released. In menus, selection, loading, the countdown, the pause menu and the results every button is ordinary.
+  It replaces the choice for each button of 1.2.0-beta.2.
+- The loader reads from the game's own data whether you are racing, and drops held buttons itself the moment you are not
+  (patch 0021). Not available in battles and the adventure hub.
+- **Player name:** choose the name the game shows for you on the Play page, instead of "Player". Saves are not changed.
+
+## 1.2.0-beta.2 (pre-release): Toggle Hold for touch buttons
+
+**Not tried on a phone yet.** Checked by automated tests on a computer that send touches through the app's own input code.
+
+- **Toggle Hold:** a touch button can stay pressed after one tap and be released by the next, for example ✕ to keep
+  accelerating while the thumb does D-pad ▼ and jump. Chosen for each button in the editor; its function never changes.
+- Held buttons are amber with a closed lock. **OFF** releases them all. Menus, leaving the app, hiding or changing the
+  controls, a gamepad and exiting release them too. **The end of a race does not:** tap the button or **OFF** at the results.
+- **It replaces Button Toggle**, which switched a button between two functions. Layouts keep every place, size and opacity; a button
+  that had two functions keeps its primary one.
+
+See [Touch controls](TOUCH_CONTROLS.md).
+
+## 1.2.0-beta.1 (pre-release): GPU driver manager
+
+**Not tried on a phone yet.** Checked by automated tests on a computer and against the real packages on GitHub.
+
+**Graphics → GPU Driver Manager** replaces the GPU driver page. It shows your GPU, the driver in use and the one to start with; finds Turnip drivers in five
+independent GitHub repositories; says for each whether it is recommended, compatible but not tested, experimental or not supported, and why;
+and downloads, checks and installs one only after you ask. The bundled Turnip 26.3.2 stays the default, and nothing is switched on by itself.
+
+- The phone's own driver can now be chosen, with a warning where the game is known to stop with it.
+- A driver that shows no picture, or with which the GPU stops twice in a row, is left by itself for the bundled one (or the phone's own where
+  the bundled one does not support the GPU).
+- Each driver keeps its own shader cache, so trying one no longer costs the cache built with another.
+- Two drivers can be compared from measured races. The app gives no verdict from too few races or races under different conditions.
+
+See [GPU driver manager](DRIVER_INSTALLATION.md).
+
 ## 1.1.0 (2026-12-23)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.0.0; settings, saves, mods, touch layouts and game setup are

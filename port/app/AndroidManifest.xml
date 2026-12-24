@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The OCTR loader (a child process) with picture, sound and touch buttons. Not debuggable.
-     Internet: only for app updates from the project's GitHub Releases (Updater.java); no online play.
+     Internet: only for app updates from the project's GitHub Releases (Updater.java) and the GPU drivers the player
+     downloads from their developers' GitHub releases (DriverSources.java); no online play.
      REQUEST_INSTALL_PACKAGES: to hand a checked update to Android's installer, which asks the user. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ctrnf.testapp" android:versionCode="17" android:versionName="1.1.0">
+    package="dev.ctrnf.testapp" android:versionCode="28" android:versionName="1.2.1">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

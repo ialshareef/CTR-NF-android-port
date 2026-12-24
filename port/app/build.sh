@@ -33,6 +33,9 @@ cp "$here/i18n/strings.txt" "$work/assets/i18n/"
 # What "Prepare game files" needs besides the player's own game (GamePrep.java): function names and the mod's patch files
 mkdir -p "$work/assets/boot"
 cp "$here"/boot/* "$work/assets/boot/"
+# The GPU driver manager's lists: where to look, what the packages say about themselves, what was tested (drivers/, tools/drivers/scan.py)
+mkdir -p "$work/assets/drivers"
+cp "$here"/drivers/*.txt "$work/assets/drivers/"
 mkdir -p "$work/assets/licenses"
 cp -r "$here/licenses/." "$work/assets/licenses/"
 cp "$here/../../THIRD_PARTY_NOTICES.md" "$here/../../SOURCE.md" "$work/assets/licenses/"
@@ -42,6 +45,8 @@ cp "$android/frontend/jni/bbpresent/bbpresent.c" "$work/present/"
 patch -s -d "$work/present" -p1 < "$here/present/bbpresent-pacing.patch"
 "$bin/aarch64-linux-android30-clang" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-soname,libbbpresent.so -Wl,-z,max-page-size=16384 \
     -I"$android/present" "$work/present/bbpresent.c" -landroid -llog -lnativewindow -o "$work/lib/arm64-v8a/libbbpresent.so"
+# The program that asks a GPU driver what it drives (GpuProbe.java)
+BB_NDK=${BB_NDK:-$sdk/ndk/29.0.14206865} bash "$here/probe/build.sh" "$work/lib/arm64-v8a"
 "$bin/llvm-strip" "$work"/lib/arm64-v8a/*.so
 # The builder's home folder appears in source paths the libraries keep for their messages (__FILE__): its user name
 # is replaced by as many 'b's, byte for byte (same length: nothing else in the file moves), in these copies only.

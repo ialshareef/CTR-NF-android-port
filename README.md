@@ -34,10 +34,10 @@ the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 |---|---|---|---|
 | ![Play page: the game is ready, with its edition, boot files and graphics](analysis/screenshots/launcher-1.0.0/play-en.png) | ![Graphics page: rendering resolutions, with 720p Performance selected](analysis/screenshots/launcher-1.0.0/graphics-en.png) | ![Controls page: touch layouts and the button that opens the editor](analysis/screenshots/launcher-1.0.0/controls-en.png) | ![Saves & Mods page: the main save and its backups](analysis/screenshots/launcher-1.0.0/saves-en.png) |
 
-![Touch controls editor: a live preview beside the Button Toggle settings](analysis/screenshots/launcher-1.0.0/editor-en.png)
+![Touch controls editor: a live preview beside the settings](analysis/screenshots/launcher-1.0.0/editor-en.png)
 
 Version 1.0.0 on a REDMAGIC 9 Pro. The race runs at 720p and 30 FPS, with the optional measurement panel on (top left)
-and one touch button set up with two functions (✕ and □, switched with ⇄).
+and one touch button set up with two functions (✕ and □, switched with ⇄); from 1.2.0 Sticky Hold takes the place of that button.
 
 ## Supported versions
 
@@ -78,7 +78,7 @@ the app's folder.
 
 - Adventure, races and menus, offline, at **30 FPS** (the game's own limit) with the USA edition.
 - Play from your own game folder, without copying it.
-- Touch controls with editable layouts, and an optional [button with two functions](docs/en/TOUCH_CONTROLS.md#button-toggle-one-button-two-functions).
+- Touch controls with editable layouts, and [Sticky Hold](docs/en/TOUCH_CONTROLS.md) (from 1.2.0): chosen buttons stay pressed after a tap, during races.
 - Performance preset (720p) and Saver (900p, upscaled to 1080p); motion blur can be turned off (USA edition).
 - Display modes for long screens: fit, stretch, crop, integer and custom aspect ratio.
 - Separate saves for each edition, with backups inside the app.
@@ -93,11 +93,11 @@ the app's folder.
 | European edition | Runs, with fewer tests than the USA edition. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
 | 1440p | Very slow: 19 FPS in a race (European edition). 2160p is not available on the test phone: the game crashes at start |
 | Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
-| Importing another Turnip driver | The app goes back to the bundled driver if the imported one fails at start |
+| Other Turnip drivers | The [GPU Driver Manager](docs/en/DRIVER_INSTALLATION.md) (from 1.2.0) downloads them from six independent developers, or takes your own file. None was tried with the game here; the app goes back to the bundled driver if one fails |
 
 **Also in the app:** the *Unlock Everything* mod with its own separate save, and 13 interface languages ([all complete](tools/i18n/REPORT.md) from 0.9.6-beta: instructions, error messages, achievement descriptions and the project's own mods). Eleven of them, all but Arabic and English, are AI-drafted and not yet reviewed by native speakers. Up to 0.9.5-beta those eleven are partial.
 
-**Not available:** online play. The app uses the internet only to check for and download its own updates.
+**Not available:** online play. The app uses the internet only for its own updates and, when you ask, for the driver lists and downloads on GitHub.
 
 ## Performance and limitations
 
@@ -145,8 +145,8 @@ More problems and fixes are in the [troubleshooting guide](docs/en/TROUBLESHOOTI
 | [Supported versions](docs/en/SUPPORTED_VERSIONS.md) | USA and Europe editions, what works where |
 | [Device compatibility](docs/COMPATIBILITY.md) | Tested phones, recommended settings, how to report yours |
 | [Graphics settings](docs/en/GRAPHICS_SETTINGS.md) | Resolution presets, display modes, the device indicators |
-| [Touch controls](docs/en/TOUCH_CONTROLS.md) | Hiding the controls, layouts, the editor, one button with two functions |
-| [GPU driver installation](docs/en/DRIVER_INSTALLATION.md) | Importing a Turnip build, fallback, going back |
+| [Touch controls](docs/en/TOUCH_CONTROLS.md) | Hiding the controls, layouts, the editor, Sticky Hold |
+| [GPU driver manager](docs/en/DRIVER_INSTALLATION.md) | Downloading or adding a Turnip driver, fallback, going back |
 | [Mods guide](docs/en/MODS_GUIDE.md) | What mods are, turning them on, regions and saves |
 | [Troubleshooting](docs/en/TROUBLESHOOTING.md) | Black screen, heat, crashes, logs |
 | [Beta testing](docs/en/BETA_TESTING.md) | How to test and send feedback |

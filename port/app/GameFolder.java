@@ -9,7 +9,6 @@ import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import java.io.File;
 import java.io.InputStream;
-import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -213,16 +212,35 @@ final class GameFolder {
         return "";
     }
 
+    /** Set by the start screen: called, not on the UI thread, when the folder turns out not to be as problemCached last said. */
+    static volatile Runnable changed;
+    private static final java.util.concurrent.atomic.AtomicBoolean asking = new java.util.concurrent.atomic.AtomicBoolean();
     private static volatile String cachedProblem;
     private static volatile long cachedAt;
     private static volatile String cachedFor = "";
-    /** problem(), remembered for 5 s (the start screen is rebuilt often). */
+    /** problem(), remembered for 5 s (the start screen is rebuilt often). The UI thread never waits for the folder's provider (a
+     *  memory card can take seconds): it gets the last answer, "" before the first, and `changed` is called if a new one differs. PLAY
+     *  asks again before the game starts. */
     static String problemCached(Context c, Reg r) {
         long now = android.os.SystemClock.uptimeMillis();
         String key = r.tree + "|" + r.doc;
         if (cachedProblem != null && key.equals(cachedFor) && now - cachedAt < 5000) return cachedProblem;
-        cachedProblem = problem(c, r); cachedAt = now; cachedFor = key;
-        return cachedProblem;
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            String last = cachedProblem != null && key.equals(cachedFor) ? cachedProblem : "";
+            if (asking.compareAndSet(false, true)) new Thread(() -> {
+                String is;
+                try { is = ask(c, r, key); } finally { asking.set(false); }
+                Runnable tell = changed;
+                if (!is.equals(last) && tell != null) tell.run();
+            }, "game-folder").start();
+            return last;
+        }
+        return ask(c, r, key);
+    }
+    private static String ask(Context c, Reg r, String key) {
+        String is = problem(c, r);
+        cachedFor = key; cachedAt = android.os.SystemClock.uptimeMillis(); cachedProblem = is;
+        return is;
     }
     static void forget() { cachedProblem = null; }
 
@@ -252,16 +270,20 @@ final class GameFolder {
         List<Item> out = new ArrayList<>();
         walk(c.getContentResolver(), r.tree, r.doc, "", out, 0);
         File idx = new File(indexDir(c), "index.part"), docs = new File(indexDir(c), "docs.part");
-        try (PrintWriter w = new PrintWriter(idx, "UTF-8"); PrintWriter d = new PrintWriter(docs, "UTF-8")) {
-            for (Item i : out) {
-                w.print((i.dir ? "D\t0\t" : "F\t" + i.size + "\t") + i.mtime + "\t" + i.rel + "\n");
-                d.print(i.rel + "\t" + i.doc + "\n");
-            }
-        }
+        write(out, idx, docs);
         stampFile(c).delete(); // the stamp last: a half-written index is never taken for this folder
         if (!idx.renameTo(indexFile(c)) || !docs.renameTo(docsFile(c))) throw new IllegalStateException("index");
         java.nio.file.Files.write(stampFile(c).toPath(), stamp(r).getBytes(StandardCharsets.UTF_8));
         return out;
+    }
+    /** Throws when the phone's storage is full: a list cut short would look like a game with files missing. */
+    static void write(List<Item> items, File idx, File docs) throws java.io.IOException {
+        try (java.io.Writer w = java.nio.file.Files.newBufferedWriter(idx.toPath(), StandardCharsets.UTF_8); java.io.Writer d = java.nio.file.Files.newBufferedWriter(docs.toPath(), StandardCharsets.UTF_8)) {
+            for (Item i : items) {
+                w.write((i.dir ? "D\t0\t" : "F\t" + i.size + "\t") + i.mtime + "\t" + i.rel + "\n");
+                d.write(i.rel + "\t" + i.doc + "\n");
+            }
+        }
     }
     private static void walk(ContentResolver res, Uri tree, String id, String rel, List<Item> out, int depth) {
         if (depth > 24) throw new IllegalStateException(L.t("مجلدات متداخلة بعمق كبير جدًا", "folders nested too deep"));

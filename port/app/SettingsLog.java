@@ -89,10 +89,20 @@ final class SettingsLog {
         }
         return null;
     }
-    /** Folders and long values stay out of the log: only that they changed. */
+    /** Folders, long values and the player's name stay out of the log: only that they changed. */
     private static String value(String key, String v) {
         if (v == null) return "(none)";
-        return v.length() > 24 || v.indexOf('/') >= 0 ? "(not shown)" : v.replaceAll("[\\r\\n#]", " ");
+        return v.length() > 24 || key.equals(PlayerName.KEY) || v.indexOf('/') >= 0 ? "(not shown)" : v.replaceAll("[\\r\\n#]", " ");
+    }
+    /** The app's settings for a report that others read: without where the game's folders are, and without the player's name. */
+    static java.util.TreeMap<String, String> forReport(java.util.Properties app) {
+        java.util.TreeMap<String, String> m = new java.util.TreeMap<>();
+        for (String k : app.stringPropertyNames()) {
+            String v = app.getProperty(k);
+            boolean place = k.endsWith("_where") || k.endsWith("_tree") || k.endsWith("_doc") || k.endsWith("_uri") || k.endsWith("_id") || k.endsWith("_dest") || k.equals("game_dir");
+            m.put(k, v.isEmpty() ? v : k.equals(PlayerName.KEY) || place || v.indexOf('/') >= 0 ? "(not shown)" : v);
+        }
+        return m;
     }
     private static String caller() {
         StringBuilder s = new StringBuilder();

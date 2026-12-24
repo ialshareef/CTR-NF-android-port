@@ -18,19 +18,20 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 /** App updates from the project's own GitHub Releases, and nowhere else.
- *  - check(): the newest published (not draft) release of ialshareef/CTR-NF-android-port, compared with the
- *    installed version (versionCode from the release's update.json when it has one, else the version names).
+ *  - check(): the newest published (not draft) release of ialshareef/CTR-NF-android-port in the player's channel
+ *    (stable, or beta too: betas()), compared with the installed version (versionCode from the release's update.json when it has one, else the version names).
  *  - download(): its APK, with progress and cancel, into the app's cache; size and SHA-256 checked (update.json,
  *    else SHA256SUMS.txt of the same release), then the file itself: same package, newer versionCode, Android
  *    version, and a signature the installed app accepts (the same key, or a key rotated from it).
  *  - install(): Android's PackageInstaller with the user's confirmation; never silent.
- *  Nothing here runs on the UI thread except install(); no failure here stops the game from starting. */
+ *  Nothing here runs on the UI thread; no failure here stops the game from starting. */
 final class Updater {
     static final String REPO = "ialshareef/CTR-NF-android-port";
     static final String PAGE = "https://github.com/" + REPO + "/releases";
@@ -80,7 +81,8 @@ final class Updater {
         h.setInstanceFollowRedirects(true); // github.com download links redirect to GitHub's file host (https to https)
         return h;
     }
-    private static String text(String url, int max) throws Exception {
+    private static String text(String url, int max) throws Exception { return Net.tries(2, 1000, null, () -> textOnce(url, max)); }
+    private static String textOnce(String url, int max) throws Exception {
         HttpURLConnection h = open(url, 8000);
         try {
             int code = h.getResponseCode();
@@ -95,7 +97,8 @@ final class Updater {
         } finally { h.disconnect(); }
     }
 
-    /** Version names such as 0.7-beta, 0.8-test, 1.0: numbers first, then the stage (test < alpha < beta < rc < none). */
+    /** Version names such as 0.7-beta, 1.2.0-beta.5, 1.0: numbers first, then the stage (test < alpha < beta < rc < none), then the
+     *  stage's own number (beta.9 < beta.10). */
     static int compare(String a, String b) {
         String[] x = split(a), y = split(b);
         String[] nx = x[0].split("\\."), ny = y[0].split("\\.");
@@ -103,7 +106,8 @@ final class Updater {
             long p = i < nx.length ? num(nx[i]) : 0, q = i < ny.length ? num(ny[i]) : 0;
             if (p != q) return Long.compare(p, q);
         }
-        return Integer.compare(stage(x[1]), stage(y[1]));
+        int s = Integer.compare(stage(x[1]), stage(y[1]));
+        return s != 0 ? s : Long.compare(num(x[1]), num(y[1]));
     }
     private static String[] split(String v) {
         v = v.trim();
@@ -121,47 +125,63 @@ final class Updater {
         return 0;
     }
 
+    /** Whether beta versions are offered: the player's choice, else only to one who has a beta installed. */
+    static final String CHANNEL = "update_channel";
+    static boolean betas(Properties app, String installed) {
+        String c = app.getProperty(CHANNEL, "");
+        return c.isEmpty() ? installed.contains("-") : c.equals("beta");
+    }
+    /** The newest release in GitHub's list (its JSON) that has this app's file; without betas, only stable ones. Null: none. */
+    static Release pick(String json, boolean betas) {
+        Release best = null;
+        for (Object x : MiniJson.array(MiniJson.parse(json))) {
+            Map<String, Object> o = MiniJson.object(x);
+            if (Boolean.TRUE.equals(o.get("draft"))) continue;
+            Release rel = new Release();
+            rel.tag = MiniJson.text(o, "tag_name");
+            rel.versionName = rel.tag.startsWith("v") ? rel.tag.substring(1) : rel.tag;
+            rel.pre = Boolean.TRUE.equals(o.get("prerelease"));
+            if (!betas && (rel.pre || rel.versionName.contains("-"))) continue;
+            rel.name = MiniJson.text(o, "name").isEmpty() ? rel.tag : MiniJson.text(o, "name");
+            rel.notes = MiniJson.text(o, "body");
+            rel.url = MiniJson.text(o, "html_url").startsWith(PAGE + "/") ? MiniJson.text(o, "html_url") : PAGE;
+            List<Object> assets = MiniJson.array(o.get("assets"));
+            for (Object y : assets) {
+                Map<String, Object> a = MiniJson.object(y);
+                String n = MiniJson.text(a, "name"), u = MiniJson.text(a, "browser_download_url");
+                if (!u.startsWith(DOWNLOADS) || !n.matches("[A-Za-z0-9._-]+")) continue; // only this repository's own release files
+                if (n.endsWith(".apk")) {
+                    if (rel.apkUrl != null && !n.equals("CTR-NF-Android-" + rel.versionName + ".apk")) continue; // the one with the release's own name, should there be others beside it
+                    rel.apkName = n; rel.apkUrl = u; rel.apkSize = MiniJson.number(a, "size", -1);
+                    String d = MiniJson.text(a, "digest");
+                    rel.sha256 = d.matches("sha256:[0-9a-f]{64}") ? d.substring(7) : null;
+                }
+                else if (n.equals("SHA256SUMS.txt")) rel.sumsUrl = u;
+                else if (n.equals("update.json")) rel.infoUrl = u;
+            }
+            if (rel.apkUrl == null) continue; // a release without an app file is not an update
+            if (best == null || compare(rel.versionName, best.versionName) > 0) best = rel;
+        }
+        return best;
+    }
+
     /** The newest release and whether it is newer than this app. Never throws: a failure is in Result.error. */
     static Result check(Context c) {
         Result r = new Result();
         try {
             if (!online(c)) { r.offline = true; throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection.")); }
-            JSONArray list;
-            try { list = new JSONArray(text(API, 2 << 20)); }
-            catch (java.net.UnknownHostException | java.net.SocketTimeoutException | java.net.ConnectException e) {
-                throw new Exception(L.t("تعذر الوصول إلى GitHub.", "Could not reach GitHub."));
-            }
-            Release best = null;
-            for (int i = 0; i < list.length(); ++i) {
-                JSONObject o = list.getJSONObject(i);
-                if (o.optBoolean("draft")) continue;
-                Release rel = new Release();
-                rel.tag = o.optString("tag_name");
-                rel.name = o.optString("name", rel.tag);
-                rel.notes = o.optString("body", "");
-                rel.url = o.optString("html_url", PAGE);
-                rel.pre = o.optBoolean("prerelease");
-                rel.versionName = rel.tag.startsWith("v") ? rel.tag.substring(1) : rel.tag;
-                JSONArray assets = o.optJSONArray("assets");
-                for (int k = 0; assets != null && k < assets.length(); ++k) {
-                    JSONObject a = assets.getJSONObject(k);
-                    String n = a.optString("name"), u = a.optString("browser_download_url");
-                    if (!u.startsWith(DOWNLOADS)) continue; // only this repository's own release files
-                    if (n.endsWith(".apk")) { rel.apkName = n; rel.apkUrl = u; rel.apkSize = a.optLong("size", -1); }
-                    else if (n.equals("SHA256SUMS.txt")) rel.sumsUrl = u;
-                    else if (n.equals("update.json")) rel.infoUrl = u;
-                }
-                if (rel.apkUrl == null) continue; // a release without an app file is not an update
-                if (best == null || compare(rel.versionName, best.versionName) > 0) best = rel;
-            }
+            String list;
+            try { list = text(API, 4 << 20); }
+            catch (java.io.IOException e) { throw Net.plain(e); }
+            Release best = pick(list, betas(Mods.load(Launcher.appState(c)), installedName(c)));
             if (best == null) throw new Exception(L.t("لا توجد إصدارات منشورة فيها ملف APK.", "No published release has an APK."));
             if (best.infoUrl != null) try { // optional: exact versionCode, minimum Android, checksum
-                JSONObject j = new JSONObject(text(best.infoUrl, 65536));
-                best.versionCode = j.optLong("versionCode", -1);
-                best.minSdk = j.optInt("minSdk", 0);
-                String sha = j.optString("sha256", "");
+                Map<String, Object> j = MiniJson.object(MiniJson.parse(text(best.infoUrl, 65536)));
+                best.versionCode = MiniJson.number(j, "versionCode", -1);
+                best.minSdk = (int) MiniJson.number(j, "minSdk", 0);
+                String sha = MiniJson.text(j, "sha256");
                 if (sha.matches("[0-9a-f]{64}")) best.sha256 = sha;
-                if (!j.optString("versionName").isEmpty()) best.versionName = j.optString("versionName");
+                if (!MiniJson.text(j, "versionName").isEmpty()) best.versionName = MiniJson.text(j, "versionName");
             } catch (Exception ignored) { }
             r.latest = best;
             long mine = installedCode(c);
@@ -185,7 +205,9 @@ final class Updater {
         if (rel.minSdk > Build.VERSION.SDK_INT) throw new Exception(L.t("هذا الإصدار يحتاج Android API ", "This version needs Android API ") + rel.minSdk + L.t("، وهاتفك ", "; this phone has ") + Build.VERSION.SDK_INT + ".");
         String sha = rel.sha256;
         if (sha == null && rel.sumsUrl != null) {
-            for (String line : text(rel.sumsUrl, 65536).split("\n")) {
+            String sums;
+            try { sums = text(rel.sumsUrl, 65536); } catch (java.io.IOException e) { throw Net.plain(e); }
+            for (String line : sums.split("\n")) {
                 String[] w = line.trim().split("\\s+\\*?");
                 if (w.length >= 2 && w[1].equals(rel.apkName) && w[0].matches("[0-9a-fA-F]{64}")) sha = w[0].toLowerCase(Locale.ROOT);
             }
@@ -193,7 +215,13 @@ final class Updater {
         File part = new File(dir, rel.apkName + ".part"), apk = new File(dir, rel.apkName);
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         long done = 0, total = rel.apkSize;
-        HttpURLConnection h = open(rel.apkUrl, 15000);
+        HttpURLConnection h;
+        try {
+            h = Net.tries(3, 1500, cancel, () -> {
+                HttpURLConnection x = open(rel.apkUrl, 15000);
+                try { x.getResponseCode(); return x; } catch (java.io.IOException e) { x.disconnect(); throw e; }
+            });
+        } catch (java.io.IOException e) { throw cancel.get() ? new Exception(L.t("أُلغي التنزيل.", "Download cancelled.")) : Net.plain(e); }
         try {
             int code = h.getResponseCode();
             if (code != 200) throw new Exception(L.t("فشل التنزيل (HTTP ", "Download failed (HTTP ") + code + ").");
@@ -246,6 +274,16 @@ final class Updater {
             if (a == null || !c.getPackageName().equals(a.packageName) || a.getLongVersionCode() <= installed) f.delete();
         }
     }
+    /** This release's file, downloaded earlier and not installed yet, checked again; null: none. */
+    static File kept(Context c, Release rel) {
+        File f = new File(new File(c.getExternalCacheDir() != null ? c.getExternalCacheDir() : c.getCacheDir(), "update"), rel.apkName);
+        if (!f.isFile() || rel.apkSize > 0 && f.length() != rel.apkSize) return null;
+        try {
+            if (rel.sha256 != null && !rel.sha256.equals(Importer.sha256(f))) return null;
+            verify(c, f);
+            return f;
+        } catch (Exception e) { return null; }
+    }
     /** The SHA-256 the last download was checked against (null: the release published none). */
     static volatile String checkedSha;
 
@@ -277,7 +315,7 @@ final class Updater {
         }
     }
 
-    /** Android's own installer: it asks the user to confirm. False when the user must first allow this app to install apps. */
+    /** Android's own installer: it asks the user to confirm. Copies the file: not on the UI thread. False when the user must first allow this app to install apps. */
     static boolean install(Context c, File apk) throws Exception {
         PackageManager pm = c.getPackageManager();
         if (!pm.canRequestPackageInstalls()) return false;

@@ -239,11 +239,7 @@ final class Importer {
         if (!magic.startsWith("BBPROBE")) { Saves.deleteTree(tmp); throw new IllegalStateException(L.t("boot-linked.bin ليس من مخرجات OCTR", "boot-linked.bin is not OCTR output") + " (" + magic + ")"); }
         String json = "{\"title\":\"" + title + "\"" + (made != null ? ",\"eboot_sha256\":\"" + made.toLowerCase() + "\",\"checked\":\"record beside boot-linked.bin\"" : ",\"checked\":\"none: no manifest.json or boot.json beside boot-linked.bin\"") + "}\n";
         Files.write(new File(tmp, "boot.json").toPath(), json.getBytes(StandardCharsets.UTF_8));
-        if (dest.exists()) { // the earlier files are kept, never deleted
-            File keep = new File(dest.getPath() + ".old-" + System.currentTimeMillis());
-            if (!dest.renameTo(keep)) throw new IllegalStateException(dest.getName());
-        }
-        if (!tmp.renameTo(dest)) throw new IllegalStateException(dest.getName());
+        GamePrep.replace(tmp, dest, new File(dest.getPath() + ".old-" + System.currentTimeMillis())); // the earlier files are kept, never deleted
         return made != null ? L.t("استُوردت ملفات الإقلاع وتحقق التطبيق أنها صُنعت من ملف تشغيل هذه اللعبة.", "Boot files imported, and checked as made from this game's executable.")
                             : L.t("استُوردت ملفات الإقلاع. لا يوجد manifest.json بجانبها، فلم يُتحقق من أنها لهذه النسخة.", "Boot files imported. There is no manifest.json beside them, so it is not checked that they are for this copy.");
     }

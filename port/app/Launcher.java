@@ -62,7 +62,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         accent = Color.rgb(255, 138, 31);
     private LinearLayout page;
     private ScrollView scroll;
-    private String current = "play", controlsTab = "touch", savesTab = "saves", driverMessage, saveMessage, testProgress;
+    private String current = "play", controlsTab = "touch", savesTab = "saves", testProgress;
+    private static String saveMessage; // the outcome of the last save action
+    /** The start screen as it is now: turning the phone makes a new one, and work begun on the earlier one reports to this. */
+    private static java.lang.ref.WeakReference<Launcher> front = new java.lang.ref.WeakReference<>(null);
+    private static Launcher front() { Launcher l = front.get(); return l == null || l.isDestroyed() || l.isFinishing() ? null : l; }
     private boolean navOpen;
     private final java.util.Set<String> open = new java.util.HashSet<>(); // the folded parts that are open
     private Boolean navChoice; // the user's open/close of the navigation; else open on wide screens, closed on narrow
@@ -104,12 +108,17 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        front = new java.lang.ref.WeakReference<>(this);
+        GameFolder.changed = () -> ui.post(() -> { Launcher l = front(); if (l != null) l.build(); });
         keepCrashes(this);
         Mods.lookAtSettings(this);
         L.init(this);
         testProgress = getIntent().getStringExtra("progress");
+        learnDrivers(); // before the first start: on a GPU that the bundled driver cannot drive, the phone's own is used
         if (!cacheWorking && (Game.current == null || !Game.current.running())) // an import cut short, or its question left open
             for (String t : GameFolder.EDITIONS) ShaderCache.recover(ShaderCache.folder(new File(getFilesDir(), "user"), t));
+        if (Game.current == null || !Game.current.running()) // a restore of a save cut short
+            for (Saves.Profile p : Saves.profiles(this, testProgress)) SaveBackup.recoverAll(p.root);
         // For screenshots by adb in both shapes without touching the phone's settings: "orientation" portrait|landscape.
         String o = getIntent().getStringExtra("orientation");
         if ("portrait".equals(o)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -161,9 +170,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ---- the shell: navigation, top bar, page ----
     private void build() {
+        if (isDestroyed()) { // the phone was turned meanwhile
+            Launcher l = front();
+            if (l != null) l.build();
+            return;
+        }
         String before = shown;
         if (placed && scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
-        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : "");
+        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : fetching() ? FETCH : "");
         PadFocus.Kept kept = !byPad || turned ? null : placed || !shown.equals(before) ? PadFocus.Kept.of(shell, getCurrentFocus()) : unplaced;
         unplaced = kept;
         placed = false;
@@ -196,18 +210,32 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         row.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(wide ? 8 : 18), dp(6), dp(16), dp(6));
+        bar.setPadding(dp(wide ? 8 : 18), 0, dp(16), 0);
+        bar.setMinimumHeight(dp(48));
         TextView menu = new TextView(this);
         menu.setText("☰");
         menu.setTextSize(20);
         menu.setTextColor(white);
         menu.setPadding(dp(12), dp(4), dp(12), dp(4));
+        finger(menu);
         menu.setContentDescription(L.t("القائمة", "Menu"));
         menu.setOnClickListener(v -> { navChoice = !navOpen; build(); });
         if (wide) bar.addView(menu);
+        TextView back = null;
+        if (fetching()) { // a page of its own inside this one
+            back = new TextView(this);
+            back.setText(L.ar() ? "→" : "←");
+            back.setTextSize(22);
+            back.setTextColor(white);
+            back.setPadding(dp(4), dp(4), dp(14), dp(4));
+            finger(back);
+            back.setContentDescription(L.t("رجوع", "Back"));
+            back.setOnClickListener(v -> { if (steady()) leaveFetch(); });
+            bar.addView(back);
+        }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(pageNames()[at]);
+        title.setText(back != null ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
         title.setTextSize(17);
         title.setTextColor(white);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -225,14 +253,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         lang.setTextColor(white);
         lang.setTextSize(13);
         lang.setTypeface(Typeface.DEFAULT_BOLD);
+        lang.setBackground(new android.graphics.drawable.InsetDrawable(round(Color.rgb(52, 60, 76), dp(12)), 0, dp(10), 0, dp(10))); // looks smaller than it is to touch
         lang.setPadding(dp(12), dp(4), dp(12), dp(4));
-        lang.setBackground(round(Color.rgb(52, 60, 76), dp(12)));
+        finger(lang);
         lang.setContentDescription(L.t("اللغة: ", "Language: ") + L.current().nativeName);
         lang.setOnClickListener(v -> chooseLanguage());
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
-        fitTitle(title, wide ? menu : null, chip, lang, wide ? navOpen ? 180 : 56 : 10);
+        fitTitle(title, back != null ? back : wide ? menu : null, chip, lang, wide ? navOpen ? 180 : 56 : 10);
         column.addView(bar);
 
         scroll = new ScrollView(this);
@@ -243,7 +272,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         switch (current) {
             case "play": play(g); break;
-            case "graphics": graphics(g); break;
+            case "graphics": if (fetching()) driverFetch(); else graphics(g); break;
             case "controls": controlsPage(); break;
             case "saves": savesAndMods(g); break;
             case "settings": settings(g); break;
@@ -308,7 +337,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
-    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; build(); }
+    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; open.remove(FETCH); build(); }
 
     /** The five pages at the bottom of a narrow screen, always in reach of the thumb: icon and name. The names keep one
      *  size whatever the phone's font size, small enough for the longest of them, so that the bar stays a bar. */
@@ -514,6 +543,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     /** A long page name in a long-worded language stays on one line, never cut inside a word: where it does not fit, the
      *  edition's chip goes first (the Play page's card and the Mods page say it too), then the letters get smaller. */
+    /** At least 48 dp each way, the size Android asks for what is touched. */
+    private void finger(TextView t) { t.setMinHeight(dp(48)); t.setMinWidth(dp(48)); t.setGravity(Gravity.CENTER); }
     private void fitTitle(TextView title, TextView menu, TextView chip, TextView lang, int railDp) {
         int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
         for (View v : new View[] {menu, chip, lang}) if (v != null) v.measure(any, any);
@@ -594,14 +625,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ================================ About and updates ================================
     private static boolean checkedThisRun; // the automatic check runs once per start of the app
-    private boolean checking;
-    private String updateNote; // About: the last action's outcome
-    private final java.util.concurrent.atomic.AtomicBoolean cancelDownload = new java.util.concurrent.atomic.AtomicBoolean();
-    private Thread downloading;
+    // Of the app, not of one start screen: a download goes on, and its file stays ready, when the phone is turned.
+    private static boolean checking, installing;
+    private static String updateNote; // About: the last action's outcome
+    private static final java.util.concurrent.atomic.AtomicBoolean cancelDownload = new java.util.concurrent.atomic.AtomicBoolean();
+    private static Thread downloading;
+    private static long downloaded, downloadSize;
+    private static File readyApk;
     private TextView progressText;
     private android.widget.ProgressBar progressBar;
-    private File readyApk;
-    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private static boolean autoOn(android.content.Context c) { return !Mods.load(appState(c)).getProperty("update_check", "1").equals("0"); }
 
@@ -609,14 +642,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void autoCheck() {
         if (checkedThisRun) return;
         checkedThisRun = true;
-        new Thread(() -> Updater.cleanup(getApplicationContext()), "update-cleanup").start();
-        if (!autoOn(this)) return;
+        android.content.Context ctx = getApplicationContext();
+        boolean on = autoOn(this);
         new Thread(() -> {
-            Updater.Result r = Updater.check(getApplicationContext());
+            Updater.cleanup(ctx);
+            if (!on) return;
+            Updater.Result r = Updater.check(ctx);
+            File kept = r.newer && r.latest != null ? Updater.kept(ctx, r.latest) : null;
             ui.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                if (r.newer && r.latest != null) offer(r.latest);
-                else if (current.equals("play") || current.equals("settings")) build(); // shows "check unavailable" if it failed
+                if (downloading == null) readyApk = kept;
+                Launcher l = front();
+                if (l == null) return;
+                if (r.newer && r.latest != null && downloading == null) l.offer(r.latest);
+                else if (l.current.equals("play") || l.current.equals("settings")) l.build(); // shows "check unavailable" if it failed
             });
         }, "update-check").start();
     }
@@ -625,7 +663,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         AlertDialog dialog = new Popup(this).setTitle(L.t("تحديث متاح: ", "Update available: ") + L.ltr(rel.versionName + " (" + rel.channelName() + ")"))
             .setMessage(L.t("المثبت الآن: ", "Installed: ") + L.ltr(Updater.installedName(this)) + "\n" + L.t("المتاح: ", "Available: ") + L.ltr(rel.versionName
                 + (rel.apkSize > 0 ? " · " + Saves.human(rel.apkSize) : "")) + "\n\n" + firstLines(Updater.plainNotes(rel.notes), 8))
-            .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "settings"; build(); startDownload(rel); })
+            .setPositiveButton(L.t("تحديث الآن", "Update Now"), (d, w) -> { current = "settings"; build(); if (readyApk != null) installNow(readyApk); else startDownload(rel); })
             .setNegativeButton(L.t("لاحقًا", "Later"), null)
             .setNeutralButton(L.t("ملاحظات الإصدار", "Release Notes"), (d, w) -> notes(rel)).create();
         dialog.setCanceledOnTouchOutside(false); // a stray touch beside it is not an answer; Later and Back are
@@ -668,7 +706,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 Button d = button(readyApk != null ? L.t("تثبيت الملف المنزَّل", "Install the downloaded file")
                     : L.t("تنزيل وتثبيت ", "Download and install ") + L.ltr(rel.versionName + (rel.apkSize > 0 ? " (" + Saves.human(rel.apkSize) + ")" : "")),
                     v -> { if (readyApk != null) installNow(readyApk); else startDownload(rel); });
-                d.setEnabled(downloading == null);
+                d.setEnabled(downloading == null && !installing);
                 button(L.t("ملاحظات الإصدار", "Release Notes"), v -> notes(rel));
             }
             if (downloading != null) {
@@ -676,9 +714,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 progressBar.setMax(1000);
                 page.addView(progressBar, new LinearLayout.LayoutParams(-1, dp(18)));
                 progressText = text(L.t("جارٍ التنزيل…", "Downloading…"), 13, white);
+                showDownload();
                 button(L.t("إلغاء التنزيل", "Cancel download"), v -> cancelDownload.set(true));
             }
             if (updateNote != null) text(updateNote, 13, updateNote.startsWith("✓") ? good : warn);
+            if (updateNote != null && !updateNote.startsWith("✓") && r != null && r.latest != null)
+                button(L.t("افتح صفحة التنزيل في المتصفح", "Open the download page in the browser"), v -> openPage(r.latest.url));
             Properties app = Mods.load(appState(this));
             Switch auto = new Switch(this);
             auto.setText(L.t("التحقق من التحديثات عند فتح التطبيق", "Check for updates when the app opens"));
@@ -686,6 +727,13 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             auto.setChecked(autoOn(this));
             auto.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty("update_check", on ? "1" : "0"); Mods.store(appState(this), app); })));
             page.addView(auto);
+            Switch betas = new Switch(this); // off for one who has a stable version, until turned on here
+            betas.setText(L.t("عرض الإصدارات التجريبية أيضًا (للاختبار)", "Offer beta versions too (for testing)"));
+            betas.setTextColor(white);
+            betas.setChecked(Updater.betas(app, mine));
+            betas.setEnabled(!checking && downloading == null && !installing);
+            betas.setOnCheckedChangeListener((v, on) -> act(io(() -> { app.setProperty(Updater.CHANNEL, on ? "beta" : "stable"); Mods.store(appState(this), app); manualCheck(); })));
+            page.addView(betas);
             details("updates", () -> text(L.t("يسأل GitHub عن أحدث إصدار في ", "Asks GitHub for the newest release of ") + L.ltr(Updater.REPO) + L.t(" فقط (طلب صغير واحد). لا يُنزَّل شيء ولا يُثبَّت دون موافقتك، "
                 + "ولا يمنع فشل التحقق تشغيل اللعبة. التحديث لا يحذف الإعدادات ولا الحفظ ولا المودات ولا التعريفات.",
                 " only (one small request). Nothing is downloaded or installed "
@@ -697,9 +745,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         checking = true;
         updateNote = null;
         build();
+        android.content.Context ctx = getApplicationContext();
         new Thread(() -> {
-            Updater.check(getApplicationContext());
-            ui.post(() -> { checking = false; if (!isDestroyed()) build(); });
+            Updater.Result r = Updater.check(ctx);
+            File kept = r.newer && r.latest != null ? Updater.kept(ctx, r.latest) : null;
+            ui.post(() -> { checking = false; if (downloading == null) readyApk = kept; build(); });
         }, "update-check").start();
     }
 
@@ -708,13 +758,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         cancelDownload.set(false);
         updateNote = null;
         readyApk = null;
+        downloaded = downloadSize = 0;
+        android.content.Context ctx = getApplicationContext();
         downloading = new Thread(() -> {
             String note;
             File got = null;
             try {
-                got = Updater.download(getApplicationContext(), rel, (done, total) -> ui.post(() -> {
-                    if (progressBar != null && total > 0) progressBar.setProgress((int) (done * 1000 / total));
-                    if (progressText != null) progressText.setText(L.ltr(Saves.human(done) + (total > 0 ? " / " + Saves.human(total) + " (" + done * 100 / total + "%)" : "")));
+                got = Updater.download(ctx, rel, (done, total) -> ui.post(() -> {
+                    downloaded = done; downloadSize = total;
+                    Launcher l = front();
+                    if (l != null) l.showDownload();
                 }), cancelDownload);
                 note = "✓ " + L.t("نُزّل وتُحقق منه: الحجم، وبصمة SHA-256", "Downloaded and checked: size, SHA-256")
                     + (Updater.checkedSha == null ? L.t(" (لم تُنشر بصمة لهذا الإصدار)", " (none published for this release)") : "")
@@ -726,27 +779,51 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 downloading = null;
                 updateNote = n;
                 readyApk = apk;
-                if (!isDestroyed()) { build(); if (apk != null) installNow(apk); }
+                build();
+                Launcher l = front();
+                if (apk != null && l != null) l.installNow(apk);
             });
         }, "update-download");
         downloading.start();
         build();
     }
 
+    private void showDownload() {
+        if (downloaded <= 0) return;
+        if (progressBar != null && downloadSize > 0) progressBar.setProgress((int) (downloaded * 1000 / downloadSize));
+        if (progressText != null) progressText.setText(L.ltr(Saves.human(downloaded) + (downloadSize > 0 ? " / " + Saves.human(downloadSize) + " (" + downloaded * 100 / downloadSize + "%)" : "")));
+    }
+
+    /** Hands the file to Android's installer, on a thread (it is copied first). */
     private void installNow(File apk) {
-        try {
-            if (!Updater.install(this, apk)) {
+        if (installing) return;
+        installing = true;
+        updateNote = null;
+        build();
+        android.content.Context ctx = getApplicationContext();
+        new Thread(() -> {
+            boolean asked = false;
+            String why = null;
+            try { asked = Updater.install(ctx, apk); }
+            catch (Exception e) { why = L.t("تعذر بدء التثبيت: ", "Could not start the install: ") + e.getMessage(); }
+            final boolean allowed = asked || why != null;
+            final String problem = why;
+            ui.post(() -> {
+                installing = false;
+                if (problem != null) { updateNote = problem; if (!apk.isFile()) readyApk = null; }
+                build();
+                Launcher l = front();
+                if (!allowed && l != null) l.askToAllow();
+            });
+        }, "update-install").start();
+    }
+    private void askToAllow() {
                 new Popup(this).setTitle(L.t("السماح بتثبيت التحديث", "Allow installing the update"))
                     .setMessage(L.t("يطلب Android أن تسمح لهذا التطبيق بتثبيت التطبيقات مرة واحدة. فعّل «السماح من هذا المصدر» في الصفحة التالية، ثم ارجع واضغط «تثبيت الملف المنزَّل».",
                         "Android asks you to allow this app to install apps, once. Turn on \"Allow from this source\" on the next screen, then come back and tap \"Install the downloaded file\"."))
                     .setPositiveButton(L.t("فتح الإعدادات", "Open settings"), (d, w) -> startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         android.net.Uri.parse("package:" + getPackageName()))))
                     .setNegativeButton(L.t("لاحقًا", "Later"), null).show();
-            }
-        } catch (Exception e) {
-            updateNote = L.t("تعذر بدء التثبيت: ", "Could not start the install: ") + e.getMessage();
-            build();
-        }
     }
 
     /** Android's installer reports here: it asks the user first; on success this app is replaced and restarted by them. */
@@ -754,7 +831,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         @Override public void onReceive(android.content.Context c, Intent i) {
             int s = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
             if (s == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
+                @SuppressWarnings("deprecation") Intent confirm = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT); // the newer form is not on Android 11 and 12
                 if (confirm != null) startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return;
             }
@@ -790,6 +867,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             outer.addView(two);
             page = left;
             playStatus(g);
+            playerName();
             adviseGraphics();
             playDetails(g);
             page = right;
@@ -798,6 +876,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             return;
         }
         playStatus(g);
+        playerName();
         adviseGraphics();
         playButton(g);
         playDetails(g);
@@ -822,9 +901,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("الرسوم", "Graphics"), Mods.presetName(gr) + " · " + (why == null ? res : "1080") + "p" + (Mods.motionBlur(gr) ? "" : L.t(" · دون ضبابية", " · no motion blur")) + (Mods.limit(gr) > 30 && Mods.limitProblem(Mods.limit(gr), GameInfo.read(this).usa(), why) == null ? " · " + Mods.limit(gr) + " FPS" : ""),
                    why == null ? good : warn);
             String active = Drivers.active(this);
-            Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
-            if (d != null && !d.status.equals("ok")) status(L.t("تعريف الرسوم", "GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
-                   d == null || d.status.equals("ok") ? good : warn);
+            if (!active.equals(Drivers.BUNDLED) || !Drivers.fine(this, active)) status(L.t("تعريف الرسوم", "GPU driver"), driverShown(active), Drivers.fine(this, active) ? good : warn);
             int on = 0, broken = 0;
             for (Mods.Mod m : Mods.list(this)) { if (m.enabled && m.problem == null) ++on; if (m.enabled && m.problem != null) ++broken; }
             if (broken > 0) status(L.t("المودات", "Mods"), on + L.t(" مفعّل", " on") + (broken > 0 ? L.t("، ", ", ") + broken + L.t(" مرفوض", " refused") : ""), broken > 0 ? warn : good);
@@ -840,6 +917,73 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             change.setOnClickListener(v -> { if (steady()) chooseRegion(g); });
             page.addView(links, new LinearLayout.LayoutParams(-1, -2));
         });
+    }
+    /** The name the game shows for the player (PlayerName); a touch anywhere on the card changes it. */
+    private void playerName() {
+        String name = PlayerName.of(Mods.load(appState(this)));
+        LinearLayout p = panel(() -> {
+            LinearLayout row = new LinearLayout(this), outer = page;
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout who = new LinearLayout(this);
+            who.setOrientation(LinearLayout.VERTICAL);
+            row.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+            page = who;
+            text("👤 " + L.t("اسم اللاعب", "Player name"), 12, grey).setPadding(0, 0, 0, 0);
+            TextView n = text(L.ltr(name), 15, white);
+            n.setTypeface(Typeface.DEFAULT_BOLD);
+            n.setPadding(0, 0, 0, 0);
+            page = row;
+            text(L.t("تغيير…", "Change…"), 14, accent).setPaddingRelative(dp(12), dp(5), 0, dp(5));
+            page = outer;
+            page.addView(row);
+        });
+        p.setContentDescription(L.t("اسم اللاعب", "Player name") + ": " + name + ". " + L.t("تغيير…", "Change…"));
+        p.setOnClickListener(v -> { if (steady()) askPlayerName(); });
+    }
+    private void askPlayerName() {
+        Properties now = Mods.load(appState(this));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setTextDirection(View.TEXT_DIRECTION_LTR);
+        field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(100)}); // more than a name: what is too long is said, not cut
+        field.setText(PlayerName.of(now));
+        field.setSelectAllOnFocus(true);
+        box.addView(field);
+        TextView wrong = new TextView(this), note = new TextView(this);
+        wrong.setTextColor(bad);
+        wrong.setVisibility(View.GONE);
+        box.addView(wrong);
+        note.setText(L.t("حتى 16 حرفًا: حروف إنجليزية وأرقام ومسافات و _ و -.", "Up to 16 characters: English letters, digits, spaces, _ and -.") + "\n"
+            + L.t("تعرضه اللعبة بدءًا من تشغيلها التالي. لا يتغير الحفظ.", "The game shows it from its next start. Saves are not changed."));
+        note.setTextSize(13);
+        box.addView(note);
+        android.app.AlertDialog.Builder b = new Popup(this).setTitle(L.t("اسم اللاعب", "Player name")).setView(box)
+            .setPositiveButton(L.t("حفظ", "Save"), null).setNegativeButton(L.t("إلغاء", "Cancel"), null);
+        if (!PlayerName.of(now).equals(PlayerName.DEFAULT)) b.setNeutralButton(L.t("إعادة ", "Back to ") + L.ltr(PlayerName.DEFAULT), (d, w) -> act(io(() -> storePlayerName(PlayerName.DEFAULT))));
+        android.app.AlertDialog d = b.show();
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> { // set here, so that a name that cannot be used keeps the dialog open
+            String name = PlayerName.clean(field.getText().toString());
+            int problem = PlayerName.problem(name);
+            if (problem != PlayerName.FINE) {
+                wrong.setText(problem == PlayerName.EMPTY ? L.t("اكتب اسمًا أولًا.", "Type a name first.")
+                    : problem == PlayerName.LONG ? L.t("الاسم طويل: 16 حرفًا على الأكثر.", "The name is too long: 16 characters at most.")
+                    : L.t("لا يمكن استعمال هذا الحرف في الاسم: ", "This character cannot be used in the name: ") + PlayerName.unknown(name));
+                wrong.setVisibility(View.VISIBLE);
+                return;
+            }
+            d.dismiss();
+            act(io(() -> storePlayerName(name)));
+        });
+    }
+    private void storePlayerName(String name) throws Exception {
+        Properties app = Mods.load(appState(this));
+        PlayerName.set(app, name);
+        Mods.store(appState(this), app);
+        build();
     }
     /** First use on an Adreno 7xx: Performance (720p) suggested, one tap to take it (GpuAdvice). */
     private void adviseGraphics() {
@@ -870,9 +1014,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("المنطقة", "Region"), g.regionLine(),
                    g.source.equals("conflict") || g.source.equals("manual") ? warn : g.usa() ? good : GameInfo.EUROPE.equals(g.region) ? warn : bad);
             String active = Drivers.active(this);
-            Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
-            status(L.t("تعريف الرسوم", "GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
-                   d == null || d.status.equals("ok") ? good : warn);
+            status(L.t("تعريف الرسوم", "GPU driver"), driverShown(active), Drivers.fine(this, active) ? good : warn);
             status(L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good);
             int on = 0, broken = 0;
             for (Mods.Mod m : Mods.list(this)) { if (m.enabled && m.problem == null) ++on; if (m.enabled && m.problem != null) ++broken; }
@@ -917,10 +1059,13 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (!steady()) return; // a tap that landed while the page moved does not start the game
             if (android.os.SystemClock.uptimeMillis() - playedAt < 1000) return; // nor does a second press right after the first
             playedAt = android.os.SystemClock.uptimeMillis();
+            if (SaveBackup.busy.get()) { android.widget.Toast.makeText(this, L.t("عملية حفظ أخرى جارية", "Another save operation is running"), android.widget.Toast.LENGTH_SHORT).show(); return; }
             settle();
             StringBuilder mode = new StringBuilder("game");
             if (app.getProperty("pacing", "1").equals("0")) mode.append(" BB_PRESENT_PACING=0");
-            if (app.getProperty("perf", "0").equals("1")) mode.append(" BB_PERF=1");
+            boolean measure = app.getProperty(MEASURE, "0").equals("1"); // one start, for the comparison in the driver manager
+            if (app.getProperty("perf", "0").equals("1") || measure) mode.append(" BB_PERF=1");
+            if (measure) { mode.append(" BB_PERF_NAME=drivers"); app.remove(MEASURE); act(io(() -> Mods.store(appState(this), app))); }
             if (testProgress != null) mode.append(" BB_PROGRESS_DIR=").append(testProgress);
             if (g.inPlace()) { prepareFolder(mode.toString()); return; }
             Intent i = new Intent(this, MainActivity.class);
@@ -973,12 +1118,13 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             final String w = why;
             runOnUiThread(() -> {
                 preparing = false;
-                GameFolder.forget();
                 if (w != null) { setupNote = L.t("لم يتم: ", "Not done: ") + w; setupOpen = true; build(); return; }
                 setupNote = null;
-                Intent i = new Intent(this, MainActivity.class);
+                Launcher l = front();
+                if (l == null) return; // left meanwhile: the game does not start behind the player's back
+                Intent i = new Intent(l, MainActivity.class);
                 i.putExtra("mode", mode);
-                startActivity(i);
+                l.startActivity(i);
             });
         }, "prepare-folder").start();
     }
@@ -1031,13 +1177,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             Importer.Inspection in = null;
             try {
                 in = Importer.inspect(ctx, tree);
-                if (code == PICK_GAME) {
+                if (code == PICK_GAME && in.games.isEmpty()) {
+                    GameFolder.releaseUnused(ctx, Mods.load(appState(ctx)), tree.toString()); // nothing in it to read or copy later
+                    note = L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
+                         + (in.truncated ? L.t(" (المجلد كبير جدًا: اختر مجلدًا أقرب إلى اللعبة)", " (the folder is very large: choose one closer to the game)") : "");
+                } else if (code == PICK_GAME) {
                     Properties a = Mods.load(appState(ctx));
                     a.setProperty("import_uri", tree.toString());
                     Mods.store(appState(ctx), a);
-                    note = in.games.isEmpty() ? L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
-                                                + (in.truncated ? L.t(" (المجلد كبير جدًا: اختر مجلدًا أقرب إلى اللعبة)", " (the folder is very large: choose one closer to the game)") : "")
-                                              : null;
+                    note = null;
                     Importer.Found only = null;
                     int usable = 0;
                     for (Importer.Found f : in.games) if (playable(f)) { ++usable; only = f; }
@@ -1521,8 +1669,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (why != null && known) text(L.t("من دونها تعمل اللعبة بدقة 1080p. يصنعها زر «جهّز ملفات اللعبة» في الخطوة ٣.", "Without them the game runs at 1080p. \"Prepare game files\" in step 3 makes them."), 12, grey);
             text(L.t("٥. تعريف الرسوم", "5. GPU driver"), 16, white);
             String active = Drivers.active(this);
-            Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
-            status(L.t("المستعمل", "In use"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " (" + d.state() + ")", d == null || d.ok() ? good : warn);
+            status(L.t("المستعمل", "In use"), driverShown(active), Drivers.fine(this, active) ? good : warn);
             text(L.t("٦. ذاكرة الـ Shaders", "6. Shader cache"), 16, white);
             File user = new File(getFilesDir(), "user");
             long mine = g.title.isEmpty() ? 0 : Saves.size(new File(user, "cache/" + g.title));
@@ -1609,7 +1756,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         fold("online", L.t("اللعب عبر الإنترنت", "Online play"), L.t("غير متاح في نسخة Android", "Not available in the Android version"), grey, () -> {
             text(L.t("اللعب عبر الإنترنت في نسخة الكمبيوتر يمر بمكوّنات خاصة بها (خدمة Epic Online Services عبر جسر eosbridge، ", "Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, ")
                  + L.t("وخادم RyuNet للمطابقة، وتسجيل الدخول بـ Discord). هذه المكوّنات لم تُنقل إلى Android، والتطبيق يستعمل الإنترنت ", "the RyuNet matchmaking server and Discord sign-in). These components were not ported to Android; the app uses the internet ")
-                 + L.t("فقط للتحقق من تحديثات التطبيق وتنزيلها. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only to check for and download app updates. So there is no online play option here."), 14, grey);
+                 + L.t("فقط لتحديثات التطبيق ولتعريفات الرسوم التي تختار تنزيلها. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only for app updates and for the GPU drivers you choose to download. So there is no online play option here."), 14, grey);
             text(L.t("المتاح: كل أنماط اللعب دون اتصال (المغامرة، السباق الفردي، الكؤوس، التحديات).", "Available: every offline mode (Adventure, single race, cups, challenges)."), 14, white);
         });
         panel(() -> {
@@ -1764,19 +1911,18 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
                 for (Saves.Slot s : slots) {
                     status(GameInfo.regionArabic(s.title), s.title + " / " + s.name + " · " + Saves.human(s.size()) + " · " + f.format(new Date(s.time())), GameInfo.USA.equals(s.title) ? good : warn);
-                    button(L.t("نسخة احتياطية الآن", "Back up now"), v -> act(io(() -> { File to = Saves.backup(this, p, s); saveMessage = L.t("حُفظت النسخة: ", "Backup saved: ") + to.getName(); build(); })));
+                    button(L.t("نسخة احتياطية الآن", "Back up now"), v -> saveWork(L.t("جارٍ النسخ الاحتياطي…", "Backing up…"), () -> L.t("حُفظت النسخة: ", "Backup saved: ") + Saves.backup(this, p, s).getName())).setEnabled(!backupWorking && !exporting);
                     List<Saves.Backup> bs = Saves.backups(this, p, s);
                     if (bs.isEmpty()) text(L.t("لا توجد نسخ احتياطية.", "No backups."), 12, grey);
                     for (int i = 0; i < Math.min(bs.size(), 6); ++i) {
                         Saves.Backup b = bs.get(i);
                         Button r = button(L.t("استعادة: ", "Restore: ") + b.name.substring(s.name.length() + 1) + " (" + b.kind + ")", v -> confirm(L.t("استعادة الحفظ", "Restore save"),
                             L.t("وضع النسخة ", "Put backup ") + b.name + L.t(" مكان حفظ ", " in place of save ") + s.title + "/" + s.name + L.t("؟ يُحفظ الحالي أولًا نسخةً يدوية.", "? The current one is backed up first."),
-                            io(() -> {
-                                try { File safety = Saves.restore(this, p, s, b); saveMessage = L.t("استُعيدت النسخة. الحفظ السابق في: ", "Restored. The previous save is in: ") + safety.getName(); }
-                                catch (Exception e) { saveMessage = L.t("خطأ: ", "Error: ") + e.getMessage(); }
-                                build();
+                            () -> saveWork(L.t("جارٍ الاستعادة…", "Restoring…"), () -> {
+                                if (Game.current != null && Game.current.running()) throw new java.io.IOException(L.t("اللعبة تعمل الآن: الاستعادة متوقفة حتى تخرج منها.", "The game is running: restore is off until you leave it (Exit Game)."));
+                                return L.t("استُعيدت النسخة. الحفظ السابق في: ", "Restored. The previous save is in: ") + Saves.restore(this, p, s, b).getName();
                             })));
-                        r.setEnabled(!running);
+                        r.setEnabled(!running && !backupWorking && !exporting);
                     }
                     if (bs.size() > 6) text(L.t("و", "and ") + (bs.size() - 6) + L.t(" نسخ أقدم.", " older backups."), 12, grey);
                 }
@@ -1810,7 +1956,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private void editionBackups(boolean running) {
         Saves.Profile p = backupProfile();
-        for (String t : GameFolder.EDITIONS) SaveBackup.recover(new File(p.root, "savedata/1"), t); // a restore cut short
         panel(() -> {
             text(L.t("تصدير الحفظ واستعادته", "Export and restore a save"), 17, white);
             if (testProgress != null) text(L.t("وضع الاختبار: الأزرار تعمل على مجلد الاختبار فقط.", "Test mode: these buttons act on the test folder only."), 12, warn);
@@ -1836,6 +1981,20 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                  + L.t("«استيراد / استعادة الحفظ» يقرأ مجلد نسخة كهذا ويتحقق منه كاملًا، ويعرض تفاصيله ويطلب تأكيدك، ويحفظ حفظك الحالي نسخةً احتياطية قبل وضعه مكانه. نسخة الأمريكية لا تُستعاد في الأوروبية ولا العكس.",
                        "\"Import / Restore Save\" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round."), 12, grey));
         });
+    }
+
+    /** A backup or a restore inside the app, on a thread; what it says at the end is shown at the top of the page. */
+    private void saveWork(String now, java.util.concurrent.Callable<String> work) {
+        if (backupWorking || exporting) return;
+        backupWorking = true; backupDone = 0; backupTotal = 1;
+        saveMessage = now;
+        build();
+        new Thread(() -> {
+            String m;
+            try { m = work.call(); } catch (Exception e) { m = L.t("خطأ: ", "Error: ") + e.getMessage(); }
+            final String msg = m;
+            ui.post(() -> { backupWorking = false; saveMessage = msg; build(); });
+        }, "save-work").start();
     }
 
     private void pickBackupFolder(int code) {
@@ -1883,7 +2042,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         build();
         new Thread(() -> {
             SaveBackup.Check k = SaveExport.checkBackup(this, tree, t);
-            runOnUiThread(() -> { backupWorking = false; saveMessage = null; build(); showBackup(t, k); });
+            runOnUiThread(() -> {
+                backupWorking = false; saveMessage = null;
+                build();
+                Launcher l = front(); // a window cannot open on a screen that is gone
+                if (l != null) l.showBackup(t, k); else new Thread(() -> SaveBackup.deleteTree(SaveExport.staging(getApplicationContext()))).start();
+            });
         }, "save-check").start();
     }
 
@@ -2033,19 +2197,27 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             return Saves.human(f.length()) + (m.startsWith("BBPROBE") || m.startsWith("BBCONT") ? " · " + m : "");
         } catch (Exception e) { return L.t("لا يُقرأ", "Unreadable"); }
     }
-    /** The device, the driver, the settings and the files; with `full`, the end of the log too. Paths are the app's own
-     *  (no user name on Android); nothing from the game or the saves. */
+    /** The device, the driver, the settings and the files; with `full`, the end of the log too. For others to read: without the
+     *  player's name or where the game's folders are (SettingsLog.forReport), and nothing from the game or the saves. */
     private String diagnostics(GameInfo g, boolean full) {
         StringBuilder s = new StringBuilder();
         s.append("CTR NF Android ").append(versionName()).append('\n');
         s.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(", ").append(Drivers.device()).append('\n');
         String active = Drivers.active(this);
-        s.append("driver: ").append(active.equals(Drivers.BUNDLED) ? "bundled Turnip " + Drivers.bundledVersion(this) : active).append('\n');
+        s.append("driver: ").append(Drivers.plain(this, active)).append(", state ").append(Drivers.choice(this).facts(active)).append('\n');
+        Drivers.Phone phone = Drivers.phone(this);
+        if (phone == null) s.append("gpu: not asked yet\n");
+        else s.append("gpu: ").append(phone.gpu.maker()).append(' ').append(phone.gpu.name).append(String.format(java.util.Locale.ROOT, ", vendor 0x%04x, device 0x%08x", phone.gpu.vendor, phone.gpu.id))
+            .append(", Vulkan ").append(phone.gpu.api).append(", phone's driver ").append(phone.gpu.version).append(' ').append(phone.gpu.driver)
+            .append("; bundled driver: ").append(phone.bundledProblem == null ? "fits" : phone.bundledProblem).append('\n');
+        for (Drivers.Driver d : Drivers.list(this)) s.append("added driver: ").append(d.name).append(' ').append(d.version).append(", ").append(d.status).append(d.error.isEmpty() ? "" : " (" + d.error + ")")
+            .append(", ").append(d.source).append(", sha256 ").append(d.sha).append('\n');
         s.append("game: ").append(g.title).append(' ').append(g.version).append(" (").append(GameInfo.regionName(g.title)).append("), ")
          .append(g.ready() ? "ready" : "problem: " + g.problem).append('\n');
         s.append("graphics: ").append(Mods.load(Mods.graphicsState(this))).append('\n');
         s.append("display: ").append(Display.describe(Mods.load(Display.state(this)))).append('\n');
-        s.append("app: ").append(Mods.load(appState(this))).append('\n');
+        Properties app = Mods.load(appState(this));
+        s.append("app: ").append(SettingsLog.forReport(app)).append('\n');
         StringBuilder mods = new StringBuilder();
         for (Mods.Mod m : Mods.list(this)) mods.append(m.id).append(m.enabled ? "+" : "-").append(m.problem == null ? "" : "(" + m.problem + ")").append(' ');
         s.append("mods: ").append(mods.length() == 0 ? "none" : mods.toString().trim()).append('\n');
@@ -2066,9 +2238,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         fold("display", L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good, this::display);
         panel(() -> measurement(Mods.load(appState(this))));
         String active = Drivers.active(this);
-        Drivers.Driver d = active.equals(Drivers.BUNDLED) ? null : Drivers.get(this, active);
-        fold("driver", L.t("متقدم: تعريف الرسوم", "Advanced: GPU driver"), d == null ? L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + Drivers.bundledVersion(this) + ")" : d.name + " " + d.version + " (" + d.state() + ")",
-            d == null || d.status.equals("ok") ? good : warn, () -> { driver(); shaderCache(game); });
+        fold("driver", L.t("مدير تعريفات الرسوم", "GPU Driver Manager"), driverShown(active), Drivers.fine(this, active) ? good : warn, () -> { driver(); shaderCache(game); });
         Button reset = button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));
         ((LinearLayout.LayoutParams) reset.getLayoutParams()).topMargin = dp(14);
     }
@@ -2221,53 +2391,415 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
     private void saveDisplay(Properties d) { io(() -> Mods.store(Display.state(this), d)).run(); build(); }
 
-    // ---- GPU Driver: the bundled Turnip or an added one (Drivers.java) ----
+    // ---- GPU Driver Manager: which GPU, which drivers, download, comparison (Drivers.java and the Driver* classes) ----
+    private static final String MEASURE = "measure_next";
+    private static volatile boolean driversLearned, driversWorking; // asked about the GPU in this run of the app; loading, checking or installing
+    private static final java.util.concurrent.atomic.AtomicBoolean driverCancel = new java.util.concurrent.atomic.AtomicBoolean();
+    private static List<DriverSources.Offer> offers; // null: not looked for yet
+    private static long offersAge;
+    private static String driverMessage;
+    private static int driverColor;
+    private final List<TextView> driverProgress = new ArrayList<>(); // on screen: what shows how far a download is
+    private static String driverAt; // the package (SHA-256) that driverMessage is about; null: about none
+    private static Map<String, String> sourceErrors = new HashMap<>(); // by source id
+    private static final String FETCH = "driver.fetch", TRUST = "drivers_trust";
+    /** The page of drivers to download is open (inside Graphics). */
+    private boolean fetching() { return current.equals("graphics") && open.contains(FETCH); }
+    private void leaveFetch() { open.remove(FETCH); build(); }
+    @Override public void onBackPressed() { if (fetching()) leaveFetch(); else super.onBackPressed(); }
+
+    /** Asks about the GPU on a thread, once in a run of the app, if this phone, system and app version were not asked before. */
+    private void learnDrivers() {
+        if (driversLearned) return;
+        driversLearned = true;
+        new Thread(() -> {
+            if (Drivers.phone(getApplicationContext()) != null) return;
+            Drivers.learn(getApplicationContext());
+            ui.post(() -> { if (!isDestroyed() && page != null && current.equals("graphics")) build(); });
+        }, "gpu").start();
+    }
+    private String driverShown(String id) {
+        String state = Drivers.state(this, id);
+        return L.ltr(Drivers.title(this, id)) + (state.isEmpty() ? "" : " (" + state + ")");
+    }
+    private int color(DriverMatch.Level l) { return l == DriverMatch.Level.RECOMMENDED ? good : l == DriverMatch.Level.UNSUPPORTED ? bad : l == DriverMatch.Level.COMPATIBLE ? white : warn; }
+    private void driverSays(String m, int color) { driverMessage = m; driverColor = color; if (!isDestroyed() && page != null) build(); }
+    /** Work for the driver manager on a thread, one at a time. */
+    private void driverWork(String doing, Job work) { driverWork(null, doing, work); }
+    private void driverWork(String at, String doing, Job work) {
+        if (driversWorking) return;
+        driverAt = at;
+        driversWorking = true;
+        driverCancel.set(false);
+        driverSays(doing, grey);
+        new Thread(() -> {
+            String error = null;
+            try { work.run(); } catch (Exception | OutOfMemoryError e) { error = e.getMessage() == null ? String.valueOf(e) : e.getMessage(); }
+            final String bad = error;
+            ui.post(() -> { driversWorking = false; if (bad != null) driverSays(L.t("لم يتم: ", "Not done: ") + bad, warn); else if (!isDestroyed()) build(); });
+        }, "drivers").start();
+    }
+
+    /** The driver to begin with, for this game: the bundled one wherever it knows the GPU; else the suggested download; else the best of the lists. */
+    private String startWith(DriverMatch.Verdict bundled) {
+        if (bundled.level != DriverMatch.Level.UNSUPPORTED) return Drivers.title(this, Drivers.BUNDLED);
+        DriverSources.Offer pick = Drivers.pick(this);
+        if (pick != null) return shortName(pick.file);
+        List<DriverMatch.Verdict> vs = new ArrayList<>();
+        List<DriverSources.Offer> found = offers;
+        if (found != null) for (DriverSources.Offer o : found) vs.add(Drivers.judge(this, o));
+        int at = DriverMatch.recommend(bundled, vs);
+        return at >= 0 ? shortName(found.get(at).file) : Drivers.title(this, Drivers.SYSTEM);
+    }
+    private void driverGpu(Drivers.Phone phone, DriverMatch.Verdict bundled) {
+        status(L.t("معالج الرسوم", "GPU"), phone == null ? L.t("جارٍ الفحص…", "Checking…") : phone.gpu.known() ? L.ltr(phone.gpu.name) : L.t("غير معروف", "Unknown"), phone != null && phone.gpu.known() ? good : grey);
+        if (phone == null) return;
+        boolean proven = bundled.level == DriverMatch.Level.RECOMMENDED; // tried in races on this very GPU; nothing else is called recommended
+        status(proven ? L.t("موصى به للعبة", "Recommended for the game") : L.t("ابدأ بهذا", "Start with"), L.ltr(startWith(bundled)), proven ? good : grey);
+    }
+    /** What the driver manager is doing or did last; about one package it stands in that package's row instead. */
+    private void driverSaid() {
+        if (driverMessage == null || driverAt != null && fetching()) return;
+        TextView t = text(driverMessage, 13, driverColor);
+        if (driversWorking) { driverProgress.add(t); button(L.t("إلغاء", "Cancel"), v -> driverCancel.set(true)); }
+    }
+
     private void driver() {
-        text(L.t("الجهاز: ", "Device: ") + Drivers.device(), 13, grey);
-        String problem = Drivers.deviceProblem();
-        if (problem != null) text(problem, 13, warn);
-        String active = Drivers.active(this);
-        RadioGroup g = new RadioGroup(this);
-        String mesa = Drivers.bundledVersion(this);
-        radio(g, 500, "", active.equals(Drivers.BUNDLED)).setText(driverLines(L.t("Turnip المدمج (Mesa ", "Bundled Turnip (Mesa ") + mesa + ")", white, L.t("الافتراضي، مختبر", "Default and tested"), good));
+        driverProgress.clear();
+        Drivers.Phone phone = Drivers.phone(this);
+        String active = Drivers.active(this), problem = Drivers.deviceProblem(this);
         List<Drivers.Driver> ds = Drivers.list(this);
-        for (int i = 0; i < ds.size(); ++i) {
-            Drivers.Driver x = ds.get(i);
-            boolean failed = x.status.equals("failed");
-            String st = failed ? L.t("فشل: ", "Failed: ") + Drivers.reason(x.error) : x.state() + (x.ok() && !x.gpu.isEmpty() ? " (" + x.gpu + ")" : "");
-            radio(g, 501 + i, "", x.id.equals(active)).setText(driverLines(L.ltr(x.name), white, L.ltr(x.version), grey, st, failed ? warn : x.ok() ? good : grey,
-                Drivers.older(x.mesa, mesa) ? L.t("أقدم من التعريف المدمج، ولا يُتوقع منه تحسّن", "Older than the bundled driver: no gain expected") : "", warn,
-                x.source.isEmpty() ? "" : L.t("من: ", "From: ") + L.ltr(x.source), grey));
+        DriverMatch.Verdict bundled = Drivers.judge(this, Drivers.BUNDLED, null, null), system = Drivers.judge(this, Drivers.SYSTEM, null, null);
+        driverGpu(phone, bundled);
+        driverSaid();
+
+        String mesa = Drivers.bundledVersion(this);
+        for (int i = -2; i < ds.size(); ++i) {
+            Drivers.Driver x = i < 0 ? null : ds.get(i);
+            String id = i == -2 ? Drivers.BUNDLED : i == -1 ? Drivers.SYSTEM : x.id, state = Drivers.state(this, id);
+            DriverMatch.Verdict v = i == -2 ? bundled : i == -1 ? system : Drivers.judge(this, x);
+            driverCard(x, id, id.equals(active), driverLines(L.ltr(x == null ? Drivers.title(this, id) : x.name), white, x == null ? "" : L.ltr(x.version), grey,
+                phone == null ? "" : v.label(), color(v.level), phone == null ? "" : v.why, grey, state, Drivers.fine(this, id) ? good : state.equals(L.t("لم يُجرَّب بعد", "Not tried yet")) ? grey : warn,
+                x != null && Drivers.older(x.mesa, mesa) ? L.t("أقدم من التعريف المدمج، ولا يُتوقع منه تحسّن", "Older than the bundled driver: no gain expected") : "", warn));
         }
-        if (problem == null) { // in the list, so that nobody has to look for it; it cannot be chosen
-            RadioButton r = radio(g, 499, "", false);
-            r.setText(driverLines(L.t("تعريف الهاتف الأصلي (Qualcomm)", "The phone's own driver (Qualcomm)"), grey, L.t("غير متاح: ", "Not available: ") + L.t("تتوقف اللعبة معه", "the game stops with it"), warn));
-            r.setEnabled(false);
-        }
-        g.setOnCheckedChangeListener((grp, id) -> act(() -> {
-            io(() -> Drivers.setActive(this, id == 500 ? Drivers.BUNDLED : ds.get(id - 501).id)).run();
-            build();
-        }));
-        page.addView(g);
-        if (driverMessage != null) text(driverMessage, 13, driverMessage.contains("not") || driverMessage.contains("لم يُضف") ? warn : good);
-        Button pick = button(L.t("إضافة تعريف من ملف (\u2066.zip\u2069 أو \u2066.so\u2069)…", "Add a driver from a file (.zip or .so)…"), v -> {
+        LinearLayout two = new LinearLayout(this);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
+        tp.topMargin = dp(12);
+        page.addView(two, tp);
+        half(two, "⬇  " + L.t("تنزيل", "Download"), v -> { if (!steady()) return; open.add(FETCH); scrollAt.remove("graphics/" + FETCH); build(); if (offers == null) findDrivers(false); }).setEnabled(problem == null);
+        half(two, "＋  " + L.t("إضافة من ملف", "Add from a file"), v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
             startActivityForResult(i, PICK_DRIVER);
-        });
-        pick.setEnabled(problem == null);
-        button(L.t("استيراد كل ما في مجلد التعريفات", "Import everything in the drivers folder"), v -> new Thread(() -> {
-            List<String> r = Drivers.importFolder(this);
-            runOnUiThread(() -> { driverMessage = String.join("\n", r); build(); });
-        }).start()).setEnabled(problem == null);
-        for (Drivers.Driver x : ds) button(L.t("حذف التعريف: ", "Delete the driver: ") + L.ltr(x.name), v -> confirm(L.t("حذف التعريف: ", "Delete the driver: ").trim(), // a title shows two lines only: the name goes below it
-            L.ltr(x.name) + "\n\n" + L.t("تُحذف نسخة التطبيق فقط، لا الملف الذي أضفته منه.", "Only the app's copy is deleted, not the file you added it from."), io(() -> { Drivers.remove(this, x.id); build(); })));
-        text(L.t("إذا لم تظهر صورة خلال 60 ثانية أو انتهت اللعبة قبل أول صورة، يُعلَّم التعريف «فشل» ويعود التطبيق تلقائيًا إلى المدمج. ", "If no picture appears within 60 seconds or the game ends before the first picture, the driver is marked \"failed\" and the app goes back to the bundled one by itself. ").trim(), 12, grey);
-        details("driver.more", () -> {
+        }).setEnabled(problem == null);
+        if (problem != null) text(problem, 13, warn);
+        if (!active.equals(Drivers.BUNDLED) && bundled.level != DriverMatch.Level.UNSUPPORTED)
+            button(L.t("العودة إلى التعريف المدمج", "Go back to the bundled driver"), v -> chooseDriver(Drivers.BUNDLED));
+        text(L.t("يُطبَّق من التشغيل التالي. قد تتقطع أولى السباقات مع تعريف جديد حتى تُبنى ذاكرة Shaders الخاصة به، وتبقى ذاكرة التعريف السابق محفوظة.",
+            "Used from the next start. The first races with a new driver may stutter until its own shader cache is built; the previous driver's cache is kept."), 12, grey);
+
+        more("driver.compare", L.t("قارن بين تعريفين", "Compare two drivers"), () -> compareDrivers(active, ds));
+        more("driver.more", L.t("متقدم", "Advanced"), () -> {
+            if (!active.equals(Drivers.SYSTEM)) button(L.t("استعادة تعريف النظام", "Restore System Driver"), v -> chooseDriver(Drivers.SYSTEM));
+            button(L.t("استيراد كل ما في مجلد التعريفات", "Import everything in the drivers folder"), v -> driverWork(L.t("جارٍ الفحص…", "Checking…"), () -> {
+                List<String> r = Drivers.importFolder(this);
+                ui.post(() -> driverSays(String.join("\n", r), white));
+            })).setEnabled(problem == null);
+            if (phone != null) {
+                text("Vulkan: " + L.ltr(phone.gpu.api + " · " + phone.gpu.maker() + String.format(java.util.Locale.ROOT, " 0x%04x · 0x%08x", phone.gpu.vendor, phone.gpu.id)), 12, grey);
+                text(L.t("تعريف الهاتف الأصلي", "The phone's own driver") + ": " + L.ltr((phone.gpu.driver + " " + phone.gpu.version).trim()), 12, grey);
+            }
+            text(L.t("الجهاز: ", "Device: ") + L.ltr(Drivers.device()), 12, grey);
             text(L.t("المجلد: ", "Folder: ") + L.ltr(Drivers.dropFolder(this).toString()), 12, grey);
             text(L.t("يُقبل التعريف إذا كان مكتبة ARM64 تصدّر مدخل تعريف Vulkan (ICD أو حزمة adrenotools). لا يُستبدل أي ملف في النظام ولا يلزم Root. ", "A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed. ").trim(), 12, grey);
+            text(L.t("إذا لم تظهر صورة خلال 60 ثانية، أو توقف معالج الرسوم مرتين متتاليتين، يترك التطبيق التعريف ويعود من نفسه إلى المدمج، أو إلى تعريف الهاتف حيث لا يعمل المدمج.",
+                "If no picture appears within 60 seconds, or the GPU stops twice in a row, the app leaves the driver and goes back by itself to the bundled one, or to the phone's own where the bundled one cannot work."), 12, grey);
         });
+    }
+    /** A part of a panel with an edge of its own: one driver, or one release. */
+    private void box(Runnable inside) {
+        LinearLayout p = panel(inside);
+        GradientDrawable g = round(rail, dp(12));
+        g.setStroke(dp(1), Color.rgb(70, 80, 98));
+        p.setBackground(g);
+        p.setPadding(dp(12), dp(6), dp(12), dp(8));
+    }
+    /** One of the drivers on the phone: touched, the next start uses it. x: an added one, which can also be looked at and deleted. */
+    private void driverCard(Drivers.Driver x, String id, boolean on, CharSequence says) {
+        box(() -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            RadioButton r = new RadioButton(this);
+            r.setText(says);
+            r.setTextColor(white);
+            r.setPadding(dp(8), dp(4), dp(4), dp(4));
+            r.setChecked(on);
+            r.setOnClickListener(v -> { if (steady()) chooseDriver(id); else build(); });
+            row.addView(r, new LinearLayout.LayoutParams(0, -2, 1));
+            if (x != null) {
+                small(row, "ⓘ", L.t("معلومات", "Information") + ": " + x.name, v -> driverInfo(x));
+                small(row, "🗑", L.t("حذف", "Delete") + ": " + x.name, v -> { if (steady()) deleteDriver(x); });
+            }
+            page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        });
+    }
+    private void small(LinearLayout row, String sign, String says, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(sign);
+        t.setTextSize(19);
+        t.setTextColor(white);
+        t.setPadding(dp(11), dp(10), dp(11), dp(10));
+        finger(t);
+        t.setContentDescription(says);
+        t.setOnClickListener(l);
+        row.addView(t, new LinearLayout.LayoutParams(-2, -2));
+    }
+    /** One of two buttons side by side. */
+    private Button half(LinearLayout row, String s, View.OnClickListener l) {
+        LinearLayout outer = page;
+        page = row;
+        Button b;
+        try { b = button(s, l); } finally { page = outer; }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+        if (row.getChildCount() > 1) p.setMarginStart(dp(8));
+        b.setLayoutParams(p);
+        return b;
+    }
+    /** A part of a panel under its own title, shown on request. */
+    private void more(String key, String title, Runnable inside) {
+        boolean on = open.contains(key);
+        TextView t = text((on ? "▾  " : L.ar() ? "◂  " : "▸  ") + title, 15, accent);
+        t.setPadding(0, dp(12), 0, dp(8));
+        t.setOnClickListener(v -> toggle(key));
+        if (on) inside.run();
+    }
+    private void chooseDriver(String id) {
+        if (id.equals(Drivers.active(this))) return;
+        Runnable set = io(() -> { Drivers.setActive(this, id); build(); });
+        DriverMatch.Verdict v = Drivers.judge(this, Drivers.SYSTEM, null, null);
+        if (!id.equals(Drivers.SYSTEM) || v.level == DriverMatch.Level.RECOMMENDED) { act(set); return; }
+        new Popup(this).setTitle(L.t("استعادة تعريف النظام", "Restore System Driver")).setMessage(v.why + ".\n\n" + L.t("هل تستعمله مع ذلك؟ يمكنك العودة في أي وقت.", "Use it anyway? You can go back at any time."))
+            .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> build()).setOnCancelListener(d -> build()).setPositiveButton(L.t("استعمله", "Use it"), (d, w) -> act(set)).show();
+    }
+    private void openPage(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))); } catch (android.content.ActivityNotFoundException e) { driverSays(L.ltr(url), white); }
+    }
+    private void showLong(Popup p, String title, String body) {
+        TextView t = new TextView(this);
+        t.setText(body);
+        t.setTextSize(13);
+        t.setTextIsSelectable(true);
+        t.setPadding(dp(20), dp(8), dp(20), dp(8));
+        ScrollView s = new ScrollView(this);
+        s.addView(t);
+        localize(t);
+        p.setTitle(title).setView(s).show();
+    }
+    private String driverText(DriverMatch.Verdict v, String version, String author, String repository, String date, String notes) {
+        StringBuilder b = new StringBuilder(v.label() + "\n" + v.why + "\n\n");
+        if (!version.isEmpty()) b.append(L.t("الإصدار: ", "Version: ")).append(L.ltr(version)).append('\n');
+        if (!author.isEmpty()) b.append(L.t("المطوّر: ", "Made by: ")).append(L.ltr(author)).append('\n');
+        if (!repository.isEmpty()) b.append(L.t("المصدر: ", "Source: ")).append(L.ltr(repository)).append('\n');
+        if (!date.isEmpty()) b.append(L.t("التاريخ: ", "Date: ")).append(L.ltr(date)).append('\n');
+        if (!notes.isEmpty()) b.append('\n').append(L.t("ملاحظات المطوّر:", "The developer's notes:")).append('\n').append(Updater.plainNotes(notes)).append('\n');
+        return b.toString();
+    }
+    private void deleteDriver(Drivers.Driver x) {
+        confirm(L.t("حذف التعريف: ", "Delete the driver: ").trim(), // a title shows two lines only: the name goes below it
+            L.ltr(x.name) + "\n\n" + L.t("تُحذف نسخة التطبيق فقط، لا الملف الذي أضفته منه.", "Only the app's copy is deleted, not the file you added it from."), io(() -> {
+                if (Game.current != null && Game.current.running()) throw new java.io.IOException(L.t("اللعبة تعمل", "The game is running"));
+                driverWork(L.t("جارٍ الحذف…", "Deleting…"), () -> { Drivers.remove(this, x.id); driverMessage = null; });
+            }));
+    }
+    private void driverInfo(Drivers.Driver x) {
+        Popup p = new Popup(this);
+        p.setPositiveButton(L.t("إغلاق", "Close"), null).setNegativeButton(L.t("حذف", "Delete"), (d, w) -> deleteDriver(x));
+        if (!x.page.isEmpty()) p.setNeutralButton("GitHub", (d, w) -> openPage(x.page));
+        showLong(p, x.name, driverText(Drivers.judge(this, x), x.version + (x.mesa.isEmpty() ? "" : " · Mesa " + x.mesa), x.author, x.page.isEmpty() ? x.source : x.page, x.date, x.notes.isEmpty() ? x.description : x.notes) + "\nSHA-256: " + L.ltr(x.sha));
+    }
+
+    // ---- the lists on GitHub ----
+    /** Asks every repository, side by side: one that cannot be reached holds up no other and says so in its own place. */
+    private void findDrivers(boolean again) {
+        driverWork(L.t("جارٍ البحث…", "Looking…"), () -> {
+            if (!Updater.online(this)) throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection."));
+            Drivers.learn(this);
+            List<DriverMatch.Source> sources = Drivers.sources(this);
+            Map<String, List<DriverSources.Offer>> got = new java.util.concurrent.ConcurrentHashMap<>();
+            Map<String, String> errors = new java.util.concurrent.ConcurrentHashMap<>();
+            java.util.concurrent.atomic.AtomicLong oldest = new java.util.concurrent.atomic.AtomicLong();
+            List<Thread> ts = new ArrayList<>();
+            for (DriverMatch.Source s : sources) {
+                Thread t = new Thread(() -> {
+                    try {
+                        long[] age = {0};
+                        got.put(s.id, DriverSources.list(s, new File(getCacheDir(), "driver-lists"), again, DriverSources.GITHUB, System.currentTimeMillis(), age));
+                        oldest.accumulateAndGet(age[0], Math::max);
+                    } catch (Exception | OutOfMemoryError e) { errors.put(s.id, e.getMessage() == null ? String.valueOf(e) : e.getMessage()); }
+                }, "driver-list");
+                t.start();
+                ts.add(t);
+            }
+            for (Thread t : ts) while (t.isAlive()) { if (driverCancel.get()) { ui.post(() -> driverSays(null, grey)); return; } t.join(200); }
+            List<DriverSources.Offer> all = new ArrayList<>();
+            for (DriverMatch.Source s : sources) if (got.containsKey(s.id)) all.addAll(got.get(s.id));
+            ui.post(() -> { offers = all; offersAge = oldest.get(); sourceErrors = errors; driverSays(null, grey); });
+        });
+    }
+    /** The page of drivers to download: the one suggested for this GPU, then each developer's releases, newest first. */
+    private void driverFetch() {
+        driverProgress.clear();
+        Drivers.Phone phone = Drivers.phone(this);
+        String problem = Drivers.deviceProblem(this);
+        List<Drivers.Driver> have = Drivers.list(this);
+        panel(() -> {
+            driverGpu(phone, Drivers.judge(this, Drivers.BUNDLED, null, null));
+            text(L.t("تعريفات Turnip من مطورين مستقلين على GitHub، لا من هذا المشروع. الأحدث ليس الأفضل بالضرورة، ولم نقس أيًا منها.",
+                "Turnip drivers by independent developers on GitHub, not by this project. Newer is not always better, and we have measured none of them."), 12, grey);
+            if (problem != null) text(problem, 13, warn);
+            driverSaid();
+        });
+        if (problem != null) return;
+        DriverSources.Offer pick = Drivers.pick(this);
+        if (pick != null) panel(() -> {
+            head(L.t("مقترح للتنزيل على Adreno ", "Suggested download for Adreno ") + phone.gpu.adreno());
+            text(L.t("التعريف الذي يقترحه محاكي Eden لهذا المعالج. لم نجرّب هذه اللعبة معه.", "The driver the Eden emulator suggests for this GPU. We have not tried this game with it."), 12, grey);
+            offerRow(pick, have);
+        });
+        List<DriverSources.Offer> found = offers;
+        if (found == null) {
+            if (!driversWorking) button(L.t("ابحث عن تعريفات", "Look for drivers"), v -> findDrivers(false));
+            return;
+        }
+        List<DriverMatch.Source> sources;
+        try { sources = Drivers.sources(this); } catch (Exception e) { text(String.valueOf(e.getMessage()), 13, bad); return; }
+        if (offersAge > DriverSources.FRESH_MS) text(L.t("تعذر التحديث، وهذه قائمة محفوظة من قبل.", "It could not be refreshed: this is the list kept from before."), 12, warn);
+        for (DriverMatch.Source s : sources) {
+            Map<String, List<DriverSources.Offer>> releases = new java.util.LinkedHashMap<>();
+            for (DriverSources.Offer o : found) if (o.source.id.equals(s.id)) releases.computeIfAbsent(o.tag, k -> new ArrayList<>()).add(o);
+            String error = sourceErrors.get(s.id), key = "driver.source." + s.id;
+            fold(key, L.ltr(s.author), error != null ? error : L.ltr("github.com/" + s.repo), error != null ? warn : grey, () -> {
+                if (error == null && releases.isEmpty()) text(L.t("لا توجد تعريفات مناسبة", "No suitable drivers"), 13, grey);
+                int n = 0;
+                boolean all = open.contains(key + ".all");
+                for (List<DriverSources.Offer> r : releases.values()) if (all || n++ < 5) release(r, have);
+                if (releases.size() > 5) more(key + ".all", L.t("كل الإصدارات", "All releases") + " (" + releases.size() + ")", () -> { });
+            });
+        }
+        button(L.t("حدّث القائمة", "Refresh the list"), v -> findDrivers(true)).setEnabled(!driversWorking);
+    }
+    /** A package's file name without its ending; a long one may break after "_". */
+    private static String shortName(String file) { return file.replaceFirst("(?i)(\\.adpkg)?\\.zip$", "").replace("_", "_\u200B"); }
+    private void release(List<DriverSources.Offer> files, List<Drivers.Driver> have) {
+        DriverSources.Offer o = files.get(0);
+        box(() -> {
+            if (files.size() > 1) text(L.ltr(o.title.isEmpty() ? o.tag : o.title), 14, white).setTypeface(Typeface.DEFAULT_BOLD);
+            else offerRow(o, have);
+            String notes = firstLines(Updater.plainNotes(o.notes), 2);
+            if (!notes.isEmpty()) { TextView t = text(notes, 12, grey); t.setMaxLines(3); t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG); }
+            if (files.size() > 1) for (DriverSources.Offer f : files) offerRow(f, have);
+        });
+    }
+    /** A file with its button: install, how far it is (touched again: cancel), or that it is there. The name opens what is known about it. */
+    private void offerRow(DriverSources.Offer o, List<Drivers.Driver> have) {
+        boolean there = false;
+        for (Drivers.Driver d : have) there |= d.packageSha.equals(o.sha);
+        final boolean installed = there, mine = o.sha.equals(driverAt), going = mine && driversWorking;
+        DriverMatch.Facts f = Drivers.facts(this, o);
+        DriverMatch.Verdict v = Drivers.judge(this, o);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(4));
+        TextView name = new TextView(this);
+        name.setText(driverLines(L.ltr(shortName(o.file)), white, L.ltr((f == null || f.mesa.isEmpty() ? "" : "Mesa " + f.mesa + " · ") + o.date + " · " + Saves.human(o.size)), grey, v.label(), color(v.level)));
+        name.setTextSize(14);
+        name.setPadding(0, dp(6), dp(8), dp(6));
+        name.setOnClickListener(w -> offer(o, installed));
+        row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        Button b = half(row, installed ? "✓ " + L.t("مثبّت", "Installed") : L.t("تثبيت", "Install"), w -> { if (going) driverCancel.set(true); else getDriver(o); });
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
+        bp.setMarginStart(dp(8));
+        b.setLayoutParams(bp);
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        b.setEnabled(going || !installed && !driversWorking && v.level != DriverMatch.Level.UNSUPPORTED);
+        if (b.isEnabled() && !going) { b.setBackground(round(accent, dp(18))); b.setTextColor(Color.BLACK); }
+        if (going) b.setText(L.t("إلغاء", "Cancel"));
+        page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        if (mine && driverMessage != null) { TextView t = text(driverMessage, 13, driverColor); if (going) driverProgress.add(t); }
+    }
+    private void offer(DriverSources.Offer o, boolean installed) {
+        if (!steady()) return;
+        DriverMatch.Facts f = Drivers.facts(this, o);
+        DriverMatch.Verdict v = Drivers.judge(this, o);
+        Popup p = new Popup(this);
+        p.setNegativeButton(L.t("إغلاق", "Close"), null).setNeutralButton("GitHub", (d, w) -> openPage(o.page()));
+        if (!installed && v.level != DriverMatch.Level.UNSUPPORTED) p.setPositiveButton(L.t("نزّل وثبّت", "Download and install"), (d, w) -> getDriver(o));
+        showLong(p, o.file, strangers() + "\n\n"
+            + driverText(v, f == null || f.mesa.isEmpty() ? DriverMatch.versionIn(o.file + " " + o.title) : "Mesa " + f.mesa, o.source.author, o.source.repo, o.date, o.notes)
+            + "\n" + L.t("الحجم: ", "Size: ") + L.ltr(Saves.human(o.size)) + "\nSHA-256: " + L.ltr(o.sha));
+    }
+    private String strangers() {
+        return L.t("هذا برنامج من طرف آخر يعمل داخل التطبيق ويستطيع قراءة ملفاته، ومنها الحفظ. ثبّته فقط إن كنت تثق بمطوّره.",
+            "This is another party's program. It runs inside the app and can read the app's files, saves included. Install it only if you trust its developer.");
+    }
+    /** Said once, before the first download; afterwards a touch on Install is enough. */
+    private void getDriver(DriverSources.Offer o) {
+        if (!steady() || driversWorking) return;
+        Properties app = Mods.load(appState(this));
+        if (app.getProperty(TRUST, "0").equals("1")) { fetchDriver(o); return; }
+        new Popup(this).setTitle(L.ltr(o.file)).setMessage(strangers() + "\n\n" + L.t("المطوّر: ", "Made by: ") + L.ltr(o.source.author))
+            .setNegativeButton(L.t("إلغاء", "Cancel"), null)
+            .setPositiveButton(L.t("تثبيت", "Install"), (d, w) -> { act(io(() -> { app.setProperty(TRUST, "1"); Mods.store(appState(this), app); })); fetchDriver(o); }).show();
+    }
+    private void fetchDriver(DriverSources.Offer o) {
+        String doing = L.t("جارٍ التنزيل: ", "Downloading: ") + L.ltr(o.file);
+        long[] shown = {0};
+        driverWork(o.sha, doing, () -> {
+            Drivers.Driver d = Drivers.add(this, o, (done, total) -> {
+                if (done < total && android.os.SystemClock.uptimeMillis() - shown[0] < 250) return;
+                shown[0] = android.os.SystemClock.uptimeMillis();
+                String line = done < total ? doing + " " + L.ltr(done * 100 / total + "%") : L.t("جارٍ الفحص…", "Checking…");
+                ui.post(() -> { if (driversWorking) { driverMessage = line; for (TextView t : driverProgress) t.setText(line); } });
+            }, driverCancel);
+            ui.post(() -> added(d));
+        });
+    }
+    /** Installed and not chosen: whether to use it is asked. */
+    private void added(Drivers.Driver d) {
+        driverSays(L.t("ثُبّت: ", "Installed: ") + L.ltr(d.name + " " + d.version), good);
+        if (isDestroyed() || isFinishing()) return;
+        new Popup(this).setTitle(L.t("هل تستعمله من التشغيل التالي؟", "Use it from the next start?"))
+            .setMessage(L.ltr(d.name) + "\n\n" + L.t("إن لم يعمل يعود التطبيق من نفسه إلى التعريف السابق الآمن.", "If it does not work, the app goes back to a safe driver by itself."))
+            .setNegativeButton(L.t("لاحقًا", "Later"), null).setPositiveButton(L.t("استعمله", "Use it"), (x, w) -> chooseDriver(d.id)).show();
+    }
+
+    // ---- comparing (DriverRuns.java) ----
+    private void compareDrivers(String active, List<Drivers.Driver> ds) {
+        text(L.t("العب السباق نفسه 3 مرات بكل تعريف: النسخة نفسها، والدقة وحد الإطارات ووضع أداء الهاتف نفسها، دون شحن، ومن حرارة متقاربة. لا يعرف التطبيق أي حلبة لعبت، فذلك عليك.",
+            "Play the same race 3 times with each driver: same edition, resolution, frame limit and phone performance mode, not charging, starting from a similar temperature. The app cannot see which track you play: that part is yours."), 13, grey);
+        Properties app = Mods.load(appState(this));
+        toggleRow(L.t("قِس التشغيل التالي", "Measure the next start"), app.getProperty(MEASURE, "0").equals("1"), true, on -> io(() -> {
+            if (on) app.setProperty(MEASURE, "1"); else app.remove(MEASURE);
+            Mods.store(appState(this), app);
+        }).run());
+        List<Properties> runs = DriverRuns.list(new File(Mods.root(this), "perf")), ours = DriverRuns.of(runs, Drivers.BUNDLED);
+        List<String> ids = new ArrayList<>();
+        ids.add(Drivers.SYSTEM);
+        for (Drivers.Driver d : ds) ids.add(d.id);
+        boolean any = false;
+        for (String id : ids) {
+            List<Properties> theirs = DriverRuns.of(runs, id);
+            if (theirs.isEmpty()) continue;
+            any = true;
+            text("1: " + L.ltr(Drivers.title(this, Drivers.BUNDLED)) + "\n2: " + L.ltr(Drivers.title(this, id)), 13, white);
+            DriverRuns.Table t = DriverRuns.compare(ours, theirs);
+            if (t == null) { text(L.t("لا سباقين بالظروف نفسها بعد.", "No two races under the same conditions yet."), 13, warn); continue; }
+            status(L.t("سباقات متشابهة", "Similar races"), L.ltr("1: " + t.a.size() + "   2: " + t.b.size()), t.enough ? good : warn);
+            for (String[] r : t.rows) status(r[0], L.ltr("1: " + r[1] + "   2: " + r[2]), grey);
+            text(t.result, 13, t.enough ? white : warn);
+        }
+        if (!any) text(L.t("لا سباقات مقيسة بتعريف آخر بعد.", "No measured races with another driver yet."), 13, grey);
     }
     // ---- the shader cache as a file (ShaderCache.java); deleting it is under Settings ----
     private static volatile boolean cacheWorking;
@@ -2375,15 +2907,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (request == RESTORE_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) restorePicked(data.getData()); return; }
         if (request == EXPORT_CACHE || request == IMPORT_CACHE) { if (result == RESULT_OK && data != null && data.getData() != null) cacheFile(data.getData(), request == EXPORT_CACHE); return; }
         if (request != PICK_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
-        driverMessage = L.t("جارٍ الفحص…", "Checking…");
-        build();
-        new Thread(() -> {
-            String m;
-            try { Drivers.Driver d = Drivers.add(this, data.getData()); m = L.t("أُضيف «", "added \"") + d.name + L.t("» ", "\" ") + d.version + " (" + d.entry + ")"; }
-            catch (Exception e) { m = L.t("لم يُضف: ", "not added: ") + e.getMessage(); }
-            final String msg = m;
-            runOnUiThread(() -> { driverMessage = msg; build(); });
-        }).start();
+        android.net.Uri picked = data.getData();
+        driverWork(L.t("جارٍ الفحص…", "Checking…"), () -> { Drivers.Driver d = Drivers.add(this, picked); ui.post(() -> added(d)); });
     }
 
     /** Saves -> a picked folder (SaveExport), on a thread, with progress in the Saves page. */
@@ -2420,10 +2945,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         g.setOnCheckedChangeListener((grp, id) -> act(io(() -> { Controls.setActive(this, Controls.LAYOUTS[id - 600]); build(); })));
         page.addView(g);
         button(L.t("فتح محرر أزرار اللمس", "Open the touch controls editor"), v -> startActivity(new Intent(this, ControlsEditor.class)));
+        button(L.t("اختيار أزرار التثبيت باللمس", "Choose the Sticky Hold buttons"), v -> startActivity(new Intent(this, ControlsEditor.class).putExtra(ControlsEditor.TAB, "sticky")));
         button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v ->
-            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين، ويتوقف الزر بوظيفتين.", "Every button returns to its original place and size, and Button Toggle is turned off."),
+            confirm(L.t("استعادة التخطيط؟", "Reset the layout?"), Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(active)) + "\n" + L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size.")
+                + "\n" + L.t("ويعود التثبيت باللمس إلى الزر ✕ وحده.", "Sticky Hold goes back to ✕ alone."),
                 () -> { Controls.reset(this, active); build(); }));
-        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره، أو أعطه وظيفتين (زر بوظيفتين). ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility, or give it two functions (Button Toggle). ")
+        text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره. ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. ")
              + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
     }
 
@@ -2482,15 +3009,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             .setPositiveButton(L.t("نعم", "Yes"), (dlg, w) -> act(io(() -> {
                 Mods.store(Mods.graphicsState(this), new Properties());
                 Mods.store(Display.state(this), new Properties());
-                Properties kept = new Properties(); // the interface language is a choice, not a setting to reset
+                Properties kept = new Properties(); // the interface language and the player's name are choices, not settings to reset
                 kept.setProperty("lang", L.code());
+                PlayerName.set(kept, PlayerName.of(Mods.load(appState(this))));
                 Mods.store(appState(this), kept);
                 Mods.disableAllEditions(this);
                 for (String id : Controls.LAYOUTS) Controls.reset(this, id);
                 Controls.setActive(this, "default");
                 Gamepad.reset(this);
                 Drivers.setActive(this, Drivers.BUNDLED);
-                driverMessage = null;
+                driverSays(null, grey);
                 build();
             }))).show());
     }

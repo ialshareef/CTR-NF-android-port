@@ -73,14 +73,11 @@ final class EditorDraft {
     /** The layout's original form, on the screen only: save() keeps it. */
     void reset() { layout = Controls.builtin(id); }
 
-    /** The same places, sizes and settings (places to a thousandth of the screen's height: less is not seen). */
+    /** The same places, sizes, opacities, hidden buttons and buttons for Sticky Hold (places to a thousandth of the screen's height: less is not seen). */
     static boolean same(Controls.Layout a, Controls.Layout b) {
         for (int i = 0; i < a.x.length; ++i)
             if (far(a.x[i], b.x[i]) || far(a.y[i], b.y[i]) || far(a.size[i], b.size[i]) || far(a.alpha[i], b.alpha[i]) || a.hidden[i] != b.hidden[i]) return false;
-        Properties p = new Properties(), q = new Properties();
-        a.toggle.store(p, Controls.NAMES);
-        b.toggle.store(q, Controls.NAMES);
-        return p.equals(q);
+        return java.util.Arrays.equals(a.sticky, b.sticky);
     }
     private static boolean far(float a, float b) { return Math.abs(a - b) > .001f; }
     private static Properties read(File f) {

@@ -7,7 +7,7 @@ unchanged, so updating keeps everything). The launcher is its start screen, with
 **Controls**, **Saves & Mods** and **Settings**. They are in a bar at the bottom in portrait and in a list at the side in
 landscape. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
-This guide describes **1.1.0**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
+This guide describes **1.2.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
 | In 0.9.6-beta and earlier | From 1.0.0 |
 |---|---|
@@ -80,6 +80,10 @@ The card shows what matters before a start: the game's **edition** and version, 
 **graphics** in use. Below it are **Game setup…** and **Change region…** (the region is used only when the files do not say
 which edition they are).
 
+**Player name** is the name the game shows for you, **Player** until you choose one. Touch the card to change it: up to 16
+characters, English letters, digits, spaces, `_` and `-`. The game uses it from its next start. It is kept in the app's settings
+only (**Restore Defaults** keeps it too); saves and game files are not changed.
+
 **▸ Details** lists the rest:
 
 | Line | Meaning |
@@ -114,8 +118,8 @@ A swipe inward from the right edge opens the
 | Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 480p; 60 on the USA edition only), motion blur, and frame pacing (on by default, recommended) |
 | Measurements while playing | Device indicators (on by default) and the detailed measurement panel (off by default) |
 | ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
-| ▸ Advanced: GPU driver | Bundled Turnip (default). Import a newer Turnip (`.so` or an adrenotools `.zip`); if it fails at start, the app falls back to the bundled one by itself. |
-| ▸ Advanced: GPU driver → Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
+| ▸ GPU Driver Manager | Your GPU, the driver in use (bundled Turnip by default), and the drivers on your phone. Find, download, add, compare or delete drivers; if one fails, the app goes back to a safe one by itself. |
+| ▸ GPU Driver Manager → Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
 
 More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLATION.md).
 
@@ -124,7 +128,7 @@ More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLA
 ### Touch controls
 
 Choose a layout (Default, Compact, Custom 1, Custom 2) and open the editor, which moves, resizes and hides each control,
-changes its opacity, and can give one button two functions: [touch controls guide](TOUCH_CONTROLS.md).
+and changes its opacity. During a race, **Sticky Hold** can keep the buttons you choose pressed: [touch controls guide](TOUCH_CONTROLS.md).
 
 ### Gamepad
 
@@ -209,3 +213,6 @@ On first use, Android asks you to allow this app to install apps.
 Nothing is downloaded or installed without your yes. An older version is never offered. Settings, saves, mods and
 drivers are kept. If the phone is offline or GitHub can't be reached, the launcher opens normally and says the check is
 unavailable. The automatic check at start can be turned off in Settings.
+
+From 1.2.1: a stable version is offered stable versions only. **Offer beta versions too** adds the betas; it is on by itself only where a beta is
+installed.

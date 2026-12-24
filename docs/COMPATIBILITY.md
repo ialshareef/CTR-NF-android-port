@@ -11,7 +11,7 @@ Phones on which CTR port has really been run. **Only one phone so far**, so ever
 
 | Device | Chip / GPU | Android | App | Turnip driver | Edition | Recommended preset | Result | Notes |
 |---|---|---|---|---|---|---|---|---|
-| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 1.0.0, and test builds of 1.1.0 | Bundled, Mesa 26.3.2 | USA CUSA13795 | **Performance (720p)** | ✅ Playable | About 30 FPS in races. Checked by the developer |
+| REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 1.0.0, and test builds of 1.1.0, 1.2.0 and 1.2.1 | Bundled, Mesa 26.3.2 | USA CUSA13795 | **Performance (720p)** | ✅ Playable | About 30 FPS in races. Checked by the developer |
 | REDMAGIC 9 Pro (NX769J) | Snapdragon 8 Gen 3 / Adreno 750 | 16 | 0.9.5-beta, and test builds after it | Bundled, Mesa 26.3.2 | Europe CUSA14876 | **Performance (720p)** | ✅ Playable (experimental edition) | 29.9 FPS in races. No 60 FPS option |
 
 **Result:** ✅ Playable: races can be finished · ⚠️ Problems: races start, but with faults · 🟡 Menus only · ❌ Does not
