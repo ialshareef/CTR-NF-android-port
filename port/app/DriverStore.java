@@ -162,13 +162,14 @@ final class DriverStore {
         q.setProperty("kind", f.kind); q.setProperty("mesa", f.mesa); q.setProperty("min_api", String.valueOf(f.minApi));
         q.setProperty("gpus", g.toString()); q.setProperty("needs", String.join(",", f.needs));
     }
+    private static final java.util.regex.Pattern GPU = java.util.regex.Pattern.compile("\\d{3}");
     /** null when they were never read (a driver added by an earlier version of the app). */
     static DriverMatch.Facts facts(Properties q) {
         if (q.getProperty("kind") == null) return null;
         DriverMatch.Facts f = new DriverMatch.Facts();
         f.kind = q.getProperty("kind"); f.mesa = q.getProperty("mesa", ""); f.sha = q.getProperty("sha256", "");
         try { f.minApi = Integer.parseInt(q.getProperty("min_api", "0")); } catch (NumberFormatException ignored) { }
-        for (String g : q.getProperty("gpus", "").split(",")) if (g.matches("\\d{3}")) f.gpus.add(Integer.parseInt(g));
+        for (String g : q.getProperty("gpus", "").split(",")) if (GPU.matcher(g).matches()) f.gpus.add(Integer.parseInt(g));
         for (String n : q.getProperty("needs", "").split(",")) if (!n.isEmpty()) f.needs.add(n);
         return f;
     }

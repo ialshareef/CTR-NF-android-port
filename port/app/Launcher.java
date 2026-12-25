@@ -295,9 +295,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         builtAt = android.os.SystemClock.uptimeMillis();
         if (turnedPage) { // slides in from the side its button stands on
             float from = dp(28) * (index(current) >= index(before.split("/")[0]) ? 1 : -1) * (L.ar() ? -1 : 1);
-            column.setAlpha(0);
+            column.setAlpha(.4f); // seen at once
             column.setTranslationX(from);
-            column.animate().alpha(1).translationX(0).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator());
+            column.animate().alpha(1).translationX(0).setDuration(120).setInterpolator(new android.view.animation.DecelerateInterpolator());
         }
         Integer y = scrollAt.get(shown);
         ScrollView made = scroll;
@@ -322,7 +322,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
     /** Taps that come while the page is being rebuilt or scrolled are not acted on: what is under the finger then is
      *  not what the person saw when they aimed (a list that moved, a page that replaced another). */
-    private static final long SETTLE_MS = 450;
+    private static final long SETTLE_MS = 300;
     private long quietUntil;
     private int navY; // scroll position of the menu, kept across rebuilds
     private void settle() { quietUntil = android.os.SystemClock.uptimeMillis() + SETTLE_MS; }
@@ -603,16 +603,23 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     /** A text whose longest word ("Bewegungsunschärfe") is never cut in the middle: where the word is wider than its
      *  column the letters get smaller, down to 11/13 of their size. What still does not fit (a long file name) keeps its size and wraps. */
     static final class Words extends TextView {
-        private float full;
+        private static final java.util.regex.Pattern PARTS = java.util.regex.Pattern.compile("[\\s/-]+");
+        private float full, widest; // of the text measured last: a page asks for the same one several times
+        private String of;
+        private Typeface in;
         Words(android.content.Context c) { super(c); }
         @Override protected void onMeasure(int w, int h) {
             if (full == 0) full = getTextSize();
-            float room = View.MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight(), widest = 0;
-            android.text.TextPaint p = new android.text.TextPaint(getPaint());
-            p.setTextSize(full);
-            if (View.MeasureSpec.getMode(w) != View.MeasureSpec.UNSPECIFIED && room > 0)
-                for (String s : getText().toString().split("[\\s/-]+")) if (!s.codePoints().anyMatch(c -> c >= 0x3040 && c <= 0x9FFF)) widest = Math.max(widest, p.measureText(s));
-            float size = fit(full, widest, room);
+            float room = View.MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+            String text = getText().toString();
+            boolean narrow = View.MeasureSpec.getMode(w) != View.MeasureSpec.UNSPECIFIED && room > 0;
+            if (narrow && (!text.equals(of) || in != getTypeface())) {
+                android.text.TextPaint p = new android.text.TextPaint(getPaint());
+                p.setTextSize(full);
+                of = text; in = getTypeface(); widest = 0;
+                for (String s : PARTS.split(text)) if (!s.codePoints().anyMatch(c -> c >= 0x3040 && c <= 0x9FFF)) widest = Math.max(widest, p.measureText(s));
+            }
+            float size = fit(full, narrow ? widest : 0, room);
             if (size != getTextSize()) setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
             super.onMeasure(w, h);
         }

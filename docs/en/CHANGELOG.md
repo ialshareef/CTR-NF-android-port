@@ -2,6 +2,11 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.3.0-beta.3 (2026-12-25)
+
+- **Pages open sooner.** The main menu, Graphics and Saves & Mods asked the phone's storage for the game's file, some of them several times, and waited for the answer each time. The app now remembers the answer and checks it in the background; PLAY still checks it before the game starts. On the test phone the way back to the main menu went from about 0.28 to 0.13 seconds and the Graphics page from about 0.27 to 0.10.
+- A page is visible at once instead of fading in from nothing, and a tap right after a page change is accepted sooner.
+
 ## 1.3.0-beta.2 (2026-12-25)
 
 - **By controller, going back no longer closes the app.** A controller's View button (and Xbox / PS) closed it at once from the main menu, so

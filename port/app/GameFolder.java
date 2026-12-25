@@ -33,7 +33,7 @@ final class GameFolder {
 
     /** The registered folder game, or null. */
     static final class Reg {
-        Uri tree; String doc, where, title, version, name, sha, shaKey;
+        Uri tree; String doc, where, title, version, name, sha, shaKey, was;
     }
     static Reg get(Properties app) {
         if (!SOURCE.equals(app.getProperty("game_source", ""))) return null;
@@ -365,8 +365,27 @@ final class GameFolder {
         } catch (Exception ignored) { }
         return null;
     }
-    /** The executable's SHA-256: kept with its size and time, computed again (about a second) when they change. */
+    private static final java.util.concurrent.atomic.AtomicBoolean looking = new java.util.concurrent.atomic.AtomicBoolean();
+    private static volatile long lookedAt = -5000;
+    /** Asks at most every 5 s, not on the UI thread, whether the executable is still the one whose SHA-256 is kept;
+     *  `changed` is called when it is not. */
+    private static void look(Context c, Reg r) {
+        if (android.os.SystemClock.uptimeMillis() - lookedAt < 5000 || !looking.compareAndSet(false, true)) return;
+        Context app = c.getApplicationContext();
+        new Thread(() -> {
+            try {
+                String is = sha(app, r);
+                Runnable tell = changed;
+                if (!is.equals(r.was) && tell != null) tell.run();
+            } catch (Exception ignored) { // not reachable: problemCached says so
+            } finally { lookedAt = android.os.SystemClock.uptimeMillis(); looking.set(false); }
+        }, "game-executable").start();
+    }
+    /** The executable's SHA-256: kept with its size and time, computed again (about a second) when they change. The UI
+     *  thread gets the one kept and never waits for the folder's provider (tens of milliseconds a question, several a
+     *  page); PLAY asks again, on its own thread, before the game starts. */
     static String sha(Context c, Reg r) throws Exception {
+        if (!r.sha.isEmpty() && android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { r.was = r.sha; look(c, r); return r.sha; }
         String[] e = eboot(c, r);
         if (e == null) throw new IllegalStateException(L.t("ملف التشغيل eboot.bin غير موجود في مجلد اللعبة", "The game's eboot.bin is not in the game folder"));
         if (!r.sha.isEmpty() && e[1].equals(r.shaKey)) return r.sha;
