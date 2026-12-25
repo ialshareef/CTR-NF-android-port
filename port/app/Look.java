@@ -41,7 +41,8 @@ final class Look {
     /** What goes round the item that has the focus: white with a golden glow, leaning where the item leans. */
     static Drawable focus(android.view.View v, float dp) {
         Drawable b = v.getBackground();
-        if (b instanceof RippleDrawable && ((RippleDrawable) b).getDrawable(0) instanceof Slant) return ((Slant) ((RippleDrawable) b).getDrawable(0)).focus();
+        RippleDrawable r = b instanceof RippleDrawable ? (RippleDrawable) b : null; // Android's own choices and switches have one without layers
+        if (r != null && r.getNumberOfLayers() > 0 && r.getDrawable(0) instanceof Slant) return ((Slant) r.getDrawable(0)).focus();
         return new android.graphics.drawable.LayerDrawable(new Drawable[] {ring(8 * dp, 14 * dp, 0x40ffb81f), ring(5 * dp, 12 * dp, 0x80ffb81f), ring(2.5f * dp, 10 * dp, WHITE)});
     }
     private static Drawable ring(float stroke, float radius, int color) { return glass(0, 0, radius, Math.round(stroke), color); }
