@@ -8,25 +8,43 @@
  #include <android/native_window.h>
  #include <android/native_window_jni.h>
  #include <android/surface_control.h>
-@@ -89,6 +90,8 @@
+@@ -68,6 +69,7 @@
+ #include <unistd.h>
+ 
+ #include "bb_present_proto.h"
++#include "probe.h" /* CTR Android port: the measurement panel */
+ 
+ #define TAG "BbPresent"
+ #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+@@ -89,6 +91,9 @@
      int (*prev_release_fence)(ASurfaceTransactionStats*, ASurfaceControl*);
      void (*get_controls)(ASurfaceTransactionStats*, ASurfaceControl***, size_t*);
      void (*release_controls)(ASurfaceControl**);
 +    void (*set_desired)(ASurfaceTransaction*, int64_t); /* optional: frame pacing (below) */
 +    int64_t (*latch_time)(ASurfaceTransactionStats*);   /* optional: frame pacing */
++    int (*present_fence)(ASurfaceTransactionStats*);    /* optional: the measurement panel */
      int ok;
  } api;
  
-@@ -96,6 +99,8 @@
+@@ -96,6 +101,9 @@
      void* lib = dlopen("libandroid.so", RTLD_NOW);
      if (!lib) return;
      *(void**)&api.set_on_commit = dlsym(lib, "ASurfaceTransaction_setOnCommit"); /* optional */
 +    *(void**)&api.set_desired = dlsym(lib, "ASurfaceTransaction_setDesiredPresentTime"); /* optional */
 +    *(void**)&api.latch_time = dlsym(lib, "ASurfaceTransactionStats_getLatchTime"); /* optional */
++    *(void**)&api.present_fence = dlsym(lib, "ASurfaceTransactionStats_getPresentFenceFd"); /* optional */
  #define SYM(field, name) if (!(*(void**)&api.field = dlsym(lib, name))) return
      SYM(create_from_window, "ASurfaceControl_createFromWindow");
      SYM(release, "ASurfaceControl_release");
-@@ -152,6 +157,181 @@
+@@ -118,6 +126,7 @@
+     uint32_t generation, index, width, height;
+     uint64_t frame;
+     int fence; /* acquire fence, owned here; -1 none */
++    int64_t arrived;
+ } Queued;
+ 
+ static struct {
+@@ -152,11 +161,187 @@
  
  /* ---- lock held for everything below unless noted ---- */
  
@@ -208,23 +226,42 @@
  static void send_release(uint32_t generation, uint32_t index, uint64_t frame, int fence) {
      bb_present_msg m = bb_present_make(BB_PRESENT_RELEASE);
      m.generation = generation;
-@@ -215,6 +395,7 @@
+     m.index = index;
+     m.frame = frame;
++    probe_released(index);
+     if (S.conn_fd >= 0) {
+         int r = bb_present_send(S.conn_fd, &m, fence);
+         if (r != 0) LOGE("release send failed: %d", r);
+@@ -181,6 +366,7 @@
+ static void drop_buffers(void) {
+     clear_queue(0);
+     S.inflight = 0;
++    probe_dropped();
+     for (uint32_t i = 0; i < BB_PRESENT_MAX_BUFFERS; ++i) {
+         if (S.bufs[i]) AHardwareBuffer_release(S.bufs[i]);
+         S.bufs[i] = NULL;
+@@ -215,6 +401,9 @@
      uint64_t frame;
      uint64_t seq; /* the transaction's id (S.txn_seq), compared with S.inflight */
      int gates;    /* FIFO without a commit callback: this on_complete ends the outstanding state */
 +    int paced;    /* asked a present time (frame pacing) */
++    uint64_t shown;  /* the frame this transaction shows, and when it came (the measurement panel) */
++    int64_t arrived;
  } DoneCtx;
  
  typedef struct {
-@@ -237,6 +418,7 @@
+@@ -236,7 +425,10 @@
+     api.get_controls(stats, &controls, &n);
      if (n > 0) fence = api.prev_release_fence(stats, controls[0]);
      if (controls) api.release_controls(controls);
++    if (probe_times_on())
++        probe_shown(ctx->shown, ctx->arrived, api.latch_time ? api.latch_time(stats) : 0, api.present_fence ? api.present_fence(stats) : -1);
      pthread_mutex_lock(&S.lock);
 +    if (ctx->paced && !tl.on && ctx->session == S.session && api.latch_time) pace_latched(api.latch_time(stats));
      if (ctx->index != ~0u && ctx->session == S.session && S.conn_fd >= 0) {
          send_release(ctx->generation, ctx->index, ctx->frame, fence);
      } else if (fence >= 0) {
-@@ -265,17 +447,67 @@
+@@ -265,17 +457,67 @@
      free(ctx);
  }
  
@@ -284,7 +321,8 @@
  /* Hands one frame to SurfaceFlinger: a transaction with the buffer, the fit-to-window geometry and
   * the acquire fence (taken). Needs S.sc and the API; the frame's buffer is checked by the callers. */
  static void show_frame(uint32_t generation, uint32_t index, uint64_t frame, uint32_t width, uint32_t height,
-                        int acquire_fd) {
+-                       int acquire_fd) {
++                       int acquire_fd, int64_t arrived) {
      int w = ANativeWindow_getWidth(S.window), h = ANativeWindow_getHeight(S.window);
      if (w <= 0 || h <= 0) { w = (int)width; h = (int)height; }
 -    /* Fit the buffer into the window keeping its aspect. */
@@ -297,7 +335,16 @@
      DoneCtx* ctx = malloc(sizeof *ctx);
      if (!ctx) { send_release(generation, index, frame, acquire_fd); return; }
      ctx->session = S.session;
-@@ -299,6 +531,15 @@
+@@ -284,6 +526,8 @@
+     ctx->frame = 0;
+     ctx->seq = ++S.txn_seq;
+     ctx->gates = 0;
++    ctx->shown = frame;
++    ctx->arrived = arrived;
+     CommitCtx* commit = NULL;
+     if (S.fifo) {
+         if (api.set_on_commit && (commit = malloc(sizeof *commit))) {
+@@ -299,6 +543,15 @@
      api.set_transparency(t, S.sc, ASURFACE_TRANSACTION_TRANSPARENCY_OPAQUE);
      api.set_visibility(t, S.sc, ASURFACE_TRANSACTION_VISIBILITY_SHOW);
      api.set_on_complete(t, ctx, on_complete);
@@ -313,7 +360,16 @@
      if (commit) api.set_on_commit(t, commit, on_commit);
      api.txn_apply(t);
      api.txn_delete(t);
-@@ -342,6 +583,7 @@
+@@ -317,7 +570,7 @@
+             send_release(q.generation, q.index, q.frame, q.fence); /* cannot be shown: give it back */
+             continue;
+         }
+-        show_frame(q.generation, q.index, q.frame, q.width, q.height, q.fence); /* sets S.inflight: the loop ends */
++        show_frame(q.generation, q.index, q.frame, q.width, q.height, q.fence, q.arrived); /* sets S.inflight: the loop ends */
+     }
+ }
+ 
+@@ -342,6 +595,7 @@
      fifo = fifo != 0;
      if (fifo == S.fifo) return;
      S.fifo = fifo;
@@ -321,7 +377,42 @@
      S.inflight = 0;
      if (!fifo) {
          Queued newest = {0};
-@@ -426,6 +668,7 @@
+@@ -360,7 +614,7 @@
+                 !S.bufs[newest.index])
+                 send_release(newest.generation, newest.index, newest.frame, newest.fence);
+             else
+-                show_frame(newest.generation, newest.index, newest.frame, newest.width, newest.height, newest.fence);
++                show_frame(newest.generation, newest.index, newest.frame, newest.width, newest.height, newest.fence, newest.arrived);
+         }
+     } else {
+         warn_fifo_without_commit();
+@@ -374,6 +628,8 @@
+         return; /* a frame of a set we do not have: nothing to show, nothing to release */
+     }
+     atomic_fetch_add(&S.frames, 1);
++    const int64_t arrived = mono_ns();
++    probe_frame(m->index, S.bufs[m->index], m->frame, arrived, acquire_fd);
+     if (!S.sc || !api.ok || S.hold) {
+         /* No display now (surface lost, app paused, held): the frame is dropped; its own acquire fence
+          * is the release (the game's writes are what the buffer still waits for). */
+@@ -381,7 +637,7 @@
+         return;
+     }
+     if (!S.fifo) {
+-        show_frame(m->generation, m->index, m->frame, m->width, m->height, acquire_fd);
++        show_frame(m->generation, m->index, m->frame, m->width, m->height, acquire_fd, arrived);
+         return;
+     }
+     if (S.queue_len == BB_PRESENT_MAX_BUFFERS) {
+@@ -400,6 +656,7 @@
+     S.queue[tail].height = m->height;
+     S.queue[tail].frame = m->frame;
+     S.queue[tail].fence = acquire_fd;
++    S.queue[tail].arrived = arrived;
+     S.queue_len++;
+     pump_queue();
+ }
+@@ -426,6 +683,7 @@
      drop_buffers(); /* also the FIFO queue (no connection to release to) and the outstanding id */
      S.count = 0;
      S.fifo = 0;
@@ -329,7 +420,7 @@
      /* The control stays: the next game connection shows on the same surface. */
  }
  
-@@ -550,8 +793,13 @@
+@@ -550,8 +808,13 @@
      const char* path = (*env)->GetStringUTFChars(env, jpath, NULL);
      char msg[160];
      pthread_mutex_lock(&S.lock);

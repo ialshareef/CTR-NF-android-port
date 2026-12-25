@@ -3,6 +3,58 @@
 Phone: REDMAGIC 9 Pro (Adreno 750), Balance mode, no root, 52 °C skin stop (never reached: highest 50.4 °C, at 1440p). Test saves
 only (`trials/eu-t1`, `trials/t1`, a copy for the unlock test). Nothing committed or released for this work.
 
+## Update, 2026-12-25: what really differs, and what follows
+
+**The two games run the same code.** Compared with `tests/region/compare_editions.py`, on the boot files made from the user's own two copies:
+
+| | Finding |
+|---|---|
+| Built | USA 2020-10-22 09:38:29, Europe 09:37:38 the same day (texts in the executables): 51 seconds apart |
+| Code and constants | 577,281 blocks of 64 bytes. All the same once moved, except 59 in one function and one in a table of distances |
+| That function | at 0xe71d60 in both: it loads a kart's character. Same texts and cases, one call more in Europe, 0x20 bytes shorter |
+| Why addresses differ | from 0xe72ec0 on, Europe is 0x10 lower, from 0x16978b8 on 0x20, the constants 0x40 |
+| Data segments | the same addresses. Only pointers to moved code differ, and the SDK version (5.05 / 6.00). The renderer's checks of it (2.00, 4.00) treat both alike |
+| System functions used | the same 1020 |
+| Game folder | 708 files in each; the European one is about 0.6 GB larger: larger voice and sound packs, some track and character packs slightly different |
+| Edition flag (`content.bin`) | 0 / 1, from `param.sfo`; the game then says `Sku:NA` or `Sku:EU` |
+
+**What the app does with each** (all from the edition's own executable, never the other's):
+
+| | Result |
+|---|---|
+| Boot files, resolutions, Unlock Everything made by the app's own code | byte for byte what OCTR's computer tools make: 10 of 10 files for each edition |
+| Places the port patches or reads (resolution, 60 FPS unlock, race state) | the same code in both; found at the edition's own address |
+| Race state for Sticky Hold | recognises both real executables (`race_state_test` 282 / 0); seen working in European races |
+
+**So the 45/60 FPS limits have no European cause that could be found:**
+- **GPU loss at 60 FPS:** happens on both editions and is not solved. The one-thread recording of 1.2.1 did not end it: 1 of 9 new European
+  sessions lost the GPU, 3 of 17 in all ([data](CTR_60FPS_DEVICE_RESULTS.md)). Offering 60 FPS here would offer a known stop. It stays refused.
+- **Driving above 30 FPS:** the code that behaves differently (wall contact pushes out with a fixed 30 per second, sideways grip and rotation work per frame)
+  is byte-identical at the same addresses in both editions. The 0.3–0.8 s measured below therefore applies to the USA edition too; it was not
+  measured there. OCTR corrects it with about fifteen connected changes in its loader, which are not in the Android build.
+- **45 FPS** is offered on both, with the same driving difference.
+
+**Short races on the phone, 2026-12-25** (published 1.2.1, bundled Turnip, own test save, the app's own settings, Crash Cove, 75 s of scripted driving
+and a pause in each; the test files were put on the phone from the computer, not made there):
+
+| Setting | FPS, average (lowest 5 s) | Rendered | Skin | Motion blur | GPU lost |
+|---|---|---|---|---|---|
+| Performance | 30.0 (30.0) | 1280x720 | 27 → 34 °C | off, as set | no |
+| Efficient | 30.0 (30.0) | 1600x900 | 34 → 39 °C | on, as set | no |
+| 45 FPS | 45.0 (44.8) | 853x480 | 39 → 42 °C | off, as set | no |
+| Performance with Unlock Everything | 29.6 (27.9) | 720p | 42 → 43 °C | off, as set | no |
+
+Each reached a race, paused and went on; the mod was applied (24 more writes). No race was driven to the finish. That the mod's items are unlocked was seen on 2026-12-22, not again here.
+
+**Changed in the app (not released):** the edition is no longer called experimental; the app says it was tested less and has no 60 FPS. Nothing else
+was found to fix: 1.2.1 already gives Europe its own files everywhere.
+**New tests:** `EditionParityTest` (the whole preparation for both editions; before, only the USA edition was covered) and `compare_editions.py`.
+
+**Left for Europe:** long sessions with a person driving, races to the finish line, other phones, the other languages (the app always starts the game
+in English, on both editions), online play (none on either).
+
+## The study of 2026-12-22
+
 **Two stages.** The races, the 60 FPS and the unlock tests ran on the 0.9.5 code with start words. Then, with the user's
 approval, a test build `0.9.5-eu-test` was installed as an update: the published 0.9.5-beta with only the launcher code and
 the version name changed (libraries, assets and icon resources byte-identical). All 140 fingerprinted app files were the same
@@ -71,7 +123,7 @@ choices: same output, same patch files.
 
 ## 60 FPS: why it is refused on the European edition
 
-**Stability.** The GPU was lost in **2 of 8** EU sessions at 480p / 60 FPS / vblank 60 Hz (once at the end of a race, once
+**Stability.** (2026-12-25: now 3 of 17, see the top.) The GPU was lost in **2 of 8** EU sessions at 480p / 60 FPS / vblank 60 Hz (once at the end of a race, once
 before the start lights). One other session froze for 1.35 s. This is the setting the published USA option uses. USA had
 10 clean races, so the losses there may simply not have shown yet.
 

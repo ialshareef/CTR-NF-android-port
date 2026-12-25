@@ -1,0 +1,170 @@
+Graphics: the time the GPU worked on each frame, from its own timestamps. Off unless BB_GPU_TIME=1 is set (vk_scheduler).
+- Every submission gets a small command buffer before and one after its own, each writing one timestamp. Results are
+  read when the GPU has them; nothing waits. Work of two submissions at the same time counts once.
+- Printed once a second: "GPU time| FRAME:MS FRAME:MS ...". A frame of which a submission could not be timed is left out;
+  no value is ever estimated. Without timestamps or host query reset it says so and stays off.
+Read by the app's measurement panel (port/app/Monitor.java). Applies with git apply on top of 0019 and the two other
+graphics patches beside this one.
+
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: Copyright 2025 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
++#include <deque>
+ #include <thread>
+ #include <algorithm>
+ #include <chrono>
+@@ -916,6 +917,132 @@
+     }
+ } segment_timer;
+ 
++/// bbport BB_GPU_TIME=1: the time the GPU worked on each frame, from its own timestamps: one before and
++/// one after the command buffers of every submission. Off unless asked for. A frame of which a
++/// submission could not be timed is left out: no value is ever estimated. One line a second:
++/// "GPU time| FRAME:MS FRAME:MS ..." (FRAME as in "Perf|" lines). Held under submit_mutex.
++struct GpuFrameTimer {
++    static constexpr u32 Pairs = 128;
++    struct Pending {
++        u32 pair;
++        u32 frame;
++    };
++    vk::Device device{};
++    vk::QueryPool pool{};
++    std::array<vk::CommandBuffer, 2 * Pairs> cbs{};
++    std::array<bool, Pairs> busy{};
++    std::deque<Pending> pending;
++    double period_ns = 1.0;
++    u32 next = 0;
++    bool tried = false;
++    u64 last_end = 0;
++    u64 mask = ~u64(0);
++    u32 frame = ~0u, skipped = ~0u;
++    double frame_ns = 0.0;
++    std::string line;
++    std::chrono::steady_clock::time_point printed = std::chrono::steady_clock::now();
++
++    static bool On() {
++        static const bool on = [] {
++            const char* env = std::getenv("BB_GPU_TIME");
++            return env && env[0] == '1';
++        }();
++        return on;
++    }
++    bool Init(const Instance& instance) {
++        if (tried) {
++            return bool(pool);
++        }
++        tried = true;
++        device = instance.GetDevice();
++        const auto pdev = instance.GetPhysicalDevice();
++        const u32 family = instance.GetGraphicsQueueFamilyIndex();
++        const u32 bits = pdev.getQueueFamilyProperties()[family].timestampValidBits;
++        const auto features = pdev.getFeatures2<vk::PhysicalDeviceFeatures2,
++                                                vk::PhysicalDeviceHostQueryResetFeatures>();
++        if (!bits || !features.get<vk::PhysicalDeviceHostQueryResetFeatures>().hostQueryReset) {
++            std::printf("GPU time: not available (no timestamps or no host query reset)\n");
++            return false;
++        }
++        mask = bits >= 64 ? ~u64(0) : (u64(1) << bits) - 1; // Adreno: 48 bits
++        const auto [r1, p] = device.createQueryPool(
++            {.queryType = vk::QueryType::eTimestamp, .queryCount = 2 * Pairs});
++        const auto [r2, cp] = device.createCommandPool({.queueFamilyIndex = family});
++        if (r1 != vk::Result::eSuccess || r2 != vk::Result::eSuccess) {
++            return false;
++        }
++        const auto [r3, v] = device.allocateCommandBuffers(
++            {.commandPool = cp, .level = vk::CommandBufferLevel::ePrimary, .commandBufferCount = 2 * Pairs});
++        if (r3 != vk::Result::eSuccess) {
++            return false;
++        }
++        for (u32 i = 0; i < 2 * Pairs; ++i) {
++            cbs[i] = v[i];
++            (void)cbs[i].begin(vk::CommandBufferBeginInfo{
++                .flags = vk::CommandBufferUsageFlagBits::eSimultaneousUse});
++            cbs[i].writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, p, i);
++            (void)cbs[i].end();
++        }
++        device.resetQueryPool(p, 0, 2 * Pairs);
++        period_ns = pdev.getProperties().limits.timestampPeriod;
++        pool = p;
++        std::printf("GPU time: on (BB_GPU_TIME)\n");
++        return true;
++    }
++    /// The pair for a submission of this frame, or ~0u when none is free (then the frame is left out).
++    u32 Take(u32 of_frame) {
++        Collect();
++        if (busy[next]) {
++            skipped = of_frame;
++            return ~0u;
++        }
++        const u32 pair = next;
++        next = (next + 1) % Pairs;
++        busy[pair] = true;
++        pending.push_back({pair, of_frame});
++        return pair;
++    }
++    /// Submissions the GPU has finished, in their order; never waits.
++    void Collect() {
++        while (!pending.empty()) {
++            const Pending& p = pending.front();
++            std::array<u64, 4> r{};
++            const auto result = device.getQueryPoolResults(
++                pool, 2 * p.pair, 2, sizeof(r), r.data(), 2 * sizeof(u64),
++                vk::QueryResultFlagBits::e64 | vk::QueryResultFlagBits::eWithAvailability);
++            if ((result != vk::Result::eSuccess && result != vk::Result::eNotReady) || !r[1] || !r[3]) {
++                break;
++            }
++            if (p.frame != frame) {
++                if (frame != ~0u && frame != skipped) {
++                    char text[40];
++                    std::snprintf(text, sizeof(text), " %u:%.2f", frame, frame_ns / 1e6);
++                    line += text;
++                }
++                frame = p.frame;
++                frame_ns = 0.0;
++            }
++            // Work of two submissions at the same time counts once.
++            const u64 begun = r[0] & mask, ended = r[2] & mask;
++            const u64 from = std::max(begun, last_end);
++            if (ended > from) {
++                frame_ns += double(ended - from) * period_ns;
++            }
++            last_end = ended >= begun ? std::max(last_end, ended) : ended; // the clock went round
++            device.resetQueryPool(pool, 2 * p.pair, 2);
++            busy[p.pair] = false;
++            pending.pop_front();
++        }
++        const auto now = std::chrono::steady_clock::now();
++        if (!line.empty() && now - printed >= std::chrono::seconds(1)) {
++            printed = now;
++            std::printf("GPU time|%s\n", line.c_str());
++            std::fflush(stdout);
++            line.clear();
++        }
++    }
++} gpu_frame_timer;
++
+ void NoteSubmit(const void* scheduler, vk::Device device, const vk::SubmitInfo& si,
+                 const vk::TimelineSemaphoreSubmitInfo& ti, vk::Semaphore own_timeline,
+                 u32 ts_base = ~0u) {
+@@ -1265,6 +1392,18 @@
+                 timed_info.commandBufferCount = k;
+                 timed_info.pCommandBuffers = timed.data();
+             }
++            std::array<vk::CommandBuffer, MaxSegments + 2> clocked;
++            if (GpuFrameTimer::On() && ts_base == ~0u && num_cmdbufs && gpu_frame_timer.Init(instance)) {
++                const u32 pair =
++                    gpu_frame_timer.Take(BbStats::frame_number.load(std::memory_order_relaxed));
++                if (pair != ~0u) {
++                    clocked[0] = gpu_frame_timer.cbs[2 * pair];
++                    std::copy_n(cmdbufs.begin(), num_cmdbufs, clocked.begin() + 1);
++                    clocked[num_cmdbufs + 1] = gpu_frame_timer.cbs[2 * pair + 1];
++                    timed_info.commandBufferCount = num_cmdbufs + 2;
++                    timed_info.pCommandBuffers = clocked.data();
++                }
++            }
+             NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si, work_semaphore.Handle(), ts_base);
+             const auto submit_start = std::chrono::steady_clock::now();
+             const auto result = instance.GetGraphicsQueue().submit(timed_info, info.fence);

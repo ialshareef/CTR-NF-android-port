@@ -42,8 +42,11 @@ import java.util.concurrent.Executors;
  *    the frame times the game writes to frame_times.csv (BB_FRAME_LOG, one line per flip).
  *  - Game output lines ("Perf| " Vulkan counters from BB_PERF, "Frame stats", "Memory:", errors, device lost)
  *    are parsed on the output thread (string checks only) and written by the writer thread.
+ *  - The presenter (PresentProbe): when each frame reached the app and when it was on the screen; and, only with
+ *    BB_FLASH=1 and only during a race, small copies of the pictures for the flash detector (FlashDetector).
+ *  - With BB_GPU_TIME=1 the renderer's own GPU timestamps ("GPU time| " lines); without them the GPU's time is N/A.
  *  - All files are written by one writer thread; nothing is written on the game's threads or the UI thread.
- *  Files: <external files>/perf/<date>-<name>/{performance,thermal,gpu_events,frame_times}.csv,
+ *  Files: <external files>/perf/<date>-<name>/{performance,thermal,gpu_events,frame_times,presentation}.csv, gpu_time.csv, flashes.csv and flashes/ (if on),
  *  vulkan_errors.log, session_info.json, summary.md, screenshots/. */
 final class Monitor {
     private static final String NA = "N/A";
@@ -56,7 +59,7 @@ final class Monitor {
     private Handler sampler;
     private final Map<String, String> sources = new LinkedHashMap<>();
     private final Map<String, String> info = new LinkedHashMap<>();
-    private PrintWriter perf, thermal, events, errors;
+    private PrintWriter perf, thermal, events, errors, shown, gpuTimes, flashFile;
     private int pid;
     private volatile boolean ended;
     private volatile SurfaceView surface;
@@ -67,7 +70,8 @@ final class Monitor {
 
     // Session statistics.
     private final List<Float> frameMs = new ArrayList<>(); // every flip's frame time (sampler thread)
-    private volatile float[] recentFrames = new float[0]; // the last FrameGraph.FRAMES of them, for the panel's graph
+    private final List<Float> recent = new ArrayList<>(); // the newest of them, with a mark for each pause (sampler thread)
+    private volatile float[] recentFrames = new float[0]; // those of the last FrameGraph.WINDOW_MS, for the panel's graph
     private volatile long lastFramesNs;
     volatile int fpsLimit = 30;
     private final FrameGraph.Pauses pauses = new FrameGraph.Pauses();
@@ -83,6 +87,8 @@ final class Monitor {
     float[] recentFrames() { return recentFrames; }
     /** No new frame in the log for a while (loading, paused, stalled). The log comes in batches of about a second. */
     boolean stalled() { return paused || System.nanoTime() - lastFramesNs > (2500 + intervalMs) * 1000000L; }
+    /** For the graph: how long the game (not the app) has let nobody see a new frame; 0 while frames come or the app holds the game. */
+    float waitMs() { return paused || !stalled() ? 0 : (System.nanoTime() - lastFramesNs) / 1e6f; }
     private long frameLogOffset;
     private String frameLogTail = "";
     private int cores;
@@ -142,6 +148,8 @@ final class Monitor {
         events = open("gpu_events.csv");
         errors = open("vulkan_errors.log");
         events.println("t_s,frame,scene,kind,detail");
+        shown = open("presentation.csv");
+        shown.println("frame,arrived_s,taken_s,on_screen_s,since_last_ms,delay_ms");
     }
     File frameLog() { return new File(dir, "frame_times.csv"); }
     private PrintWriter open(String file) throws Exception {
@@ -152,6 +160,9 @@ final class Monitor {
     // ---------------------------------------------------------------- start / end
     void start(int pid, String[] words) {
         this.pid = pid;
+        List<String> asked = Arrays.asList(words);
+        flash = asked.contains("BB_FLASH=1");
+        gpuTime = asked.contains("BB_GPU_TIME=1");
         info.put("name", name);
         info.put("started", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(new Date(startMs)));
         info.put("mode_words", String.join(" ", words));
@@ -169,6 +180,15 @@ final class Monitor {
         probe();
         perf.println(header());
         thermal.println("t_s,thermal_status,headroom_10s," + String.join(",", thermalNames()) + ",battery_c");
+        try {
+            if (gpuTime) { gpuTimes = open("gpu_time.csv"); gpuTimes.println("frame,gpu_ms"); }
+            if (flash) {
+                flashFile = open("flashes.csv");
+                flashFile.println("t_s,clock,picture,kind,confirmed,pictures_long,lasted_ms,parts,hud_pct,came_after_ms,frame_ms,gpu_wait_ms,tick_wait_ms,record_threads,pictures");
+            }
+        } catch (Exception e) { flash = gpuTime = false; }
+        try { PresentProbe.on(PresentProbe.TIMES); probed = true; } catch (LinkageError e) { flash = false; }
+        if (flash) { now.put("flashes", "0"); now.put("suspects", "0"); new Thread(this::watchPictures, "flash-detector").start(); }
         samplerThread.start();
         sampler = new Handler(samplerThread.getLooper());
         sampler.postDelayed(this::sample, intervalMs);
@@ -181,9 +201,12 @@ final class Monitor {
         event("end", "exit code " + code);
         sampler.post(() -> {
             readFrames();
+            readShown();
+            writeFlashes(true);
+            if (probed) PresentProbe.on(0);
             writeSummary(code);
             synchronized (ranges) { writeRun(code); }
-            writer.execute(() -> { perf.close(); thermal.close(); events.close(); errors.close(); });
+            writer.execute(() -> { for (PrintWriter w : new PrintWriter[] {perf, thermal, events, errors, shown, gpuTimes, flashFile}) if (w != null) w.close(); });
             writer.shutdown();
             samplerThread.quitSafely();
         });
@@ -224,7 +247,13 @@ final class Monitor {
         sources.put("gpu_kgsl", gpuReadable.isEmpty() ? NA + ": no readable /sys/class/kgsl/kgsl-3d0 file" : "direct: " + gpuReadable.keySet());
         sources.put("frame_times", "direct: game BB_FRAME_LOG, one line per flip (CPU-side flip-to-flip time; not GPU execution time)");
         sources.put("vulkan_counters", "direct: game BB_PERF dispatcher wrappers (calls recorded per second)");
-        sources.put("gpu_time", NA + ": no GPU timestamp queries in this build (GPU execution time not measured)");
+        sources.put("gpu_time", gpuTime ? "direct: the renderer's GPU timestamps before and after each submission (BB_GPU_TIME; work of two submissions at once counted once; a frame with an untimed submission is left out)"
+            : NA + ": GPU timestamps are off (Settings: GPU time; BB_GPU_TIME=1); never estimated");
+        sources.put("gpu_wait", "direct: frame log present_wait_ms (the presenter waits until the GPU has finished the frame) and tick_wait_ms (other waits for the GPU)");
+        sources.put("cpu_time", "direct: frame log stage_a_cpu_ms, CPU time of the thread that turns the game's commands into Vulkan; not the game's own threads");
+        sources.put("shader_compile", "direct: time inside vkCreateGraphicsPipelines and vkCreateComputePipelines, all threads (game BB_PERF); not the translation before it");
+        sources.put("presentation", "direct: arrival at the app, SurfaceFlinger's latch time and the present fence's signal time of each frame (clock: seconds since this session's start)");
+        sources.put("flashes", flash ? "direct: copies of 96x54 of the pictures the game showed, in races only (FlashDetector); frame times and waits never make an event" : NA + ": the detector is off (Settings: flash detection; BB_FLASH=1)");
         sources.put("gpu_reset", NA + ": KGSL reset counts need kernel logs (no logcat/dmesg without root); device lost is counted from Vulkan results");
         sources.put("memory", "direct: /proc/" + pid + "/status VmRSS, smaps_rollup Pss, ActivityManager.MemoryInfo, game 'Memory:' line (VMA)");
     }
@@ -239,6 +268,7 @@ final class Monitor {
         for (int i = 0; i < cores; ++i) h.append(",cpu").append(i).append("_mhz");
         h.append(",cpu_use_pct,game_cpu_pct,top_threads,gpu_mhz,gpu_busy_pct,rss_mb,pss_mb,sys_avail_mb,app_java_mb,app_native_mb,vulkan_mb");
         h.append(",draws,dispatches,render_passes,pipeline_binds,image_copies,blits,buffer_copies,buffer_image_copies,barriers,layout_transitions,submits,waits,wait_ms,timeouts_total,device_lost_total,thermal_status,battery_c,kgsl_temp_c,zones_cpu_max_c,zones_gpuss_max_c,zone_skin_c");
+        h.append(",gpu_ms_avg,gpu_ms_max,gpu_wait_ms_avg,gpu_wait_ms_max,cpu_ms_avg,cpu_ms_max,compiles,compile_ms,on_screen_every_ms,on_screen_max_ms,display_delay_ms,flashes,suspected");
         return h.toString();
     }
 
@@ -258,6 +288,7 @@ final class Monitor {
         String frame = now.getOrDefault("frame", NA);
         // Frames written since the last sample.
         List<Float> fresh = readFrames();
+        List<float[]> fresh2 = freshRows;
         int n = fresh.size(), o16 = 0, o33 = 0, o50 = 0, o100 = 0;
         double sum = 0, mx = 0;
         for (float f : fresh) { sum += f; mx = Math.max(mx, f); if (f > 16.67) ++o16; if (f > 33.34) ++o33; if (f > 50) ++o50; if (f > 100) ++o100; }
@@ -392,6 +423,20 @@ final class Monitor {
         row.append(',').append(ts).append(',').append(bat).append(',').append(kgslTemp).append(',').append(Float.isNaN(cpuZones) ? NA : fmt(cpuZones))
            .append(',').append(Float.isNaN(gpussZones) ? NA : fmt(gpussZones)).append(',').append(Float.isNaN(skin) ? NA : fmt(skin));
         now.put("kgsl_temp", kgslTemp);
+        // The frame's costs: GPU timestamps, waits for the GPU, the command thread's CPU time, compiling, and what the screen showed.
+        double[] gpu = takeGpu(), wait = new double[2], cpu = new double[2];
+        for (float[] f : fresh2) { wait[0] += f[1] / fresh2.size(); wait[1] = Math.max(wait[1], f[1]); cpu[0] += f[3] / fresh2.size(); cpu[1] = Math.max(cpu[1], f[3]); }
+        boolean some = !fresh2.isEmpty();
+        String[] shownNow = readShown();
+        String compiles = p.getOrDefault("pipelines", NA), compileMs = p.containsKey("pipeline_ns") ? fmt(Long.parseLong(p.get("pipeline_ns")) / 1e6) : NA;
+        String[] cells = {gpu == null ? NA : fmt(gpu[0]), gpu == null ? NA : fmt(gpu[1]), some ? fmt(wait[0]) : NA, some ? fmt(wait[1]) : NA, some ? fmt(cpu[0]) : NA, some ? fmt(cpu[1]) : NA,
+            compiles, compileMs, shownNow[0], shownNow[1], shownNow[2], now.getOrDefault("flashes", NA), now.getOrDefault("suspects", NA)};
+        for (String c : cells) row.append(',').append(c);
+        if (some || stalled()) { now.put("gpu_wait_ms", cells[2]); now.put("cpu_ms", cells[4]); now.put("gpu_ms", cells[0]); now.put("shown_ms", cells[8]); now.put("delay_ms", cells[10]); }
+        now.put("compiles", compiles);
+        now.put("compile_ms", compileMs);
+        if (gpu != null) { range("gpu_ms per frame", (float) gpu[0]); range("gpu_ms per frame", (float) gpu[1]); }
+        writeFlashes(false);
         if (!run.containsKey("start_c") && (!Float.isNaN(skin) || !NA.equals(bat))) run.setProperty("start_c", Float.isNaN(skin) ? bat : fmt(skin));
         now.put("cpu_zones", Float.isNaN(cpuZones) ? NA : fmt(cpuZones));
         now.put("gpuss_zones", Float.isNaN(gpussZones) ? NA : fmt(gpussZones));
@@ -402,7 +447,7 @@ final class Monitor {
         now.put("hottest", Float.isNaN(hottest) ? NA : fmt(hottest) + " C (" + hottestName + ")");
         range("thermal_status", ts);
         final String perfRow = row.toString(), thermalRow = tr.toString();
-        writer.execute(() -> { perf.println(perfRow); thermal.println(thermalRow); if (sampleCount % 5 == 0) { perf.flush(); thermal.flush(); events.flush(); errors.flush(); } });
+        writer.execute(() -> { perf.println(perfRow); thermal.println(thermalRow); if (sampleCount % 5 == 0) { perf.flush(); thermal.flush(); events.flush(); errors.flush(); shown.flush(); if (gpuTimes != null) gpuTimes.flush(); } });
         // Screenshots: every 20 s, and on a sharp frame-rate drop (under half the session average, at most every 5 s).
         long wall = System.currentTimeMillis();
         boolean drop = n > 0 && fpsCount > 5 && rate < 0.5 * (fpsSum / fpsCount);
@@ -464,9 +509,14 @@ final class Monitor {
         return s.length() == 0 ? "-" : s.toString();
     }
 
-    /** New lines of frame_times.csv since the last call: frame_ms is the second column. */
+    /** Of each new frame: frame_ms, present_wait_ms, tick_wait_ms, stage_a_cpu_ms (columns 2 to 5 of frame_times.csv). */
+    private List<float[]> freshRows = new ArrayList<>();
+    private final List<float[]> lastRows = new ArrayList<>(); // the newest, pauses too, for FrameMatch
+    private int spikes;
+    /** New lines of frame_times.csv since the last call: the frame times, without those that only held a pause of the app. */
     private List<Float> readFrames() {
         List<Float> out = new ArrayList<>();
+        freshRows = new ArrayList<>();
         File f = frameLog();
         if (!f.exists()) return out;
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
@@ -482,22 +532,183 @@ final class Monitor {
             if (end < 0) return out;
             for (String l : text.substring(0, end).split("\n")) {
                 if (l.isEmpty() || l.startsWith("t_s")) continue;
-                int a = l.indexOf(','), z = l.indexOf(',', a + 1);
-                if (a < 0 || z < 0) continue;
-                try { float ms = Float.parseFloat(l.substring(a + 1, z)); if (!pauses.covers(ms, System.nanoTime() / 1000000L)) out.add(ms); } catch (NumberFormatException ignored) { }
+                String[] c = l.split(",", 7);
+                if (c.length < 6) continue;
+                try {
+                    float[] v = {Float.parseFloat(c[1]), Float.parseFloat(c[2]), Float.parseFloat(c[3]), Float.parseFloat(c[4])};
+                    lastRows.add(v);
+                    if (pauses.covers(v[0], System.nanoTime() / 1000000L)) { recent.add(FrameGraph.PAUSE); continue; }
+                    out.add(v[0]);
+                    recent.add(v[0]);
+                    freshRows.add(v);
+                    if (FrameGraph.level(v[0], FrameGraph.target(fpsLimit)) == FrameGraph.DROP) {
+                        ++spikes;
+                        event("frame_spike", fmt(v[0]) + " ms; waited for the GPU " + fmt(v[1]) + " ms; CPU " + fmt(v[3]) + " ms (a time, not a seen flash)");
+                    }
+                } catch (NumberFormatException ignored) { }
             }
+            if (lastRows.size() > 900) lastRows.subList(0, lastRows.size() - 600).clear();
         } catch (Exception ignored) { }
         synchronized (frameMs) {
             frameMs.addAll(out);
             if (!out.isEmpty()) {
-                int count = Math.min(FrameGraph.FRAMES, frameMs.size());
-                float[] snapshot = new float[count];
-                for (int i = 0; i < count; ++i) snapshot[i] = frameMs.get(frameMs.size() - count + i);
+                float[] snapshot = FrameGraph.window(recent);
+                if (recent.size() > 2 * snapshot.length + 100) recent.subList(0, recent.size() - snapshot.length).clear();
                 recentFrames = snapshot;
                 lastFramesNs = System.nanoTime();
             }
         }
         return out;
+    }
+
+    // ---------------------------------------------------------------- the GPU's own time (output thread, read by the sampler)
+    private volatile boolean flash, gpuTime;
+    private boolean probed;
+    private double gpuSum, gpuMax; private int gpuCount;
+    private double gpuAll; private long gpuAllCount;
+    /** {frame, ms} of each frame in a "GPU time| 812:12.31 813:12.40" line; what is not such a pair is left out. */
+    static List<double[]> gpuTimes(String s) {
+        List<double[]> out = new ArrayList<>();
+        for (String w : s.substring(s.indexOf('|') + 1).trim().split("\\s+")) {
+            int c = w.indexOf(':');
+            try { if (c > 0) out.add(new double[] {Long.parseLong(w.substring(0, c)), Double.parseDouble(w.substring(c + 1))}); } catch (NumberFormatException ignored) { }
+        }
+        return out;
+    }
+    private void gpuLine(String s) { // "GPU time| FRAME:MS FRAME:MS ..."
+        StringBuilder rows = new StringBuilder();
+        synchronized (this) {
+            for (double[] f : gpuTimes(s)) {
+                gpuSum += f[1]; gpuMax = Math.max(gpuMax, f[1]); ++gpuCount; gpuAll += f[1]; ++gpuAllCount;
+                rows.append(rows.length() == 0 ? "" : "\n").append((long) f[0]).append(',').append(fmt(f[1]));
+            }
+        }
+        if (rows.length() > 0 && gpuTimes != null) writer.execute(() -> gpuTimes.println(rows));
+    }
+    /** The average and the longest since the last call, or null. */
+    private synchronized double[] takeGpu() {
+        double[] r = gpuCount == 0 ? null : new double[] {gpuSum / gpuCount, gpuMax};
+        gpuSum = gpuMax = 0; gpuCount = 0;
+        return r;
+    }
+
+    // ---------------------------------------------------------------- what the screen showed (sampler thread)
+    private final long[] shownBuffer = new long[4 * 128];
+    private long lastShownNs;
+    private final List<long[]> arrivals = new ArrayList<>(); // {frame, arrived}, the newest
+    private double delaySum, everyWorst; private long delayCount;
+    /** New frames of the presenter: {time from one to the next on the screen, the longest, delay from arrival to the screen}, N/A if none. */
+    private String[] readShown() {
+        String[] none = {NA, NA, NA};
+        if (!probed) return none;
+        double every = 0, most = 0, delay = 0;
+        int n = 0, d = 0, got;
+        StringBuilder rows = new StringBuilder();
+        while ((got = PresentProbe.times(shownBuffer)) > 0) for (int i = 0; i < got; ++i) {
+            long frame = shownBuffer[4 * i], came = shownBuffer[4 * i + 1], taken = shownBuffer[4 * i + 2], on = shownBuffer[4 * i + 3];
+            arrivals.add(new long[] {frame, came});
+            String since = NA, late = NA;
+            if (on > 0) {
+                if (on > came) { delay += (on - came) / 1e6; ++d; late = fmt((on - came) / 1e6); }
+                if (lastShownNs > 0 && on > lastShownNs) { double ms = (on - lastShownNs) / 1e6; every += ms; most = Math.max(most, ms); ++n; since = fmt(ms); }
+                lastShownNs = Math.max(lastShownNs, on);
+            }
+            rows.append(rows.length() == 0 ? "" : "\n").append(frame).append(',').append(sec(came)).append(',').append(taken > 0 ? sec(taken) : NA).append(',').append(on > 0 ? sec(on) : NA).append(',').append(since).append(',').append(late);
+        }
+        if (arrivals.size() > 900) arrivals.subList(0, arrivals.size() - 600).clear();
+        if (rows.length() > 0) writer.execute(() -> shown.println(rows));
+        if (!paused) everyWorst = Math.max(everyWorst, most);
+        delaySum += delay; delayCount += d;
+        return new String[] {n > 0 ? fmt(every / n) : NA, n > 0 ? fmt(most) : NA, d > 0 ? fmt(delay / d) : NA};
+    }
+    private String sec(long ns) { return String.format(Locale.US, "%.4f", (ns - startNs) / 1e9); }
+
+    // ---------------------------------------------------------------- flashes in the pictures (a thread of its own, only if asked for)
+    private volatile boolean racing;
+    void racing(boolean on) { racing = on; }
+    private final List<FlashDetector.Event> flashesWaiting = new ArrayList<>(); // until the frame log has their frames
+    private int flashNumber;
+    private volatile long copied, missed;
+    private double copyMs, lookMs; private long looked;
+    private void watchPictures() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        FlashDetector eye = new FlashDetector(PresentProbe.W, PresentProbe.H, false);
+        long[] meta = new long[5];
+        long before = 0, beforeMissed = 0;
+        boolean on = false;
+        while (!ended) {
+            boolean want = racing && !paused; // menus of the app, loading and the menus of the game are not looked at
+            if (want != on) {
+                PresentProbe.on(want ? PresentProbe.TIMES | PresentProbe.PICTURES : PresentProbe.TIMES);
+                on = want;
+                eye.reset();
+                before = copied; beforeMissed = missed;
+                if (!on) now.put("hud", NA);
+                event("flash_detector", on ? "looking" : "resting");
+            }
+            if (!on) { android.os.SystemClock.sleep(200); continue; }
+            byte[] px = new byte[PresentProbe.W * PresentProbe.H * 4];
+            int got = PresentProbe.picture(px, meta, 300);
+            if (got < 0 && ended) return;
+            if (got < 0) { event("flash_detector", "no pictures from the presenter: off"); now.remove("flashes"); now.remove("hud"); flash = false; return; }
+            if (got == 0) continue;
+            long t0 = System.nanoTime();
+            FlashDetector.Event e = eye.add(new FlashDetector.Picture(meta[1], meta[0], px));
+            copied = before + meta[3]; missed = beforeMissed + meta[4];
+            synchronized (flashesWaiting) { copyMs += meta[2] / 1e6; lookMs += (System.nanoTime() - t0) / 1e6; ++looked; }
+            now.put("hud", eye.hudScore() < 0 ? NA : "" + eye.hudScore());
+            if (e == null) continue;
+            now.put("flashes", "" + eye.confirmed);
+            now.put("suspects", "" + eye.suspected);
+            event(e.confirmed ? "flash_confirmed" : "flash_suspected", e.kind + "; picture " + e.frame + "; " + e.frames + " pictures; " + fmt(e.lastedNs / 1e6) + " ms");
+            synchronized (flashesWaiting) { flashesWaiting.add(e); }
+        }
+    }
+    /** Writes the events whose frames the frame log has by now (its lines come up to two seconds late), with those frames' times. */
+    private void writeFlashes(boolean all) {
+        if (flashFile == null) return;
+        List<FlashDetector.Event> due = new ArrayList<>();
+        synchronized (flashesWaiting) {
+            for (java.util.Iterator<FlashDetector.Event> i = flashesWaiting.iterator(); i.hasNext(); ) { FlashDetector.Event e = i.next(); if (all || System.nanoTime() - e.ns > 3500000000L) { due.add(e); i.remove(); } }
+        }
+        for (FlashDetector.Event e : due) {
+            float[] log = logOf(e.frame);
+            final int number = ++flashNumber;
+            final String png = String.format(Locale.US, "flashes/%03d-%s-%s.png", number, e.confirmed ? "confirmed" : "suspected", e.kind);
+            final String line = sec(e.ns) + "," + new SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(new Date(startMs + (e.ns - startNs) / 1000000)) + "," + e.frame + "," + e.kind + "," + (e.confirmed ? "yes" : "no")
+                + "," + e.frames + "," + fmt(e.lastedNs / 1e6) + "," + e.parts + "," + e.hud + "," + (e.frame - e.before.frame == 1 ? fmt((e.ns - e.before.ns) / 1e6) : NA)
+                + "," + (log == null ? NA + "," + NA + "," + NA : fmt(log[0]) + "," + fmt(log[1]) + "," + fmt(log[2])) + "," + now.getOrDefault("record_threads", NA) + "," + png;
+            writer.execute(() -> { flashFile.println(line); flashFile.flush(); picture(png, e); });
+        }
+    }
+    /** The frame log's line of a picture, or null when it cannot be told for sure. */
+    private float[] logOf(long frame) {
+        int at = -1;
+        for (int i = 0; i < arrivals.size(); ++i) if (arrivals.get(i)[0] == frame) at = i;
+        int from = Math.max(1, at - 100), to = Math.min(arrivals.size(), at + 60);
+        if (at < 1 || to - from < 20) return null;
+        float[] gaps = new float[to - from], log = new float[lastRows.size()];
+        for (int i = from; i < to; ++i) {
+            if (arrivals.get(i)[0] != arrivals.get(i - 1)[0] + 1) return null;
+            gaps[i - from] = (arrivals.get(i)[1] - arrivals.get(i - 1)[1]) / 1e6f;
+        }
+        for (int i = 0; i < log.length; ++i) log[i] = lastRows.get(i)[0];
+        int k = FrameMatch.find(gaps, log);
+        return k < 0 ? null : lastRows.get(k + at - from);
+    }
+    /** The picture before, the worst during, and the one after, side by side. They stay on the phone. */
+    private void picture(String file, FlashDetector.Event e) {
+        int w = PresentProbe.W, h = PresentProbe.H;
+        int[] c = new int[(3 * w + 4) * h];
+        int k = 0;
+        for (FlashDetector.Picture p : new FlashDetector.Picture[] {e.before, e.during, e.after}) {
+            for (int i = 0; i < w * h; ++i) c[i / w * (3 * w + 4) + k + i % w] = 0xff000000 | (p.v[4 * i] & 255) << 16 | (p.v[4 * i + 1] & 255) << 8 | p.v[4 * i + 2] & 255;
+            k += w + 2;
+        }
+        File f = new File(dir, file);
+        f.getParentFile().mkdirs();
+        Bitmap b = Bitmap.createBitmap(c, 3 * w + 4, h, Bitmap.Config.ARGB_8888), big = Bitmap.createScaledBitmap(b, 3 * (3 * w + 4), 3 * h, false);
+        try (FileOutputStream out = new FileOutputStream(f)) { big.compress(Bitmap.CompressFormat.PNG, 100, out); } catch (Exception ignored) { }
     }
 
     private void range(String key, float v) {
@@ -523,6 +734,10 @@ final class Monitor {
             lastPerfLine = m;
             final String line = s.substring(6);
             writer.execute(() -> events.println(fmt(t()) + "," + now.getOrDefault("frame", NA) + "," + scene + ",perf," + line));
+        } else if (s.startsWith("GPU time|")) {
+            gpuLine(s);
+        } else if (s.startsWith("GPU: ") && s.contains(" Vulkan recording thread")) {
+            now.put("record_threads", s.substring(5, s.indexOf(' ', 5)));
         } else if (s.startsWith("Frame stats: ")) {
             now.put("frame_stats", s.substring(13));
             int d = s.indexOf(" draws/frame");
@@ -558,7 +773,7 @@ final class Monitor {
         writer.execute(() -> errors.println(fmt(t()) + " " + s));
     }
     void event(String kind, String detail) {
-        writer.execute(() -> { events.println(fmt(t()) + "," + now.getOrDefault("frame", NA) + "," + scene + "," + kind + "," + detail.replace(',', ';')); events.flush(); });
+        if (!writer.isShutdown()) writer.execute(() -> { events.println(fmt(t()) + "," + now.getOrDefault("frame", NA) + "," + scene + "," + kind + "," + detail.replace(',', ';')); events.flush(); });
     }
 
     // ---------------------------------------------------------------- screenshots (PixelCopy of the game's SurfaceView)
@@ -636,7 +851,14 @@ final class Monitor {
              .append(fmt(1000.0 / pct(sorted, 0.999))).append(" FPS (").append(fmt(pct(sorted, 0.999))).append(" ms)\n");
             s.append("- Median frame ").append(fmt(pct(sorted, 0.5))).append(" ms, worst ").append(fmt(sorted[sorted.length - 1])).append(" ms\n");
             s.append("- Frames over 16.67 / 33.3 / 50 / 100 ms: ").append(over[0]).append(" / ").append(over[1]).append(" / ").append(over[2]).append(" / ").append(over[3]).append("\n");
+            s.append("- Frame time spikes (3 times the target or more): ").append(spikes).append("\n");
         } else s.append("- No frame times (frame_times.csv empty or missing).\n");
+        synchronized (this) { s.append("- GPU execution time per frame (timestamps): ").append(gpuAllCount == 0 ? NA : fmt(gpuAll / gpuAllCount) + " ms over " + gpuAllCount + " frames").append("\n"); }
+        s.append("- On the screen: ").append(delayCount == 0 ? NA : fmt(delaySum / delayCount) + " ms after arriving from the game; longest time from one frame to the next " + fmt(everyWorst) + " ms").append("\n");
+        if (flashFile != null) synchronized (flashesWaiting) {
+            s.append("- Visual flashes (races only): ").append(now.getOrDefault("flashes", NA)).append(" seen in the pictures, ").append(now.getOrDefault("suspects", NA)).append(" only suspected; pictures looked at: ")
+             .append(copied).append(" of ").append(copied + missed).append(looked == 0 ? "" : "; per picture " + fmt(copyMs / looked) + " ms for the copy (GPU, low priority) and " + String.format(Locale.US, "%.2f", lookMs / looked) + " ms to look at it").append("\n");
+        }
         s.append("\n## Ranges over the session (min .. max)\n");
         for (Map.Entry<String, float[]> e : ranges.entrySet()) s.append("- ").append(e.getKey()).append(": ").append(fmt(e.getValue()[0])).append(" .. ").append(fmt(e.getValue()[1])).append("\n");
         Map<String, String> p = lastPerfLine;
@@ -654,7 +876,7 @@ final class Monitor {
         if (fr != null && fr[1] > 0 && fr[0] < 0.6 * fr[1]) s.append("- Per-second FPS ranged ").append(fmt(fr[0])).append(" .. ").append(fmt(fr[1])).append(": see fps_drop events in gpu_events.csv.\n");
         for (Map.Entry<String, float[]> e : ranges.entrySet())
             if (e.getKey().startsWith("thread ") && e.getValue()[1] >= 90) s.append("- Thread `").append(e.getKey().substring(7, e.getKey().length() - 4)).append("` reached ").append(fmt(e.getValue()[1])).append("% of a core: a possible CPU bottleneck.\n");
-        s.append("\nFiles: performance.csv, thermal.csv, frame_times.csv, gpu_events.csv, vulkan_errors.log, session_info.json, screenshots/\n");
+        s.append("\nFiles: performance.csv, presentation.csv, thermal.csv, frame_times.csv, gpu_events.csv, vulkan_errors.log, session_info.json, screenshots/\n");
         final String text = s.toString();
         writer.execute(() -> write("summary.md", text));
         writeInfo();

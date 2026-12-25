@@ -70,10 +70,25 @@ public final class MainActivity extends Activity {
         overlay.under = controls::hits;
         overlay.taken = controls::forget;
         overlay.free = () -> top;
+        overlay.obstacles = () -> {
+            java.util.List<float[]> on = controls.circles();
+            for (float[] a : Hud.AREAS) on.add(onScreen(a));
+            return on;
+        };
+        overlay.middle = () -> onScreen(Hud.MIDDLE);
         overlay.restore(Mods.load(Launcher.appState(this)));
         overlay.store = this::saveSetting;
         root.addView(overlay);
     }
+
+    /** A part of the game's picture on this screen, by the display mode of this start. */
+    private float[] onScreen(float[] part) {
+        android.graphics.Rect src = new android.graphics.Rect(), dst = new android.graphics.Rect();
+        if (shape == null) shape = Mods.load(Display.state(this));
+        Display.rects(Display.mode(shape), Display.aspect(shape), Display.zoom(shape), root.getWidth(), root.getHeight(), 1280, 720, src, dst);
+        return Hud.onScreen(part, 1280, 720, new float[] {src.left, src.top, src.right, src.bottom}, new float[] {dst.left, dst.top, dst.right, dst.bottom});
+    }
+    private java.util.Properties shape;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);

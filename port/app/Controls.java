@@ -268,6 +268,14 @@ final class Controls extends View {
         return true;
     }
 
+    /** The circles of the controls on the screen, {x, y, radius} each, for the measurement panel to keep clear of. The Sticky Hold switch counts outside
+     *  a race too, and all of them while a controller is in use: they come back during play, and the panel should not jump then. */
+    List<float[]> circles() {
+        List<float[]> out = new ArrayList<>();
+        for (int i = 0; i < CONTROLS.length; ++i)
+            if (getHeight() > 0 && !layout.hidden[i] && (!touchHidden || i == MENU)) out.add(new float[] {px(i), py(i), pr(i)});
+        return out;
+    }
     /** Whether a finger landing here would press a control. */
     boolean hits(float x, float y) { return find(x, y) != NONE; }
 

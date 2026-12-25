@@ -23,7 +23,7 @@ described in [section 6](#6-advanced-reference-folder-layout).
 | Android | 11 or newer, 64-bit |
 | Storage | The game (22 GB) stays where you keep it; the app adds the boot files (62 MB; about 300 MB must be free for a moment while they are made) and the shader cache (grows while you play). An optional copy into the app takes another 22 GB; the app checks the space first. |
 | Computer | Not needed from 1.1.0. In 1.0.0 and earlier: once, for the boot files. Optional for copying the game (USB cable and `adb`). |
-| Your game | PS4 *CTR Nitro-Fueled*, update **1.21** merged. USA **CUSA13795**: supported. Europe **CUSA14876**: experimental, tested on one phone ([details](SUPPORTED_VERSIONS.md)). |
+| Your game | PS4 *CTR Nitro-Fueled*, update **1.21** merged. USA **CUSA13795**: supported. Europe **CUSA14876**: supported except 60 FPS, tested less ([details](SUPPORTED_VERSIONS.md)). |
 | Cooling | The game is heavy. At 1080p the phone's surface warms about 2 °C per minute; for long sessions use **Performance 720p** or **Saver 900p**. |
 
 ## 1. Install the app

@@ -20,10 +20,21 @@ cp -r "$here/touch" "$out/src" # a path without spaces
 javac -Xlint:-options --release 11 -cp "$jar" -d "$out/app" "$app"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java" "$here"/*Test.java 2>&1 | grep -v '^Note:' || true
 javac -Xlint:-options --release 11 -d "$out/touch" $(cd "$here/touch" && find android -name '*.java' | sed "s|^|$out/src/|") 2>&1 | grep -v '^Note:' || true
 javac -Xlint:-options -cp "$out/touch:$out/app:$jar" -d "$out/touch" "$here/touch/TouchPathTest.java" 2>&1 | grep -v '^Note:' || true
-status=0
+# The programs do not depend on each other: up to JOBS at a time, each with its own output, told in order at the end.
+jobs=${JOBS:-$(n=$(nproc); echo $((n > 8 ? 8 : n)))}
+mkdir "$out/said"
+run() { # name, class path, program and its arguments
+    local name=$1 cp=$2; shift 2
+    if java -Xmx512m -cp "$cp" -Dctrnf.app="$app" "$@" > "$out/said/$name" 2>&1; then :; else echo "$name" >> "$out/failed"; fi
+}
+wait_turn() { while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do wait -n || true; done; }
+for part in 0 1 2 3 4 5; do wait_turn; run "PanelLayoutTest-$part" "$out/app:$jar" dev.ctrnf.testapp.PanelLayoutTest $part/6 & done
 for t in "$here"/*Test.java; do
     name=$(basename "$t" .java)
-    java -cp "$out/app:$jar" -Dctrnf.app="$app" dev.ctrnf.testapp."$name" || status=1
+    [ $name = PanelLayoutTest ] && continue # above, in parts
+    wait_turn; run "$name" "$out/app:$jar" dev.ctrnf.testapp."$name" &
 done
-java -cp "$out/touch:$out/app:$jar" dev.ctrnf.testapp.TouchPathTest || status=1 # the stand-ins come before android.jar
-exit $status
+wait_turn; run TouchPathTest "$out/touch:$out/app:$jar" dev.ctrnf.testapp.TouchPathTest & # the stand-ins come before android.jar
+wait
+cat "$out"/said/*
+[ ! -e "$out/failed" ] || { echo "failed: $(tr '\n' ' ' < "$out/failed")" >&2; exit 1; }

@@ -14,8 +14,8 @@ import java.util.Map;
  *
  *  Editions of CTR Nitro-Fueled (OCTR's scripts/game_check.py):
  *    CUSA13795  USA     the edition this port is made and tested on (1.21 merged)
- *    CUSA14876  Europe  accepted by OCTR as experimental: its own executable, so the patches written for the USA
- *                       addresses (render resolutions, motion blur, mods) are never applied to it here. */
+ *    CUSA14876  Europe  the same game code built a minute earlier, up to 0x40 lower (analysis/EU_PARITY.md): it gets
+ *                       its own boot files, resolutions and mod, made from its own executable. */
 final class GameInfo {
     static final String USA = "CUSA13795", EUROPE = "CUSA14876";
     /** SHA-256 of the USA 1.21 executable (merged update) this port is made on: a second, independent sign of the region. */

@@ -54,6 +54,7 @@ final class Game {
     void whenRacing(java.util.function.Consumer<Boolean> r) { onRace = r; if (r != null) r.accept(racing && !ended); }
     private void race(boolean now) {
         racing = now;
+        if (monitor != null) monitor.racing(now);
         main.post(() -> { if (onRace != null) onRace.accept(now && !ended); }); // each change, in its order: also a short pause must be heard
     }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */

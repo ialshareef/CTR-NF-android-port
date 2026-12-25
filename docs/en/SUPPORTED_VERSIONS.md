@@ -5,28 +5,30 @@
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | USA | **CUSA13795** | **1.21** (update merged) | **Supported and tested** on Android |
-| Europe | CUSA14876 | 1.21 | **Experimental.** Tested on one phone (REDMAGIC 9 Pro): menus and races at 30 FPS, at 1080p and, from 0.9.1-beta, at 720p |
+| Europe | CUSA14876 | 1.21 | **Supported, except 60 FPS.** Tested less than the USA edition, on the same one phone |
 | Any | any | other than 1.21 | Refused, with the reason shown |
 
 ## How the region is detected
 
 The app reads `TITLE_ID` and `APP_VER` from your game's `sce_sys/param.sfo`. It doesn't rely on folder names. The
 **Play** page shows the result ("Region: USA" or "Europe"). If the file is missing or the title isn't a known
-*CTR Nitro-Fueled* edition, the app says so and doesn't start. A manual region choice isn't offered: the loader, the
-saves and the trophies all follow the title ID in `param.sfo`, so a choice in the app couldn't change what actually
-runs.
+*CTR Nitro-Fueled* edition, the app says so and doesn't start. **Change region…** counts
+only when the files don't say which edition they are: otherwise the loader, the saves and the trophies all follow the
+title ID in `param.sfo`.
 
 ## What differs between USA and Europe
 
 | | USA CUSA13795 | Europe CUSA14876 |
 |---|---|---|
-| Executable (`eboot.bin`) | the one OCTR and this port were developed and tested on | a different build, with different code addresses |
+| Executable (`eboot.bin`) | the one OCTR and this port were developed and tested on | the same game code, built less than a minute earlier: up to 0x40 bytes lower from one function on. Only that function (loading a kart's character) was compiled differently ([how this was measured](../../analysis/EU_PARITY.md)) |
+| Game data | – | other voice and sound packs (the European ones are larger), slightly different track and character packs |
+| Languages in the game | the app always starts the game in English | the same: its other languages cannot be chosen in the app yet |
 | OCTR (PC) | supported | marked experimental by OCTR itself |
 | Resolution patches | available (compiled for the USA executable's exact bytes) | from 0.9.1-beta: made from **your own** European executable (`graphics-CUSA14876/`, see below); without them 1080p |
 | Motion blur off | available | from 0.9.6-beta (0.9.5-beta and earlier leave blur on) |
 | Mods | available (`mods/`) | from 0.9.6-beta: *Unlock Everything*, made from **your own** European executable (`mods-CUSA14876/`). A mod made for one edition is always refused on the other |
 | 45 FPS (from 1.1.0) | experimental, opt-in: 7 test races without a GPU error | experimental, opt-in: 3 test races without a GPU error |
-| 60 FPS | experimental, opt-in | **not available**: 2 of 8 test sessions stopped with a GPU error, and the kart does not drive quite the same as at 30 FPS |
+| 60 FPS | experimental, opt-in | **not available**: 3 of 17 test sessions stopped with a GPU error, one of them with the picture fix of 1.2.1. The USA edition runs the same code and may do the same; 10 test races there did not |
 | Saves | `savedata/1/CUSA13795/` | `savedata/1/CUSA14876/`, kept separate, never converted |
 | Trophies | `trophies/CUSA13795/` | `trophies/CUSA14876/` |
 | Boot files | made on the phone from the USA copy (from 1.1.0) | made on the phone from the **European** copy (from 1.1.0) |

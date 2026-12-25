@@ -3,8 +3,12 @@ package dev.ctrnf.testapp;
 /** What the frame-time graph says about the frames it shows. Every value is a frame time the game's own log wrote. */
 final class FrameGraph {
     static final int UNKNOWN = -1, GOOD = 0, SLOW = 1, DROP = 2;
-    /** Frames shown: about 8 s at 30 FPS. */
-    static final int FRAMES = 240;
+    /** The time shown: the frames of the last 8 s, by their own times. */
+    static final float WINDOW_MS = 8000;
+    /** In a list of frame times: here the app held the game (a pause). It is no frame and has no time. */
+    static final float PAUSE = Float.NaN;
+    /** The width of a break in the lines (a pause, a reading that is missing), as time on the graph. */
+    static final float BREAK_MS = 160;
 
     /** The time one frame should take at this frame limit. */
     static float target(int fpsLimit) { return 1000f / (fpsLimit > 0 ? fpsLimit : 30); }
@@ -15,6 +19,41 @@ final class FrameGraph {
     }
     /** The top of the graph: a DROP reaches it. */
     static float top(float target) { return 3 * target; }
+
+    /** Frames per second of one frame: 1000 / its own time, nothing averaged. A missing reading stays missing. */
+    static float fps(float ms) { return level(ms, 1) == UNKNOWN ? Float.NaN : 1000 / ms; }
+    /** The top of the FPS scale: the limit's line lies at 4/5 of the height, the time's line at 1/3, so they do not cover each other. */
+    static float fpsTop(float target) { return 1.25f * 1000 / target; }
+
+    /** The newest entries that fill the window (WINDOW_MS), oldest first. */
+    static float[] window(java.util.List<Float> all) {
+        int from = all.size();
+        for (float ms = 0; from > 0 && ms < WINDOW_MS; --from) ms += span(all.get(from - 1));
+        float[] out = new float[all.size() - from];
+        for (int i = 0; i < out.length; ++i) out[i] = all.get(from + i);
+        return out;
+    }
+    private static float span(float ms) { return level(ms, 1) == UNKNOWN ? BREAK_MS : ms; }
+
+    /** Both lines on one time axis: entry i is shown from x0[i] to x1[i] at the heights ms[i] and fps[i]; level UNKNOWN: a break in
+     *  both. The right edge is now: waitMs without a new frame leave that much of it empty. Each frame is as wide as it
+     *  was long, so a long one is seen as long, and its FPS falls for just that time. */
+    static final class Plot { float[] x0, x1, ms, fps; int[] level; }
+    static Plot plot(float[] frames, float target, float waitMs, float left, float top, float right, float bottom) {
+        int n = frames.length;
+        Plot p = new Plot();
+        p.x0 = new float[n]; p.x1 = new float[n]; p.ms = new float[n]; p.fps = new float[n]; p.level = new int[n];
+        float x = right - Math.min(right - left, waitMs * (right - left) / WINDOW_MS);
+        for (int i = n - 1; i >= 0; --i) {
+            p.level[i] = level(frames[i], target);
+            p.x1[i] = x;
+            p.x0[i] = x = Math.max(left, x - span(frames[i]) * (right - left) / WINDOW_MS);
+            if (p.level[i] == UNKNOWN) { p.ms[i] = p.fps[i] = Float.NaN; continue; }
+            p.ms[i] = bottom - (bottom - top) * Math.min(1, frames[i] / top(target));
+            p.fps[i] = bottom - (bottom - top) * Math.min(1, fps(frames[i]) / fpsTop(target));
+        }
+        return p;
+    }
 
     /** The app's own pauses: the frame that was on its way when the game was stopped carries the whole pause in its
      *  time, and that is no drop. Pause lengths go in when the game continues; that frame is then left out once. A pause

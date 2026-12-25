@@ -74,18 +74,21 @@ Turn them off in **Graphics → Measurements while playing**. When orange or red
 **Graphics → Measurements while playing → Detailed measurement panel** turns it on or off (off by default). It takes effect the next
 time the game starts, and also writes a session file to `perf/`.
 
-- Tap: compact or detailed. Double-tap: shrink to a small tag. Hold: text size.
-- The panel stays at the left, beside the device indicators. Touch controls under it (L1, L2, L3, ☰) are covered but still
-  work.
-- It follows your phone's font size. When the detailed view does not fit at the size you chose, its text gets smaller so
-  that every line stays visible.
-- The graph shows the real time of each of the last 240 frames (about 8 seconds at 30 FPS), from the game's own frame
-  log. It updates about once a second. Higher is slower; the bright line is the target (33 ms at 30 FPS, 22 ms at 45 FPS, 17 ms at 60 FPS).
+- Tap: one line, compact or detailed. Double-tap: shrink to a small tag. Hold: text size. Drag: another place.
+- The panel looks for a place that covers no touch control, no device indicator and nothing of the race display, also with your own touch layout. Its
+  text follows your phone's font size and gets smaller when there is little room. When a view has no free place, a smaller one is shown: on
+  a phone the detailed view often shows only its times (GPU, CPU, shader compile, display). Hidden or smaller controls leave more room for all of it.
+- The graph shows the last 8 seconds from the game's own frame log, updated about once a second, as two lines over the same time. **ms** (scale at the
+  left): each frame's time, higher is slower; the bright line is the target (33 ms at 30 FPS, 22 ms at 45 FPS, 17 ms at 60 FPS). **FPS** (blue, scale
+  at the right): worked out from each frame's own time, so a single long frame shows as a drop.
 - **Orange bar**: a slow frame (1.4 times the target or more). **Red bar**: a severe drop (3 times or more). The line above
   counts them and gives the worst frame. **Grey line**: no new frames are arriving (loading or paused).
 - *Resolution* is what you chose. *Measured* is the size the engine itself reported when it first drew the scene
   (N/A until then). Above 1080p or below it, the picture is then scaled for the screen.
-- N/A means there is no reading. The time the game is paused is not counted as a drop.
+- N/A means there is no reading. The time the game is paused is a gap in the graph and is not counted as a drop.
+- Two experimental switches appear under the panel's own, both off: **Detect visual flashes** looks at small copies of the real pictures, only in races,
+  and counts *Flashes* (the race display was gone or damaged for 1 to 6 pictures and came back) apart from *Suspected* (a smaller change, maybe just
+  movement). A slow frame alone is never counted. **Measure real GPU time** uses the GPU's own timestamps. Both add work for the device.
 
 ## Quick settings while playing
 

@@ -19,6 +19,8 @@ the PC project [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC).
 > update **1.21**. Nothing in this project downloads game files. This project is not
 > affiliated with Activision, Beenox or Sony.
 
+[![Discord Community](https://img.shields.io/badge/Discord-Community-5865F2?logo=discord&logoColor=white)](https://discord.gg/XZSWypEPZ7)
+
 **[Download](https://github.com/ialshareef/CTR-NF-android-port/releases)** ·
 [Installation](#installation) · [Supported versions](#supported-versions) · [Features](#features) ·
 [Performance](#performance-and-limitations) · [Troubleshooting](#troubleshooting) · [Documentation](#documentation) ·
@@ -42,7 +44,7 @@ and one touch button set up with two functions (✕ and □, switched with ⇄);
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | **USA** | CUSA13795 | 1.21 | **Supported** |
-| **Europe** | CUSA14876 | 1.21 | **Experimental:** fewer tests; no 60 FPS, but 45 FPS is offered |
+| **Europe** | CUSA14876 | 1.21 | **Supported,** except 60 FPS. Tested less than the USA edition |
 | Any other edition or version | | | Refused, with the reason shown |
 
 | Phone | Status |
@@ -87,8 +89,7 @@ the app's folder.
 | Feature | What to know |
 |---|---|
 | 45 FPS | Both editions, opt-in (from 1.1.0), rendered at 480p. Cooler than 60, but still hot in long play; motion is even only with the phone's screen at 90 Hz |
-| 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable |
-| European edition | Runs, with fewer tests than the USA edition. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
+| 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable. On the European edition the game stopped with a GPU error in 3 of 17 test sessions |
 | 1440p | Very slow: 19 FPS in a race (European edition). 2160p is not available on the test phone: the game crashes at start |
 | Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
 | Other Turnip drivers | The [GPU Driver Manager](docs/en/DRIVER_INSTALLATION.md) (from 1.2.0) downloads them from six independent developers, or takes your own file. None was tried with the game here; the app goes back to the bundled driver if one fails |

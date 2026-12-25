@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the test app: the OCTR loader with graphics, our test program, and BBA's app side (BbPresent.java
-# unmodified; bbpresent.c with present/bbpresent-pacing.patch, frame pacing). Nothing is downloaded and there is
+# unmodified; bbpresent.c with present/bbpresent-pacing.patch, frame pacing, and present/probe.c, measurements). Nothing is downloaded and there is
 # nothing of any game in it.
 #   port/app/build.sh LOADER_DIR GUEST_DIR LIBRARY_DIR
 # LOADER_DIR: bb-gfx-test (tests/core/build.sh with BBGPU_DIR); GUEST_DIR: gfx.bin (tests/core/build-guest.sh);
@@ -39,12 +39,12 @@ cp "$here"/drivers/*.txt "$work/assets/drivers/"
 mkdir -p "$work/assets/licenses"
 cp -r "$here/licenses/." "$work/assets/licenses/"
 cp "$here/../../THIRD_PARTY_NOTICES.md" "$here/../../SOURCE.md" "$work/assets/licenses/"
-# BBA's presenter with our frame pacing (a patch on a copy: BBA's tree stays as it is)
+# BBA's presenter with our frame pacing (a patch on a copy: BBA's tree stays as it is) and the measurement panel's probe
 mkdir -p "$work/present"
 cp "$android/frontend/jni/bbpresent/bbpresent.c" "$work/present/"
 patch -s -d "$work/present" -p1 < "$here/present/bbpresent-pacing.patch"
 "$bin/aarch64-linux-android30-clang" -std=c11 -O2 -Wall -Wextra -Werror -fPIC -shared -Wl,-soname,libbbpresent.so -Wl,-z,max-page-size=16384 \
-    -I"$android/present" "$work/present/bbpresent.c" -landroid -llog -lnativewindow -o "$work/lib/arm64-v8a/libbbpresent.so"
+    -I"$android/present" -I"$here/present" "$work/present/bbpresent.c" "$here/present/probe.c" -landroid -llog -lnativewindow -lEGL -lGLESv2 -lsync -o "$work/lib/arm64-v8a/libbbpresent.so"
 # The program that asks a GPU driver what it drives (GpuProbe.java)
 BB_NDK=${BB_NDK:-$sdk/ndk/29.0.14206865} bash "$here/probe/build.sh" "$work/lib/arm64-v8a"
 "$bin/llvm-strip" "$work"/lib/arm64-v8a/*.so

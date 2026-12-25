@@ -219,7 +219,7 @@ final class Mods {
     }
 
     /** Why the 60 FPS preset cannot lift the limit, or null: the edition, then 480p. European edition: the patch works, but
-     *  2 of 8 test sessions ended with a GPU error, and driving above 30 FPS is not proven right (analysis/EU_PARITY.md). */
+     *  3 of 17 test sessions ended with a GPU error, one of them with a single recording thread (analysis/EU_PARITY.md). */
     static String fps60Problem(boolean usa, String resolutionProblem) {
         if (!usa) return L.t("‏60 FPS غير معتمد للنسخة الأوروبية: توقفت اللعبة بخطأ في معالج الرسوم أثناء الاختبار", "60 FPS is not approved for the European edition: in testing the game stopped with a GPU error");
         return resolutionProblem;

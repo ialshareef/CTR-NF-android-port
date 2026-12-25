@@ -43,7 +43,7 @@ the files every time, so a step already done shows as done and is not repeated.
 |---|---|
 | Overall | **Ready**, **Needs setup** (something can still be added or chosen) or **Unsupported** (another title, or not version 1.21) |
 | 1. Game files | Where the game runs from: **its original folder** (the default: read in place, never copied or written) or **a copy inside the app**, with edition and version. **Add Game: choose its folder…** picks a folder with Android's picker and finds the game inside (any name, a few levels down); a single supported game is added at once, several are listed (**Use this game from its folder (no copy)**). **Optional: copy it into the app…** makes an internal copy (22 GB more; **Stop** and **Continue the copy** at any time). With more than one, choose the one to play. If the folder was moved or the permission lost: **Fix it: pick the folder again…**. In **Settings → Files and shader cache**, **Measure reading speed from the folder** compares the folder with an internal copy, when there is one. |
-| 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21 (tested), Europe 1.21 (experimental), or unknown |
+| 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21, Europe 1.21, or unknown |
 | 3. Boot files | The three files the game starts from, and whether they were made from this executable. **Prepare game files** makes them on the phone in a few seconds, with the files of step 4; files already right are left alone. **Import boot files from a folder…** takes ones made on a computer instead ([installation](INSTALLATION.md#3-boot-resolution-and-mod-files)). |
 | 4. Resolution and mod files | Made by **Prepare game files** too: the resolutions other than 1080p, and the *Unlock Everything* mod (off until you turn it on). Without them the game runs at 1080p |
 | 5. GPU driver | The driver in use |
@@ -90,7 +90,7 @@ only (**Restore Defaults** keeps it too); saves and game files are not changed.
 |---|---|
 | Overall | Ready, Needs setup or Unsupported |
 | Game files | ready, or what is missing |
-| Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name) |
+| Region | USA or Europe, detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name) |
 | GPU driver | bundled Turnip (Mesa 26.3.2) or the driver you imported |
 | Display, Mods, Controls, Frame pacing | the current choices |
 

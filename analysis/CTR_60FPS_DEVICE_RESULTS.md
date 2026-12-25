@@ -566,3 +566,31 @@ uneven. The phone's settings also offer fixed 60, 90 and 120 Hz; the user then c
 | 90 Hz | 90 Hz, all three readings | **22 ms: 92%**, 11 ms: 3%, 33 ms or more: 5% (569 intervals in three samples) |
 
 So with a 90 Hz screen motion is even. The app's text now says to choose 90 Hz when the phone stays at 60.
+
+## European edition at 60 FPS with one recording thread: the GPU is still lost (2026-12-25)
+
+**Question:** version 1.2.1 records the drawing on one thread instead of two, which ended the picture flashes. All earlier losses happened
+with two. Did it end them too? **No.**
+
+**Setup:** 1.2.1's code (test build 1.2.1-test2), 480p, vblank 60 Hz, bundled Turnip, own test save, Crash Cove, scripted driving. The 60 FPS
+patch came from a test settings file: the app leaves it out for this edition.
+
+| Session | Length | FPS in the race, average (lowest 5 s) | Skin at the end | GPU lost |
+|---|---|---|---|---|
+| 1 | 229 s | 58.5 (54.9) | 46.2 °C | no |
+| 2 | 229 s | 58.2 (51.4) | 49.3 °C | no |
+| 3 | 229 s | 59.4 (56.3) | 49.9 °C | no |
+| 4 | 229 s | 59.1 (55.8) | 51.1 °C | no |
+| 5 | 229 s | 59.2 (55.6) | 50.8 °C | no |
+| 6 | 228 s | 59.7 (58.1) | 50.7 °C | no |
+| 7 | 228 s | 59.9 (59.4) | 50.3 °C | no |
+| 8 | 111 s | – | 42.2 °C | **yes, before the start lights** |
+| 9 | 227 s | 59.4 (55.1) | 50.1 °C | no |
+
+- Twelve were planned; the computer's session ended during the tenth, which is not counted.
+- One loss in 32 minutes. With the eight sessions of 2026-12-22: **3 losses in 17 European sessions.**
+- As before, the draw that did not finish is an ordinary one (vs 177b9712 / ps c6c84fa5, 174 indices), different from the earlier ones. No heat:
+  42 °C.
+- **It is not shown to be a European problem.** Both editions run the same code (analysis/EU_PARITY.md). USA had none in 10 races at these
+  settings; 3 in 17 against 0 in 10 happens by chance about one time in four.
+- The cause is still not known. The two explanations above remain; only the second recording thread is ruled out as the whole cause.

@@ -2,6 +2,21 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## Unreleased
+
+- **European edition (CUSA14876):** no longer called experimental. Its executable was compared with the USA one: the same game code, built less than a
+  minute earlier, with one function compiled differently. The app says instead that it was tested less and has no 60 FPS.
+- 60 FPS stays unavailable on it: the game still stopped with a GPU error in 1 of 9 new test sessions (3 of 17 in all). The picture fix of 1.2.1 does
+  not prevent that. The USA edition runs the same code, so its 60 FPS option may stop the same way.
+- New automated tests cover the preparation of the game files for both editions.
+- **Measurement panel:** a second line, in blue, shows FPS beside the frame time over the same 8 seconds, each with its own scale. FPS is each frame's
+  own time, so a drop is not averaged away. The panel looks for a place that covers no touch control, no indicator and nothing of the race display,
+  gets smaller when there is little room, and can be dragged anywhere. The detailed view adds waits for the GPU, CPU time, shader compile time and
+  the time between pictures on the screen.
+- **Two experimental measurements**, off by default, under the panel's switch: visual flash detection (looks at small copies of the real pictures, only
+  in races) and real GPU time. Tried on one phone (REDMAGIC 9 Pro) in short races at 720p and 30 FPS; no real flash
+  happened there, so finding one was only checked on earlier recordings.
+
 ## 1.2.1 (2026-12-24)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.0 and earlier versions; settings, saves, mods, touch layouts and game

@@ -892,7 +892,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             t.setTextDirection(View.TEXT_DIRECTION_LTR);
             boolean fine = g.sfo && "01.21".equals(g.version) && !g.source.equals("conflict") && !g.source.equals("manual");
             status(L.t("نسخة اللعبة", "Game edition"), g.sfo ? GameInfo.regionArabic(g.region) + " " + L.ltr(g.version + " (" + g.title + ")")
-                + (GameInfo.EUROPE.equals(g.region) ? L.t(" — تجريبية، اختُبرت على هاتف واحد", " — experimental, tested on one phone") : "") : g.regionLine(), fine && g.usa() ? good : warn);
+                + (GameInfo.EUROPE.equals(g.region) ? L.t(" — اختباراتها أقل من الأمريكية", " — tested less than the USA edition") : "") : g.regionLine(), fine && GameFolder.known(g.title) ? good : warn);
             if (!g.ready()) status(L.t("ملفات اللعبة", "Game files"), g.problem, bad);
             int bootOk = 0;
             for (boolean b : g.boot.values()) if (b) ++bootOk;
@@ -1012,7 +1012,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("الحالة العامة", "Overall"), overallText(g.overall()), overallColor(g.overall()));
             status(L.t("ملفات اللعبة", "Game files"), g.ready() ? L.t("جاهزة", "Ready") : g.problem, g.ready() ? good : bad);
             status(L.t("المنطقة", "Region"), g.regionLine(),
-                   g.source.equals("conflict") || g.source.equals("manual") ? warn : g.usa() ? good : GameInfo.EUROPE.equals(g.region) ? warn : bad);
+                   g.source.equals("conflict") || g.source.equals("manual") ? warn : GameFolder.known(g.title) ? good : bad);
             String active = Drivers.active(this);
             status(L.t("تعريف الرسوم", "GPU driver"), driverShown(active), Drivers.fine(this, active) ? good : warn);
             status(L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good);
@@ -1023,14 +1023,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(Controls.active(this))) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
             status(L.t("انتظام الإطارات", "Frame pacing"), app.getProperty("pacing", "1").equals("0") ? L.t("متوقف", "Off") : L.t("يعمل", "On"), good);
             if (GameInfo.EUROPE.equals(g.title))
-                text(L.t("النسخة الأوروبية تجريبية: اختُبرت على هاتف واحد فقط. تدعم اختيار دقة التصيير وإيقاف ضبابية الحركة والمودات المصنوعة لها (مجلد \u2066mods-CUSA14876\u2069). الملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is experimental: tested on one phone only. It has the rendering resolutions, motion blur off, and mods made for it (folder mods-CUSA14876). Files made for the USA edition are never applied to it."), 13, warn);
+                text(L.t("في النسخة الأوروبية كل ما في الأمريكية عدا 60 إطارًا، واختباراتها أقل وعلى هاتف واحد فقط. موداتها في المجلد \u2066mods-CUSA14876\u2069، والملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition has all the USA edition has except 60 FPS. It was tested less, and on one phone only. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it."), 13, grey);
         });
     }
     /** Auto (from the files), USA or Europe. The files win when they name a known edition: the save folder and the
      *  patches follow the executable, so another choice there is shown as a conflict and not applied. */
     private void chooseRegion(GameInfo g) {
         String[] keys = {"auto", "usa", "eu"};
-        String[] names = {L.t("تلقائي من ملفات اللعبة (مستحسن)", "Automatic from the game files (recommended)"), L.t("الأمريكية (CUSA13795)", "USA (CUSA13795)"), L.t("الأوروبية (CUSA14876) — تجريبية", "Europe (CUSA14876) — experimental")};
+        String[] names = {L.t("تلقائي من ملفات اللعبة (مستحسن)", "Automatic from the game files (recommended)"), L.t("الأمريكية (CUSA13795)", "USA (CUSA13795)"), L.t("الأوروبية (CUSA14876)", "Europe (CUSA14876)")};
         int at = java.util.Arrays.asList(keys).indexOf(g.choice);
         TextView note = new TextView(this);
         note.setText(L.t("الاكتشاف الحالي: ", "Detected now: ") + g.regionLine() + L.t("\n\nالاختيار اليدوي يُستعمل فقط عندما لا تحدد الملفات نسختها. حفظ كل نسخة في مجلدها، ولا تُطبق رقع نسخة على الأخرى.",
@@ -1065,6 +1065,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (app.getProperty("pacing", "1").equals("0")) mode.append(" BB_PRESENT_PACING=0");
             boolean measure = app.getProperty(MEASURE, "0").equals("1"); // one start, for the comparison in the driver manager
             if (app.getProperty("perf", "0").equals("1") || measure) mode.append(" BB_PERF=1");
+            if (app.getProperty("perf", "0").equals("1") && !measure) { // each on top of the panel, off unless chosen
+                if (app.getProperty("flash", "0").equals("1")) mode.append(" BB_FLASH=1");
+                if (app.getProperty("gpu_time", "0").equals("1")) mode.append(" BB_GPU_TIME=1");
+            }
             if (measure) { mode.append(" BB_PERF_NAME=drivers"); app.remove(MEASURE); act(io(() -> Mods.store(appState(this), app))); }
             if (testProgress != null) mode.append(" BB_PROGRESS_DIR=").append(testProgress);
             if (g.inPlace()) { prepareFolder(mode.toString()); return; }
@@ -1341,8 +1345,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             } else if (w.game != null) status(L.t("يعمل من", "Runs from"), L.t("نسخة داخل التطبيق: files/", "a copy inside the app: files/") + w.game.rel, good);
             if (w.game != null) {
                 boolean known = g.usa() || GameInfo.EUROPE.equals(g.title);
-                status(L.t("النسخة", "Edition"), (g.title.isEmpty() ? "?" : g.title) + " · " + GameInfo.regionArabic(g.title) + (GameInfo.EUROPE.equals(g.title) ? L.t(" (تجريبية)", " (experimental)") : ""),
-                       g.usa() ? good : known ? warn : bad);
+                status(L.t("النسخة", "Edition"), (g.title.isEmpty() ? "?" : g.title) + " · " + GameInfo.regionArabic(g.title),
+                       known ? good : bad);
                 status(L.t("الإصدار", "Version"), g.version.isEmpty() ? "?" : g.version, "01.21".equals(g.version) ? good : bad);
                 if (!"01.21".equals(g.version) && g.sfo)
                     text(L.t("يلزم الإصدار 01.21: ادمج التحديث 1.21 في نسختك على الحاسب ثم انسخها من جديد.", "Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again."), 12, bad);
@@ -1421,7 +1425,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             boolean known = GameInfo.USA.equals(f.title) || GameInfo.EUROPE.equals(f.title), v121 = "01.21".equals(f.version);
             String where = f.path.isEmpty() ? L.t("المجلد المختار نفسه", "the chosen folder itself") : f.path;
             status(L.t("وُجد", "Found"), where + " · " + (f.title.isEmpty() ? "?" : f.title) + " " + f.version + " · " + GameInfo.regionArabic(f.title),
-                   f.problem != null || !known || !v121 ? bad : GameInfo.USA.equals(f.title) ? good : warn);
+                   f.problem != null || !known || !v121 ? bad : good);
             if (f.problem != null) { text(L.t("ناقص: ", "Missing: ") + f.problem, 12, bad); continue; }
             if (!known) { text(L.t("ليست CTR Nitro-Fueled بنسختيها المعروفتين (CUSA13795 الأمريكية، CUSA14876 الأوروبية).", "Not one of the known CTR Nitro-Fueled editions (CUSA13795 USA, CUSA14876 Europe)."), 12, bad); continue; }
             if (!v121) { text(L.t("الإصدار ", "Version ") + f.version + L.t(" غير مدعوم: يلزم 01.21 (دمج التحديث 1.21 على الحاسب).", " is not supported: 01.21 is needed (merge update 1.21 on a computer)."), 12, bad); continue; }
@@ -1595,7 +1599,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 return;
             }
             boolean us = sha.equals(GameInfo.USA_121_SHA), eu = sha.equals(GameInfo.EU_121_SHA);
-            status(L.t("البصمة", "Fingerprint"), us ? L.t("الأمريكية 1.21 (المختبرة)", "USA 1.21 (the tested one)") : eu ? L.t("الأوروبية 1.21 (تجريبية)", "Europe 1.21 (experimental)")
+            status(L.t("البصمة", "Fingerprint"), us ? L.t("الأمريكية 1.21 (المختبرة)", "USA 1.21 (the tested one)") : eu ? L.t("الأوروبية 1.21", "Europe 1.21")
                    : L.t("غير معروفة: ليست ملف 1.21 المختبر", "Unknown: not the tested 1.21 executable"), us ? good : warn);
             mono(sha);
         });
@@ -2317,11 +2321,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         head(L.t("القياس أثناء اللعب", "Measurements while playing"));
         toggleRow(L.t("مؤشرات الجهاز أثناء اللعب (FPS، الحرارة، الذاكرة)", "Device indicators while playing (FPS, temperature, memory)"), !app.getProperty("stats", "1").equals("0"), true, to -> saveApp(app, "stats", to));
         toggleRow(L.t("لوحة القياس التفصيلية (FPS، المعالج، الرسوم، الحرارة)", "Detailed measurement panel (FPS, CPU, GPU, temperature)"), app.getProperty("perf", "0").equals("1"), true, to -> saveApp(app, "perf", to));
+        if (app.getProperty("perf", "0").equals("1")) {
+            toggleRow(L.t("كشف الومضات في الصورة (تجريبي)", "Detect visual flashes (experimental)"), app.getProperty("flash", "0").equals("1"), true, to -> saveApp(app, "flash", to));
+            toggleRow(L.t("قياس زمن GPU الحقيقي (تجريبي)", "Measure real GPU time (experimental)"), app.getProperty("gpu_time", "0").equals("1"), true, to -> saveApp(app, "gpu_time", to));
+        }
         details("measurement", () -> {
             text(L.t("أعلى الشاشة: أخضر مريح، أبيض طبيعي، برتقالي يقترب من الحد، أحمر عند الحد. قراءات حقيقية فقط (N/A إن لم يتوفر الحساس)، والحدود من نقاط التقييد الحراري لهذا الجهاز. المس المؤشرات أثناء اللعب لعرض الحدود.",
                 "At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits."), 12, grey);
-            text(L.t("يبدأ تفعيل اللوحة أو إيقافها هنا مع تشغيل اللعبة التالي. المس اللوحة للتبديل بين سطر واحد والعرض المختصر والتفصيلي، واسحبها إلى زاوية أخرى، والمسها مرتين لتصغيرها إلى شارة، واضغط مطولًا لتغيير حجم النص. الرسم يعرض الزمن الحقيقي لكل إطار من آخر 240 إطارًا، والأعلى أبطأ: البرتقالي إطار بطيء، والأحمر هبوط شديد (3 أضعاف الزمن المستهدف أو أكثر)، والرمادي يعني أن لا إطارات جديدة تصل.",
-                "Turning the panel on or off here takes effect the next time the game starts. Tap the panel to switch between one line, compact and detailed, drag it to another corner, double-tap to shrink it to a tag, hold it to change the text size. The graph shows the real time of each of the last 240 frames, higher is slower: orange is a slow frame, red a severe drop (3 times the target time or more), grey means no new frames are arriving."), 12, grey);
+            text(L.t("يبدأ تفعيل اللوحة أو إيقافها هنا مع تشغيل اللعبة التالي. تختار اللوحة مكانًا لا يغطي أزرار اللمس ولا المؤشرات ولا عدّادات السباق، وتصغر إن لم يتسع لها المكان. المسها للتبديل بين سطر واحد والعرض المختصر والتفصيلي، واسحبها إلى مكان آخر، والمسها مرتين لتصغيرها إلى شارة، واضغط مطولًا لتغيير حجم النص.",
+                "Turning the panel on or off here takes effect the next time the game starts. The panel looks for a place that covers no touch control, no indicator and nothing of the race display, and gets smaller when there is little room. Tap it to switch between one line, compact and detailed, drag it to another place, double-tap to shrink it to a tag, hold it to change the text size."), 12, grey);
+            text(L.t("الرسم يعرض آخر 8 ثوانٍ بخطين على محور زمني واحد: زمن كل إطار بالمللي ثانية ومقياسه على اليسار (الأعلى أبطأ)، وبالأزرق عدد الإطارات في الثانية من الزمن نفسه ومقياسه على اليمين. البرتقالي إطار بطيء، والأحمر هبوط شديد (3 أضعاف الزمن المستهدف أو أكثر)، والفراغ توقف مؤقت أو قراءة ناقصة، والرمادي يعني أن لا إطارات جديدة تصل.",
+                "The graph shows the last 8 seconds as two lines over the same time: each frame's time in ms, its scale at the left (higher is slower), and in blue the frames per second from that same time, its scale at the right. Orange is a slow frame, red a severe drop (3 times the target time or more), a gap is a pause or a missing reading, grey means no new frames are arriving."), 12, grey);
+            text(L.t("كشف الومضات يفحص نسخًا صغيرة من الصور التي عرضتها اللعبة فعلًا، أثناء السباق فقط. «ومضات»: عدّادات السباق اختفت أو تشوّهت لصورة إلى 6 صور ثم عادت كما كانت. «مشتبه بها»: تغيّر أصغر قد يكون من حركة اللعبة. تباطؤ الإطارات وحده لا يُحسب ومضة. زمن GPU يأتي من طوابع وقت الرسوم نفسها، ويظهر N/A عند إيقافه. كلاهما يضيف عملًا قليلًا على الجهاز، فأبقهما متوقفين في اللعب العادي.",
+                "Flash detection looks at small copies of the pictures the game really showed, only during races. Flashes: the race display was gone or damaged for 1 to 6 pictures and then back as it was. Suspected: a smaller change, which may be movement in the game. A slow frame alone is never counted as a flash. GPU time comes from the GPU's own timestamps and shows N/A when it is off. Both add a little work for the device, so leave them off for normal play."), 12, grey);
             text(L.t("القائمة السريعة أثناء اللعب: اسحب من الحافة اليمنى إلى الداخل، بعيدًا عن الأزرار. تغيّر فورًا مستوى الصوت وأزرار اللمس ومؤشرات الجهاز وعرض لوحة القياس. أما الدقة وضبابية الحركة وحد الإطارات والمودات ووضع العرض وتعريف الرسوم فتحتاج إعادة تشغيل اللعبة، وانتظام الإطارات يحتاج إغلاق التطبيق كاملًا ثم فتحه.",
                 "Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again."), 12, grey);
             text(L.t("تكتب أيضًا جلسة قياس في ", "Also writes a measurement session to ") + new File(Mods.root(this), "perf") + ".", 12, grey);

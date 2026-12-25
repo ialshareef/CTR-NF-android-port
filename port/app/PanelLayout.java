@@ -5,17 +5,17 @@ import java.util.List;
 import java.util.function.Function;
 
 /** What the measurement panel (PerfOverlay) writes, and how it is made to fit: the lines as separate readings, which
- *  move to a next line whole when the width is short, the text size that shows every line, and a place that leaves
- *  the indicators at the top of the screen free. No Android classes, so that it is tested on a computer. */
+ *  move to a next line whole when the width is short, the text size that shows every line, and a place that covers
+ *  no touch control, no indicator and nothing of the race display (Hud). No Android classes, so that it is tested on a computer. */
 final class PanelLayout {
     static final String NA = "N/A", BAR = " | ";
-    /** The three text sizes in sp, and their least distance when the largest does not fit. */
-    static final float[] SIZES = {6.5f, 8, 10}, STEPS = {.8f, .9f, 1};
+    /** The three text sizes in sp. */
+    static final float[] SIZES = {6.5f, 8, 10};
     /** The smallest text in dp that the panel gives up other things for (the smallest size at the usual font scale). */
     static final float READABLE = 6.5f;
     /** Room for the graph under the text, in dp: the usual one, and one for low screens. */
     static final int GRAPH = 76, LOW_GRAPH = 48;
-    static final int MARGIN = 8, GAP = 6, SIDE = 8, TOP = 4;
+    static final int MARGIN = 8, SIDE = 8, TOP = 4;
 
     /** Real measurements of the text, at a size in pixels. */
     interface Font { float width(String s, float px); int height(String text, float px, int width); }
@@ -47,14 +47,21 @@ final class PanelLayout {
         String skin = now.apply("skin");
         List<Row> r = new ArrayList<>();
         r.add(row(item("FPS", fps), ltr(skin == null || skin.equals(NA) ? NA : skin + " °C")));
+        flashes(r, now);
         return r;
+    }
+
+    /** With the flash detector on (FlashDetector): the flashes seen in the pictures, those only suspected, and how much of the race display is there. */
+    private static void flashes(List<Row> r, Function<String, String> now) {
+        String n = now.apply("flashes");
+        if (n == null) return;
+        String maybe = now.apply("suspects"), hud = now.apply("hud");
+        r.add(row(item(L.t("ومضات", "Flashes"), n), item(L.t("مشتبه بها", "Suspected"), maybe == null ? NA : maybe), item("HUD", hud == null || hud.equals(NA) ? NA : hud + "%")));
     }
 
     /** The corners, 0 to 3: top left, top right, bottom left, bottom right (1: right, 2: bottom). */
     static final int RIGHT = 1, BOTTOM = 2;
     static int corner(String stored) { return stored != null && stored.matches("[0-3]") ? stored.charAt(0) - '0' : 0; }
-    /** The corner nearest to the middle of a panel that was let go at x, y. */
-    static int corner(float x, float y, int width, int height) { return (x > width / 2f ? RIGHT : 0) + (y > height / 2f ? BOTTOM : 0); }
     /** Clockwise from the top left. */
     static int nextCorner(int corner) { return new int[] {1, 3, 0, 2}[corner]; }
 
@@ -72,6 +79,7 @@ final class PanelLayout {
             r.add(body);
             r.add(row(item("RAM", g.apply("ram")), item(L.t("اللعبة", "Game"), u.apply("rss_mb", " MB"))));
             r.add(resolution);
+            flashes(r, now);
             r.addAll(caption);
             return r;
         }
@@ -84,6 +92,8 @@ final class PanelLayout {
         for (String t : g.apply("threads").split("(?<=%) ")) threads.add(ltr(cut(t, 21)));
         r.add(new Row("  ", false, threads));
         r.add(row(item("GPU", u.apply("gpu_mhz", " MHz")), ltr(u.apply("gpu_busy", "%")), item(L.t("رسم/إطار", "draws/frame"), g.apply("draws_frame"))));
+        times(r, now);
+        flashes(r, now);
         r.add(chips);
         r.add(body);
         r.add(row(item(L.t("حالة الحرارة", "Thermal status"), g.apply("thermal_status")), item(L.t("الهامش", "headroom"), g.apply("headroom"))));
@@ -92,6 +102,26 @@ final class PanelLayout {
         r.add(row(ltr("RSS " + u.apply("rss_mb", " MB")), ltr("PSS " + u.apply("pss_mb", " MB"))));
         r.add(row(item("RAM", g.apply("ram"))));
         r.add(latin("-", cut(session, 44).split("-")));
+        r.addAll(caption);
+        return r;
+    }
+    /** What each frame costs: the GPU, the CPU, compiling, the screen. */
+    private static void times(List<Row> r, Function<String, String> now) {
+        Function<String, String> g = k -> { String v = now.apply(k); return v == null ? NA : v; };
+        java.util.function.BinaryOperator<String> u = (k, unit) -> { String v = g.apply(k); return NA.equals(v) ? v : v + unit; };
+        r.add(row(item(L.t("زمن GPU", "GPU time"), u.apply("gpu_ms", " ms")), item(L.t("انتظار GPU", "GPU wait"), u.apply("gpu_wait_ms", " ms"))));
+        r.add(row(item(L.t("زمن CPU", "CPU time"), u.apply("cpu_ms", " ms")), item(L.t("خيوط التسجيل", "Record threads"), g.apply("record_threads"))));
+        r.add(row(item(L.t("ترجمة المظللات", "Shader compile"), u.apply("compile_ms", " ms")), ltr("×" + g.apply("compiles"))));
+        r.add(row(item(L.t("العرض كل", "Shown every"), u.apply("shown_ms", " ms")), item(L.t("تأخير العرض", "Display delay"), u.apply("delay_ms", " ms"))));
+    }
+    /** The detailed view's part about time alone, shown where the whole of it has no place. */
+    static List<Row> timings(Function<String, String> now, String fps, List<Row> caption) {
+        Function<String, String> g = k -> { String v = now.apply(k); return v == null ? NA : v; };
+        java.util.function.BinaryOperator<String> u = (k, unit) -> { String v = g.apply(k); return NA.equals(v) ? v : v + unit; };
+        List<Row> r = new ArrayList<>();
+        r.add(row(item("FPS", fps), ltr(u.apply("frame_ms", " ms")), item(L.t("السطح", "Surface"), u.apply("skin", " °C"))));
+        times(r, now);
+        flashes(r, now);
         r.addAll(caption);
         return r;
     }
@@ -122,79 +152,138 @@ final class PanelLayout {
     private static void end(StringBuilder s, Row r, String line) { s.append(s.length() == 0 ? "" : "\n").append(r.latin ? ltr(line) : line); }
 
     // ---------------------------------------------------------------- size and place
-    /** The screen in pixels, its density, the three text sizes in pixels (font scale included) and the part at the
-     *  top that is to stay free (its left edge and bottom; 0, 0: none). */
-    static final class Screen {
-        final int width, height, freeLeft, freeBottom; final float density; final float[] sizes;
-        Screen(int width, int height, float density, float[] sizes, int freeLeft, int freeBottom) {
-            this.width = width; this.height = height; this.density = density; this.sizes = sizes; this.freeLeft = freeLeft; this.freeBottom = freeBottom;
+    /** What lies on the screen, in squares of 4 dp: the panel may only go where every square is free. */
+    static final class Ground {
+        final int width, height, margin; final float density, cell;
+        private final int cols, rows; private final boolean[] taken; private int[] sum;
+        Ground(int width, int height, float density) {
+            this.width = width; this.height = height; this.density = density;
+            margin = Math.round(MARGIN * density); cell = 4 * density;
+            cols = (int) Math.ceil(width / cell); rows = (int) Math.ceil(height / cell); taken = new boolean[cols * rows];
         }
-        int dp(float n) { return Math.round(n * density); }
-        @Override public boolean equals(Object o) {
-            if (!(o instanceof Screen)) return false;
-            Screen s = (Screen) o;
-            return width == s.width && height == s.height && freeLeft == s.freeLeft && freeBottom == s.freeBottom && density == s.density && java.util.Arrays.equals(sizes, s.sizes);
+        Ground copy() { Ground g = new Ground(width, height, density); System.arraycopy(taken, 0, g.taken, 0, taken.length); return g; }
+        void rect(float l, float t, float r, float b) {
+            for (int y = row(t); y <= row(b) && y < rows; ++y) for (int x = col(l); x <= col(r) && x < cols; ++x) if (x * cell < r && y * cell < b) taken[y * cols + x] = true;
+            sum = null;
         }
-        @Override public int hashCode() { return width * 31 + height; }
-    }
-    /** Where the panel goes: its top, the most it may take, the graph's room, and the largest text that shows every line. */
-    static final class Fit {
-        final int top, maxWidth, maxHeight, graph; float largest;
-        Fit(int top, int maxWidth, int maxHeight, int graph) { this.top = top; this.maxWidth = maxWidth; this.maxHeight = maxHeight; this.graph = graph; }
-        int textWidth(Screen s) { return maxWidth - 2 * s.dp(SIDE); }
-        int textHeight(Screen s) { return maxHeight - s.dp(TOP) - s.dp(graph); }
-        /** The size of a step: what was asked for if it fits; else the three stay apart, none under READABLE without need. */
-        float size(Screen s, int step) { return Math.min(s.sizes[step], Math.max(largest * STEPS[step], Math.min(largest, READABLE * s.density))); }
+        void circle(float cx, float cy, float r) {
+            for (int y = row(cy - r); y <= row(cy + r) && y < rows; ++y) for (int x = col(cx - r); x <= col(cx + r) && x < cols; ++x) {
+                float dx = Math.max(0, Math.max(x * cell - cx, cx - (x + 1) * cell)), dy = Math.max(0, Math.max(y * cell - cy, cy - (y + 1) * cell));
+                if (dx * dx + dy * dy < r * r) taken[y * cols + x] = true;
+            }
+            sum = null;
+        }
+        private int col(float x) { return Math.max(0, (int) Math.floor(x / cell)); }
+        private int row(float y) { return Math.max(0, (int) Math.floor(y / cell)); }
+        boolean free(float l, float t, float w, float h) {
+            if (l < 0 || t < 0 || l + w > width || t + h > height) return false;
+            if (sum == null) {
+                sum = new int[(cols + 1) * (rows + 1)];
+                for (int y = 0; y < rows; ++y) for (int x = 0; x < cols; ++x)
+                    sum[(y + 1) * (cols + 1) + x + 1] = (taken[y * cols + x] ? 1 : 0) + sum[y * (cols + 1) + x + 1] + sum[(y + 1) * (cols + 1) + x] - sum[y * (cols + 1) + x];
+            }
+            int x0 = col(l), y0 = row(t), x1 = Math.min(cols, (int) Math.ceil((l + w) / cell)), y1 = Math.min(rows, (int) Math.ceil((t + h) / cell)), c = cols + 1;
+            return sum[y1 * c + x1] - sum[y0 * c + x1] - sum[y1 * c + x0] + sum[y0 * c + x0] == 0;
+        }
+        /** The free place for a panel of w x h nearest to where it is wanted (wish: parts of the way from the left and the top), or null. */
+        int[] near(int w, int h, float[] wish) {
+            float wantX = margin + wish[0] * (width - 2 * margin - w), wantY = margin + wish[1] * (height - 2 * margin - h);
+            if (free(wantX, wantY, w, h)) return new int[] {(int) wantX, (int) wantY};
+            int[] best = null;
+            double least = Double.MAX_VALUE;
+            for (float y = margin; y + h <= height - margin; y += cell) for (float x = margin; x + w <= width - margin; x += cell) {
+                double d = Math.hypot(x - wantX, y - wantY);
+                if (d < least && free(x, y, w, h)) { least = d; best = new int[] {(int) x, (int) y}; }
+            }
+            return best;
+        }
     }
 
-    /** One line more than now is kept free, for "Paused" or "No new frames". */
-    static boolean fits(Fit f, Screen s, List<Row> rows, Font font, float px) {
-        if (f.textWidth(s) <= 0 || f.textHeight(s) <= 0) return false;
-        List<Row> all = new ArrayList<>(rows);
-        all.add(row(L.t("لا تصل إطارات جديدة", "No new frames")));
-        String text = flow(all, font, px, f.textWidth(s));
-        for (String l : text.split("\n")) if (font.width(l, px) > f.textWidth(s)) return false; // one reading is wider than the panel
-        return font.height(text, px, f.textWidth(s)) <= f.textHeight(s);
+    /** Where the player wants the panel: "0.25,0.5" as it was dragged there, else one of the corners. */
+    static float[] wish(String stored, int corner) {
+        try {
+            String[] p = stored.split(",");
+            float x = Float.parseFloat(p[0]), y = Float.parseFloat(p[1]);
+            if (p.length == 2 && x >= 0 && x <= 1 && y >= 0 && y <= 1) return new float[] {x, y};
+        } catch (RuntimeException ignored) { }
+        return new float[] {(corner & RIGHT) != 0 ? 1 : 0, (corner & BOTTOM) != 0 ? 1 : 0};
     }
-    private static final float LEAST = 4; // pixels: the search ends here
-    private static void grow(Fit f, Screen s, List<Row> rows, Font font, float from) {
-        float px = from;
-        while (px > LEAST && !fits(f, s, rows, font, px)) px -= Math.max(.5f, px * .02f);
-        f.largest = px;
+    /** The wish that a panel let go with its corner at x, y stands for. */
+    static String dropped(float x, float y, int w, int h, Ground g) {
+        return String.format(java.util.Locale.US, "%.4f,%.4f", part(x - g.margin, g.width - 2 * g.margin - w), part(y - g.margin, g.height - 2 * g.margin - h));
     }
-    /** Beside the free part if the text is readable there, else under it; then with a lower graph; and over it only
-     *  when nothing else shows every line at a readable size. */
-    static Fit fit(Screen s, List<Row> rows, Font font) { return fit(s, rows, font, GRAPH, LOW_GRAPH); }
-    /** With the graph's possible heights, the usual one first (TOP alone: no graph). The same for every corner: at the
-     *  right the screen is given mirrored, and at the bottom the panel ends where this place ends. */
-    static Fit fit(Screen s, List<Row> rows, Font font, int... graphs) {
-        int m = s.dp(MARGIN), wide = Math.min(Math.min(s.dp(320), s.width * 2 / 5), s.width - 2 * m), high = s.height - 2 * m;
-        float asked = s.sizes[2], enough = Math.min(asked, READABLE * s.density);
-        boolean free = s.freeBottom > 0;
-        Fit best = null;
-        for (int graph : graphs) {
-            Fit beside = new Fit(m, free ? Math.min(wide, s.freeLeft - s.dp(GAP) - m) : wide, high, graph);
-            grow(beside, s, rows, font, asked);
-            Fit f = beside;
-            if (free && beside.largest < asked) {
-                int top = s.freeBottom + s.dp(GAP);
-                Fit under = new Fit(top, wide, s.height - top - m, graph);
-                grow(under, s, rows, font, asked);
-                if (under.largest > beside.largest * 1.1f) f = under;
+    private static float part(float v, float of) { return of <= 0 ? 0 : Math.max(0, Math.min(1, v / of)); }
+
+    /** The panel's place and size, its text size, the graph's room (dp) and the view that fits there. */
+    static final class Fit {
+        final int left, top, width, height, graph; final String view; float px;
+        Fit(int left, int top, int width, int height, int graph, String view, float px) { this.left = left; this.top = top; this.width = width; this.height = height; this.graph = graph; this.view = view; this.px = px; }
+        int textWidth(float density) { return width - 2 * Math.round(SIDE * density); }
+        int textHeight(float density) { return height - Math.round(TOP * density) - Math.round(graph * density); }
+    }
+
+    /** The one line's readings with the graphs under them: only where the compact view has no place. */
+    static final String GRAPHS = "graphs", TIMINGS = "timings";
+    /** The views to try, the wanted one first: one that has no free place gives way to a smaller one. */
+    static String[] views(String wanted) { return wanted.equals(DETAIL) ? new String[] {DETAIL, TIMINGS, SHORT, GRAPHS, LINE} : wanted.equals(SHORT) ? new String[] {SHORT, GRAPHS, LINE} : new String[] {wanted}; }
+    private static final int[] WIDTHS = {320, 270, 230, 190, 160, 130, 100};
+
+    /** The best free place for the wanted view, else for a smaller one; null: not even one line has a free place, and then
+     *  nothing is shown. Larger text, the usual graph and a place near the wish count for more. open: what may never be covered;
+     *  the middle of the picture, where the kart is (middle; null: none), is left free by the larger views always, and by one
+     *  line while there is another place. */
+    static Fit fit(Ground open, float[] middle, String wanted, Function<String, List<Row>> rows, Font font, float asked, float[] wish) {
+        Ground clear = open;
+        if (middle != null) { clear = open.copy(); clear.rect(middle[0], middle[1], middle[2], middle[3]); }
+        float d = open.density, least = Math.min(asked, READABLE * d);
+        for (String view : views(wanted)) {
+            List<Row> all = new ArrayList<>(rows.apply(view));
+            boolean graph = !view.equals(LINE) && all.size() > 0 && views(wanted).length > 1;
+            if (graph && !view.equals(GRAPHS)) all.add(row(L.t("لا تصل إطارات جديدة", "No new frames"))); // a line kept free for it or for "Paused"
+            Fit best = null;
+            double cost = Double.MAX_VALUE;
+            for (float px = asked; ; px = Math.max(least, px * .92f)) {
+                int before = -1;
+                for (int w : WIDTHS) {
+                    int inner = Math.min(Math.round(w * d), open.width - 2 * open.margin) - 2 * Math.round(SIDE * d);
+                    if (inner <= 0) continue;
+                    String text = flow(all, font, px, inner);
+                    int widest = 0;
+                    for (String l : text.split("\n")) widest = Math.max(widest, (int) Math.ceil(font.width(l, px)));
+                    if (widest > inner) break; // one reading alone is wider: so it is in every narrower panel
+                    if (widest == before) continue;
+                    before = widest;
+                    int wide = widest + 2 * Math.round(SIDE * d) + Math.round((graph ? 6 : 2) * d), high = font.height(text, px, wide - 2 * Math.round(SIDE * d));
+                    for (int room : graph ? new int[] {GRAPH, LOW_GRAPH} : new int[] {TOP}) for (int k = 0; k < (middle == null || graph ? 1 : 2); ++k) {
+                        int h = high + Math.round(TOP * d) + Math.round(room * d);
+                        double c = 3 * (1 - px / asked) + (room == LOW_GRAPH ? .2 : 0) + k * .8;
+                        if (c >= cost) continue;
+                        int[] at = (k == 0 ? clear : open).near(wide, h, wish);
+                        if (at == null) continue;
+                        c += Math.hypot(at[0] - open.margin - wish[0] * (open.width - 2 * open.margin - wide), at[1] - open.margin - wish[1] * (open.height - 2 * open.margin - h)) / (250 * d);
+                        if (c < cost) { cost = c; best = new Fit(at[0], at[1], wide, h, room, view, px); }
+                    }
+                }
+                if (px <= least) break;
             }
-            if (f.largest >= enough) return f;
-            if (best == null || f.largest > best.largest) best = f;
+            if (best != null) return best;
         }
-        if (free) {
-            Fit over = new Fit(m, wide, high, graphs[graphs.length - 1]);
-            grow(over, s, rows, font, asked);
-            if (over.largest > best.largest) best = over;
-        }
-        return best;
+        return null;
     }
-    /** The readings change four times a second: the place and the size stay while the lines fit, and only get smaller,
-     *  so that the panel does not jump about. A new screen, language or view starts afresh. */
-    static void keep(Fit f, Screen s, List<Row> rows, Font font) { if (!fits(f, s, rows, font, f.largest)) grow(f, s, rows, font, f.largest); }
+    /** Whether the lines, and one more, still fit where the panel is. */
+    static boolean fits(Fit f, float density, List<Row> rows, Font font, float px) {
+        List<Row> all = new ArrayList<>(rows);
+        if (f.graph != TOP) all.add(row(L.t("لا تصل إطارات جديدة", "No new frames")));
+        String text = flow(all, font, px, f.textWidth(density));
+        for (String l : text.split("\n")) if (font.width(l, px) > f.textWidth(density)) return false;
+        return font.height(text, px, f.textWidth(density)) <= f.textHeight(density);
+    }
+    /** The readings change four times a second: the place and the size stay while the lines fit, and the text only gets smaller,
+     *  so that the panel does not jump about. False: it would be too small to read, and a new place is needed. */
+    static boolean keep(Fit f, float density, List<Row> rows, Font font) {
+        while (!fits(f, density, rows, font, f.px)) { if (f.px < READABLE * density * .9f) return false; f.px *= .97f; }
+        return true;
+    }
 
     /** An edge that moves a little with its numbers: follows at once when room is lost, else only for a clear gain. */
     static int steady(int kept, int now, int slack, boolean lessIsTighter) {
