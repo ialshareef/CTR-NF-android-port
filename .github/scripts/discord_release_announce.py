@@ -12,6 +12,8 @@ MESSAGE chooses what is posted:
   release-notes   what is new and what was tested, for #release-notes
   known-issues    the known limitations, for #known-issues; nothing is posted
                   when the notes have no such section
+  project-update  what changed and what still needs testing, for
+                  #project-updates; stable releases only
 
 Environment:
   GITHUB_EVENT_PATH         event JSON (a "release" object at top level)
@@ -296,6 +298,45 @@ def build_channel_payload(kind, rel, repo, server, test_label):
     }
 
 
+def bullets(text):
+    """The list items of a section, each on one line."""
+    return [re.sub(r"\s+", " ", b).strip() for b in re.findall(r"^[-*] +(.+(?:\n +\S.*)*)", text, flags=re.M)]
+
+
+def build_update_payload(rel, repo, server, test_label):
+    """The message for #project-updates, or None for a beta or for notes
+    without a list of what is new. Every line comes from the release notes."""
+    if release_type(rel)[0] != "Stable":
+        return None
+    tag = rel.get("tag_name") or ""
+    url = rel.get("html_url") or f"{server}/{repo}/releases/tag/{tag}"
+    notes = english_part(rel.get("body"))
+    new = bullets(main_sections(notes, ("what's new",), headings=False))
+    if not new:
+        return None
+    text = "**What changed**\n" + "\n".join(f"- {b}" for b in new)
+    untested = [re.sub(r"^\*\*Not tested:?\*\*:?\s*", "", b)
+                for b in bullets(main_sections(notes, ("testing status",), headings=False)) if b.startswith("**Not tested")]
+    if untested:
+        text += "\n\n**Not tested yet, your results help**\n" + "\n".join(f"- {b[:1].upper()}{b[1:]}" for b in untested)
+    embed = {
+        "title": (("[TEST] " if test_label else "") + f"📌 Project update: {PROJECT} {tag}")[:256],
+        "url": url,
+        "color": COLOR_STABLE,
+        "description": summarize_notes(text, url),
+    }
+    if rel.get("published_at"):
+        embed["timestamp"] = rel["published_at"]
+    return {
+        "username": "CTR port Release Bot",
+        "embeds": [embed],
+        "components": [{"type": 1, "components": [
+            {"type": 2, "style": 5, "label": "Release page", "url": url},
+            {"type": 2, "style": 5, "label": "Report your device", "url": f"{server}/{repo}/issues/new/choose"}]}],
+        "allowed_mentions": {"parse": []},
+    }
+
+
 def post(webhook, payload, with_components):
     query = {"wait": "true"}
     if with_components:
@@ -371,14 +412,16 @@ def main():
     invite = os.environ.get("DISCORD_INVITE_URL", "").strip()
     test_label = os.environ.get("TEST_LABEL") == "1"
     kind = os.environ.get("MESSAGE") or "announcement"
-    if kind not in ("announcement", "release-notes", "known-issues"):
+    if kind not in ("announcement", "release-notes", "known-issues", "project-update"):
         fail(f"Unknown MESSAGE: {kind}")
     if kind == "announcement":
         payload = build_payload(rel, repo, server, invite, test_label)
+    elif kind == "project-update":
+        payload = build_update_payload(rel, repo, server, test_label)
     else:
         payload = build_channel_payload(kind, rel, repo, server, test_label)
     if payload is None:
-        log("The release notes have no section on known limitations; nothing to post.")
+        log(f"{kind}: this release has nothing for this channel; nothing to post.")
         return
 
     apk = next((b["url"] for b in payload["components"][0]["components"]

@@ -1,9 +1,10 @@
 name: Discord release announcement
 
 # When a GitHub Release is published (stable, beta or pre-release), posts one
-# message to each of three channels of the CTR port Community: #announcements,
-# #release-notes and #known-issues. Each channel has a webhook secret of its own;
-# without the secret of one of the last two, that channel is skipped.
+# message to each of these channels of the CTR port Community: #announcements,
+# #release-notes, #known-issues and, for stable releases, #project-updates.
+# Each channel has a webhook secret of its own; without its secret, any channel
+# but #announcements is skipped.
 # Editing, deleting or unpublishing a release does not trigger it.
 on:
   release:
@@ -39,6 +40,10 @@ jobs:
             secret: DISCORD_KNOWN_ISSUES_WEBHOOK
             optional: "1"
             marker: discord-announced-known-issues
+          - message: project-update
+            secret: DISCORD_PROJECT_UPDATES_WEBHOOK
+            optional: "1"
+            marker: discord-announced-project-update
     steps:
       - name: Check out the announcement script
         uses: actions/checkout@v4

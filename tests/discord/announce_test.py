@@ -133,8 +133,21 @@ class Messages(unittest.TestCase):
         code, _, got, posted = self.run_it("known-issues", {**RELEASE, "body": "### What's new\n- x"})
         self.assertEqual((code, got, posted), (0, [], False))
 
+    def test_project_update(self):
+        body = BODY.replace("One phone.", "One phone.\n- **Speed:** 30 FPS.\n- **Not tested:** other phones. A real gamepad.").replace(
+            "New. @everyone", "It is new. More words. [Guide](https://x/y)")
+        _, _, got, posted = self.run_it("project-update", {**RELEASE, "body": body})
+        self.assertTrue(posted)
+        self.assertEqual(got[0]["embeds"][0]["description"],
+                         "**What changed**\n- **Panel.** It is new. More words. [Guide](https://x/y)\n\n**Not tested yet, your results help**\n- Other phones. A real gamepad.")
+        self.assertNotIn("Not tested yet", self.run_it("project-update")[2][0]["embeds"][0]["description"])
+
+    def test_project_update_is_for_stable_releases(self):
+        for release in ({**RELEASE, "tag_name": "v9.9.9-beta.1"}, {**RELEASE, "prerelease": True}, {**RELEASE, "body": "Text only."}):
+            self.assertEqual(self.run_it("project-update", release)[::2], (0, []))
+
     def test_english_only_and_nobody_is_pinged(self):
-        for kind in ("announcement", "release-notes", "known-issues"):
+        for kind in ("announcement", "release-notes", "known-issues", "project-update"):
             m = self.run_it(kind)[2][0]
             self.assertIsNone(re.search("[\u0621-\u064a]", json.dumps(m, ensure_ascii=False)), kind)
             self.assertNotIn("@everyone", json.dumps(m, ensure_ascii=False))
