@@ -190,7 +190,7 @@ final class TrackView extends View {
         if (menu) { w = Math.round(sceneW(fullW, fullH)); h = Math.round(sceneH(fullW, fullH)); }
         if (kept == null || keptW != fullW || keptH != fullH || keptMenu != menu) {
             forget();
-            if (menu) own = MenuPicture.load(getContext());
+            if (menu) { own = MenuPicture.load(getContext()); bundled = !MenuPicture.hasCustom(getContext()); }
             kept = own != null ? own : picture(Math.max(1, w / 2), Math.max(1, h / 2));
             keptW = fullW; keptH = fullH; keptMenu = menu;
             if (menu) side = panel(Math.max(1, fullW / 2), Math.max(1, fullH / 2));
@@ -228,7 +228,24 @@ final class TrackView extends View {
         again();
     }
     private void again() { if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33); }
-    /** The player's own picture: it comes slowly nearer and goes back, with small lights rising over it. It is never mirrored. */
+    /** The bundled picture: its kart, logo and mask stand between ART_L and ART_R of its width, and its top SKY rows (of ROWS) are only sky and leaves. */
+    private static final float ART_L = .158f, ART_R = .9435f;
+    private static final int ROWS = 96, SKY = 8;
+    private static boolean bundled; // whether own is the bundled one
+
+    /** Where the bundled picture goes in w x h: its scale, its left edge, its top edge and the sky added above it. It is made smaller than what fills the
+     *  height when its sides would be cut off, by a quarter at most; beside the buttons (flat) its right side is the one that is kept. */
+    static float[] place(float pw, float ph, float w, float h, boolean flat, float zoom, float sway) {
+        float least = Math.max(w / pw, h * .76f / ph), k = Math.min(Math.max(w / pw, h / ph), Math.max(least, w / (pw * (ART_R - ART_L)))) * zoom;
+        float x = (flat ? w - pw * ART_R * k : w / 2 - pw * (ART_L + ART_R) / 2 * k) + sway * pw * k, over = h - ph * k;
+        return new float[] {k, Math.max(w - pw * k, Math.min(0, x)), over > 0 ? over : over / 2, Math.max(0, over)};
+    }
+    /** How far down row i of the bundled picture is: the sky rows are drawn out, more the higher they are, to fill what is above the picture. */
+    static float row(int i, float ph, float[] at) {
+        float up = Math.max(0, 1 - i / (float) SKY);
+        return at[2] + ph * at[0] * i / ROWS - at[3] * up * up;
+    }
+    /** The player's own picture, or the bundled one: it comes slowly nearer and goes back, with small lights rising over it. It is never mirrored. */
     private void own(Canvas c, int fullW, int fullH) {
         boolean flat = fullW > fullH;
         float[] e = edge(fullW, fullH);
@@ -237,12 +254,23 @@ final class TrackView extends View {
         c.drawColor(Look.NIGHT);
         double beat = moves ? android.os.SystemClock.uptimeMillis() / 1000.0 : 0;
         float x0 = mirrored ? fullW - w : 0;
-        float[] p = MenuPicture.part(own.getWidth(), own.getHeight(), w, h, mirrored && flat ? w - e[0] : 0, flat && !mirrored ? e[0] : w, at + (float) Math.sin(beat * .35) * .006f, 1.02f + .02f * (float) Math.sin(beat * .5));
-        android.graphics.Matrix m = new android.graphics.Matrix();
-        m.setRectToRect(new android.graphics.RectF(p[0], p[1], p[2], p[3]), new android.graphics.RectF(x0, 0, x0 + w, h), android.graphics.Matrix.ScaleToFit.FILL);
         c.save();
         c.clipRect(x0, 0, x0 + w, h);
-        c.drawBitmap(own, m, still);
+        if (bundled && (mirrored || !flat)) {
+            float[] to = place(own.getWidth(), own.getHeight(), w, h, flat, 1.01f + .01f * (float) Math.sin(beat * .5), (float) Math.sin(beat * .35) * .003f);
+            float[] mesh = new float[(ROWS + 1) * 4];
+            for (int i = 0; i <= ROWS; ++i) {
+                mesh[i * 4] = x0 + to[1];
+                mesh[i * 4 + 2] = x0 + to[1] + own.getWidth() * to[0];
+                mesh[i * 4 + 1] = mesh[i * 4 + 3] = row(i, own.getHeight(), to);
+            }
+            c.drawBitmapMesh(own, 1, ROWS, mesh, 0, null, 0, still);
+        } else {
+            float[] p = MenuPicture.part(own.getWidth(), own.getHeight(), w, h, mirrored && flat ? w - e[0] : 0, flat && !mirrored ? e[0] : w, (bundled ? .5f : at) + (float) Math.sin(beat * .35) * .006f, 1.02f + .02f * (float) Math.sin(beat * .5));
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setRectToRect(new android.graphics.RectF(p[0], p[1], p[2], p[3]), new android.graphics.RectF(x0, 0, x0 + w, h), android.graphics.Matrix.ScaleToFit.FILL);
+            c.drawBitmap(own, m, still);
+        }
         if (moves) for (int i = 0; i < 16; ++i) {
             double way = (beat * (.05 + .013 * (i % 5)) + i * .381) % 1, sway = Math.sin(beat * 1.3 + i * 2.1);
             float x = x0 + w * (float) ((i * .618) % 1) + (float) sway * w * .015f, y = h * (float) (1 - way), r = Math.min(w, h) * (.003f + .0016f * (i % 3));
