@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The start screen's theme: gold for what is switched on or chosen, navy dialogs (Look.java has the rest). -->
+<resources>
+    <style name="Start" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FFFFB81F</item>
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:alertDialogTheme">@style/StartDialog</item>
+    </style>
+    <style name="StartDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFFFB81F</item>
+        <item name="android:colorBackgroundFloating">#FF101F48</item>
+    </style>
+    <color name="night">#FF081230</color>
+</resources>

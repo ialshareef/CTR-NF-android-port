@@ -19,7 +19,7 @@
         <activity android:name=".ControlsEditor" android:exported="false" android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|locale|layoutDirection" />
         <!-- The start screen: play and the settings (Launcher.java; Mods, Display, Drivers, Controls). -->
-        <activity android:name=".Launcher" android:exported="true" android:label="CTR port">
+        <activity android:name=".Launcher" android:exported="true" android:label="CTR port" android:theme="@style/Start">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

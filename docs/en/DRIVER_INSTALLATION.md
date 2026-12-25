@@ -2,7 +2,7 @@
 
 **English** · [العربية](../ar/DRIVER_INSTALLATION.md)
 
-Where: **Graphics → GPU Driver Manager**.
+Where: **Drivers**.
 
 - The app carries **Turnip** (Mesa's open Vulkan driver for Adreno GPUs), version 26.3.2. It is the default, the only one tested in races,
   and needs nothing from you. Trying another driver is optional.

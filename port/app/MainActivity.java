@@ -417,7 +417,7 @@ public final class MainActivity extends Activity {
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         root.addView(ending = panel);
-        PadFocus.frame(panel);
+        PadFocus.frame(panel, () -> { });
     }
     private Button button(String label, View.OnClickListener action) {
         Button b = new Button(this);

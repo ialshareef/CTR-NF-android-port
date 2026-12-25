@@ -3,9 +3,10 @@
 **English** · [العربية](../ar/USER_GUIDE.md)
 
 The app is called **CTR port** on the phone's home screen (from 0.9.0-beta; the package and the app's folders are
-unchanged, so updating keeps everything). The launcher is its start screen, with five pages: **Play**, **Graphics**,
-**Controls**, **Saves & Mods** and **Settings**. They are in a bar at the bottom in portrait and in a list at the side in
-landscape. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
+unchanged, so updating keeps everything). The launcher is its start screen, with six pages: **Play**, **Drivers**, **Graphics**,
+**Controls**, **Saves & Mods** and **Settings** (from 1.3.0; before that the drivers were on the Graphics page). It opens on the main menu:
+**PLAY** and a button for each page. On the other pages they are in a bar at the bottom in portrait and in a list at the side in
+landscape; the Back button returns to the main menu. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
 This guide describes **1.2.2**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
@@ -110,6 +111,15 @@ At the top centre of the game screen:
 A swipe inward from the right edge opens the
 [quick settings](GRAPHICS_SETTINGS.md#quick-settings-while-playing) without stopping the game.
 
+## Drivers
+
+| Part | What it does |
+|---|---|
+| Installed, Download | Your GPU, the driver in use (bundled Turnip by default), and the drivers on your phone. Find, download, add, compare or delete drivers; if one fails, the app goes back to a safe one by itself. |
+| Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
+
+More: [GPU driver](DRIVER_INSTALLATION.md).
+
 ## Graphics
 
 | Part | What it changes |
@@ -118,8 +128,6 @@ A swipe inward from the right edge opens the
 | Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 480p; 60 on the USA edition only), motion blur, and frame pacing (on by default, recommended) |
 | Measurements while playing | Device indicators (on by default) and the detailed measurement panel (off by default) |
 | ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
-| ▸ GPU Driver Manager | Your GPU, the driver in use (bundled Turnip by default), and the drivers on your phone. Find, download, add, compare or delete drivers; if one fails, the app goes back to a safe one by itself. |
-| ▸ GPU Driver Manager → Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
 
 More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLATION.md).
 
@@ -138,8 +146,8 @@ Bluetooth and USB (OTG) controllers are detected automatically and listed with t
 - **Remapping:** tap a PS4 button, then press the controller button you want for it. *Restore default buttons* undoes
   this. Sticks and analog triggers stay on their axes.
 - The game reads one controller (player 1). With several connected, any of them drives player 1.
-- **The app itself by controller** (from 1.1.0): the D-pad or left stick moves a white frame, ✕ or A selects, ○ or B goes back to
-  Play, L1 and R1 turn the pages. Dialogs and the pause menu work the same way. The touch controls editor is by touch only.
+- **The app itself by controller** (from 1.1.0): the D-pad or left stick moves a glowing frame, ✕ or A selects, ○ or B goes back to
+  the main menu, L1 and R1 turn the pages. Dialogs and the pause menu work the same way. The touch controls editor is by touch only.
 - The touch controls hide while you use a controller and come back when you touch the screen.
 
 ## Saves & Mods
@@ -190,6 +198,8 @@ while you play. All 48 trophies are listed with their grade, and unlocked ones s
 | Part | What it does |
 |---|---|
 | Language | The language of the app |
+| Menu sounds | The short sounds when the menu is used (from 1.3.0); on by default |
+| Saves | Opens the saves and their backups on **Saves & Mods** |
 | Updates | The installed version, the latest one on the project's GitHub Releases (marked Beta or Stable as published) and the update status; the check when the app opens can be turned off here |
 | ▸ Run log and diagnostics | Copies `game.log`, `game.log.old` and `crash.txt` (app crashes). **Export diagnostics report** writes a report to `files/diagnostics/` and copies it: device, driver, game, settings, mods, controls. It contains no personal data, no game files and no saves. |
 | ▸ Files and shader cache | Checks each game and boot file, can hash `eboot.bin` (SHA-256) to compare it with the mod packages, and measures reading speed. Shows the shader cache's size, with a button to delete it (the next start is slower). |

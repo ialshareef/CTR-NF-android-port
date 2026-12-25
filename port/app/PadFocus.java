@@ -1,6 +1,5 @@
 package dev.ctrnf.testapp;
 
-import android.graphics.drawable.GradientDrawable;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -62,19 +61,37 @@ final class PadFocus {
     }
     static void show(View v) {
         v.requestFocus();
-        v.requestRectangleOnScreen(new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight()), true);
+        int room = Math.round(16 * v.getResources().getDisplayMetrics().density); // for the frame and its glow
+        v.requestRectangleOnScreen(new android.graphics.Rect(0, -room, v.getWidth(), v.getHeight() + room), true);
     }
 
-    /** Draws a white frame round the item that has the focus. By touch nothing has it, and nothing is drawn. */
-    static void frame(ViewGroup root) {
+    /** The item that has the focus: a little larger, in a glowing golden frame and with a shadow. By touch nothing has it, and nothing is
+     *  drawn. moved: told of each move of the focus. */
+    static void frame(ViewGroup root, Runnable moved) {
         float d = root.getResources().getDisplayMetrics().density;
+        android.graphics.drawable.Drawable[] mine = {null};
+        unclip(root);
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((was, now) -> {
-            if (was != null && was.getForeground() instanceof Frame) was.setForeground(null);
+            if (was != null && mine[0] != null && was.getForeground() == mine[0]) {
+                was.setForeground(null);
+                was.animate().scaleX(1).scaleY(1).translationZ(0).setDuration(120);
+            }
             if (now == null || now.isInTouchMode() || now instanceof android.widget.ScrollView || now.getForeground() != null) return;
-            now.setForeground(new Frame(Math.round(2 * d), 10 * d));
+            now.setForeground(mine[0] = Look.focus(now, d));
+            float s = scale(now.getWidth(), now.getHeight(), d);
+            now.animate().scaleX(s).scaleY(s).translationZ(6 * d).setDuration(120);
+            moved.run();
         });
     }
-    private static final class Frame extends GradientDrawable {
-        Frame(int stroke, float radius) { setColor(0); setStroke(stroke, 0xffffffff); setCornerRadius(radius); }
+    /** 1.05, less for what is so large that it would grow out of the page: at most 9 dp on each side. */
+    static float scale(int w, int h, float d) { return 1 + Math.min(.05f, 18 * d / Math.max(1, Math.max(w, h))); }
+    /** What grows is not cut off by the row or panel it stands in. */
+    private static void unclip(View v) {
+        if (!(v instanceof ViewGroup)) return;
+        ViewGroup g = (ViewGroup) v;
+        boolean scrolls = g instanceof android.widget.ScrollView;
+        for (int i = 0; i < g.getChildCount(); ++i) scrolls |= g.getChildAt(i) instanceof android.widget.ScrollView; // what is scrolled away stays cut off
+        if (!scrolls) { g.setClipChildren(false); g.setClipToPadding(false); }
+        for (int i = 0; i < g.getChildCount(); ++i) unclip(g.getChildAt(i));
     }
 }

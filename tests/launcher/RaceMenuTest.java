@@ -1,0 +1,69 @@
+package dev.ctrnf.testapp;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+/** The start screen's race menu, as far as a computer can tell: texts readable over the brightest track (Look), the road's shape
+ *  (TrackView), the focus that stays on the screen (PadFocus.scale), the sounds (MenuSound), and that every page has its icon, its
+ *  names and its place in the menu. What it looks like is seen on a phone. Run: tests/launcher/run.sh */
+public class RaceMenuTest {
+    static int failed, passed;
+    static void check(boolean ok, String what) { if (ok) ++passed; else { ++failed; System.out.println("FAIL " + what); } }
+
+    public static void main(String[] args) throws Exception {
+        // ---- colours: WCAG asks 4.5 for small texts ----
+        int[] behind = {0xffffffff, 0xffffd257, 0xffff8a34, 0xff0a1a6e, 0xff000000};
+        int[] glass = {Look.PANEL_TOP, Look.PANEL, Look.INNER, Look.RAIL, 0xf41a3878, 0xf00d2050, Look.BUTTON_TOP, Look.BUTTON};
+        for (int b : behind) for (int g : glass) for (int t : new int[] {Look.WHITE, Look.GREY, Look.WARN, Look.GOOD, Look.BAD, Look.GOLD}) {
+            double c = Look.contrast(t, Look.over(g, b));
+            check(c >= 4.5, String.format("text %08x on %08x over %08x: %.1f", t, g, b, c));
+        }
+        for (int gold : new int[] {0xffffe066, 0xffffd04a, Look.ORANGE}) check(Look.contrast(Look.NIGHT, gold) >= 4.5, "dark letters on gold " + Integer.toHexString(gold));
+        check(Math.abs(Look.contrast(0xffffffff, 0xff000000) - 21) < .01 && Look.over(0x80ffffff, 0xff000000) == 0xff808080, "the measure itself");
+
+        // ---- the road: from the horizon to the bottom edge, wider all the way, on the screen ----
+        for (float[] s : new float[][] {{1116, 2480}, {2480, 1116}, {1600, 2560}, {720, 1280}}) {
+            float w = s[0], h = s[1], wide = 0, low = 0;
+            for (int i = 0; i <= 20; ++i) {
+                float t = i / 20f, m = TrackView.middle(t, w), hw = TrackView.half(t, w, h), y = TrackView.y(t, h);
+                check(hw > wide && y > low && m > 0 && m < w, "the road at " + t + " on " + w + "x" + h);
+                wide = hw; low = y;
+            }
+            check(Math.abs(low - h) < 1, "it reaches the bottom edge");
+        }
+        for (float phase = 0; phase < 1; phase += .1f) for (int i = 0; i < TrackView.SLICES; ++i) {
+            float near = TrackView.depth(i, phase), far = TrackView.depth(i + 1, phase);
+            check(near > far && near <= 1 && far > 0, "stripe " + i + " at " + phase);
+            check(phase == 0 || i == 0 || TrackView.depth(i, phase) > TrackView.depth(i, 0), "it comes towards the player");
+        }
+
+        // ---- the focus ----
+        check(Math.abs(PadFocus.scale(300, 150, 3) - 1.05f) < 1e-6, "1.05 for a button");
+        for (int w : new int[] {1, 100, 1008, 2300, 5000}) check((PadFocus.scale(w, 100, 3) - 1) * w / 2 <= 9 * 3 + .01, "at most 9 dp on a side, " + w);
+
+        // ---- the sounds: short, quiet, and they end in silence (no click) ----
+        for (int k = 0; k < 3; ++k) {
+            short[] s = MenuSound.tone(k);
+            int peak = 0;
+            for (short v : s) peak = Math.max(peak, Math.abs(v));
+            check(s.length > 500 && s.length < MenuSound.RATE / 5 && peak > 500 && peak < 32767 / 4, "sound " + k + ": " + s.length + " samples, peak " + peak);
+            check(s[0] == 0 && Math.abs(s[s.length - 1]) < 60, "sound " + k + " begins and ends in silence");
+        }
+
+        // ---- the pages ----
+        String src = new String(Files.readAllBytes(new File(System.getProperty("ctrnf.app", "port/app"), "Launcher.java").toPath()), StandardCharsets.UTF_8);
+        String icons = new String(Files.readAllBytes(new File(System.getProperty("ctrnf.app", "port/app"), "RaceIcon.java").toPath()), StandardCharsets.UTF_8);
+        int n = RaceIcon.NAMES.length;
+        for (String list : new String[] {"pageNames()", "navNames()"}) {
+            int a = src.indexOf("String[] " + list), b = src.indexOf("}; }", a);
+            check(src.substring(a, b).split("L\\.t\\(", -1).length - 1 == n, list + " names " + n + " pages");
+        }
+        for (String p : RaceIcon.NAMES) {
+            check(src.contains("            case \"" + p + "\": "), "the page " + p + " is built");
+            check(p.equals("settings") || icons.contains("case \"" + p + "\": "), "the page " + p + " has an icon");
+        }
+        System.out.println("RaceMenuTest: " + passed + " passed, " + failed + " failed");
+        if (failed > 0) System.exit(1);
+    }
+}

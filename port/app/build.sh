@@ -57,7 +57,7 @@ perl -0777 -pi -e "s|/home/\Q$me\E/|'/home/' . ('b' x length('$me')) . '/'|ge" "
 if grep -l -a "/home/$me/" "$work"/lib/arm64-v8a/*.so; then echo "the user name is still in the libraries above" >&2; exit 1; fi
 cd "$work"
 "$tools/aapt2" compile --dir "$here/res" -o res.zip
-"$tools/aapt2" link --manifest "$here/AndroidManifest.xml" -A assets -R res.zip -I "$jar" -o base.apk
+"$tools/aapt2" link --manifest "$here/AndroidManifest.xml" -A assets --auto-add-overlay -R res.zip -I "$jar" -o base.apk
 javac -Xlint:-options --release 11 -cp "$jar" -d classes "$here"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java"
 "$tools/d8" --release --min-api 30 --lib "$jar" --output . $(find classes -name '*.class')
 zip -q base.apk classes.dex lib/arm64-v8a/*

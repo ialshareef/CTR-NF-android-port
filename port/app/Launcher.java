@@ -42,8 +42,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
-/** The app's start screen: five pages, in a bar at the bottom of a narrow screen and at the side of a wide one. Play
- *  (the game's state and the PLAY button), Graphics & Performance, Controls (touch, gamepad), Saves & Mods (saves,
+/** The app's start screen: a race game's main menu (PLAY, the other pages, the state of the
+ *  next start) and five pages, with a bar at the bottom of a narrow screen and at the side of a wide one: Drivers, Graphics & Performance, Controls (touch, gamepad), Saves & Mods (saves,
  *  mods, DLC, achievements) and Settings & About (language, updates, logs, files, defaults, licences). What is rarely
  *  needed is folded under its title (fold, details). Every option is tied to what the game or the app really does; what the
  *  Android port cannot do is said so, never offered. Every choice is stored under settings/ (beside the saves, never
@@ -51,15 +51,12 @@ import java.util.Properties;
  *  "progress" (a test save folder: then Play, Saves and Achievements use only that folder). */
 public final class Launcher extends Activity implements InputManager.InputDeviceListener {
     private static final int PICK_DRIVER = 1;
-    private static final String[] PAGES = {"play", "graphics", "controls", "saves", "settings"};
-    private static final String[] PAGE_ICONS = {"▶", "🎨", "🎮", "💾", "⚙"};
-    private static String[] pageNames() { return new String[] {L.t("اللعب", "Play"), L.t("الرسوم والأداء", "Graphics & Performance"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات وحول التطبيق", "Settings & About")}; }
+    private static final String[] PAGES = RaceIcon.NAMES;
+    private static String[] pageNames() { return new String[] {L.t("اللعب", "Play"), L.t("مدير تعريفات الرسوم", "GPU Driver Manager"), L.t("الرسوم والأداء", "Graphics & Performance"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات وحول التطبيق", "Settings & About")}; }
     /** The names under the icons of the bottom bar and in the side menu: one or two words. */
-    private static String[] navNames() { return new String[] {L.t("اللعب", "Play"), L.t("الرسوم", "Graphics"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات", "Settings")}; }
+    private static String[] navNames() { return new String[] {L.t("اللعب", "Play"), L.t("التعريفات", "Drivers"), L.t("الرسوم", "Graphics"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات", "Settings")}; }
 
-    private final int white = Color.WHITE, grey = Color.rgb(170, 178, 190), warn = Color.rgb(255, 190, 90), good = Color.rgb(140, 220, 150),
-        bad = Color.rgb(255, 120, 120), bg = Color.rgb(16, 20, 28), card = Color.rgb(28, 34, 46), rail = Color.rgb(22, 27, 37),
-        accent = Color.rgb(255, 138, 31);
+    private final int white = Look.WHITE, grey = Look.GREY, warn = Look.WARN, good = Look.GOOD, bad = Look.BAD, card = Look.PANEL, rail = Look.RAIL, accent = Look.GOLD;
     private LinearLayout page;
     private ScrollView scroll;
     private String current = "play", controlsTab = "touch", savesTab = "saves", testProgress;
@@ -131,8 +128,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (state.containsKey("nav")) navChoice = state.getBoolean("nav");
         }
         registerReceiver(installStatus, new android.content.IntentFilter(Updater.STATUS_ACTION), RECEIVER_NOT_EXPORTED);
-        getWindow().setStatusBarColor(bg);
-        getWindow().setNavigationBarColor(bg);
+        getWindow().setStatusBarColor(0); // the track goes on behind the phone's bars
+        getWindow().setNavigationBarColor(0);
+        getWindow().setDecorFitsSystemWindows(false);
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -153,6 +151,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         super.onPause();
         ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(this);
     }
+    @Override protected void onStop() { super.onStop(); sound.close(); TrackView.forget(); }
     @Override public void onInputDeviceAdded(int id) { if (onGamepad()) build(); }
     @Override public void onInputDeviceRemoved(int id) { if (onGamepad()) build(); }
     @Override public void onInputDeviceChanged(int id) { }
@@ -181,9 +180,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         PadFocus.Kept kept = !byPad || turned ? null : placed || !shown.equals(before) ? PadFocus.Kept.of(shell, getCurrentFocus()) : unplaced;
         unplaced = kept;
         placed = false;
-        FrameLayout root = new FrameLayout(this);
+        sound.on = !Mods.load(appState(this)).getProperty(MenuSound.KEY, "1").equals("0");
+        GameInfo g = GameInfo.read(this);
+        boolean menu = atMenu(g), turnedPage = before != null && !before.equals(shown + (menu ? "/menu" : ""));
+        if (menu) shown += "/menu";
+        FrameLayout behind = new FrameLayout(this), root = new FrameLayout(this);
+        behind.addView(new TrackView(this, menu), new FrameLayout.LayoutParams(-1, -1));
+        behind.addView(root, new FrameLayout.LayoutParams(-1, -1));
         shell = root;
-        root.setBackgroundColor(bg);
         root.setLayoutDirection(L.direction());
         root.setTextDirection(L.en() ? View.TEXT_DIRECTION_LTR : View.TEXT_DIRECTION_RTL); // paragraphs follow the language, not their first letter
         root.setOnApplyWindowInsetsListener((v, in) -> { // Android 15 draws apps edge to edge: keep clear of the bars and the camera
@@ -194,7 +198,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         boolean wide = wide();
-        if (wide) root.addView(row, new FrameLayout.LayoutParams(-1, -1));
+        if (wide || menu) root.addView(row, new FrameLayout.LayoutParams(-1, -1));
         else { // the page with the bar of pages under it
             LinearLayout all = new LinearLayout(this);
             all.setOrientation(LinearLayout.VERTICAL);
@@ -203,26 +207,27 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             root.addView(all, new FrameLayout.LayoutParams(-1, -1));
         }
         navOpen = navChoice != null ? navChoice : wide;
-        if (wide) row.addView(nav(navOpen), new LinearLayout.LayoutParams(navOpen ? dp(180) : dp(56), -1));
+        boolean railed = wide && !menu;
+        if (railed) row.addView(nav(navOpen), new LinearLayout.LayoutParams(navOpen ? dp(180) : dp(56), -1));
 
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         row.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(wide ? 8 : 18), 0, dp(16), 0);
+        bar.setPaddingRelative(dp(railed ? 8 : 18), 0, dp(16), 0);
         bar.setMinimumHeight(dp(48));
-        TextView menu = new TextView(this);
-        menu.setText("☰");
-        menu.setTextSize(20);
-        menu.setTextColor(white);
-        menu.setPadding(dp(12), dp(4), dp(12), dp(4));
-        finger(menu);
-        menu.setContentDescription(L.t("القائمة", "Menu"));
-        menu.setOnClickListener(v -> { navChoice = !navOpen; build(); });
-        if (wide) bar.addView(menu);
+        TextView drawer = new TextView(this);
+        drawer.setText("☰");
+        drawer.setTextSize(20);
+        drawer.setTextColor(white);
+        drawer.setPadding(dp(12), dp(4), dp(12), dp(4));
+        finger(drawer);
+        drawer.setContentDescription(L.t("القائمة", "Menu"));
+        drawer.setOnClickListener(v -> { navChoice = !navOpen; build(); });
+        if (railed) bar.addView(drawer);
         TextView back = null;
-        if (fetching() || browsing()) { // a page of its own inside this one
+        if (!menu && !(current.equals("play") && !setupOpen)) { // every page goes back to the main menu, one inside a page to that page
             back = new TextView(this);
             back.setText(L.ar() ? "→" : "←");
             back.setTextSize(22);
@@ -230,30 +235,29 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             back.setPadding(dp(4), dp(4), dp(14), dp(4));
             finger(back);
             back.setContentDescription(L.t("رجوع", "Back"));
-            back.setOnClickListener(v -> { if (steady()) leaveFetch(); });
+            back.setOnClickListener(v -> { if (steady()) goBack(); });
             bar.addView(back);
         }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : back != null ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
-        title.setTextSize(17);
-        title.setTextColor(white);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setText(menu ? "CTR port" : browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : fetching() ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
+        title.setTextSize(menu ? 26 : 18);
+        title.setTextColor(menu ? accent : white);
+        Look.title(title);
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        GameInfo g = GameInfo.read(this);
         TextView chip = new TextView(this);
         chip.setText(g.sfo ? GameInfo.regionArabic(g.title) + " " + g.version : L.t("لا لعبة", "No game"));
         chip.setTextColor(g.ready() ? good : warn);
         chip.setTextSize(12);
         chip.setPadding(dp(10), dp(4), dp(10), dp(4));
         chip.setBackground(round(card, dp(12)));
-        if (!current.equals("play") || setupOpen || !g.ready()) bar.addView(chip); // the Play page's first lines say it
+        if (!menu) bar.addView(chip); // the main menu's PLAY button says it
         TextView lang = new TextView(this); // the language, by its own name: a list of all (kept in settings/app.properties)
         lang.setText("🌐 " + L.current().nativeName);
         lang.setTextColor(white);
         lang.setTextSize(13);
         lang.setTypeface(Typeface.DEFAULT_BOLD);
-        lang.setBackground(new android.graphics.drawable.InsetDrawable(round(Color.rgb(52, 60, 76), dp(12)), 0, dp(10), 0, dp(10))); // looks smaller than it is to touch
+        lang.setBackground(new android.graphics.drawable.InsetDrawable(Look.button(dp(1)), 0, dp(8), 0, dp(8))); // looks smaller than it is to touch
         lang.setPadding(dp(12), dp(4), dp(12), dp(4));
         finger(lang);
         lang.setContentDescription(L.t("اللغة: ", "Language: ") + L.current().nativeName);
@@ -261,7 +265,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
-        fitTitle(title, back != null ? back : wide ? menu : null, chip, lang, wide ? navOpen ? 180 : 56 : 10);
+        fitTitle(title, new View[] {back, railed ? drawer : null}, chip, lang, railed ? navOpen ? 180 : 56 : 10);
         column.addView(bar);
 
         scroll = new ScrollView(this);
@@ -270,16 +274,28 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page.setPadding(dp(18), dp(4), dp(18), dp(40));
         scroll.addView(page);
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (menu) {
+            column.addView(stateBar(), new LinearLayout.LayoutParams(-1, -2));
+            column.setLayerType(View.LAYER_TYPE_HARDWARE, null); // kept as one picture while only the track behind it moves
+        }
         switch (current) {
-            case "play": play(g); break;
-            case "graphics": if (fetching()) driverFetch(); else graphics(g); break;
+            case "play": if (menu) mainMenu(g); else setupPage(g); break;
+            case "drivers": drivers(g); break;
+            case "graphics": graphics(g); break;
             case "controls": controlsPage(); break;
             case "saves": savesAndMods(g); break;
             case "settings": settings(g); break;
         }
         localize(root);
-        setContentView(root);
-        PadFocus.frame(root);
+        setContentView(behind);
+        PadFocus.frame(root, () -> { if (byPad && android.os.SystemClock.uptimeMillis() - builtAt > 250) sound.play(MenuSound.MOVE); });
+        builtAt = android.os.SystemClock.uptimeMillis();
+        if (turnedPage) { // slides in from the side its button stands on
+            float from = dp(28) * (index(current) >= index(before.split("/")[0]) ? 1 : -1) * (L.ar() ? -1 : 1);
+            column.setAlpha(0);
+            column.setTranslationX(from);
+            column.animate().alpha(1).translationX(0).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator());
+        }
         Integer y = scrollAt.get(shown);
         ScrollView made = scroll;
         made.post(() -> {
@@ -289,7 +305,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (byPad) { // the focus stays where it was; on a page turned to with L1 or R1, on its first item
             LinearLayout top = page;
             scroll.post(() -> {
-                if (kept != null) kept.restore(root);
+                View left = menu && cameFrom != null ? root.findViewWithTag(cameFrom) : null;
+                cameFrom = null;
+                if (left != null) PadFocus.show(left);
+                else if (kept != null) kept.restore(root);
                 else if (top.restoreDefaultFocus() && root.findFocus() != null) PadFocus.show(root.findFocus());
             });
         }
@@ -337,9 +356,22 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
-    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; open.remove(FETCH); open.remove(BROWSE); build(); }
+    private void turnTo(String p) { if (!steady()) return; sound.play(MenuSound.CHOOSE); turned = byPad; go(p); }
+    private void go(String p) { current = p; setupOpen = false; open.remove(FETCH); open.remove(BROWSE); build(); }
+    /** The main menu is on screen: a game was found, and its setup is not open. */
+    private boolean atMenu(GameInfo g) { return current.equals("play") && !setupOpen && g.where.state.isEmpty(); }
+    /** One step back: from a page inside a page to that page, from any other to the main menu. False: there is nothing to go back to. */
+    private boolean goBack() {
+        if (!fetching() && !browsing() && current.equals("play") && !setupOpen) return false;
+        sound.play(MenuSound.BACK);
+        if (fetching() || browsing()) leaveFetch(); else { setupNote = filesNote = null; cameFrom = current; turned = byPad; go("play"); }
+        return true;
+    }
+    private final MenuSound sound = new MenuSound();
+    private String cameFrom; // the page that was left for the main menu: a controller is put back on its button
+    private long builtAt;
 
-    /** The five pages at the bottom of a narrow screen, always in reach of the thumb: icon and name. The names keep one
+    /** The pages at the bottom of a narrow screen, always in reach of the thumb: icon and name. The names keep one
      *  size whatever the phone's font size, small enough for the longest of them, so that the bar stays a bar. */
     private View bottomBar() {
         LinearLayout l = new LinearLayout(this);
@@ -357,23 +389,28 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER_HORIZONTAL);
             item.setPadding(dp(2), dp(5), dp(2), dp(5));
-            if (here) item.setBackground(round(accent, dp(12)));
-            for (int k = 0; k < 2; ++k) {
-                TextView t = new TextView(this);
-                t.setText(k == 0 ? PAGE_ICONS[i] : names[i]);
-                t.setTextSize(TypedValue.COMPLEX_UNIT_PX, k == 0 ? dp(19) : size);
-                t.setTextColor(here ? Color.BLACK : k == 0 ? white : grey);
-                if (here) t.setTypeface(Typeface.DEFAULT_BOLD);
-                t.setGravity(Gravity.CENTER);
-                t.setMaxLines(k == 0 ? 1 : 2);
-                item.addView(t, new LinearLayout.LayoutParams(-1, -2));
-            }
+            if (here) item.setBackground(Look.chosen(dp(1), 12));
+            item.addView(icon(to, 24, here ? Look.NIGHT : white));
+            TextView t = new TextView(this);
+            t.setText(names[i]);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+            t.setTextColor(here ? Look.NIGHT : grey);
+            if (here) t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setGravity(Gravity.CENTER);
+            t.setMaxLines(2);
+            item.addView(t, new LinearLayout.LayoutParams(-1, -2));
             item.setContentDescription(pageNames()[i]);
             item.setSelected(here);
             item.setOnClickListener(v -> turnTo(to));
             l.addView(item, new LinearLayout.LayoutParams(0, -1, 1));
         }
         return l;
+    }
+
+    private android.widget.ImageView icon(String name, int size, int color) {
+        android.widget.ImageView i = new android.widget.ImageView(this);
+        i.setImageDrawable(new RaceIcon(name, dp(size), color));
+        return i;
     }
 
     private View nav(boolean labels) {
@@ -391,21 +428,24 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         TextView head = new TextView(this);
         head.setText(labels ? "CTR port" : "CTR");
         head.setTextColor(accent);
-        head.setTypeface(Typeface.DEFAULT_BOLD);
-        head.setTextSize(labels ? 15 : 12);
+        Look.title(head);
+        head.setTextSize(labels ? 17 : 12);
         head.setGravity(Gravity.CENTER);
         head.setPadding(0, dp(4), 0, dp(14));
         l.addView(head);
         for (int i = 0; i < PAGES.length; ++i) {
             final String p = PAGES[i];
             TextView t = new TextView(this);
-            t.setText(labels ? PAGE_ICONS[i] + "   " + navNames()[i] : PAGE_ICONS[i]);
-            t.setTextSize(labels ? 14 : 18);
-            if (labels) for (int sp = 13; sp >= 10 && t.getPaint().measureText(t.getText().toString()) > dp(180 - 36); --sp) t.setTextSize(sp); // the name stays beside its icon
-            t.setTextColor(p.equals(current) ? Color.BLACK : white);
+            t.setText(labels ? navNames()[i] : "");
+            t.setTextSize(14);
+            if (labels) for (int sp = 13; sp >= 10 && t.getPaint().measureText(t.getText().toString()) > dp(180 - 36 - 34); --sp) t.setTextSize(sp); // the name stays beside its icon
+            t.setTextColor(p.equals(current) ? Look.NIGHT : white);
+            t.setCompoundDrawablesRelative(new RaceIcon(p, dp(22), p.equals(current) ? Look.NIGHT : white), null, null, null);
+            t.setCompoundDrawablePadding(labels ? dp(12) : 0);
             t.setGravity(labels ? Gravity.CENTER_VERTICAL | Gravity.START : Gravity.CENTER);
-            t.setPadding(dp(10), dp(12), dp(10), dp(12));
-            t.setBackground(p.equals(current) ? round(accent, dp(10)) : null);
+            t.setPadding(dp(labels ? 10 : 9), dp(12), dp(labels ? 10 : 9), dp(12));
+            t.setMinHeight(dp(46));
+            t.setBackground(p.equals(current) ? Look.chosen(dp(1), 10) : null);
             t.setContentDescription(pageNames()[i]);
             t.setOnClickListener(v -> turnTo(p));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -441,7 +481,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         b.setAllCaps(false);
         b.setTextColor(white);
         b.setTextSize(14);
-        b.setBackground(round(Color.rgb(52, 60, 76), dp(10)));
+        b.setBackground(Look.button(dp(1)));
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(6);
@@ -463,7 +503,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout outer = page, p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
         p.setPadding(dp(16), dp(10), dp(16), dp(12));
-        p.setBackground(round(card, dp(14)));
+        p.setBackground(Look.panel(dp(1)));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(10);
         outer.addView(p, lp);
@@ -518,9 +558,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             c.setText(names[i]);
             c.setTextSize(14);
             c.setGravity(Gravity.CENTER);
-            c.setTextColor(k.equals(at) ? Color.BLACK : white);
+            c.setTextColor(k.equals(at) ? Look.NIGHT : white);
             c.setPadding(dp(8), dp(9), dp(8), dp(9));
-            c.setBackground(round(k.equals(at) ? accent : card, dp(18)));
+            c.setBackground(k.equals(at) ? Look.chosen(dp(1), 18) : Look.glass(Look.PANEL, Look.PANEL, dp(18), dp(1), Look.STEEL));
             c.setOnClickListener(v -> { if (!steady()) return; to.accept(k); build(); });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
             if (i % inRow > 0) lp.setMarginStart(dp(6));
@@ -539,16 +579,17 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page.addView(s, new LinearLayout.LayoutParams(-1, -2));
         return s;
     }
-    private void head(String title) { text(title, 17, white).setTypeface(Typeface.DEFAULT_BOLD); }
+    private void head(String title) { Look.title(text(title, 17, white)); }
 
     /** A long page name in a long-worded language stays on one line, never cut inside a word: where it does not fit, the
      *  edition's chip goes first (the Play page's card and the Mods page say it too), then the letters get smaller. */
     /** At least 48 dp each way, the size Android asks for what is touched. */
     private void finger(TextView t) { t.setMinHeight(dp(48)); t.setMinWidth(dp(48)); t.setGravity(Gravity.CENTER); }
-    private void fitTitle(TextView title, TextView menu, TextView chip, TextView lang, int railDp) {
+    private void fitTitle(TextView title, View[] before, TextView chip, TextView lang, int railDp) {
         int any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
-        for (View v : new View[] {menu, chip, lang}) if (v != null) v.measure(any, any);
-        float room = dp(getResources().getConfiguration().screenWidthDp - railDp - 8 - 16 - 8) - (menu == null ? 0 : menu.getMeasuredWidth()) - lang.getMeasuredWidth();
+        for (View v : new View[] {chip, lang}) v.measure(any, any);
+        float room = dp(getResources().getConfiguration().screenWidthDp - railDp - 8 - 16 - 8) - lang.getMeasuredWidth();
+        for (View v : before) if (v != null) { v.measure(any, any); room -= v.getMeasuredWidth(); }
         String s = title.getText().toString();
         if (title.getPaint().measureText(s) > room - chip.getMeasuredWidth() - dp(6)) chip.setVisibility(View.GONE);
         else return;
@@ -851,35 +892,90 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     // ================================ Play ================================
-    private void play(GameInfo g) {
-        // the setup page by itself while no game is found or one must be chosen (first start), or when opened from Play
-        if (setupOpen || !g.where.state.isEmpty()) { setupPage(g); return; }
-        LinearLayout outer = page, left = null;
-        // two columns where the status values get 110 dp or more; a narrower screen has them one under the other
-        if (wide() && (getResources().getConfiguration().screenWidthDp - (navOpen ? 180 : 56) - 50) * .6f - 182 >= 110) { // status on one side, PLAY and the log on the other
-            LinearLayout two = new LinearLayout(this);
-            two.setOrientation(LinearLayout.HORIZONTAL);
-            left = new LinearLayout(this); left.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout right = new LinearLayout(this); right.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 3); lp.setMarginEnd(dp(14));
-            two.addView(left, lp);
-            two.addView(right, new LinearLayout.LayoutParams(0, -2, 2));
-            outer.addView(two);
-            page = left;
-            playStatus(g);
-            playerName();
-            adviseGraphics();
-            playDetails(g);
-            page = right;
-            playButton(g);
-            page = outer;
-            return;
-        }
-        playStatus(g);
-        playerName();
-        adviseGraphics();
+    /** The main menu: PLAY, the five other pages, and under them what the next start will be like. What needs a look (a refused mod, a
+     *  driver that failed, a first suggestion) stands above the pages. */
+    private void mainMenu(GameInfo g) {
+        List<Mods.Mod> mods = Mods.list(this);
+        int on = 0, broken = 0;
+        for (Mods.Mod m : mods) if (m.enabled) { if (m.problem == null) ++on; else ++broken; }
+        String active = Drivers.active(this);
+        Properties gr = Mods.load(Mods.graphicsState(this));
+        boolean look = broken > 0 || !g.ready() || !Drivers.fine(this, active) && !active.equals(Drivers.BUNDLED) || testProgress != null;
         playButton(g);
+        if (look) playStatus(g);
+        adviseGraphics();
+        int pads = Gamepad.connected().size();
+        String[] says = {null, L.ltr(brief(Drivers.title(this, active))), Mods.presetName(gr) + " · " + Mods.resolution(gr) + "p",
+            pads > 0 ? L.t("يد التحكم", "Gamepad") : L.t("أزرار اللمس", "Touch controls"), on + L.t(" مفعّل", " on"), L.current().nativeName};
+        boolean wide = wide();
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        for (int i = 1; i < PAGES.length; ++i) all.addView(tile(PAGES[i], navNames()[i], pageNames()[i], says[i], wide), wide ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        page.addView(all, lp);
+        if (!look) playStatus(g);
+        playerName();
         playDetails(g);
+    }
+    /** One of the pages on the main menu: its icon, its name and what is chosen there now. */
+    private View tile(String to, String name, String full, String says, boolean upright) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(upright ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        t.setGravity(upright ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
+        t.setBackground(Look.slant(this, 0xf41a3878, 0xf00d2050, Look.EDGE, false));
+        t.setPadding(dp(upright ? 16 : 26), dp(upright ? 12 : 8), dp(upright ? 16 : 22), dp(8));
+        t.setMinimumHeight(dp(upright ? 96 : 62));
+        t.addView(icon(to, upright ? 32 : 34, accent));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        for (int k = 0; k < 2; ++k) {
+            TextView w = new Words(this);
+            w.setText(k == 0 ? name.toUpperCase(L.locale()) : says);
+            w.setTextSize(k == 0 ? upright ? 14 : 18 : 12);
+            w.setTextColor(k == 0 ? white : grey);
+            if (k == 0) Look.title(w);
+            w.setMaxLines(k == 0 || upright ? 2 : 1);
+            w.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            w.setTextAlignment(upright ? View.TEXT_ALIGNMENT_CENTER : View.TEXT_ALIGNMENT_VIEW_START);
+            words.addView(w, new LinearLayout.LayoutParams(-1, -2));
+        }
+        LinearLayout.LayoutParams lp = upright ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+        if (upright) lp.topMargin = dp(4); else lp.setMarginStart(dp(16));
+        t.addView(words, lp);
+        t.setContentDescription(full + ". " + says);
+        t.setTag(to);
+        t.setOnClickListener(v -> turnTo(to));
+        return t;
+    }
+    /** A driver's name without its maker in brackets and what follows: the driver manager tells all of it. */
+    private static String brief(String driver) { return driver.replaceFirst("\\s*\\(@.*", ""); }
+    /** The thin line at the bottom of the main menu: the app's version, the GPU with its driver, and the search for an update. */
+    private View stateBar() {
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setBackgroundColor(rail);
+        l.setPadding(dp(18), 0, dp(10), 0);
+        Drivers.Phone phone = Drivers.phone(this);
+        TextView t = new TextView(this);
+        t.setText(L.ltr("v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
+        t.setTextColor(grey);
+        t.setTextSize(11);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        l.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        Updater.Result r = Updater.last;
+        boolean news = r != null && r.newer && r.latest != null;
+        TextView u = new TextView(this);
+        u.setText(news ? "⬆ " + L.ltr(r.latest.versionName) : "⟳");
+        u.setTextColor(news ? warn : white);
+        u.setTextSize(news ? 13 : 19);
+        u.setPadding(dp(10), 0, dp(10), 0);
+        finger(u);
+        u.setContentDescription(news ? L.t("تحديث متاح: ", "Update available: ") + r.latest.versionName : L.t("التحقق من التحديثات", "Check for Updates"));
+        u.setOnClickListener(v -> { if (!steady()) return; turnTo("settings"); if (!news && !checking && downloading == null) manualCheck(); });
+        l.addView(u);
+        return l;
     }
     /** What a player asks before PLAY: which game, are its boot files there, which graphics. Anything that needs attention
      *  (a driver that failed, a refused mod, a test start) is shown here too; all the rest is under Details. */
@@ -890,6 +986,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             TextView t = text("Crash Team Racing Nitro-Fueled", 18, white);
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setTextDirection(View.TEXT_DIRECTION_LTR);
+            t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START); // at the panel's side, also right to left
             boolean fine = g.sfo && "01.21".equals(g.version) && !g.source.equals("conflict") && !g.source.equals("manual");
             status(L.t("نسخة اللعبة", "Game edition"), g.sfo ? GameInfo.regionArabic(g.region) + " " + L.ltr(g.version + " (" + g.title + ")")
                 + (GameInfo.EUROPE.equals(g.region) ? L.t(" — اختباراتها أقل من الأمريكية", " — tested less than the USA edition") : "") : g.regionLine(), fine && GameFolder.known(g.title) ? good : warn);
@@ -1047,12 +1144,25 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void playButton(GameInfo g) {
         Properties app = Mods.load(appState(this));
         Button p = new Button(this);
-        p.setText(g.ready() ? "▶  " + L.t("العب", "PLAY") : L.t("العب", "PLAY") + " — " + g.problem);
         p.setAllCaps(false);
-        p.setTextSize(g.ready() ? 24 : 14);
-        p.setTypeface(Typeface.DEFAULT_BOLD);
-        p.setTextColor(g.ready() ? Color.BLACK : grey);
-        p.setBackground(round(g.ready() ? accent : Color.rgb(60, 64, 72), dp(16)));
+        if (g.ready()) { // the word, and under it which game it starts
+            String word = L.t("العب", "PLAY"), game = GameInfo.regionArabic(g.region) + " " + L.ltr(g.version);
+            android.text.SpannableString both = new android.text.SpannableString(word + "\n" + game);
+            both.setSpan(new android.text.style.RelativeSizeSpan(.4f), word.length() + 1, both.length(), 0);
+            p.setText(both);
+            p.setTextSize(32);
+            Look.title(p);
+            p.setShadowLayer(0, 0, 0, 0);
+            p.setCompoundDrawablesRelative(new RaceIcon("play", dp(44), Look.NIGHT), null, new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(0), dp(22)), null); // the empty one keeps the word in the middle
+            for (android.graphics.drawable.Drawable d : p.getCompoundDrawablesRelative()) if (d != null) d.setBounds(0, 0, dp(44), dp(44));
+            p.setPadding(dp(30), 0, dp(30), dp(2));
+        } else {
+            p.setText(L.t("العب", "PLAY") + " — " + g.problem);
+            p.setTextSize(14);
+            p.setTypeface(Typeface.DEFAULT_BOLD);
+        }
+        p.setTextColor(g.ready() ? Look.NIGHT : grey);
+        p.setBackground(g.ready() ? Look.slant(this, 0xffffe066, Look.ORANGE, 0xfffff3b0, true) : Look.slant(this, 0xf0303a5c, 0xf0202844, Look.STEEL, false));
         p.setEnabled(g.ready());
         p.setFocusedByDefault(true); // what a controller is on first
         p.setOnClickListener(v -> {
@@ -1076,17 +1186,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             i.putExtra("mode", mode.toString());
             startActivity(i);
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? 76 : 60));
-        lp.topMargin = dp(14);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? wide() ? 88 : 104 : 60));
+        lp.topMargin = dp(wide() ? 2 : 60); // upright there is room to see the track
         page.addView(p, lp);
         if (!g.ready()) button(g.unsupported() ? L.t("لماذا؟ (إعداد اللعبة)", "Why? (Game setup)") : L.t("إصلاح: إعداد اللعبة", "Fix it: Game setup"), v -> { setupOpen = true; build(); });
         Updater.Result ur = Updater.last;
-        if (ur != null && ur.newer && ur.latest != null) {
-            TextView u = text("⬆ " + L.t("تحديث متاح: ", "Update available: ") + L.ltr(ur.latest.versionName), 14, warn);
-            u.setPadding(0, dp(12), 0, dp(12));
-            u.setOnClickListener(v -> turnTo("settings"));
-        } else if (ur != null && ur.error != null)
-            text(L.t("التحقق من التحديثات غير متاح الآن (", "Update check unavailable now (") + ur.error + ")", 12, grey);
+        if (ur != null && ur.error != null) text(L.t("التحقق من التحديثات غير متاح الآن (", "Update check unavailable now (") + ur.error + ")", 12, white).setShadowLayer(dp(3), 0, 0, 0xff000820);
     }
     private static volatile boolean preparing;
     /** Before a start from the player's folder: the folder is still there and readable, the executable is the one the
@@ -1693,6 +1798,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             head(L.t("اللغة", "Language"));
             button("🌐 " + L.t("اللغة: ", "Language: ") + L.current().nativeName, v -> chooseLanguage());
         });
+        panel(() -> {
+            toggleRow("🔊 " + L.t("أصوات القائمة", "Menu sounds"), sound.on, true, to -> io(() -> {
+                Properties a = Mods.load(appState(this));
+                a.setProperty(MenuSound.KEY, to ? "1" : "0");
+                Mods.store(appState(this), a);
+                sound.on = to;
+                sound.play(MenuSound.CHOOSE);
+            }).run());
+            button("💾 " + L.t("الحفظ", "Saves"), v -> { savesTab = "saves"; turnTo("saves"); });
+        });
         updates();
         File crash = new File(getExternalFilesDir(null), "crash.txt");
         fold("logs", L.t("سجل التشغيل والتشخيص", "Run log and diagnostics"), crash.isFile() ? "game.log · crash.txt" : "game.log", crash.isFile() ? warn : grey, () -> {
@@ -1864,12 +1979,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_B: // back to Play; it never closes the app
-                if (e.getAction() == KeyEvent.ACTION_UP && (setupOpen || !current.equals("play"))) {
-                    setupNote = filesNote = null;
-                    turned = true;
-                    turnTo("play");
-                }
+                if (e.getAction() == KeyEvent.ACTION_UP) goBack();
                 return true;
+            case KeyEvent.KEYCODE_BUTTON_A:
+                if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) sound.play(MenuSound.CHOOSE);
+                break;
         }
         return super.dispatchKeyEvent(PadFocus.translate(e));
     }
@@ -2244,8 +2358,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         panel(() -> smoothness(game, g));
         fold("display", L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good, this::display);
         panel(() -> measurement(Mods.load(appState(this))));
-        String active = Drivers.active(this);
-        fold("driver", L.t("مدير تعريفات الرسوم", "GPU Driver Manager"), driverShown(active), Drivers.fine(this, active) ? good : warn, () -> { driver(); shaderCache(game); });
         Button reset = button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));
         ((LinearLayout.LayoutParams) reset.getLayoutParams()).topMargin = dp(14);
     }
@@ -2418,10 +2530,22 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private static String driverAt; // the package (SHA-256) that driverMessage is about; null: about none
     private static Map<String, String> sourceErrors = new HashMap<>(); // by source id
     private static final String FETCH = "driver.fetch", TRUST = "drivers_trust";
-    /** The page of drivers to download is open (inside Graphics). */
-    private boolean fetching() { return current.equals("graphics") && open.contains(FETCH); }
+    /** The drivers on the phone, and those to download, as two tabs. */
+    private void drivers(GameInfo game) {
+        chips(new String[] {"", FETCH}, new String[] {L.t("مثبّت", "Installed"), "⬇  " + L.t("تنزيل", "Download")}, fetching() ? FETCH : "", k -> {
+            if (k.isEmpty()) { open.remove(FETCH); return; }
+            open.add(FETCH);
+            scrollAt.remove("drivers/" + FETCH);
+            if (offers == null && Drivers.deviceProblem(this) == null) ui.post(() -> { if (!isDestroyed()) findDrivers(false); });
+        });
+        if (fetching()) { driverFetch(); return; }
+        panel(this::driver);
+        panel(() -> shaderCache(game));
+    }
+    /** The page of drivers to download is open (inside Drivers). */
+    private boolean fetching() { return current.equals("drivers") && open.contains(FETCH); }
     private void leaveFetch() { open.remove(FETCH); open.remove(BROWSE); build(); }
-    @Override public void onBackPressed() { if (fetching() || browsing()) leaveFetch(); else super.onBackPressed(); }
+    @Override public void onBackPressed() { if (!goBack()) super.onBackPressed(); }
 
     /** Asks about the GPU on a thread, once in a run of the app, if this phone, system and app version were not asked before. */
     private void learnDrivers() {
@@ -2430,7 +2554,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         new Thread(() -> {
             if (Drivers.phone(getApplicationContext()) != null) return;
             Drivers.learn(getApplicationContext());
-            ui.post(() -> { if (!isDestroyed() && page != null && current.equals("graphics")) build(); });
+            ui.post(() -> { if (!isDestroyed() && page != null && (current.equals("drivers") || current.equals("play"))) build(); });
         }, "gpu").start();
     }
     private String driverShown(String id) {
@@ -2501,7 +2625,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, -2);
         tp.topMargin = dp(12);
         page.addView(two, tp);
-        half(two, "⬇  " + L.t("تنزيل", "Download"), v -> { if (!steady()) return; open.add(FETCH); scrollAt.remove("graphics/" + FETCH); build(); if (offers == null) findDrivers(false); }).setEnabled(problem == null);
         half(two, "＋  " + L.t("إضافة من ملف", "Add from a file"), v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -2535,28 +2658,29 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     /** A part of a panel with an edge of its own: one driver, or one release. */
     private void box(Runnable inside) {
         LinearLayout p = panel(inside);
-        GradientDrawable g = round(rail, dp(12));
-        g.setStroke(dp(1), Color.rgb(70, 80, 98));
-        p.setBackground(g);
+        p.setBackground(Look.inner(dp(1)));
         p.setPadding(dp(12), dp(6), dp(12), dp(8));
     }
-    /** One of the drivers on the phone: touched, the next start uses it. x: an added one, which can also be looked at and deleted. */
+    /** One of the drivers on the phone, with its buttons: the next start uses the active one. x: an added one, which can also be looked at and deleted. */
     private void driverCard(Drivers.Driver x, String id, boolean on, CharSequence says) {
         box(() -> {
+            TextView t = new TextView(this);
+            t.setText(says);
+            t.setTextColor(white);
+            t.setTextSize(14);
+            t.setPadding(0, dp(4), 0, dp(4));
+            page.addView(t);
             LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            RadioButton r = new RadioButton(this);
-            r.setText(says);
-            r.setTextColor(white);
-            r.setPadding(dp(8), dp(4), dp(4), dp(4));
-            r.setChecked(on);
-            r.setOnClickListener(v -> { if (steady()) chooseDriver(id); else build(); });
-            row.addView(r, new LinearLayout.LayoutParams(0, -2, 1));
+            Button use = half(row, on ? "✓ " + L.t("المستعمل", "In use") : L.t("تفعيل", "Activate"), v -> { if (steady()) chooseDriver(id); });
+            use.setContentDescription(use.getText() + ": " + (x == null ? Drivers.title(this, id) : x.name));
+            if (on) { use.setBackground(Look.chosen(dp(1), 10)); use.setTextColor(Look.NIGHT); }
             if (x != null) {
+                half(row, L.t("حذف", "Delete"), v -> { if (steady()) deleteDriver(x); }).setContentDescription(L.t("حذف", "Delete") + ": " + x.name);
                 small(row, "ⓘ", L.t("معلومات", "Information") + ": " + x.name, v -> driverInfo(x));
-                small(row, "🗑", L.t("حذف", "Delete") + ": " + x.name, v -> { if (steady()) deleteDriver(x); });
             }
-            page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.topMargin = dp(4);
+            page.addView(row, rp);
         });
     }
     private void small(LinearLayout row, String sign, String says, View.OnClickListener l) {
@@ -2738,7 +2862,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         b.setLayoutParams(bp);
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
         b.setEnabled(going || !installed && !driversWorking && v.level != DriverMatch.Level.UNSUPPORTED);
-        if (b.isEnabled() && !going) { b.setBackground(round(accent, dp(18))); b.setTextColor(Color.BLACK); }
+        if (b.isEnabled() && !going) { b.setBackground(Look.chosen(dp(1), 18)); b.setTextColor(Look.NIGHT); }
         if (going) b.setText(L.t("إلغاء", "Cancel"));
         page.addView(row, new LinearLayout.LayoutParams(-1, -2));
         if (mine && driverMessage != null) { TextView t = text(driverMessage, 13, driverColor); if (going) driverProgress.add(t); }
@@ -2853,7 +2977,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         ShaderCache.Progress progress = n -> {
             if (android.os.SystemClock.uptimeMillis() - shown[0] < 700) return;
             shown[0] = android.os.SystemClock.uptimeMillis();
-            runOnUiThread(() -> { if (cacheWorking && current.equals("graphics")) cacheSays(doing + " " + n, grey); });
+            runOnUiThread(() -> { if (cacheWorking && current.equals("drivers")) cacheSays(doing + " " + n, grey); });
         };
         new Thread(() -> {
             ShaderCache.Info info = null;
@@ -3204,7 +3328,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         b.setLayoutParams(p);
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
         b.setEnabled(going || !modsWorking && f.opens());
-        if (b.isEnabled() && !going) { b.setBackground(round(accent, dp(18))); b.setTextColor(Color.BLACK); }
+        if (b.isEnabled() && !going) { b.setBackground(Look.chosen(dp(1), 18)); b.setTextColor(Look.NIGHT); }
     }
     private void modSaid(ModSource.Upload f) { if (modMessage != null && modAt.equals(f.md5)) { TextView t = text(modMessage, 13, modColor); if (modsWorking) modProgress.add(t); } }
     private void fetchMod(ModSource.Upload f) {
