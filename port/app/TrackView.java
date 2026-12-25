@@ -10,7 +10,7 @@ import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.view.View;
 
-/** Behind the start screen: a race track at sunset, drawn here (no picture of the game). On the main menu the kerbs and
+/** Behind the start screen: a picture, or, where there is none, a race track at sunset drawn here (no picture of the game). On the main menu the kerbs and
  *  the middle line run towards the player; on the other pages it stands still and darker. On the main menu it fills one part of the
  *  screen, where the racers (RaceCast) take turns, and a leaning blue panel under the buttons the other. It moves only while it is on
  *  screen, about 30 times a second, and not at all when the phone's animations or full power are off. */
@@ -20,6 +20,7 @@ final class TrackView extends View {
     private static int keptW, keptH;
     private static boolean keptMenu;
     private static Bitmap own;               // the player's own picture, if one was chosen
+    private static Bitmap page;              // the bundled picture behind the other pages, if there is one
     private static Bitmap side, wheel;       // the blue panel, a wheel, the racers and the lanterns
     private static final Bitmap[] racers = new Bitmap[RaceCast.DRIVERS], lanterns = new Bitmap[RaceCast.LANTERNS];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), still = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -44,7 +45,7 @@ final class TrackView extends View {
     }
     /** The still picture is not kept while the game runs. */
     static void forget() {
-        kept = side = wheel = own = null;
+        kept = side = wheel = own = page = null;
         keptW = keptH = 0;
         java.util.Arrays.fill(racers, null);
         java.util.Arrays.fill(lanterns, null);
@@ -191,7 +192,8 @@ final class TrackView extends View {
         if (kept == null || keptW != fullW || keptH != fullH || keptMenu != menu) {
             forget();
             if (menu) { own = MenuPicture.load(getContext()); bundled = !MenuPicture.hasCustom(getContext()); }
-            kept = own != null ? own : picture(Math.max(1, w / 2), Math.max(1, h / 2));
+            else page = pagePicture(getContext());
+            kept = own != null ? own : page != null ? page : picture(Math.max(1, w / 2), Math.max(1, h / 2));
             keptW = fullW; keptH = fullH; keptMenu = menu;
             if (menu) side = panel(Math.max(1, fullW / 2), Math.max(1, fullH / 2));
         }
@@ -202,6 +204,15 @@ final class TrackView extends View {
             c.drawBitmap(side, null, new android.graphics.Rect(0, 0, fullW, fullH), still);
             c.restoreToCount(all);
             again();
+            return;
+        }
+        if (page != null) { // still, and under a darker shade: it is brighter than the drawn track, and the text stands on it
+            float[] p = MenuPicture.part(page.getWidth(), page.getHeight(), w, h, 0, w, .5f, 1);
+            c.save();
+            c.scale(w / (p[2] - p[0]), h / (p[3] - p[1]));
+            c.drawBitmap(page, -p[0], -p[1], still);
+            c.restore();
+            c.drawColor(0xa6050c24);
             return;
         }
         int whole = c.save();
@@ -226,6 +237,13 @@ final class TrackView extends View {
         c.restoreToCount(whole);
         if (shade != 0) c.drawColor(shade);
         again();
+    }
+    private static Bitmap pagePicture(Context c) {
+        int id = c.getResources().getIdentifier("page_default_bg", "drawable", c.getPackageName());
+        if (id == 0) return null;
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inScaled = false;
+        return android.graphics.BitmapFactory.decodeResource(c.getResources(), id, o);
     }
     private void again() { if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33); }
     /** The bundled picture: its kart, logo and mask stand between ART_L and ART_R of its width, and its top SKY rows (of ROWS) are only sky and leaves. */
