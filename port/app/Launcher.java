@@ -240,7 +240,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(menu ? "CTR port" : browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : fetching() ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
+        title.setText(menu ? MenuPicture.file(this).isFile() ? "" : "CTR port" // a picture of the player's own has the place to itself: the name is in the state bar
+             : browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : fetching() ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
         title.setTextSize(menu ? 26 : 18);
         title.setTextColor(menu ? accent : white);
         Look.title(title);
@@ -265,6 +266,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
+        if (menu && !wide && MenuPicture.file(this).isFile()) lang.setVisibility(View.GONE); // upright it would cover the player's picture; the language is in Settings too
         fitTitle(title, new View[] {back, railed ? drawer : null}, chip, lang, railed ? navOpen ? 180 : 56 : 10);
         column.addView(bar);
 
@@ -928,8 +930,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private View tile(String to, String name, String full, String says, boolean low) {
         LinearLayout t = new LinearLayout(this);
         t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(dp(24), dp(low ? 1 : 2), dp(20), dp(low ? 1 : 3));
-        t.setMinimumHeight(dp(low ? 39 : 60));
+        t.setPadding(dp(24), dp(low ? 0 : 2), dp(20), dp(low ? 0 : 3));
+        t.setMinimumHeight(dp(low ? 35 : 60));
         android.widget.ImageView sign = icon(to, low ? 24 : 32, Look.SKY);
         t.addView(sign);
         LinearLayout words = new LinearLayout(this); // on a low screen what is chosen stands beside the name, else under it
@@ -938,7 +940,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         for (int k = 0; k < 2; ++k) {
             TextView w = new Words(this);
             w.setText(k == 0 ? name.toUpperCase(L.locale()) : says);
-            w.setTextSize(k == 0 ? (low ? 15 : 18) + (Look.LATIN.equals(Look.font(name)) ? 3 : 0) : low ? 11 : 12); // Bangers is narrow
+            w.setTextSize(k == 0 ? (low ? 15 : 18) + (Look.LATIN.equals(Look.font(name)) ? low ? 2 : 3 : 0) : low ? 11 : 12); // Bangers is narrow
             if (k == 0) { Look.title(w); w.setShadowLayer(0, 0, 0, 0); w.setText(Look.lively(w.getText(), w.length())); }
             w.setMaxLines(low || k == 1 ? 1 : 2);
             w.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -972,7 +974,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         l.setPadding(dp(18), 0, dp(10), 0);
         Drivers.Phone phone = Drivers.phone(this);
         TextView t = new TextView(this);
-        t.setText(L.ltr("v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
+        t.setText(L.ltr((MenuPicture.file(this).isFile() ? "CTR port  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
         t.setTextColor(grey);
         t.setTextSize(11);
         t.setMaxLines(2);
@@ -1161,15 +1163,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         p.setAllCaps(false);
         if (g.ready()) { // the word, and under it which game it starts
             String word = L.t("العب", "PLAY"), game = GameInfo.regionArabic(g.region) + " " + L.ltr(g.version);
-            android.text.SpannableString both = new android.text.SpannableString(word + "\n" + game);
-            both.setSpan(new android.text.style.RelativeSizeSpan(.4f), word.length() + 1, both.length(), 0);
+            android.text.SpannableString both = new android.text.SpannableString(word + (wide() ? "   " : "\n") + game); // in one line where the screen is low
+            both.setSpan(new android.text.style.RelativeSizeSpan(wide() ? .55f : .4f), word.length() + 1, both.length(), 0);
             p.setText(both);
             p.setTextSize((wide() ? 20 : 32) + (Look.LATIN.equals(Look.font(word)) ? 6 : 0));
             Look.title(p);
             p.setText(Look.lively(both, word.length()));
             p.setShadowLayer(0, 0, 0, 0);
-            p.setCompoundDrawablesRelative(new RaceIcon("play", dp(wide() ? 36 : 44), Look.INK), null, new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(0), dp(22)), null); // the empty one keeps the word in the middle
-            for (android.graphics.drawable.Drawable d : p.getCompoundDrawablesRelative()) if (d != null) d.setBounds(0, 0, dp(wide() ? 36 : 44), dp(wide() ? 36 : 44));
+            p.setCompoundDrawablesRelative(new RaceIcon("play", dp(wide() ? 32 : 44), Look.INK), null, new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(0), dp(22)), null); // the empty one keeps the word in the middle
+            for (android.graphics.drawable.Drawable d : p.getCompoundDrawablesRelative()) if (d != null) d.setBounds(0, 0, dp(wide() ? 32 : 44), dp(wide() ? 32 : 44));
             p.setPadding(dp(30), 0, dp(30), dp(2));
         } else {
             p.setText(L.t("العب", "PLAY") + " — " + g.problem);
@@ -1201,7 +1203,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             i.putExtra("mode", mode.toString());
             startActivity(i);
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? wide() ? 68 : 96 : 60));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? wide() ? 52 : 96 : 60));
         lp.topMargin = dp(wide() ? 0 : getResources().getConfiguration().screenHeightDp * .29f); // upright the track is above it
         page.addView(p, lp);
         if (!g.ready()) button(g.unsupported() ? L.t("لماذا؟ (إعداد اللعبة)", "Why? (Game setup)") : L.t("إصلاح: إعداد اللعبة", "Fix it: Game setup"), v -> { setupOpen = true; build(); });

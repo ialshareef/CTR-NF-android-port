@@ -43,10 +43,11 @@ final class MenuPicture {
     static int sample(int w, int h) { int s = 1; while (Math.max(w, h) / (s * 2) >= MOST) s *= 2; return s; }
 
     /** The part of a picture (left, top, right, bottom in its own pixels) that fills w x h without being stretched. at: 0..1 along what is cut off
-     *  at the sides; zoom: 1 shows the most. */
-    static float[] part(float pw, float ph, float w, float h, float at, float zoom) {
+     *  at the sides; zoom: 1 shows the most.
+     *  seenL, seenR: the part of w that nothing covers; at is brought to its middle. */
+    static float[] part(float pw, float ph, float w, float h, float seenL, float seenR, float at, float zoom) {
         float k = Math.max(w / pw, h / ph) * zoom, sw = w / k, sh = h / k;
-        float l = Math.max(0, Math.min(pw - sw, pw * at - sw / 2)), t = (ph - sh) / 2;
+        float l = Math.max(0, Math.min(pw - sw, pw * at - (seenL + seenR) / 2 / k)), t = (ph - sh) / 2;
         return new float[] {l, t, l + sw, t + sh};
     }
 }

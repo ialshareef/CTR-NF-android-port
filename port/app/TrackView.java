@@ -196,7 +196,7 @@ final class TrackView extends View {
             if (menu) side = panel(Math.max(1, fullW / 2), Math.max(1, fullH / 2));
         }
         if (own != null) {
-            own(c, fullW, w, h);
+            own(c, fullW, fullH);
             int all = c.save();
             if (mirrored) c.scale(-1, 1, fullW / 2f, 0);
             c.drawBitmap(side, null, new android.graphics.Rect(0, 0, fullW, fullH), still);
@@ -229,10 +229,15 @@ final class TrackView extends View {
     }
     private void again() { if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33); }
     /** The player's own picture: it comes slowly nearer and goes back, with small lights rising over it. It is never mirrored. */
-    private void own(Canvas c, int fullW, int w, int h) {
+    private void own(Canvas c, int fullW, int fullH) {
+        boolean flat = fullW > fullH;
+        float[] e = edge(fullW, fullH);
+        float strip = Math.min(fullW, fullH) * .045f; // what shows through the panel's lighter edge
+        int w = flat ? Math.round(e[1] + strip) : fullW, h = flat ? fullH - Math.round(48 * getResources().getDisplayMetrics().density) : Math.round(e[0] + strip); // down to the state bar, or to the panel
+        c.drawColor(Look.NIGHT);
         double beat = moves ? android.os.SystemClock.uptimeMillis() / 1000.0 : 0;
         float x0 = mirrored ? fullW - w : 0;
-        float[] p = MenuPicture.part(own.getWidth(), own.getHeight(), w, h, at + (float) Math.sin(beat * .35) * .012f, 1.035f + .035f * (float) Math.sin(beat * .5));
+        float[] p = MenuPicture.part(own.getWidth(), own.getHeight(), w, h, mirrored && flat ? w - e[0] : 0, flat && !mirrored ? e[0] : w, at + (float) Math.sin(beat * .35) * .006f, 1.02f + .02f * (float) Math.sin(beat * .5));
         android.graphics.Matrix m = new android.graphics.Matrix();
         m.setRectToRect(new android.graphics.RectF(p[0], p[1], p[2], p[3]), new android.graphics.RectF(x0, 0, x0 + w, h), android.graphics.Matrix.ScaleToFit.FILL);
         c.save();

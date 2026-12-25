@@ -50,7 +50,7 @@ public class RaceMenuTest {
 
         // ---- the player's own picture: fills its place, not stretched, never past its edges ----
         for (float[] s : new float[][] {{1344, 756, 1438, 1116}, {1344, 756, 1116, 1141}, {600, 2000, 1438, 1116}, {50, 50, 1116, 1141}}) for (float at = -.1f; at <= 1.1f; at += .1f) for (float zoom : new float[] {1, 1.07f}) {
-            float[] p = MenuPicture.part(s[0], s[1], s[2], s[3], at, zoom);
+            float[] p = MenuPicture.part(s[0], s[1], s[2], s[3], 0, s[2] * .9f, at, zoom);
             check(p[0] >= -.01 && p[1] >= -.01 && p[2] <= s[0] + .01 && p[3] <= s[1] + .01 && Math.abs((p[2] - p[0]) / (p[3] - p[1]) - s[2] / s[3]) < .01, "part of a picture at " + at);
         }
         check(MenuPicture.sample(1344, 756) == 1 && MenuPicture.sample(12000, 9000) == 4, "a large photo is read smaller");
