@@ -185,7 +185,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         boolean menu = atMenu(g), turnedPage = before != null && !before.equals(shown + (menu ? "/menu" : ""));
         if (menu) shown += "/menu";
         FrameLayout behind = new FrameLayout(this), root = new FrameLayout(this);
-        behind.addView(new TrackView(this, menu), new FrameLayout.LayoutParams(-1, -1));
+        behind.addView(new TrackView(this, menu, L.direction() == View.LAYOUT_DIRECTION_RTL), new FrameLayout.LayoutParams(-1, -1));
         behind.addView(root, new FrameLayout.LayoutParams(-1, -1));
         shell = root;
         root.setLayoutDirection(L.direction());
@@ -272,6 +272,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(18), dp(4), dp(18), dp(40));
+        if (menu && wide) page.setPaddingRelative(dp(getResources().getConfiguration().screenWidthDp * .545f), 0, dp(12), dp(24)); // on the blue panel, beside the track
         scroll.addView(page);
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (menu) {
@@ -909,39 +910,52 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             pads > 0 ? L.t("يد التحكم", "Gamepad") : L.t("أزرار اللمس", "Touch controls"), on + L.t(" مفعّل", " on"), L.current().nativeName};
         boolean wide = wide();
         LinearLayout all = new LinearLayout(this);
-        all.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        for (int i = 1; i < PAGES.length; ++i) all.addView(tile(PAGES[i], navNames()[i], pageNames()[i], says[i], wide), wide ? new LinearLayout.LayoutParams(0, -1, 1) : new LinearLayout.LayoutParams(-1, -2));
+        all.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 1; i < PAGES.length; ++i) { // each a little further in than the one above, along the panel's leaning edge
+            LinearLayout.LayoutParams one = new LinearLayout.LayoutParams(-1, -2);
+            one.setMarginStart(dp(3 * (i - 1)));
+            one.setMarginEnd(dp(3 * (PAGES.length - 1 - i)));
+            all.addView(tile(PAGES[i], navNames()[i], pageNames()[i], says[i], wide), one);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(10);
+        lp.topMargin = dp(wide ? 2 : 8);
         page.addView(all, lp);
         if (!look) playStatus(g);
         playerName();
         playDetails(g);
     }
     /** One of the pages on the main menu: its icon, its name and what is chosen there now. */
-    private View tile(String to, String name, String full, String says, boolean upright) {
+    private View tile(String to, String name, String full, String says, boolean low) {
         LinearLayout t = new LinearLayout(this);
-        t.setOrientation(upright ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-        t.setGravity(upright ? Gravity.CENTER_HORIZONTAL : Gravity.CENTER_VERTICAL);
-        t.setBackground(Look.slant(this, 0xf41a3878, 0xf00d2050, Look.EDGE, false));
-        t.setPadding(dp(upright ? 16 : 26), dp(upright ? 12 : 8), dp(upright ? 16 : 22), dp(8));
-        t.setMinimumHeight(dp(upright ? 96 : 62));
-        t.addView(icon(to, upright ? 32 : 34, accent));
-        LinearLayout words = new LinearLayout(this);
-        words.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(24), dp(low ? 2 : 7), dp(20), dp(low ? 2 : 7));
+        t.setMinimumHeight(dp(low ? 39 : 60));
+        android.widget.ImageView sign = icon(to, low ? 24 : 32, Look.SKY);
+        t.addView(sign);
+        LinearLayout words = new LinearLayout(this); // on a low screen what is chosen stands beside the name, else under it
+        words.setOrientation(low ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        words.setGravity(Gravity.CENTER_VERTICAL);
         for (int k = 0; k < 2; ++k) {
             TextView w = new Words(this);
             w.setText(k == 0 ? name.toUpperCase(L.locale()) : says);
-            w.setTextSize(k == 0 ? upright ? 14 : 18 : 12);
-            w.setTextColor(k == 0 ? white : grey);
-            if (k == 0) Look.title(w);
-            w.setMaxLines(k == 0 || upright ? 2 : 1);
+            w.setTextSize(k == 0 ? low ? 15 : 18 : low ? 11 : 12);
+            if (k == 0) { Look.title(w); w.setShadowLayer(0, 0, 0, 0); }
+            w.setMaxLines(low || k == 1 ? 1 : 2);
             w.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            w.setTextAlignment(upright ? View.TEXT_ALIGNMENT_CENTER : View.TEXT_ALIGNMENT_VIEW_START);
-            words.addView(w, new LinearLayout.LayoutParams(-1, -2));
+            w.setTextAlignment(low && k == 1 ? View.TEXT_ALIGNMENT_VIEW_END : View.TEXT_ALIGNMENT_VIEW_START);
+            LinearLayout.LayoutParams wp = !low ? new LinearLayout.LayoutParams(-1, -2) : k == 0 ? new LinearLayout.LayoutParams(-2, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+            if (low && k == 1) wp.setMarginStart(dp(10));
+            words.addView(w, wp);
         }
-        LinearLayout.LayoutParams lp = upright ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
-        if (upright) lp.topMargin = dp(4); else lp.setMarginStart(dp(16));
+        java.util.function.Consumer<Boolean> chosen = on -> { // white with dark blue letters while a controller is on it
+            t.setBackground(on ? Look.slant(this, Look.ICE_TOP, Look.ICE, Look.WHITE, false) : Look.slant(this, Look.TILE_TOP, Look.TILE, 0xff6fa8e6, false));
+            sign.setImageDrawable(new RaceIcon(to, dp(low ? 24 : 32), on ? Look.INK : Look.SKY));
+            for (int k = 0; k < 2; ++k) ((TextView) words.getChildAt(k)).setTextColor(on ? Look.INK : Look.SKY);
+        };
+        chosen.accept(false);
+        t.setOnFocusChangeListener((v, on) -> chosen.accept(on && !v.isInTouchMode()));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+        lp.setMarginStart(dp(low ? 12 : 16));
         t.addView(words, lp);
         t.setContentDescription(full + ". " + says);
         t.setTag(to);
@@ -1150,19 +1164,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             android.text.SpannableString both = new android.text.SpannableString(word + "\n" + game);
             both.setSpan(new android.text.style.RelativeSizeSpan(.4f), word.length() + 1, both.length(), 0);
             p.setText(both);
-            p.setTextSize(32);
+            p.setTextSize(wide() ? 20 : 32);
             Look.title(p);
             p.setShadowLayer(0, 0, 0, 0);
-            p.setCompoundDrawablesRelative(new RaceIcon("play", dp(44), Look.NIGHT), null, new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(0), dp(22)), null); // the empty one keeps the word in the middle
-            for (android.graphics.drawable.Drawable d : p.getCompoundDrawablesRelative()) if (d != null) d.setBounds(0, 0, dp(44), dp(44));
+            p.setCompoundDrawablesRelative(new RaceIcon("play", dp(wide() ? 36 : 44), Look.INK), null, new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(0), dp(22)), null); // the empty one keeps the word in the middle
+            for (android.graphics.drawable.Drawable d : p.getCompoundDrawablesRelative()) if (d != null) d.setBounds(0, 0, dp(wide() ? 36 : 44), dp(wide() ? 36 : 44));
             p.setPadding(dp(30), 0, dp(30), dp(2));
         } else {
             p.setText(L.t("العب", "PLAY") + " — " + g.problem);
             p.setTextSize(14);
             p.setTypeface(Typeface.DEFAULT_BOLD);
         }
-        p.setTextColor(g.ready() ? Look.NIGHT : grey);
-        p.setBackground(g.ready() ? Look.slant(this, 0xffffe066, Look.ORANGE, 0xfffff3b0, true) : Look.slant(this, 0xf0303a5c, 0xf0202844, Look.STEEL, false));
+        p.setTextColor(g.ready() ? Look.INK : grey);
+        p.setBackground(g.ready() ? Look.slant(this, Look.ICE_TOP, Look.ICE, Look.GOLD, true) : Look.slant(this, 0xf0303a5c, 0xf0202844, Look.STEEL, false));
         p.setEnabled(g.ready());
         p.setFocusedByDefault(true); // what a controller is on first
         p.setOnClickListener(v -> {
@@ -1186,8 +1200,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             i.putExtra("mode", mode.toString());
             startActivity(i);
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? wide() ? 88 : 104 : 60));
-        lp.topMargin = dp(wide() ? 2 : 60); // upright there is room to see the track
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? wide() ? 68 : 96 : 60));
+        lp.topMargin = dp(wide() ? 0 : getResources().getConfiguration().screenHeightDp * .29f); // upright the track is above it
         page.addView(p, lp);
         if (!g.ready()) button(g.unsupported() ? L.t("لماذا؟ (إعداد اللعبة)", "Why? (Game setup)") : L.t("إصلاح: إعداد اللعبة", "Fix it: Game setup"), v -> { setupOpen = true; build(); });
         Updater.Result ur = Updater.last;

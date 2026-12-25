@@ -14,12 +14,14 @@ public class RaceMenuTest {
     public static void main(String[] args) throws Exception {
         // ---- colours: WCAG asks 4.5 for small texts ----
         int[] behind = {0xffffffff, 0xffffd257, 0xffff8a34, 0xff0a1a6e, 0xff000000};
-        int[] glass = {Look.PANEL_TOP, Look.PANEL, Look.INNER, Look.RAIL, 0xf41a3878, 0xf00d2050, Look.BUTTON_TOP, Look.BUTTON};
+        int[] glass = {Look.PANEL_TOP, Look.PANEL, Look.INNER, Look.RAIL, Look.BUTTON_TOP, Look.BUTTON};
         for (int b : behind) for (int g : glass) for (int t : new int[] {Look.WHITE, Look.GREY, Look.WARN, Look.GOOD, Look.BAD, Look.GOLD}) {
             double c = Look.contrast(t, Look.over(g, b));
             check(c >= 4.5, String.format("text %08x on %08x over %08x: %.1f", t, g, b, c));
         }
         for (int gold : new int[] {0xffffe066, 0xffffd04a, Look.ORANGE}) check(Look.contrast(Look.NIGHT, gold) >= 4.5, "dark letters on gold " + Integer.toHexString(gold));
+        for (int b : behind) for (int g : new int[] {Look.TILE_TOP, Look.TILE}) check(Look.contrast(Look.SKY, Look.over(g, b)) >= 4.5, "light blue letters on a button " + Integer.toHexString(g));
+        for (int ice : new int[] {Look.ICE_TOP, Look.ICE}) check(Look.contrast(Look.INK, ice) >= 4.5, "dark blue letters on the chosen button " + Integer.toHexString(ice));
         check(Math.abs(Look.contrast(0xffffffff, 0xff000000) - 21) < .01 && Look.over(0x80ffffff, 0xff000000) == 0xff808080, "the measure itself");
 
         // ---- the road: from the horizon to the bottom edge, wider all the way, on the screen ----
@@ -36,6 +38,14 @@ public class RaceMenuTest {
             float near = TrackView.depth(i, phase), far = TrackView.depth(i + 1, phase);
             check(near > far && near <= 1 && far > 0, "stripe " + i + " at " + phase);
             check(phase == 0 || i == 0 || TrackView.depth(i, phase) > TrackView.depth(i, 0), "it comes towards the player");
+        }
+
+        // ---- the racers: come, stay and leave without a jump; the panel leaves them room ----
+        check(RaceCast.place(0) == -1 && RaceCast.place(RaceCast.STAY) == 1 && RaceCast.place(RaceCast.STAY / 2) == 0, "a racer's turn");
+        for (int ms = 0; ms < RaceCast.STAY; ms += 33) check(RaceCast.place(ms + 33 > RaceCast.STAY ? RaceCast.STAY : ms + 33) - RaceCast.place(ms) < .15f && RaceCast.place(ms + 1) >= RaceCast.place(ms), "no jump at " + ms);
+        for (float[] s : new float[][] {{1116, 2480}, {2480, 1116}, {1600, 2560}, {720, 1280}}) {
+            boolean flat = s[0] > s[1];
+            for (float e : TrackView.edge(s[0], s[1])) check(e < (flat ? TrackView.sceneW(s[0], s[1]) : TrackView.sceneH(s[0], s[1])), "no gap between track and panel");
         }
 
         // ---- the focus ----

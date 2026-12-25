@@ -11,21 +11,27 @@ import android.graphics.Shader;
 import android.view.View;
 
 /** Behind the start screen: a race track at sunset, drawn here (no picture of the game). On the main menu the kerbs and
- *  the middle line run towards the player; on the other pages it stands still and darker. It moves only while it is on
+ *  the middle line run towards the player; on the other pages it stands still and darker. On the main menu it fills one part of the
+ *  screen, where the racers (RaceCast) take turns, and a leaning blue panel under the buttons the other. It moves only while it is on
  *  screen, about 30 times a second, and not at all when the phone's animations or full power are off. */
 final class TrackView extends View {
     static final int SLICES = 26;
     private static Bitmap kept;      // the still part, at half size; made again when the size changes
     private static int keptW, keptH;
+    private static boolean keptMenu;
+    private static Bitmap side, wheel;       // the blue panel, a wheel, the racers and the lanterns
+    private static final Bitmap[] racers = new Bitmap[RaceCast.DRIVERS], lanterns = new Bitmap[RaceCast.LANTERNS];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), still = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final float[] corners = new float[(SLICES + 1) * 3 * 12]; // three stripes a slice, two triangles each, drawn in one call
     private final int[] colors = new int[corners.length]; // as long as Android asks for; one a corner is used
     private int used;
-    private final boolean moves;
+    private final boolean moves, menu, mirrored;
     private final int shade;
 
-    TrackView(Context c, boolean menu) {
+    TrackView(Context c, boolean menu, boolean mirrored) {
         super(c);
+        this.menu = menu;
+        this.mirrored = menu && mirrored; // the buttons stand on the other side in Arabic
         shade = menu ? 0 : 0x8c050c24;
         boolean on = android.animation.ValueAnimator.areAnimatorsEnabled();
         android.os.PowerManager p = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
@@ -34,7 +40,46 @@ final class TrackView extends View {
         setFocusable(false);
     }
     /** The still picture is not kept while the game runs. */
-    static void forget() { kept = null; keptW = keptH = 0; }
+    static void forget() {
+        kept = side = wheel = null;
+        keptW = keptH = 0;
+        java.util.Arrays.fill(racers, null);
+        java.util.Arrays.fill(lanterns, null);
+    }
+    /** The part of the main menu's screen the track has: beside the buttons, or above them on an upright screen. */
+    static float sceneW(float w, float h) { return w > h ? w * .58f : w; }
+    static float sceneH(float w, float h) { return w > h ? h : h * .46f; }
+    /** Where the blue panel's leaning edge is: across the screen at its top and bottom, or down it at its left and right. */
+    static float[] edge(float w, float h) { return w > h ? new float[] {w * .485f, w * .535f} : new float[] {h * .385f, h * .345f}; }
+
+    /** The blue panel under the buttons, with a tyre's tread running down it. */
+    private static Bitmap panel(int w, int h) {
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        float[] e = edge(w, h);
+        float m = Math.min(w, h), wide = m * .035f;
+        boolean flat = w > h;
+        for (int i = 0; i < 2; ++i) { // a lighter strip along the edge, then the panel
+            float in = i == 0 ? 0 : wide;
+            Path p = new Path();
+            if (flat) { p.moveTo(e[0] + in, 0); p.lineTo(w, 0); p.lineTo(w, h); p.lineTo(e[1] + in, h); }
+            else { p.moveTo(0, e[0] + in); p.lineTo(w, e[1] + in); p.lineTo(w, h); p.lineTo(0, h); }
+            p.close();
+            c.drawPath(p, i == 0 ? paint(0x994fb4ff) : shader(new LinearGradient(0, flat ? 0 : e[1], 0, h, new int[] {0xf51560c4, 0xf52f8ae6, 0xf569b8fa}, null, Shader.TileMode.CLAMP)));
+            if (i == 1) c.clipPath(p);
+        }
+        Paint tread = paint(0x1cffffff);
+        tread.setStyle(Paint.Style.STROKE);
+        tread.setStrokeWidth(m * .022f);
+        float step = m * .085f;
+        for (int k = 0; k < 3; ++k) for (float y = -step; y < h + step; y += step) {
+            float x = (flat ? w * .64f : w * .2f) + k * (flat ? w * .15f : w * .3f) + y * .09f, a = m * .05f;
+            Path v = new Path();
+            v.moveTo(x - a, y); v.lineTo(x, y + a * .7f); v.lineTo(x + a, y);
+            c.drawPath(v, tread);
+        }
+        return b;
+    }
 
     /** The road, for t from 0 (at the horizon) to 1 (at the bottom edge): height on the screen, middle and half width. */
     static float y(float t, float h) { return h * (.44f + .56f * t); }
@@ -138,10 +183,16 @@ final class TrackView extends View {
     @Override protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
-        if (kept == null || keptW != w || keptH != h) {
+        int fullW = w, fullH = h;
+        if (menu) { w = Math.round(sceneW(fullW, fullH)); h = Math.round(sceneH(fullW, fullH)); }
+        if (kept == null || keptW != fullW || keptH != fullH || keptMenu != menu) {
+            forget();
             kept = picture(Math.max(1, w / 2), Math.max(1, h / 2));
-            keptW = w; keptH = h;
+            keptW = fullW; keptH = fullH; keptMenu = menu;
+            if (menu) side = panel(Math.max(1, fullW / 2), Math.max(1, fullH / 2));
         }
+        int whole = c.save();
+        if (mirrored) c.scale(-1, 1, fullW / 2f, 0);
         c.drawBitmap(kept, null, new android.graphics.Rect(0, 0, w, h), still);
         float phase = moves ? android.os.SystemClock.uptimeMillis() % 1400 / 700f : 0; // two lines: one red, one white
         used = 0;
@@ -155,8 +206,49 @@ final class TrackView extends View {
             if (odd) { band(w, h, tn, tf, 1, -.022f, .022f, mix(0xffffd257, 0xff8a6a30, tn * .7f)); }
         }
         c.drawVertices(Canvas.VertexMode.TRIANGLES, used, corners, 0, null, 0, colors, 0, null, 0, 0, paint);
+        if (menu) {
+            cast(c, w, h, fullW > fullH);
+            c.drawBitmap(side, null, new android.graphics.Rect(0, 0, fullW, fullH), still);
+        }
+        c.restoreToCount(whole);
         if (shade != 0) c.drawColor(shade);
         if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33);
+    }
+    /** The racer whose turn it is, bouncing over the road, and the lanterns that float round it. */
+    private void cast(Canvas c, int w, int h, boolean flat) {
+        long now = moves ? android.os.SystemClock.uptimeMillis() : RaceCast.STAY / 2;
+        float seen = flat ? w * .86f : w, k = Math.min(seen * .74f / RaceCast.W, h * (flat ? .56f : .50f) / RaceCast.H), beat = now / 1000f;
+        float[] lx = {.13f, .86f, .70f}, ly = flat ? new float[] {.36f, .33f, .20f} : new float[] {.42f, .40f, .27f};
+        for (int i = 0; i < lanterns.length; ++i) {
+            if (lanterns[i] == null) lanterns[i] = RaceCast.lantern(i, k * (i == 2 ? .5f : .72f));
+            Bitmap b = lanterns[i];
+            c.save();
+            c.translate(seen * lx[i], h * ly[i] + (float) Math.sin(beat * 1.6 + i * 2) * h * .015f);
+            c.rotate((float) Math.sin(beat * 1.1 + i) * 7);
+            c.drawBitmap(b, -b.getWidth() / 2f, -b.getHeight() / 2f, still);
+            c.restore();
+        }
+        int who = (int) (now / RaceCast.STAY % RaceCast.DRIVERS);
+        float at = RaceCast.place(now % RaceCast.STAY), hop = (float) Math.abs(Math.sin(beat * 3.2));
+        if (racers[who] == null) { java.util.Arrays.fill(racers, null); racers[who] = RaceCast.driver(who, k); } // one is kept at a time
+        if (wheel == null) wheel = RaceCast.wheel(Math.max(1, Math.round(RaceCast.WHEEL_R * 2.2f * k)));
+        c.save();
+        c.translate(seen * .5f + at * seen * 1.1f, h * (flat ? .59f : .55f));
+        paint.setColor(0x50060c24);
+        c.drawOval(-RaceCast.W * k * (.46f - .05f * hop), RaceCast.H * k * .40f, RaceCast.W * k * (.46f - .05f * hop), RaceCast.H * k * .50f, paint); // its shadow
+        paint.setColor(0xff000000);
+        c.translate(0, -hop * h * .022f);
+        c.rotate(-5 - 3 * hop);
+        c.translate(-RaceCast.W * k / 2, -RaceCast.H * k / 2);
+        c.drawBitmap(racers[who], 0, 0, still);
+        for (float x : RaceCast.WHEEL_X) {
+            c.save();
+            c.translate(x * k, RaceCast.WHEEL_Y * k);
+            c.rotate(now % 700 * 360 / 700f);
+            c.drawBitmap(wheel, -wheel.getWidth() / 2f, -wheel.getHeight() / 2f, still);
+            c.restore();
+        }
+        c.restore();
     }
     /** One piece of a stripe along the road, between two depths; from and to in half road widths from its middle. */
     private void band(int w, int h, float tn, float tf, int side, float from, float to, int color) {

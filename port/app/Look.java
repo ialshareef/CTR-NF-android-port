@@ -22,7 +22,8 @@ final class Look {
     private Look() { }
     static final int WHITE = 0xffffffff, GREY = 0xffb9c6de, WARN = 0xffffc46b, GOOD = 0xff8fe3a0, BAD = 0xffff9c94,
         NIGHT = 0xff081230, GOLD = 0xffffb81f, ORANGE = 0xffff7a14, EDGE = 0xffe0a83a, STEEL = 0xff4a669e,
-        PANEL_TOP = 0xf0142a5c, PANEL = 0xf00b1a40, INNER = 0xf0081230, BUTTON_TOP = 0xff213c78, BUTTON = 0xff1b3268, RAIL = 0xf0081433;
+        PANEL_TOP = 0xf0142a5c, PANEL = 0xf00b1a40, INNER = 0xf0081230, BUTTON_TOP = 0xff213c78, BUTTON = 0xff1b3268, RAIL = 0xf0081433,
+        TILE_TOP = 0xf4274a8c, TILE = 0xf41c3a74, SKY = 0xffb4dcff, INK = 0xff0b3f73, ICE_TOP = 0xffffffff, ICE = 0xffbfe0fa; // the main menu: blue buttons with light blue letters, the chosen one white with dark blue ones
 
     /** A panel: navy glass with a golden edge. */
     static GradientDrawable panel(float dp) { return glass(PANEL_TOP, PANEL, 14 * dp, Math.max(1, Math.round(1.2f * dp)), (EDGE & 0xffffff) | 0x99000000); }
