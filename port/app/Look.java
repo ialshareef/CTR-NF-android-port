@@ -51,27 +51,51 @@ final class Look {
     }
     static Drawable chosen(float dp, float radius) { return glass(0xffffd04a, ORANGE, radius * dp, 0, 0); }
 
-    private static Typeface lalezar;
-    /** Lalezar (SIL Open Font License, licenses/third-party): bold and playful, Latin and Arabic. null for a text it has not every letter of
-     *  (Russian, Chinese, Japanese, Korean), which would be set in two styles. */
+    static final String LATIN = "Bangers-Regular.ttf", ARABIC = "Lalezar-Regular.ttf";
+    private static final java.util.Map<String, Typeface> FONTS = new java.util.HashMap<>();
+    /** The titles' letters: Bangers for Latin, Lalezar where there is Arabic (both SIL Open Font License, licenses/third-party). null for a text
+     *  they have not every letter of (Russian, Chinese, Japanese, Korean), which would be set in two styles. */
     private static Typeface letters(Context c, String text) {
-        try {
-            if (lalezar == null) lalezar = Typeface.createFromAsset(c.getAssets(), "fonts/Lalezar-Regular.ttf");
-        } catch (RuntimeException e) { return null; }
-        for (int i = 0; i < text.length(); i += Character.charCount(text.codePointAt(i))) if (!covers(text.codePointAt(i))) return null;
-        return lalezar;
+        String name = font(text);
+        if (name == null) return null;
+        try { return FONTS.computeIfAbsent(name, n -> Typeface.createFromAsset(c.getAssets(), "fonts/" + n)); }
+        catch (RuntimeException e) { return null; }
     }
-    /** Scripts Lalezar is used for; the test checks the font itself against every title of these languages. */
-    static boolean covers(int letter) {
-        Character.UnicodeScript s = Character.UnicodeScript.of(letter);
-        return s == Character.UnicodeScript.LATIN || s == Character.UnicodeScript.ARABIC || s == Character.UnicodeScript.COMMON || s == Character.UnicodeScript.INHERITED;
+    static String font(String text) {
+        boolean arabic = false;
+        for (int i = 0, x; i < text.length(); i += Character.charCount(x)) {
+            x = text.codePointAt(i);
+            Character.UnicodeScript s = Character.UnicodeScript.of(x);
+            if (s == Character.UnicodeScript.ARABIC) arabic = true;
+            else if (s != Character.UnicodeScript.LATIN && s != Character.UnicodeScript.COMMON && s != Character.UnicodeScript.INHERITED) return null;
+        }
+        return arabic ? ARABIC : LATIN;
     }
+    /** The letters of a menu button one by one a little higher or lower and more or less leaning, as if painted by hand. Joined letters
+     *  (Arabic) and other scripts are left as they are. */
+    static CharSequence lively(CharSequence text, int end) {
+        if (!LATIN.equals(font(text.toString()))) return text;
+        android.text.SpannableString s = new android.text.SpannableString(text);
+        for (int i = 0; i < end; ++i) {
+            if (!Character.isLetter(text.charAt(i))) continue;
+            float up = lift(i), lean = .03f * ((i * 5 + 1) % 3 - 1); // the font leans by itself
+            s.setSpan(new android.text.style.MetricAffectingSpan() {
+                @Override public void updateMeasureState(android.text.TextPaint p) { updateDrawState(p); }
+                @Override public void updateDrawState(android.text.TextPaint p) { p.baselineShift -= Math.round(up * p.getTextSize()); p.setTextSkewX(lean); }
+            }, i, i + 1, 0);
+        }
+        return s;
+    }
+    /** How much higher letter i stands, in parts of its size. */
+    static float lift(int i) { return new float[] {0, .035f, -.02f, .025f, -.03f}[i % 5]; }
 
     /** Bold and leaning, as on a race game's menu. */
     static void title(TextView t) {
         Typeface own = letters(t.getContext(), t.getText().toString());
         t.setTypeface(own != null ? own : Typeface.create("sans-serif-black", Typeface.BOLD));
-        t.getPaint().setTextSkewX(own != null ? -.1f : -.16f);
+        boolean latin = own != null && LATIN.equals(font(t.getText().toString())); // Bangers leans by itself, and its letters stand close
+        t.getPaint().setTextSkewX(latin ? 0 : own != null ? -.1f : -.16f);
+        t.setLetterSpacing(latin ? .07f : 0);
         t.setShadowLayer(3 * t.getResources().getDisplayMetrics().density, 0, 1.5f * t.getResources().getDisplayMetrics().density, 0xcc000820);
     }
 

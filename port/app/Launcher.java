@@ -928,7 +928,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private View tile(String to, String name, String full, String says, boolean low) {
         LinearLayout t = new LinearLayout(this);
         t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(dp(24), dp(low ? 2 : 7), dp(20), dp(low ? 2 : 7));
+        t.setPadding(dp(24), dp(low ? 1 : 2), dp(20), dp(low ? 1 : 3));
         t.setMinimumHeight(dp(low ? 39 : 60));
         android.widget.ImageView sign = icon(to, low ? 24 : 32, Look.SKY);
         t.addView(sign);
@@ -938,8 +938,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         for (int k = 0; k < 2; ++k) {
             TextView w = new Words(this);
             w.setText(k == 0 ? name.toUpperCase(L.locale()) : says);
-            w.setTextSize(k == 0 ? low ? 15 : 18 : low ? 11 : 12);
-            if (k == 0) { Look.title(w); w.setShadowLayer(0, 0, 0, 0); }
+            w.setTextSize(k == 0 ? (low ? 15 : 18) + (Look.LATIN.equals(Look.font(name)) ? 3 : 0) : low ? 11 : 12); // Bangers is narrow
+            if (k == 0) { Look.title(w); w.setShadowLayer(0, 0, 0, 0); w.setText(Look.lively(w.getText(), w.length())); }
             w.setMaxLines(low || k == 1 ? 1 : 2);
             w.setEllipsize(android.text.TextUtils.TruncateAt.END);
             w.setTextAlignment(low && k == 1 ? View.TEXT_ALIGNMENT_VIEW_END : View.TEXT_ALIGNMENT_VIEW_START);
@@ -1164,8 +1164,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             android.text.SpannableString both = new android.text.SpannableString(word + "\n" + game);
             both.setSpan(new android.text.style.RelativeSizeSpan(.4f), word.length() + 1, both.length(), 0);
             p.setText(both);
-            p.setTextSize(wide() ? 20 : 32);
+            p.setTextSize((wide() ? 20 : 32) + (Look.LATIN.equals(Look.font(word)) ? 6 : 0));
             Look.title(p);
+            p.setText(Look.lively(both, word.length()));
             p.setShadowLayer(0, 0, 0, 0);
             p.setCompoundDrawablesRelative(new RaceIcon("play", dp(wide() ? 36 : 44), Look.INK), null, new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(0), dp(22)), null); // the empty one keeps the word in the middle
             for (android.graphics.drawable.Drawable d : p.getCompoundDrawablesRelative()) if (d != null) d.setBounds(0, 0, dp(wide() ? 36 : 44), dp(wide() ? 36 : 44));

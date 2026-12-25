@@ -68,18 +68,21 @@ public class RaceMenuTest {
             check(s[0] == 0 && Math.abs(s[s.length - 1]) < 60, "sound " + k + " begins and ends in silence");
         }
 
-        // ---- the titles' font has every letter of the Latin languages and Arabic ----
-        java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new File(System.getProperty("ctrnf.app", "port/app"), "fonts/Lalezar-Regular.ttf"));
+        // ---- the titles' fonts have every letter of the languages they are used for ----
+        String app = System.getProperty("ctrnf.app", "port/app");
+        java.awt.Font latin = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new File(app, "fonts/" + Look.LATIN)), arabic = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new File(app, "fonts/" + Look.ARABIC));
         StringBuilder missing = new StringBuilder();
-        for (String line : Files.readAllLines(new File(System.getProperty("ctrnf.app", "port/app"), "i18n/strings.txt").toPath(), StandardCharsets.UTF_8)) {
+        for (String line : Files.readAllLines(new File(app, "i18n/strings.txt").toPath(), StandardCharsets.UTF_8)) {
             String[] cells = line.split(" \\| ", -1);
             if (line.startsWith("#") || cells.length != 12) continue;
             for (int k : new int[] {0, 3, 4, 5, 8, 9, 11}) if (cells[k].length() < 28) for (char x : (cells[k] + cells[k].toUpperCase(java.util.Locale.ROOT)).toCharArray())
-                if (Character.isLetterOrDigit(x) && Look.covers(x) && !font.canDisplay(x) && missing.indexOf("" + x) < 0) missing.append(x);
+                if (Character.isLetterOrDigit(x) && Look.LATIN.equals(Look.font("" + x)) && !latin.canDisplay(x) && missing.indexOf("" + x) < 0) missing.append(x);
         }
-        for (char x : "ابتثجحخدذرزسشصضطظعغفقكلمنهويىةءآأإؤئ٠١٢٣٤٥٦٧٨٩".toCharArray()) if (!font.canDisplay(x)) missing.append(x);
-        check(missing.length() == 0, "letters the titles' font lacks: " + missing);
-        check(!Look.covers(0x0416) && !Look.covers(0x4e2d) && !Look.covers(0x3042) && !Look.covers(0xd55c), "other scripts keep the phone's font");
+        for (char x : "ابتثجحخدذرزسشصضطظعغفقكلمنهويىةءآأإؤئ٠١٢٣٤٥٦٧٨٩".toCharArray()) if (!arabic.canDisplay(x)) missing.append(x);
+        check(missing.length() == 0, "letters the titles' fonts lack: " + missing);
+        check(Look.LATIN.equals(Look.font("SAVES & MODS")) && Look.ARABIC.equals(Look.font("مودات GameBanana")), "Latin and Arabic each get their font");
+        for (String other : new String[] {"Графика", "图形", "グラフィック", "그래픽"}) check(Look.font(other) == null, "other scripts keep the phone's font");
+        for (int i = 0; i < 20; ++i) check(Math.abs(Look.lift(i)) <= .05f, "a letter stays near its line");
 
         // ---- the pages ----
         String src = new String(Files.readAllBytes(new File(System.getProperty("ctrnf.app", "port/app"), "Launcher.java").toPath()), StandardCharsets.UTF_8);
