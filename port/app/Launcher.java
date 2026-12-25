@@ -363,9 +363,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void go(String p) { current = p; setupOpen = false; open.remove(FETCH); open.remove(BROWSE); build(); }
     /** The main menu is on screen: a game was found, and its setup is not open. */
     private boolean atMenu(GameInfo g) { return current.equals("play") && !setupOpen && g.where.state.isEmpty(); }
+    /** There is no page to go back from. */
+    private boolean atStart() { return !fetching() && !browsing() && current.equals("play") && !setupOpen; }
     /** One step back: from a page inside a page to that page, from any other to the main menu. False: there is nothing to go back to. */
     private boolean goBack() {
-        if (!fetching() && !browsing() && current.equals("play") && !setupOpen) return false;
+        if (atStart()) return false;
         sound.play(MenuSound.BACK);
         if (fetching() || browsing()) leaveFetch(); else { setupNote = filesNote = null; cameFrom = current; turned = byPad; go("play"); }
         return true;
@@ -2028,7 +2030,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (remapping != null || !byPad || k != KeyEvent.KEYCODE_BUTTON_A && (k < KeyEvent.KEYCODE_DPAD_UP || k > KeyEvent.KEYCODE_DPAD_CENTER)) return true;
             return super.dispatchKeyEvent(PadFocus.translate(e));
         }
-        if (!Gamepad.fromPad(e.getSource()) || e.getKeyCode() == KeyEvent.KEYCODE_BACK || e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_MODE) return super.dispatchKeyEvent(e);
+        if (!Gamepad.fromPad(e.getSource())) return super.dispatchKeyEvent(e);
         byPad = true;
         switch (e.getKeyCode()) {
             case KeyEvent.KEYCODE_BUTTON_L1: case KeyEvent.KEYCODE_BUTTON_R1:
@@ -2037,8 +2039,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                     turnTo(PAGES[PadFocus.page(index(current), PAGES.length, e.getKeyCode() == KeyEvent.KEYCODE_BUTTON_R1, !wide() && L.direction() == View.LAYOUT_DIRECTION_RTL)]);
                 }
                 return true;
-            case KeyEvent.KEYCODE_BUTTON_B: // back to Play; it never closes the app
-                if (e.getAction() == KeyEvent.ACTION_UP) goBack();
+            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_MODE: // back to Play; never closes the app
+                if (e.getAction() == KeyEvent.ACTION_UP) back(e.getKeyCode());
                 return true;
             case KeyEvent.KEYCODE_BUTTON_A:
                 if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) sound.play(MenuSound.CHOOSE);
@@ -2604,7 +2606,24 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     /** The page of drivers to download is open (inside Drivers). */
     private boolean fetching() { return current.equals("drivers") && open.contains(FETCH); }
     private void leaveFetch() { open.remove(FETCH); open.remove(BROWSE); build(); }
-    @Override public void onBackPressed() { if (!goBack()) super.onBackPressed(); }
+    @Override public void onBackPressed() { back(0); }
+    private final PadFocus.Back backs = new PadFocus.Back();
+    private android.widget.Toast leaving;
+    /** Back: a controller's key, or 0 for the phone's own. */
+    private void back(int key) {
+        switch (backs.pressed(key, atStart(), android.os.SystemClock.uptimeMillis())) {
+            case PadFocus.Back.STEP: goBack(); break;
+            case PadFocus.Back.ASK:
+                leaving = android.widget.Toast.makeText(this, L.t("اضغط رجوع مرة أخرى للخروج", "Press Back again to leave"), android.widget.Toast.LENGTH_SHORT);
+                leaving.show();
+                break;
+            case PadFocus.Back.LEAVE:
+                if (leaving != null) leaving.cancel();
+                super.onBackPressed();
+                break;
+            default: break;
+        }
+    }
 
     /** Asks about the GPU on a thread, once in a run of the app, if this phone, system and app version were not asked before. */
     private void learnDrivers() {

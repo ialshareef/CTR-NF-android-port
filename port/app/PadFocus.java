@@ -21,6 +21,26 @@ final class PadFocus {
             e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource());
     }
 
+    /** What a press of Back does on the start screen. A controller has several keys for it (○ / B, PS / Home, and View, which
+     *  many send as Android's own Back), and some phones send Back besides the controller's own key. None of them closes
+     *  the app, and one press is one step. The phone's own Back closes it from the main menu when it is pressed twice. */
+    static final class Back {
+        static final int NOTHING = 0, STEP = 1, ASK = 2, LEAVE = 3;
+        static final long SAME_MS = 500, ASK_MS = 3000;
+        private long padAt = Long.MIN_VALUE / 2, askedAt = Long.MIN_VALUE / 2;
+        private int padKey;
+        /** key: the controller's key, 0: the phone's Back; menu: there is no page to go back from. */
+        int pressed(int key, boolean menu, long now) {
+            boolean same = now - padAt < SAME_MS && key != padKey; // the press just acted on, sent again as another key
+            if (same) return NOTHING;
+            if (key != 0) { padKey = key; padAt = now; askedAt = Long.MIN_VALUE / 2; return menu ? NOTHING : STEP; }
+            if (!menu) { askedAt = Long.MIN_VALUE / 2; return STEP; }
+            if (now - askedAt < ASK_MS) return LEAVE;
+            askedAt = now;
+            return ASK;
+        }
+    }
+
     /** The page after L1 or R1: R1 goes to the one drawn after this one, which a right-to-left bar has on its left. */
     static int page(int at, int pages, boolean r1, boolean mirrored) { return Math.floorMod(at + (r1 != mirrored ? 1 : -1), pages); }
 

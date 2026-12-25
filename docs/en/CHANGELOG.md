@@ -2,6 +2,12 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.3.0-beta.2 (2026-12-25)
+
+- **By controller, going back no longer closes the app.** A controller's View button (and Xbox / PS) closed it at once from the main menu, so
+  a second press after leaving a page ended the app. Now no button of a controller closes it.
+- The phone's own Back asks for a second press before it leaves the main menu.
+
 ## 1.3.0-beta.1 (2026-12-25)
 
 **This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.2 and earlier versions; settings, saves, mods, touch

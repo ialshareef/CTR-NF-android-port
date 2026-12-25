@@ -23,6 +23,21 @@ public class PadFocusTest {
             check(next == (mirrored ? n + 4 : n + 1) % 5, "R1 goes to the page drawn at the right, mirrored " + mirrored);
             check(PadFocus.page(next, 5, false, mirrored) == n, "L1 comes back");
         }
+        final int b = 97, view = 4, home = 110, phone = 0;
+        PadFocus.Back k = new PadFocus.Back();
+        check(k.pressed(b, false, 1000) == PadFocus.Back.STEP, "B on a page goes back");
+        check(k.pressed(phone, true, 1060) == PadFocus.Back.NOTHING, "the same press sent again as the phone's Back does nothing");
+        check(k.pressed(view, true, 1100) == PadFocus.Back.NOTHING, "or as the controller's Back");
+        check(k.pressed(b, false, 1300) == PadFocus.Back.STEP, "B pressed quickly again is a step of its own");
+        for (int key : new int[] {b, view, home}) for (int n = 0; n < 5; ++n)
+            check(k.pressed(key, true, 5000 + key * 1000L + n * 200) == PadFocus.Back.NOTHING, "no key of a controller closes the app: " + key);
+        check(k.pressed(view, false, 200000) == PadFocus.Back.STEP, "View on a page goes back");
+        check(k.pressed(phone, true, 201000) == PadFocus.Back.ASK, "the phone's Back on the main menu asks first");
+        check(k.pressed(phone, true, 202000) == PadFocus.Back.LEAVE, "and leaves when pressed again");
+        k = new PadFocus.Back();
+        check(k.pressed(phone, false, 0) == PadFocus.Back.STEP && k.pressed(phone, true, 100) == PadFocus.Back.ASK, "a page, then the main menu: asks");
+        check(k.pressed(phone, true, 5000) == PadFocus.Back.ASK, "pressed again too late: asks again");
+        check(k.pressed(b, true, 5200) == PadFocus.Back.NOTHING && k.pressed(phone, true, 5900) == PadFocus.Back.ASK, "a controller's key between does not count as the first");
         System.out.println("PadFocusTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
