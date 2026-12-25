@@ -7,7 +7,7 @@ unchanged, so updating keeps everything). The launcher is its start screen, with
 **Controls**, **Saves & Mods** and **Settings**. They are in a bar at the bottom in portrait and in a list at the side in
 landscape. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
-This guide describes **1.2.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
+This guide describes **1.2.2**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
 | In 0.9.6-beta and earlier | From 1.0.0 |
 |---|---|
