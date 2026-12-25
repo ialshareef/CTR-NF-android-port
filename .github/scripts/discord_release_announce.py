@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Post a GitHub Release announcement to Discord as an embed.
+"""Post a GitHub Release to a Discord channel as an embed.
 
 Reads the release from the GitHub event payload (GITHUB_EVENT_PATH) and
 sends one message to the webhook in DISCORD_RELEASE_WEBHOOK.
@@ -7,11 +7,20 @@ sends one message to the webhook in DISCORD_RELEASE_WEBHOOK.
 Everything shown comes from the release itself: name, tag, prerelease flag,
 publication date, notes and assets. Nothing is invented.
 
+MESSAGE chooses what is posted:
+  announcement    (default) what is new and how to install, for #announcements
+  release-notes   what is new and what was tested, for #release-notes
+  known-issues    the known limitations, for #known-issues; nothing is posted
+                  when the notes have no such section
+
 Environment:
   GITHUB_EVENT_PATH         event JSON (a "release" object at top level)
   GITHUB_REPOSITORY         owner/name, used for links
   GITHUB_SERVER_URL         default https://github.com
   DISCORD_RELEASE_WEBHOOK   webhook URL (secret; never printed)
+  WEBHOOK_SECRET_NAME       the secret's name, for messages in the log
+  WEBHOOK_OPTIONAL=1        without a webhook: say so and stop, no error
+  GITHUB_OUTPUT             gets "posted=true" once Discord took the message
   DISCORD_INVITE_URL        optional community invite shown in the embed
   DRY_RUN=1                 print the payload instead of sending
   TEST_LABEL=1              mark the message as an integration test
@@ -30,12 +39,17 @@ import urllib.request
 
 PROJECT = "CTR port"
 NOTES_LIMIT = 1500          # characters of release notes in the embed
+CHANNEL_LIMIT = 3900        # the same for the two other channels (Discord: 4096)
 HTTP_TIMEOUT = 20           # seconds per request
 MAX_429_RETRIES = 3         # only rate limits are retried: nothing was posted
 
 COLOR_STABLE = 0x2ECC71     # green
 COLOR_BETA = 0xF5A623       # CTR port orange
 COLOR_PRE = 0x8E5CF7        # purple
+
+
+def secret_name():
+    return os.environ.get("WEBHOOK_SECRET_NAME") or "DISCORD_RELEASE_WEBHOOK"
 
 
 def log(msg):
@@ -111,20 +125,22 @@ def english_part(body):
     return "\n".join(lines)
 
 
-def main_sections(text):
-    """Only the sections in SECTIONS, or the whole text if it has none of them."""
+def main_sections(text, sections=SECTIONS, headings=True):
+    """Only these sections, or "" if the text has none of them."""
     kept, keep = [], False
     for line in text.split("\n"):
         m = HEADING_RE.match(line)
         if m:
             title = m.group(2).replace("\u2019", "'")
-            keep = title.strip().lower() in SECTIONS
+            keep = title.strip().lower() in sections
+            if keep and not headings:
+                continue
         if keep:
             kept.append(line)
-    return "\n".join(kept) if kept else text
+    return "\n".join(kept)
 
 
-def summarize_notes(body, url):
+def summarize_notes(body, url, limit=NOTES_LIMIT):
     """Make the release notes fit an embed without inventing anything."""
     text = (body or "").replace("\r\n", "\n")
     text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
@@ -142,11 +158,11 @@ def summarize_notes(body, url):
     text = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
     if not text:
         return "_No release notes were provided. See the release page for details._"
-    if len(text) <= NOTES_LIMIT:
+    if len(text) <= limit:
         return text
-    cut = text[:NOTES_LIMIT]
+    cut = text[:limit]
     nl = cut.rfind("\n")
-    if nl > NOTES_LIMIT // 2:
+    if nl > limit // 2:
         cut = cut[:nl]
     return cut.rstrip() + f"\n\n…[Read the full release notes]({url})"
 
@@ -200,8 +216,9 @@ def build_payload(rel, repo, server, invite, test_label):
     if invite:
         fields.append({"name": "💬 Community", "value": invite, "inline": False})
 
+    notes = english_part(rel.get("body"))
     description = f"**{name}**\nA new version of {PROJECT} is now available!\n\n" \
-                  f"{summarize_notes(main_sections(english_part(rel.get('body'))), url)}"
+                  f"{summarize_notes(main_sections(notes) or notes, url)}"
 
     embed = {
         "title": title[:256],
@@ -241,6 +258,40 @@ def build_payload(rel, repo, server, invite, test_label):
         "content": content,
         "embeds": [embed],
         "components": [{"type": 1, "components": buttons}],
+        "allowed_mentions": {"parse": []},
+    }
+
+
+def build_channel_payload(kind, rel, repo, server, test_label):
+    """The message for #release-notes or #known-issues, or None if the release
+    notes say nothing on it. Taken from the notes as they are."""
+    tag = rel.get("tag_name") or ""
+    url = rel.get("html_url") or f"{server}/{repo}/releases/tag/{tag}"
+    notes = english_part(rel.get("body"))
+    if kind == "known-issues":
+        title, color, button = f"⚠️ Known issues in {tag}", COLOR_BETA, \
+            {"type": 2, "style": 5, "label": "Report a bug", "url": f"{server}/{repo}/issues/new/choose"}
+        text = main_sections(notes, ("known limitations", "known issues"), headings=False)
+        if not text.strip():
+            return None
+    else:
+        title, color, button = f"📝 {PROJECT} {tag}: release notes", release_type(rel)[2], \
+            {"type": 2, "style": 5, "label": "Full release notes", "url": url}
+        text = main_sections(notes, ("what's new", "testing status")) or notes
+    if test_label:
+        title = "[TEST] " + title
+    embed = {
+        "title": title[:256],
+        "url": url,
+        "color": color,
+        "description": summarize_notes(text, url, CHANNEL_LIMIT),
+    }
+    if rel.get("published_at"):
+        embed["timestamp"] = rel["published_at"]
+    return {
+        "username": "CTR port Release Bot",
+        "embeds": [embed],
+        "components": [{"type": 1, "components": [button]}],
         "allowed_mentions": {"parse": []},
     }
 
@@ -290,7 +341,7 @@ def send(webhook, payload):
                 with_components = False
                 continue
             if e.code in (401, 404):
-                fail(f"Discord returned HTTP {e.code}: the webhook in DISCORD_RELEASE_WEBHOOK "
+                fail(f"Discord returned HTTP {e.code}: the webhook in {secret_name()} "
                      "is invalid or was deleted. Create a new one and update the secret.")
             fail(f"Discord returned HTTP {e.code}: {detail}")
         except urllib.error.URLError as e:
@@ -319,12 +370,21 @@ def main():
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
     invite = os.environ.get("DISCORD_INVITE_URL", "").strip()
     test_label = os.environ.get("TEST_LABEL") == "1"
-    payload = build_payload(rel, repo, server, invite, test_label)
+    kind = os.environ.get("MESSAGE") or "announcement"
+    if kind not in ("announcement", "release-notes", "known-issues"):
+        fail(f"Unknown MESSAGE: {kind}")
+    if kind == "announcement":
+        payload = build_payload(rel, repo, server, invite, test_label)
+    else:
+        payload = build_channel_payload(kind, rel, repo, server, test_label)
+    if payload is None:
+        log("The release notes have no section on known limitations; nothing to post.")
+        return
 
     apk = next((b["url"] for b in payload["components"][0]["components"]
                 if b["label"] == "Download APK"), None)
     log(f"Release: {rel.get('tag_name')} | type: {release_type(rel)[0]} | "
-        f"APK: {apk or 'none attached'}")
+        f"message: {kind}" + (f" | APK: {apk or 'none attached'}" if kind == "announcement" else ""))
 
     if os.environ.get("DRY_RUN") == "1":
         log("DRY_RUN=1, not sending. Payload:")
@@ -332,12 +392,18 @@ def main():
         return
 
     webhook = os.environ.get("DISCORD_RELEASE_WEBHOOK", "").strip()
+    if not webhook and os.environ.get("WEBHOOK_OPTIONAL") == "1":
+        print(f"::notice::The {secret_name()} secret is not set: nothing was posted to this channel.", flush=True)
+        return
     if not webhook:
-        fail("The DISCORD_RELEASE_WEBHOOK secret is not set. Add it under "
+        fail(f"The {secret_name()} secret is not set. Add it under "
              "Settings > Secrets and variables > Actions.")
     if not re.match(r"^https://(discord\.com|discordapp\.com|ptb\.discord\.com|canary\.discord\.com)/api/webhooks/", webhook):
-        fail("DISCORD_RELEASE_WEBHOOK does not look like a Discord webhook URL.")
+        fail(f"{secret_name()} does not look like a Discord webhook URL.")
     send(webhook, payload)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.write("posted=true\n")
 
 
 if __name__ == "__main__":

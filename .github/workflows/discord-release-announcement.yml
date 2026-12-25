@@ -1,7 +1,9 @@
 name: Discord release announcement
 
-# Posts one announcement to the CTR port Community #announcements channel
-# when a GitHub Release is published (stable, beta or pre-release).
+# When a GitHub Release is published (stable, beta or pre-release), posts one
+# message to each of three channels of the CTR port Community: #announcements,
+# #release-notes and #known-issues. Each channel has a webhook secret of its own;
+# without the secret of one of the last two, that channel is skipped.
 # Editing, deleting or unpublishing a release does not trigger it.
 on:
   release:
@@ -18,8 +20,25 @@ concurrency:
 jobs:
   announce:
     if: github.event.release.draft == false
+    name: ${{ matrix.message }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false # a channel that fails does not stop the others
+      matrix:
+        include:
+          - message: announcement
+            secret: DISCORD_RELEASE_WEBHOOK
+            optional: "0"
+            marker: discord-announced
+          - message: release-notes
+            secret: DISCORD_RELEASE_NOTES_WEBHOOK
+            optional: "1"
+            marker: discord-announced-release-notes
+          - message: known-issues
+            secret: DISCORD_KNOWN_ISSUES_WEBHOOK
+            optional: "1"
+            marker: discord-announced-known-issues
     steps:
       - name: Check out the announcement script
         uses: actions/checkout@v4
@@ -28,38 +47,42 @@ jobs:
           persist-credentials: false
 
       # Re-running this job after a successful post must not post again.
-      - name: Check whether this release was already announced
+      - name: Check whether this release was already posted here
         id: sent
         uses: actions/cache/restore@v4
         with:
           path: .announced
-          key: discord-announced-${{ github.event.release.id }}
+          key: ${{ matrix.marker }}-${{ github.event.release.id }}
           lookup-only: true
 
-      - name: Post the announcement to Discord
+      - name: Post to Discord
+        id: post
         if: steps.sent.outputs.cache-hit != 'true'
         env:
-          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          MESSAGE: ${{ matrix.message }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets[matrix.secret] }}
+          WEBHOOK_SECRET_NAME: ${{ matrix.secret }}
+          WEBHOOK_OPTIONAL: ${{ matrix.optional }}
           DISCORD_INVITE_URL: https://discord.gg/XZSWypEPZ7
         run: python3 .github/scripts/discord_release_announce.py
 
-      - name: Remember that this release was announced
-        if: steps.sent.outputs.cache-hit != 'true'
+      - name: Remember that this release was posted here
+        if: steps.post.outputs.posted == 'true'
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           mkdir -p .announced
           printf "%s\n" "$TAG" > .announced/tag
 
-      - name: Save the announced marker
-        if: steps.sent.outputs.cache-hit != 'true'
+      - name: Save the marker
+        if: steps.post.outputs.posted == 'true'
         uses: actions/cache/save@v4
         with:
           path: .announced
-          key: discord-announced-${{ github.event.release.id }}
+          key: ${{ matrix.marker }}-${{ github.event.release.id }}
 
-      - name: Skip (already announced)
+      - name: Skip (already posted)
         if: steps.sent.outputs.cache-hit == 'true'
         env:
           TAG: ${{ github.event.release.tag_name }}
-        run: echo "Release $TAG was already announced; not posting again."
+        run: echo "Release $TAG was already posted here; not posting again."
