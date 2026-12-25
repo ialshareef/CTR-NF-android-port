@@ -35,6 +35,11 @@ uses the files only for the executable whose SHA-256 is in their `graphics.json`
 `analysis/EU_720P_INVESTIGATION.md`. Resolution files need CTR port 0.9.1-beta or newer; European mods need
 0.9.6-beta or newer.
 
+Mods made for OCTR's PC port (*OCTR Mod Package 2*) are another format, added on the phone from a ZIP file: `ModPackage.java`
+reads and checks them, `ModBuild.java` and `ModArchive.java` make what the loader gets (`patches.bin`, and for each archive a
+`.bbpatch` file named in `BB_ARCHIVE_PATCHES`). `tests/launcher/mod-compare.sh` compares the result with OCTR's own scripts, byte
+for byte, for a package and a game folder of yours.
+
 ## mod.json (format 1)
 
 ```json

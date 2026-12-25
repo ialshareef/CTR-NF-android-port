@@ -26,16 +26,19 @@ import org.json.JSONObject;
 /** Optional mods and graphics settings (analysis/CTR_ANDROID_MODS_AND_GRAPHICS_SETTINGS.md). All of it is in the app's
  *  external files folder, next to the user's game files and never in the APK:
  *    mods/ID/mod.json (+ patches.bin)        a package, made on the PC by tools/mods/make_packages.py
+ *    mods/ID/mod.json + data/                a mod made for OCTR's PC port, added from a ZIP file (ModPackage.java)
  *    graphics/graphics.json, render-RES.bin  the render resolutions, from the same tool
  *    mods-CUSA14876/, graphics-CUSA14876/    the same two for the European edition, from its own executable
  *    settings/mods.properties                which mods are on (ID=1); mods-CUSA14876.properties: the European edition's
+ *    settings/mod-options.properties         the options chosen for added mods (also one for each edition)
  *    settings/graphics.properties            the quality preset and its custom values
  *    settings/bbport.ini                     written at each start for the GPU library (BB_CONFIG), when needed
  *    saves/mods-IDS/                         the progress of sessions with mods that change saves
  *  With nothing chosen (the defaults) the game starts exactly as before: no patch file, no settings file, base PS4.
  *  A mod that is broken, incompatible or in conflict is left out of that start, with a line in game.log; the game
- *  still starts. Mods cannot run code: a package holds byte writes checked against the user's own executable, and
- *  settings and environment values from short allow-lists. */
+ *  still starts. This project's own packages hold byte writes checked against the user's own executable, and settings and
+ *  environment values from short allow-lists. An added mod may also put code of its own into the game: the player is told
+ *  before it is turned on, it always plays on a save of its own, and what the game gets of it is made by ModBuild. */
 final class Mods {
     static final int FORMAT = 1;
     static final String APP_VERSION = "01.21";
@@ -71,6 +74,13 @@ final class Mods {
         /** Why the mod cannot be used, or null. */
         String problem;
         boolean enabled;
+        // Of an added mod only:
+        ModPackage pack;                                     // null for this project's own packages
+        Map<String, String> values = new LinkedHashMap<>();  // its options as chosen
+        Map<String, File> archives = new TreeMap<>();        // the game's archives it changes, and the patch of each
+        File made;                                           // where ModBuild puts what the game gets
+        String key = "";
+        boolean stale;                                       // not made yet for this game and these options
     }
 
     /** What one start of the game gets. */
@@ -128,6 +138,7 @@ final class Mods {
     /** Which mods are on is kept per edition: a mod turned on for one edition is not on for the other. */
     static String modsStateName(String title) { return GameInfo.EUROPE.equals(title) ? "mods-" + GameInfo.EUROPE + ".properties" : "mods.properties"; }
     static File modsState(Context c) { return new File(settingsDir(c), modsStateName(GameInfo.read(c).title)); }
+    static File optionsState(Context c) { return new File(settingsDir(c), modsStateName(GameInfo.read(c).title).replace("mods", "mod-options")); }
     static File graphicsState(Context c) { return new File(settingsDir(c), "graphics.properties"); }
 
     static void setEnabled(Context c, String id, boolean on) throws Exception {
@@ -429,7 +440,7 @@ final class Mods {
             File[] dirs = new File(root, folder).listFiles(File::isDirectory);
             if (dirs == null) continue;
             Arrays.sort(dirs);
-            for (File d : dirs) if (ids.add(d.getName())) out.add(d);
+            for (File d : dirs) if (!d.getName().startsWith(".") && ids.add(d.getName())) out.add(d);
         }
         return out;
     }
@@ -451,7 +462,7 @@ final class Mods {
         List<Mod> mods = new ArrayList<>();
         final String gameTitle = GameInfo.read(c).title;
         List<File> dirs = modDirs(root(c), gameTitle);
-        Properties on = load(modsState(c));
+        Properties on = load(modsState(c)), options = load(optionsState(c));
         String sha;
         try { sha = gameSha(c); } catch (Exception e) { sha = ""; }
         for (File dir : dirs) {
@@ -460,6 +471,8 @@ final class Mods {
             m.dir = dir;
             m.enabled = "1".equals(on.getProperty(m.id));
             try {
+                Known known = known(dir);
+                if (known != null) { added(c, m, known, gameTitle, sha, options); mods.add(m); continue; }
                 JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "mod.json").toPath()), StandardCharsets.UTF_8));
                 m.name = j.optString("name", m.id);
                 m.description = j.optString("description");
@@ -501,6 +514,131 @@ final class Mods {
             mods.add(m);
         }
         return mods;
+    }
+
+    // ---- added mods (ModPackage, ModBuild) ----
+
+    /** A package as read, kept while its mod.json stays the same: the list is made again with every touch of the page. */
+    private static final class Known { long size, time; ModPackage pack; String title; }
+    private static final Map<String, Known> read = new java.util.HashMap<>();
+    /** null for a package of this project's own format. */
+    private static synchronized Known known(File dir) throws Exception {
+        File f = new File(dir, "mod.json");
+        Known k = read.get(dir.getPath());
+        if (k == null || k.size != f.length() || k.time != f.lastModified()) {
+            k = new Known();
+            k.size = f.length(); k.time = f.lastModified();
+            byte[] b = k.size > ModPackage.MAX_MANIFEST ? new byte[0] : Files.readAllBytes(f.toPath());
+            if (ModPackage.isFormat2(b)) { k.pack = ModPackage.parse(b); k.title = k.pack.title(dir); }
+            read.put(dir.getPath(), k);
+        }
+        return k.pack == null ? null : k;
+    }
+    private static File madeDir(Context c, String title, String id) { return new File(c.getFilesDir(), "mods-made/" + title + "/" + id); }
+
+    private static void added(Context c, Mod m, Known k, String gameTitle, String sha, Properties options) throws Exception {
+        ModPackage p = m.pack = k.pack;
+        m.name = p.name; m.description = p.description; m.version = p.version; m.author = p.author;
+        m.conflicts.addAll(p.conflicts);
+        m.save = "separate"; // whatever it says of itself: it may change more than it says
+        m.values = p.chosen(ModPackage.saved(options, p.id));
+        if (!p.id.equals(m.id)) throw new Exception(L.t("اسم المجلد لا يطابق id", "The folder name does not match id"));
+        String wrong = modGameProblem(k.title.isEmpty() ? gameTitle : k.title, APP_VERSION, "", false, gameTitle, sha);
+        if (wrong != null) throw new Exception(wrong);
+        m.key = ModBuild.key(p, m.values, sha);
+        m.made = madeDir(c, gameTitle, m.id);
+        m.stale = !ModBuild.ready(m.made, m.key);
+        if (m.stale) return;
+        m.patch = ModBuild.writes(m.made);
+        m.archives = ModBuild.archives(m.made);
+    }
+
+    /** Unpacks and checks a picked ZIP file; add() then puts it in its place. Not on the UI thread. */
+    static ModPackage.Added unpack(Context c, android.net.Uri zip) throws Exception {
+        File copy = new File(c.getCacheDir(), "mod.zip");
+        try (InputStream in = c.getContentResolver().openInputStream(zip); OutputStream out = new FileOutputStream(copy)) {
+            byte[] b = new byte[1 << 16];
+            long all = 0;
+            for (int n; (n = in.read(b)) > 0; ) { if ((all += n) > ModPackage.MAX_BYTES) throw ModPackage.invalid("too large"); out.write(b, 0, n); }
+            return ModPackage.unpack(copy, new File(root(c), ADDING));
+        } finally { copy.delete(); }
+    }
+    static final String ADDING = "mods-adding";
+    /** Where an unpacked mod goes: the folder of the edition its patches are for, else of the game in use. */
+    static File place(File root, ModPackage.Added a, String gameTitle) { return new File(root, modsFolder(a.titles.isEmpty() ? gameTitle : a.titles.iterator().next()) + "/" + a.pack.id); }
+    /** The version there now, or null. A mod this project made is never replaced by an added one of the same name. */
+    static String installed(File place) throws Exception {
+        if (!place.exists()) return null;
+        File f = new File(place, "mod.json");
+        byte[] b = f.isFile() ? Files.readAllBytes(f.toPath()) : new byte[0];
+        if (!ModPackage.isFormat2(b)) throw new Exception(L.t("يوجد مود آخر بالاسم نفسه: ", "There is another mod with the same name: ") + L.ltr(place.getName()));
+        try { return ModPackage.parse(b).version; } catch (Exception damaged) { return "?"; }
+    }
+    static void add(File root, ModPackage.Added a, File place) throws Exception {
+        installed(place);
+        File old = new File(root, ADDING + ".old");
+        Saves.deleteTree(old);
+        GamePrep.replace(a.dir, place, old);
+        Saves.deleteTree(old);
+    }
+    /** Removes an added mod, what was made of it and its options. Its save stays. */
+    static void remove(Context c, Mod m) throws Exception {
+        if (m.pack == null) throw new IllegalStateException(m.id);
+        setEnabled(c, m.id, false);
+        Properties p = load(optionsState(c));
+        ModPackage.forget(p, m.id);
+        store(optionsState(c), p);
+        Saves.deleteTree(m.dir);
+        if (m.made != null) Saves.deleteTree(m.made);
+    }
+    static void setOption(Context c, Mod m, String option, String value) throws Exception {
+        Properties p = load(optionsState(c));
+        ModPackage.save(p, m.id, option, value);
+        store(optionsState(c), p);
+    }
+
+    /** The game's files, for reading at any place in them. */
+    private static ModBuild.Game game(Context c) {
+        GameFolder.Reg r = GameFolder.get(c);
+        if (r == null) { File dir = GameInfo.gameDir(c); return path -> { File f = new File(dir, path); return f.isFile() ? new FileInputStream(f) : null; }; }
+        return path -> {
+            String doc = r.doc;
+            for (String name : path.split("/")) if ((doc = GameFolder.child(c, r.tree, doc, name)) == null) return null;
+            return new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                c.getContentResolver().openFileDescriptor(android.provider.DocumentsContract.buildDocumentUriUsingTree(r.tree, doc), "r"));
+        };
+    }
+    /** Makes what the game gets of an added mod, if it is not there already. Seconds: not on the UI thread. */
+    static void prepare(Context c, Mod m) throws Exception {
+        if (m.problem != null) throw new Exception(m.problem);
+        if (m.pack == null || !m.stale) return;
+        ModBuild.make(m.pack, m.dir, m.values, GameInfo.read(c).title, gameSha(c), game(c), m.made, new File(c.getCacheDir(), "mod-work"));
+        m.stale = false;
+        m.patch = ModBuild.writes(m.made);
+        m.archives = ModBuild.archives(m.made);
+    }
+    /** Whether PLAY has added mods to make first (their options or the game changed). */
+    static boolean waiting(Context c) { for (Mod m : list(c)) if (m.enabled && m.problem == null && m.stale) return true; return false; }
+    static void prepareAll(Context c) throws Exception {
+        for (Mod m : list(c)) if (m.enabled && m.problem == null) try { prepare(c, m); } catch (Exception e) { throw new Exception(name(m) + ": " + e.getMessage(), e); }
+    }
+    /** Turns an added mod on: made first, so a mod that does not fit this game is never on, and only beside mods it can be with. */
+    static void turnOn(Context c, Mod m) throws Exception {
+        prepare(c, m);
+        for (Mod o : list(c)) if (o.enabled && o.problem == null && !o.id.equals(m.id) && clash(m, o) != null)
+            throw new Exception(L.t("لا يعمل مع مود مفعّل: ", "Does not work together with a mod that is on: ") + name(o));
+        setEnabled(c, m.id, true);
+    }
+    /** Why two mods cannot be on together, or null. */
+    static String clash(Mod a, Mod b) throws Exception {
+        if (a.conflicts.contains(b.id) || b.conflicts.contains(a.id)) return "conflicts with " + b.id;
+        for (String x : a.archives.keySet()) if (b.archives.containsKey(x)) return "changes the same archive as " + b.id + " (" + x + ")"; // the loader takes one patch per archive
+        if (a.patch != null && b.patch != null) {
+            List<Write> theirs = readPatch(b.patch);
+            for (Write w : theirs) w.owner = b.id;
+            if (overlap(theirs, readPatch(a.patch)) != null) return "changes the same bytes as " + b.id;
+        }
+        return null;
     }
 
     private static <T> Iterable<T> iterable(java.util.Iterator<T> it) { return () -> it; }
@@ -551,12 +689,14 @@ final class Mods {
             }
             p.applied.add("graphics " + g.getProperty("preset", "balanced") + " " + res + "p, motion blur " + (blur ? "on" : "off"));
 
-            List<String> accepted = new ArrayList<>();
-            boolean separate = false;
+            List<String> separateIds = new ArrayList<>();
+            List<Mod> with = new ArrayList<>();
+            Map<String, File> archives = new TreeMap<>();
             for (Mod m : list(c)) {
                 if (!m.enabled) continue;
                 String why = m.problem;
-                if (why == null) for (String other : accepted) if (m.conflicts.contains(other)) why = "conflicts with " + other;
+                if (why == null && m.stale) why = "not made for this game and these options yet (PLAY makes it)";
+                if (why == null) for (Mod other : with) if (why == null) why = clash(m, other);
                 List<Write> mw = null;
                 if (why == null && m.patch != null) {
                     mw = readPatch(m.patch);
@@ -571,8 +711,9 @@ final class Mods {
                 if (mw != null) { writesBase = base; writes.addAll(mw); }
                 for (Map.Entry<String, String> e : m.settings.entrySet()) { ini.put(e.getKey(), e.getValue()); iniOwner.put(e.getKey(), m.id); }
                 p.env.putAll(m.env);
-                separate |= m.save.equals("separate");
-                accepted.add(m.id);
+                if (m.save.equals("separate")) separateIds.add(m.id);
+                archives.putAll(m.archives);
+                with.add(m);
                 p.applied.add("mod " + m.id + " " + m.version);
             }
             if (!writes.isEmpty()) {
@@ -588,10 +729,13 @@ final class Mods {
                 Files.write(f.toPath(), s.toString().getBytes(StandardCharsets.UTF_8));
                 p.env.put("BB_CONFIG", f.getPath());
             }
-            if (separate) { // never the user's own save: these mods get their own progress folder
-                List<String> ids = new ArrayList<>();
-                for (Mod m : list(c)) if (accepted.contains(m.id) && m.save.equals("separate")) ids.add(m.id);
-                File dir = new File(root(c), "saves/mods-" + String.join("+", ids));
+            if (!archives.isEmpty()) {
+                List<String> files = new ArrayList<>();
+                for (File f : archives.values()) files.add(f.getPath());
+                p.env.put("BB_ARCHIVE_PATCHES", String.join("|", files));
+            }
+            if (!separateIds.isEmpty()) { // never the user's own save: these mods get their own progress folder
+                File dir = new File(root(c), "saves/mods-" + String.join("+", separateIds));
                 dir.mkdirs();
                 p.env.put("BB_PROGRESS_DIR", dir.getPath());
             }

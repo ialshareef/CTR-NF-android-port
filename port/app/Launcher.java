@@ -1071,7 +1071,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             }
             if (measure) { mode.append(" BB_PERF_NAME=drivers"); app.remove(MEASURE); act(io(() -> Mods.store(appState(this), app))); }
             if (testProgress != null) mode.append(" BB_PROGRESS_DIR=").append(testProgress);
-            if (g.inPlace()) { prepareFolder(mode.toString()); return; }
+            if (g.inPlace() || Mods.waiting(this)) { prepareFolder(mode.toString(), g.inPlace()); return; }
             Intent i = new Intent(this, MainActivity.class);
             i.putExtra("mode", mode.toString());
             startActivity(i);
@@ -1092,15 +1092,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     /** Before a start from the player's folder: the folder is still there and readable, the executable is the one the
      *  boot files were made for (its fingerprint, computed again only if it changed), and the folder is listed for the
      *  loader (GameFolder.index). On a thread; the game starts when all is right, else Game setup says why. */
-    private void prepareFolder(String mode) {
+    private void prepareFolder(String mode, boolean inPlace) {
         if (preparing) return;
         preparing = true;
-        setupNote = L.t("جارٍ التحقق من مجلد اللعبة…", "Checking the game folder…");
+        setupNote = inPlace ? L.t("جارٍ التحقق من مجلد اللعبة…", "Checking the game folder…") : L.t("جارٍ تجهيز المود من ملفات لعبتك…", "Preparing the mod from your game's files…");
         android.widget.Toast.makeText(this, setupNote, android.widget.Toast.LENGTH_SHORT).show();
         android.content.Context ctx = getApplicationContext();
         new Thread(() -> {
             String why = null;
-            try {
+            if (inPlace) try {
                 GameFolder.forget();
                 GameFolder.Reg r = GameFolder.get(ctx);
                 why = r == null ? L.t("لم تُضَف لعبة", "No game added") : GameFolder.problem(ctx, r);
@@ -1119,6 +1119,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                     }
                 }
             } catch (Exception e) { why = L.t("تعذرت قراءة مجلد اللعبة: ", "The game folder could not be read: ") + e.getMessage(); }
+            if (why == null) try { Mods.prepareAll(ctx); } // added mods whose options or game changed since they were made
+            catch (Exception | OutOfMemoryError e) { why = e.getMessage() + ". " + L.t("أوقف المود لتلعب دونه.", "Turn the mod off to play without it."); }
             final String w = why;
             runOnUiThread(() -> {
                 preparing = false;
@@ -1148,7 +1150,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     // Shown by itself while no game is found (first start), and from Play ("Game setup") at any time. Every step is
     // worked out again from the files each time the page is built, so a step already done is shown as done and
     // never repeated; a copy that stopped goes on from where it was.
-    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6, EXPORT_EDITION = 7, RESTORE_EDITION = 8, EXPORT_CACHE = 9, IMPORT_CACHE = 10;
+    private static final int PICK_GAME = 2, PICK_BOOT = 3, EXPORT_SAVES = 4, PICK_GAME_US = 5, PICK_GAME_EU = 6, EXPORT_EDITION = 7, RESTORE_EDITION = 8, EXPORT_CACHE = 9, IMPORT_CACHE = 10, PICK_MOD = 11;
     private boolean setupOpen;
     private Runnable copyTick;
     private static Importer.Inspection inspected; // the last folder picked for a game
@@ -2918,6 +2920,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (request == EXPORT_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) exportEdition(data.getData()); return; }
         if (request == RESTORE_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) restorePicked(data.getData()); return; }
         if (request == EXPORT_CACHE || request == IMPORT_CACHE) { if (result == RESULT_OK && data != null && data.getData() != null) cacheFile(data.getData(), request == EXPORT_CACHE); return; }
+        if (request == PICK_MOD) { if (result == RESULT_OK && data != null && data.getData() != null) addMod(data.getData()); return; }
         if (request != PICK_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
         android.net.Uri picked = data.getData();
         driverWork(L.t("جارٍ الفحص…", "Checking…"), () -> { Drivers.Driver d = Drivers.add(this, picked); ui.post(() -> added(d)); });
@@ -2967,7 +2970,84 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     // ---- Mods (Mods.java) ----
+    private static volatile boolean modsWorking; // of the app, not of one start screen: the phone may be turned meanwhile
+    private static String modMessage;
+    private static int modColor;
+    private void modSays(String m, int color) { modMessage = m; modColor = color; Launcher l = front(); if (l != null && l.page != null) l.build(); }
+    /** Work on an added mod on a thread, one at a time. What it ends with is said on the page. */
+    private void modWork(String doing, Job work) {
+        if (modsWorking) return;
+        modsWorking = true;
+        modSays(doing, grey);
+        new Thread(() -> {
+            String error = null;
+            try { work.run(); } catch (Exception | OutOfMemoryError e) { error = e.getMessage() == null ? String.valueOf(e) : e.getMessage(); }
+            final String bad = error;
+            ui.post(() -> { modsWorking = false; if (bad != null) modSays(L.t("لم يتم: ", "Not done: ") + bad, warn); else modSays(modMessage != null && modMessage.equals(doing) ? null : modMessage, modColor); });
+        }, "mods").start();
+    }
+    private void addMod(android.net.Uri zip) {
+        android.content.Context ctx = getApplicationContext();
+        modWork(L.t("جارٍ فحص المود…", "Checking the mod…"), () -> {
+            ModPackage.Added a = Mods.unpack(ctx, zip);
+            File place = Mods.place(Mods.root(ctx), a, GameInfo.read(ctx).title);
+            String there;
+            try { there = Mods.installed(place); } catch (Exception e) { Saves.deleteTree(a.dir); throw e; }
+            if (there == null) { placeMod(ctx, a, place); return; }
+            ui.post(() -> {
+                Launcher l = front();
+                if (l == null) { Saves.deleteTree(a.dir); return; }
+                l.askReplace(a, place, there);
+            });
+        });
+    }
+    private void placeMod(android.content.Context ctx, ModPackage.Added a, File place) throws Exception {
+        Mods.add(Mods.root(ctx), a, place);
+        ui.post(() -> { modMessage = L.t("أُضيف المود، وهو متوقف حتى تشغّله: ", "The mod was added; it is off until you turn it on: ") + L.ltr(a.pack.name + " " + a.pack.version); modColor = good; });
+    }
+    private void askReplace(ModPackage.Added a, File place, String there) {
+        android.content.Context ctx = getApplicationContext();
+        AlertDialog ask = new Popup(this).setTitle(L.t("هذا المود مضاف من قبل. هل تستبدله؟", "This mod is already added. Replace it?"))
+            .setMessage(L.ltr(a.pack.name) + "\n" + L.ltr(there + "  →  " + a.pack.version))
+            .setPositiveButton(L.t("استبدال", "Replace"), (d, w) -> modWork(L.t("جارٍ فحص المود…", "Checking the mod…"), () -> placeMod(ctx, a, place)))
+            .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> Saves.deleteTree(a.dir)).create();
+        ask.setOnCancelListener(d -> Saves.deleteTree(a.dir));
+        ask.show();
+        Popup.direct(ask);
+    }
+    /** The options of an added mod, as its author named them. They are used from the next PLAY, which makes the mod's files again. */
+    private void modOptions(Mods.Mod m) {
+        String row = "";
+        int id = 500;
+        for (ModPackage.Option o : m.pack.options.values()) {
+            String at = m.values.get(o.key);
+            if (o.toggle) {
+                if (!o.row.isEmpty() && !o.row.equals(row)) text(L.ltr(o.row), 15, white).setTypeface(Typeface.DEFAULT_BOLD);
+                row = o.row;
+                toggleRow(L.ltr(o.column.isEmpty() ? o.label : o.column), at.equals("true"), !modsWorking, to -> setModOption(m, o, to ? "true" : "false"));
+            } else {
+                row = "";
+                text(L.ltr(o.label), 15, white).setTypeface(Typeface.DEFAULT_BOLD);
+                if (!o.description.isEmpty()) text(L.ltr(o.description), 12, grey);
+                List<String> values = new java.util.ArrayList<>(o.choices.keySet());
+                RadioGroup g = new RadioGroup(this);
+                final int from = id;
+                for (String v : values) radio(g, id++, L.ltr(o.choices.get(v)), v.equals(at)).setEnabled(!modsWorking);
+                g.setOnCheckedChangeListener((grp, picked) -> act(() -> setModOption(m, o, values.get(picked - from))));
+                page.addView(g);
+                continue;
+            }
+            if (!o.description.isEmpty()) text(L.ltr(o.description), 12, grey);
+        }
+    }
+    private void setModOption(Mods.Mod m, ModPackage.Option o, String value) {
+        if (!steady()) { build(); return; }
+        io(() -> Mods.setOption(this, m, o.key, value)).run();
+        build();
+    }
+
     private void mods() {
+        if (modMessage != null) text(modMessage, 13, modColor);
         List<Mods.Mod> mods = Mods.list(this);
         if (mods.isEmpty()) text(L.t("لا توجد مودات في ", "No mods in ") + Mods.root(this) + "/" + Mods.modsFolder(GameInfo.read(this).title), 14, grey);
         for (Mods.Mod m : mods) {
@@ -2976,14 +3056,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             s.setTextColor(white);
             s.setTextSize(17);
             s.setChecked(m.enabled && m.problem == null);
-            s.setEnabled(m.problem == null);
+            s.setEnabled(m.problem == null && !modsWorking);
             s.setOnCheckedChangeListener((v, on) -> {
                 if (!steady()) { build(); return; }                                  // moved under the finger: put the switch back
                 if (!on) { act(io(() -> { Mods.setEnabled(this, m.id, false); build(); })); return; } // turning off needs no question
                 AlertDialog ask = new Popup(this).setTitle(L.t("تفعيل «", "Turn on “") + Mods.name(m) + L.t("»؟", "”?"))
                     .setMessage(L.t("يغيّر هذا المود اللعبة أثناء التشغيل، ويبقى مفعّلًا حتى توقفه.", "This mod changes the game while it runs, and stays on until you turn it off.")
+                        + (m.pack != null ? "\n" + L.t("هذا المود من خارج المشروع، وقد يضع كودًا برمجيًا في اللعبة. شغّله فقط إن كنت تثق بمصدره.", "This mod is not from this project and may put program code into the game. Turn it on only if you trust where it came from.") : "")
                         + (m.save.equals("separate") ? L.t("\nيستعمل ملف حفظ منفصلًا ولا يمس حفظك.", "\nIt uses a separate save file and does not touch your save.") : ""))
-                    .setPositiveButton(L.t("تفعيل", "Turn on"), (d, w) -> act(io(() -> { Mods.setEnabled(this, m.id, true); build(); })))
+                    .setPositiveButton(L.t("تفعيل", "Turn on"), (d, w) -> {
+                        android.content.Context ctx = getApplicationContext();
+                        if (m.pack != null) modWork(L.t("جارٍ تجهيز المود من ملفات لعبتك…", "Preparing the mod from your game's files…"), () -> Mods.turnOn(ctx, m));
+                        else act(io(() -> { Mods.setEnabled(this, m.id, true); build(); }));
+                    })
                     .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> build()).create();
                 ask.setOnCancelListener(d -> build());
                 ask.setCanceledOnTouchOutside(false);
@@ -3009,7 +3094,20 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             d.append(L.t("الحالة: ", "Status: ")).append(m.problem != null ? L.t("غير متاح — ", "Not available — ") + m.problem : m.enabled ? L.t("مفعّل", "On") : L.t("متوقف", "Off"));
             TextView st = text(d.toString(), 13, m.problem != null ? warn : grey);
             st.setPadding(0, dp(2), 0, dp(8));
+            if (m.pack == null) continue;
+            if (!m.pack.options.isEmpty() && m.problem == null) more("mod." + m.id, L.t("خيارات المود", "Mod options"), () -> {
+                modOptions(m);
+                text(L.t("تُطبَّق الخيارات عند اللعب التالي.", "The options are used from the next PLAY."), 12, grey);
+            });
+            button(L.t("حذف المود", "Delete the mod"), v -> confirm(L.t("حذف المود؟", "Delete the mod?"), L.ltr(m.name) + "\n" + L.t("تُحذف ملفات المود وخياراته. يبقى حفظه المنفصل.", "The mod's files and options are deleted. Its separate save stays."),
+                () -> { modMessage = null; io(() -> Mods.remove(this, m)).run(); build(); })).setEnabled(!modsWorking);
         }
+        button("＋  " + L.t("إضافة مود من ملف ZIP", "Add a mod from a ZIP file"), v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); // many file apps do not call a ZIP file one
+            act(() -> startActivityForResult(i, PICK_MOD));
+        }).setEnabled(!modsWorking);
+        text(L.t("نزّل ملف المود من موقعه بالمتصفح ثم أضفه من هنا. المدعوم: مودات بصيغة OCTR Mod Package 2 لنسخة لعبتك، تغيّر الصور والواجهة أو كود اللعبة.",
+            "Download the mod's file from its site in the browser, then add it here. Supported: mods in the OCTR Mod Package 2 format for your game's edition that change pictures, the interface or the game's code."), 12, grey);
         button(L.t("إيقاف كل المودات", "Turn off all mods"), v -> act(io(() -> { Mods.disableAll(this); build(); })));
     }
 

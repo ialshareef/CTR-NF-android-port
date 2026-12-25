@@ -1,0 +1,277 @@
+package dev.ctrnf.testapp;
+
+import java.io.BufferedOutputStream;
+import java.io.EOFException;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.zip.DataFormatException;
+import java.util.zip.Inflater;
+
+/** One of the game's archives (IGA version 13, archives/NAME.pak), only ever read, and the patch file that makes the
+ *  game see some of its entries replaced. The archive itself is never changed: the loader puts the patch over what the
+ *  game reads (runtime_file.c, BB_ARCHIVE_PATCHES), and only while the archive has the size the patch was made for.
+ *  The layouts are those of OCTR's scripts/archive_reader.py and archive_patch.py, and the patch is the same byte for
+ *  byte. No Android classes: tested on a computer. */
+final class ModArchive {
+    private static final int MAGIC = 0x1a414749, SECTOR = 0x800, BLOCK = 32768, MAX_ENTRY = 256 << 20;
+    /** The loader refuses a patch with more ranges; a replaced entry takes two. */
+    static final int MAX_RANGES = 65536;
+
+    final long size;
+    final int count;
+    private final FileChannel in;
+    private final long sector, namesAt, namesSize;
+    private final int[] tableSizes = new int[3];
+
+    ModArchive(FileChannel in) throws IOException {
+        this.in = in;
+        size = in.size();
+        ByteBuffer h = read(0, 0x38);
+        if (h.getInt(0) != MAGIC || h.getInt(4) != 13) throw new IOException("not a game archive of the known kind");
+        count = h.getInt(12);
+        sector = h.getInt(16) & 0xffffffffL;
+        for (int i = 0; i < 3; ++i) tableSizes[i] = h.getInt(28 + 4 * i);
+        namesAt = h.getLong(40);
+        namesSize = h.getInt(48) & 0xffffffffL;
+        if (count <= 0 || count > (size - 0x38) / 20 || sector == 0 || namesAt < 0 || namesAt + namesSize > size || namesSize < 4L * count) throw new IOException("damaged archive index");
+        for (int n : tableSizes) if (n < 0 || n > size) throw new IOException("damaged archive index");
+    }
+
+    private ByteBuffer read(long at, int n) throws IOException {
+        if (at < 0 || n < 0 || at + n > in.size()) throw new EOFException("the archive is cut short");
+        ByteBuffer b = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN);
+        while (b.hasRemaining()) { int r = in.read(b, at + b.position()); if (r <= 0) throw new EOFException("the archive is cut short"); }
+        b.flip();
+        return b;
+    }
+
+    private long recordAt(int index) { return 0x38 + 4L * count + 16L * index; }
+
+    /** The path of an entry. */
+    String path(int index) throws IOException {
+        if (index < 0 || index >= count) throw new IOException("no entry " + index);
+        long at = read(namesAt + 4L * index, 4).getInt(0) & 0xffffffffL;
+        if (at >= namesSize) throw new IOException("damaged archive names");
+        ByteBuffer b = read(namesAt + at, (int) Math.min(4096, namesSize - at)); // two texts, each ended by a zero: the second is the path
+        int first = end(b, 0), second = end(b, first + 1);
+        return new String(b.array(), first + 1, second - first - 1, StandardCharsets.UTF_8);
+    }
+    private static int end(ByteBuffer b, int from) throws IOException {
+        for (int i = from; i < b.limit(); ++i) if (b.get(i) == 0) return i;
+        throw new IOException("damaged archive names");
+    }
+
+    /** The bytes of an entry, unpacked. */
+    byte[] extract(int index) throws IOException {
+        ByteBuffer r = read(recordAt(index), 16);
+        long at = r.getInt(0) & 0xffffffffL | (r.getInt(4) & 0xffL) << 32, length = r.getInt(8) & 0xffffffffL;
+        int how = r.getInt(12);
+        if (length > MAX_ENTRY) throw new IOException("entry too large");
+        if (how == -1) return read(at, (int) length).array();
+        int shift = length <= 127 * sector ? 7 : length <= 32767 * sector ? 15 : 31, wide = shift == 7 ? 1 : shift == 15 ? 2 : 4;
+        int blocks = (int) ((length + BLOCK - 1) / BLOCK), kind = how >>> 28;
+        long table = 0x38 + 20L * count + (wide == 4 ? 0 : 4L * tableSizes[0]) + (wide == 1 ? 2L * tableSizes[1] : 0);
+        ByteBuffer t = read(table + (long) (how & 0xfffffff) * wide, blocks * wide);
+        byte[] out = new byte[(int) length];
+        for (int i = 0; i < blocks; ++i) {
+            long e = wide == 1 ? t.get(i) & 0xff : wide == 2 ? t.getShort(2 * i) & 0xffff : t.getInt(4 * i) & 0xffffffffL;
+            long p = at + (e & (1L << shift) - 1) * sector;
+            int to = i * BLOCK, n = Math.min(BLOCK, out.length - to);
+            if (e >>> shift == 0) { System.arraycopy(read(p, n).array(), 0, out, to, n); continue; }
+            int packed = read(p, 4).getInt(0);
+            if (packed <= 0 || packed > 4 * BLOCK) throw new IOException("damaged archive block");
+            if (kind == 1) inflate(read(p + 4, packed).array(), out, to, n);
+            else if (kind == 2) {
+                byte[] props = read(p + 4, 5).array();
+                new Lzma(props[0] & 0xff, read(p + 9, packed).array()).decode(out, to, n);
+            } else throw new IOException("unknown compression " + kind);
+        }
+        return out;
+    }
+    private static void inflate(byte[] packed, byte[] out, int to, int n) throws IOException {
+        Inflater z = new Inflater(true);
+        try {
+            z.setInput(packed);
+            for (int done = 0; done < n; ) {
+                int r = z.inflate(out, to + done, n - done);
+                if (r == 0) throw new IOException("damaged archive block");
+                done += r;
+            }
+        } catch (DataFormatException e) { throw new IOException("damaged archive block"); }
+        finally { z.end(); }
+    }
+
+    /** LZMA (version 1) without a header: one block whose unpacked size is known. After the public description of the format. */
+    static final class Lzma {
+        private final byte[] in; private int at = 5, range = -1, code;
+        private final int lc, lp, pb;
+        private final short[] match = probs(12 << 4), rep = probs(12), rep0 = probs(12), rep1 = probs(12), rep2 = probs(12), rep0Long = probs(12 << 4), literal;
+        private final short[][] slot = {probs(64), probs(64), probs(64), probs(64)};
+        private final short[] special = probs(128), align = probs(16);
+        private final Lengths matchLength = new Lengths(), repLength = new Lengths();
+
+        Lzma(int props, byte[] in) throws IOException {
+            if (props >= 9 * 5 * 5 || in.length < 5) throw new IOException("damaged archive block");
+            this.in = in;
+            lc = props % 9; lp = props / 9 % 5; pb = props / 45;
+            literal = probs(0x300 << lc + lp);
+            for (int i = 1; i < 5; ++i) code = code << 8 | in[i] & 0xff;
+        }
+        private static short[] probs(int n) { short[] p = new short[n]; java.util.Arrays.fill(p, (short) 1024); return p; }
+        private void normalize() throws IOException {
+            if ((range & 0xff000000) != 0) return;
+            if (at >= in.length) throw new IOException("damaged archive block");
+            range <<= 8;
+            code = code << 8 | in[at++] & 0xff;
+        }
+        private int bit(short[] p, int i) throws IOException {
+            int v = p[i], bound = (range >>> 11) * v;
+            if (Integer.compareUnsigned(code, bound) < 0) { range = bound; p[i] = (short) (v + (2048 - v >> 5)); normalize(); return 0; }
+            range -= bound; code -= bound; p[i] = (short) (v - (v >> 5));
+            normalize();
+            return 1;
+        }
+        private int direct(int bits) throws IOException {
+            int r = 0;
+            while (bits-- > 0) {
+                range >>>= 1;
+                int b = Integer.compareUnsigned(code, range) >= 0 ? 1 : 0;
+                if (b == 1) code -= range;
+                r = r << 1 | b;
+                normalize();
+            }
+            return r;
+        }
+        private int tree(short[] p, int from, int bits) throws IOException {
+            int m = 1;
+            for (int i = 0; i < bits; ++i) m = m << 1 | bit(p, from + m);
+            return m - (1 << bits);
+        }
+        private int reverse(short[] p, int from, int bits) throws IOException {
+            int m = 1, r = 0;
+            for (int i = 0; i < bits; ++i) { int b = bit(p, from + m); m = m << 1 | b; r |= b << i; }
+            return r;
+        }
+        private final class Lengths {
+            final short[] choice = probs(2), low = probs(16 << 3), mid = probs(16 << 3), high = probs(256);
+            int decode(int posState) throws IOException {
+                if (bit(choice, 0) == 0) return 2 + tree(low, posState << 3, 3);
+                if (bit(choice, 1) == 0) return 10 + tree(mid, posState << 3, 3);
+                return 18 + tree(high, 0, 8);
+            }
+        }
+        /** Writes exactly n bytes at `to`; what a block refers back to is within the block. */
+        void decode(byte[] out, int to, int n) throws IOException {
+            int state = 0, r0 = 0, r1 = 0, r2 = 0, r3 = 0;
+            for (int pos = 0; pos < n; ) {
+                int ps = pos & (1 << pb) - 1;
+                if (bit(match, (state << 4) + ps) == 0) {
+                    int before = pos == 0 ? 0 : out[to + pos - 1] & 0xff, base = 0x300 * (((pos & (1 << lp) - 1) << lc) + (before >> 8 - lc)), s = 1;
+                    if (state >= 7) {
+                        int m = back(out, to, pos, r0) & 0xff;
+                        while (s < 0x100) {
+                            int mb = m >> 7 & 1; m <<= 1;
+                            int b = bit(literal, base + (1 + mb << 8) + s);
+                            s = s << 1 | b;
+                            if (mb != b) break;
+                        }
+                    }
+                    while (s < 0x100) s = s << 1 | bit(literal, base + s);
+                    out[to + pos++] = (byte) s;
+                    state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
+                    continue;
+                }
+                int length;
+                if (bit(rep, state) != 0) {
+                    if (bit(rep0, state) == 0) {
+                        if (bit(rep0Long, (state << 4) + ps) == 0) {
+                            state = state < 7 ? 9 : 11;
+                            out[to + pos] = back(out, to, pos, r0);
+                            ++pos;
+                            continue;
+                        }
+                    } else {
+                        int d;
+                        if (bit(rep1, state) == 0) d = r1;
+                        else { if (bit(rep2, state) == 0) d = r2; else { d = r3; r3 = r2; } r2 = r1; }
+                        r1 = r0; r0 = d;
+                    }
+                    length = repLength.decode(ps);
+                    state = state < 7 ? 8 : 11;
+                } else {
+                    r3 = r2; r2 = r1; r1 = r0;
+                    length = matchLength.decode(ps);
+                    state = state < 7 ? 7 : 10;
+                    int s = tree(slot[Math.min(length - 2, 3)], 0, 6);
+                    if (s < 4) r0 = s;
+                    else {
+                        int bits = (s >> 1) - 1;
+                        r0 = (2 | s & 1) << bits;
+                        r0 += s < 14 ? reverse(special, r0 - s, bits) : (direct(bits - 4) << 4) + reverse(align, 0, 4);
+                    }
+                }
+                for (; length > 0 && pos < n; --length, ++pos) out[to + pos] = back(out, to, pos, r0);
+            }
+        }
+        private static byte back(byte[] out, int to, int pos, int distance) throws IOException {
+            if (distance < 0 || distance >= pos) throw new IOException("damaged archive block");
+            return out[to + pos - distance - 1];
+        }
+    }
+
+    // ---- the patch ----
+
+    /** A new content for an entry, read once when the patch is written. */
+    interface Payload { InputStream open() throws IOException; }
+    static final class Replacement {
+        final Payload from; final long length; final String sha;
+        Replacement(Payload from, long length, String sha) { this.from = from; this.length = length; this.sha = sha; }
+    }
+
+    /** The file name the loader's patches have in OCTR. */
+    static String patchName(String guest) { return BootMaker.hex(BootMaker.sha256().digest(guest.getBytes(StandardCharsets.UTF_8))) + ".bbpatch"; }
+
+    /** Writes the patch that replaces these entries: each new content after the archive's end, uncompressed, on a sector
+     *  boundary, and the entry's 16 byte record pointing there. */
+    void patch(File to, String guest, TreeMap<Integer, Replacement> entries) throws IOException {
+        if (entries.isEmpty() || 2 * entries.size() > MAX_RANGES) throw new IOException("too many replaced entries");
+        byte[] name = guest.getBytes(StandardCharsets.UTF_8);
+        try (FileOutputStream file = new FileOutputStream(to); OutputStream out = new BufferedOutputStream(file, 1 << 16)) {
+            ByteBuffer head = le(24 + name.length);
+            head.put("BBPAK001".getBytes(StandardCharsets.US_ASCII)).putLong(size).putInt(name.length).put(name).putInt(2 * entries.size());
+            out.write(head.array());
+            long end = size;
+            for (Map.Entry<Integer, Replacement> e : entries.entrySet()) {
+                long at = (end + SECTOR - 1) / SECTOR * SECTOR;
+                ByteBuffer was = read(recordAt(e.getKey()), 16);
+                if (e.getValue().length > MAX_ENTRY) throw new IOException("entry too large");
+                out.write(le(28).putLong(recordAt(e.getKey())).putInt(16)
+                    .putInt((int) at).putInt(was.getInt(4) & 0xffffff00 | (int) (at >>> 32)).putInt((int) e.getValue().length).putInt(-1).array());
+                end = at + e.getValue().length;
+            }
+            end = size;
+            byte[] buf = new byte[1 << 16];
+            for (Replacement r : entries.values()) {
+                long at = (end + SECTOR - 1) / SECTOR * SECTOR, n = 0;
+                out.write(le(12).putLong(at).putInt((int) r.length).array());
+                MessageDigest d = BootMaker.sha256();
+                try (InputStream from = r.from.open()) { for (int k; (k = from.read(buf)) > 0; n += k) { out.write(buf, 0, k); d.update(buf, 0, k); } }
+                if (n != r.length || !BootMaker.hex(d.digest()).equals(r.sha)) throw new IOException("a file of the mod changed since it was added");
+                end = at + r.length;
+            }
+            out.flush();
+            file.getFD().sync();
+        }
+    }
+    private static ByteBuffer le(int n) { return ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN); }
+}
