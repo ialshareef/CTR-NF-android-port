@@ -177,7 +177,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         String before = shown;
         if (placed && scroll != null && shown != null) scrollAt.put(shown, scroll.getScrollY()); // the page that was on screen
-        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab : fetching() ? FETCH : "");
+        shown = current + "/" + (current.equals("controls") ? controlsTab : current.equals("saves") ? savesTab + (browsing() ? "/" + BROWSE : "") : fetching() ? FETCH : "");
         PadFocus.Kept kept = !byPad || turned ? null : placed || !shown.equals(before) ? PadFocus.Kept.of(shell, getCurrentFocus()) : unplaced;
         unplaced = kept;
         placed = false;
@@ -222,7 +222,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         menu.setOnClickListener(v -> { navChoice = !navOpen; build(); });
         if (wide) bar.addView(menu);
         TextView back = null;
-        if (fetching()) { // a page of its own inside this one
+        if (fetching() || browsing()) { // a page of its own inside this one
             back = new TextView(this);
             back.setText(L.ar() ? "→" : "←");
             back.setTextSize(22);
@@ -235,7 +235,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(back != null ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
+        title.setText(browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : back != null ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
         title.setTextSize(17);
         title.setTextColor(white);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -337,7 +337,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
 
-    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; open.remove(FETCH); build(); }
+    private void turnTo(String p) { if (!steady()) return; current = p; setupOpen = false; open.remove(FETCH); open.remove(BROWSE); build(); }
 
     /** The five pages at the bottom of a narrow screen, always in reach of the thumb: icon and name. The names keep one
      *  size whatever the phone's font size, small enough for the longest of them, so that the bar stays a bar. */
@@ -1762,7 +1762,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         fold("online", L.t("اللعب عبر الإنترنت", "Online play"), L.t("غير متاح في نسخة Android", "Not available in the Android version"), grey, () -> {
             text(L.t("اللعب عبر الإنترنت في نسخة الكمبيوتر يمر بمكوّنات خاصة بها (خدمة Epic Online Services عبر جسر eosbridge، ", "Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, ")
                  + L.t("وخادم RyuNet للمطابقة، وتسجيل الدخول بـ Discord). هذه المكوّنات لم تُنقل إلى Android، والتطبيق يستعمل الإنترنت ", "the RyuNet matchmaking server and Discord sign-in). These components were not ported to Android; the app uses the internet ")
-                 + L.t("فقط لتحديثات التطبيق ولتعريفات الرسوم التي تختار تنزيلها. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only for app updates and for the GPU drivers you choose to download. So there is no online play option here."), 14, grey);
+                 + L.t("فقط لتحديثات التطبيق ولما تختار تنزيله من تعريفات الرسوم والمودات. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only for app updates and for the GPU drivers and mods you choose to download. So there is no online play option here."), 14, grey);
             text(L.t("المتاح: كل أنماط اللعب دون اتصال (المغامرة، السباق الفردي، الكؤوس، التحديات).", "Available: every offline mode (Adventure, single race, cups, challenges)."), 14, white);
         });
         panel(() -> {
@@ -1885,6 +1885,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ================================ Saves & Mods ================================
     private void savesAndMods(GameInfo g) {
+        if (browsing()) { modBrowse(); return; }
         chips(new String[] {"saves", "mods", "dlc", "achievements"},
             new String[] {L.t("الحفظ", "Saves"), L.t("المودات", "Mods"), L.t("المحتوى الإضافي", "DLC"), L.t("الإنجازات", "Achievements")}, savesTab, k -> savesTab = k);
         switch (savesTab) {
@@ -2419,8 +2420,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private static final String FETCH = "driver.fetch", TRUST = "drivers_trust";
     /** The page of drivers to download is open (inside Graphics). */
     private boolean fetching() { return current.equals("graphics") && open.contains(FETCH); }
-    private void leaveFetch() { open.remove(FETCH); build(); }
-    @Override public void onBackPressed() { if (fetching()) leaveFetch(); else super.onBackPressed(); }
+    private void leaveFetch() { open.remove(FETCH); open.remove(BROWSE); build(); }
+    @Override public void onBackPressed() { if (fetching() || browsing()) leaveFetch(); else super.onBackPressed(); }
 
     /** Asks about the GPU on a thread, once in a run of the app, if this phone, system and app version were not asked before. */
     private void learnDrivers() {
@@ -2983,32 +2984,34 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             String error = null;
             try { work.run(); } catch (Exception | OutOfMemoryError e) { error = e.getMessage() == null ? String.valueOf(e) : e.getMessage(); }
             final String bad = error;
-            ui.post(() -> { modsWorking = false; if (bad != null) modSays(L.t("لم يتم: ", "Not done: ") + bad, warn); else modSays(modMessage != null && modMessage.equals(doing) ? null : modMessage, modColor); });
+            ui.post(() -> { modsWorking = false; if (bad != null) modSays(L.t("لم يتم: ", "Not done: ") + bad, warn); else modSays(modMessage != null && modMessage.equals(doing) ? null : modMessage, modColor); if (modMessage != null) { Launcher l = front(); if (l != null && !l.browsing() && l.scroll != null) l.scroll.post(() -> l.scroll.scrollTo(0, 0)); } }); // what it ended with stands at the top
         }, "mods").start();
     }
     private void addMod(android.net.Uri zip) {
         android.content.Context ctx = getApplicationContext();
-        modWork(L.t("جارٍ فحص المود…", "Checking the mod…"), () -> {
-            ModPackage.Added a = Mods.unpack(ctx, zip);
-            File place = Mods.place(Mods.root(ctx), a, GameInfo.read(ctx).title);
-            String there;
-            try { there = Mods.installed(place); } catch (Exception e) { Saves.deleteTree(a.dir); throw e; }
-            if (there == null) { placeMod(ctx, a, place); return; }
-            ui.post(() -> {
-                Launcher l = front();
-                if (l == null) { Saves.deleteTree(a.dir); return; }
-                l.askReplace(a, place, there);
-            });
+        modWork(L.t("جارٍ فحص المود…", "Checking the mod…"), () -> added(ctx, Mods.unpack(ctx, zip)));
+    }
+    /** Puts an unpacked mod in its place, or asks where a mod of its name is there. On modWork's thread. */
+    private void added(android.content.Context ctx, ModPackage.Added a) throws Exception {
+        File place = Mods.place(Mods.root(ctx), a, GameInfo.read(ctx).title);
+        String there;
+        try { there = Mods.installed(place); } catch (Exception e) { Saves.deleteTree(a.dir); throw e; }
+        if (there == null) { placeMod(ctx, a, place); return; }
+        ui.post(() -> {
+            Launcher l = front();
+            modMessage = null;
+            if (l == null) { Saves.deleteTree(a.dir); return; }
+            l.askReplace(a, place, there);
         });
     }
     private void placeMod(android.content.Context ctx, ModPackage.Added a, File place) throws Exception {
         Mods.add(Mods.root(ctx), a, place);
-        ui.post(() -> { modMessage = L.t("أُضيف المود، وهو متوقف حتى تشغّله: ", "The mod was added; it is off until you turn it on: ") + L.ltr(a.pack.name + " " + a.pack.version); modColor = good; });
+        ui.post(() -> { modMessage = L.t("أُضيف المود، وهو متوقف حتى تشغّله: ", "The mod was added; it is off until you turn it on: ") + L.ltr(a.pack.plain ? a.pack.name : a.pack.name + " " + a.pack.version); modColor = good; Launcher l = front(); if (l != null) l.open.remove(BROWSE); });
     }
     private void askReplace(ModPackage.Added a, File place, String there) {
         android.content.Context ctx = getApplicationContext();
         AlertDialog ask = new Popup(this).setTitle(L.t("هذا المود مضاف من قبل. هل تستبدله؟", "This mod is already added. Replace it?"))
-            .setMessage(L.ltr(a.pack.name) + "\n" + L.ltr(there + "  →  " + a.pack.version))
+            .setMessage(L.ltr(a.pack.name) + (a.pack.plain ? "" : "\n" + L.ltr(there + "  →  " + a.pack.version)))
             .setPositiveButton(L.t("استبدال", "Replace"), (d, w) -> modWork(L.t("جارٍ فحص المود…", "Checking the mod…"), () -> placeMod(ctx, a, place)))
             .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> Saves.deleteTree(a.dir)).create();
         ask.setOnCancelListener(d -> Saves.deleteTree(a.dir));
@@ -3048,6 +3051,20 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     private void mods() {
         if (modMessage != null) text(modMessage, 13, modColor);
+        button("⬇  " + L.t("تصفّح مودات GameBanana", "Browse mods on GameBanana"), v -> {
+            if (!steady()) return;
+            open.add(BROWSE);
+            scrollAt.remove("saves/mods/" + BROWSE);
+            if (!modsWorking) modMessage = null;
+            build();
+            if (modOffers == null) findMods();
+        });
+        button("＋  " + L.t("إضافة مود من ملف ZIP", "Add a mod from a ZIP file"), v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); // many file apps do not call a ZIP file one
+            act(() -> startActivityForResult(i, PICK_MOD));
+        }).setEnabled(!modsWorking);
+        text(L.t("المدعوم: شخصيات ومضامير وأصوات وصور وتعديلات للواجهة وكود اللعبة، بصيغة OCTR Mod Package 2 أو كملفات ⁦.pak⁩ وحدها، لنسخة لعبتك.",
+            "Supported: characters, tracks, sounds, pictures, and changes to the interface or the game's code, in the OCTR Mod Package 2 format or as .pak files alone, for your game's edition."), 12, grey);
         List<Mods.Mod> mods = Mods.list(this);
         if (mods.isEmpty()) text(L.t("لا توجد مودات في ", "No mods in ") + Mods.root(this) + "/" + Mods.modsFolder(GameInfo.read(this).title), 14, grey);
         for (Mods.Mod m : mods) {
@@ -3102,13 +3119,114 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             button(L.t("حذف المود", "Delete the mod"), v -> confirm(L.t("حذف المود؟", "Delete the mod?"), L.ltr(m.name) + "\n" + L.t("تُحذف ملفات المود وخياراته. يبقى حفظه المنفصل.", "The mod's files and options are deleted. Its separate save stays."),
                 () -> { modMessage = null; io(() -> Mods.remove(this, m)).run(); build(); })).setEnabled(!modsWorking);
         }
-        button("＋  " + L.t("إضافة مود من ملف ZIP", "Add a mod from a ZIP file"), v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); // many file apps do not call a ZIP file one
-            act(() -> startActivityForResult(i, PICK_MOD));
-        }).setEnabled(!modsWorking);
-        text(L.t("نزّل ملف المود من موقعه بالمتصفح ثم أضفه من هنا. المدعوم: مودات بصيغة OCTR Mod Package 2 لنسخة لعبتك، تغيّر الصور والواجهة أو كود اللعبة.",
-            "Download the mod's file from its site in the browser, then add it here. Supported: mods in the OCTR Mod Package 2 format for your game's edition that change pictures, the interface or the game's code."), 12, grey);
         button(L.t("إيقاف كل المودات", "Turn off all mods"), v -> act(io(() -> { Mods.disableAll(this); build(); })));
+    }
+
+    // ---- mods on GameBanana (ModSource.java) ----
+    private static final String BROWSE = "mod.browse";
+    private static final int SHOWN = 12;
+    private static List<ModSource.Offer> modOffers; // null: not looked for yet
+    private static String modKind = "", modAt = "";
+    private static int modsShown = SHOWN;
+    private static final java.util.concurrent.atomic.AtomicBoolean modCancel = new java.util.concurrent.atomic.AtomicBoolean();
+    private final List<TextView> modProgress = new ArrayList<>(); // on screen: what shows how far a download is
+    private boolean browsing() { return current.equals("saves") && savesTab.equals("mods") && open.contains(BROWSE); }
+
+    private void findMods() {
+        if (modsWorking) return;
+        android.content.Context ctx = getApplicationContext();
+        modAt = "";
+        modCancel.set(false);
+        modWork(L.t("جارٍ البحث…", "Looking…"), () -> {
+            if (!Updater.online(ctx)) throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection."));
+            List<ModSource.Offer> all = ModSource.list(ModSource.SITE, modCancel);
+            ui.post(() -> { modOffers = all; modsShown = SHOWN; });
+        });
+    }
+    private void modBrowse() {
+        modProgress.clear();
+        panel(() -> {
+            text(L.t("مودات من صنع لاعبين مستقلين، لا من هذا المشروع، ولم نجرّبها. نزّل ما تثق به فقط: قد يضع المود كودًا برمجيًا في اللعبة.",
+                "Mods by independent players, not by this project, and not tried by us. Download only what you trust: a mod may put program code into the game."), 13, grey);
+            text(L.t("يفحص التطبيق كل ملف بعد تنزيله، ويضيفه متوقفًا. معظمها للنسخة الأمريكية.", "The app checks each file after the download and adds it turned off. Most are for the USA edition."), 13, grey);
+            if (modMessage != null && modAt.isEmpty()) text(modMessage, 14, modColor);
+        });
+        List<ModSource.Offer> all = modOffers;
+        if (all == null) {
+            if (!modsWorking) button(L.t("ابحث عن مودات", "Look for mods"), v -> findMods());
+            return;
+        }
+        View gap = new View(this);
+        page.addView(gap, new LinearLayout.LayoutParams(-1, dp(10)));
+        chips(new String[] {"", "Characters", "Tracks", "Display & Interface", "+"},
+            new String[] {L.t("الكل", "All"), L.t("شخصيات", "Characters"), L.t("مضامير", "Tracks"), L.t("واجهة", "Interface"), L.t("أخرى", "Other")}, modKind, k -> { modKind = k; modsShown = SHOWN; });
+        List<ModSource.Offer> some = new ArrayList<>();
+        for (ModSource.Offer o : all) if (modKind.isEmpty() || modKind.equals("+") ? modKind.isEmpty() || !o.kind.equals("Characters") && !o.kind.equals("Tracks") && !o.kind.equals("Display & Interface") : o.kind.equals(modKind)) some.add(o);
+        for (ModSource.Offer o : some.subList(0, Math.min(modsShown, some.size()))) box(() -> {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = new TextView(this);
+            ModSource.Upload newest = o.files.isEmpty() ? null : o.files.get(0);
+            name.setText(driverLines(L.ltr(o.name), white, L.ltr(o.author + " · " + day(o.date) + (newest == null ? "" : " · " + Saves.human(newest.size))), grey,
+                o.sensitive ? L.t("محتوى حساس حسب الموقع", "Sensitive content, says the site") : "", warn));
+            name.setTextSize(14);
+            name.setPadding(0, dp(6), dp(8), dp(6));
+            name.setOnClickListener(v -> { if (steady()) openPage(o.page()); });
+            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            if (o.files.size() == 1) modButton(row, newest);
+            page.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            if (o.files.isEmpty()) text(L.t("لا ملف يمكن تنزيله من هنا.", "No file that can be downloaded here."), 12, grey);
+            if (o.files.size() == 1) modSaid(newest);
+            else for (ModSource.Upload f : o.files) {
+                LinearLayout line = new LinearLayout(this);
+                line.setGravity(Gravity.CENTER_VERTICAL);
+                TextView t = new TextView(this);
+                t.setText(L.ltr(shortName(f.name) + " · " + day(f.date) + " · " + Saves.human(f.size)));
+                t.setTextSize(12);
+                t.setTextColor(grey);
+                t.setPadding(0, dp(4), dp(8), dp(4));
+                line.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+                modButton(line, f);
+                page.addView(line, new LinearLayout.LayoutParams(-1, -2));
+                modSaid(f);
+            }
+        });
+        if (some.size() > modsShown) button(L.t("أظهر المزيد", "Show more") + " (" + (some.size() - modsShown) + ")", v -> { if (!steady()) return; modsShown += SHOWN; build(); });
+        text(L.t("المس اسم المود لفتح صفحته في GameBanana.", "Touch a mod's name to open its page on GameBanana."), 12, grey);
+        button(L.t("حدّث القائمة", "Refresh the list"), v -> findMods()).setEnabled(!modsWorking);
+    }
+    private static String day(long seconds) { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date(seconds * 1000)); }
+    private void modButton(LinearLayout row, ModSource.Upload f) {
+        boolean going = modsWorking && modAt.equals(f.md5);
+        Button b = half(row, going ? L.t("إلغاء", "Cancel") : f.zip() ? L.t("أضف", "Add") : "RAR", v -> { if (going) modCancel.set(true); else if (steady()) fetchMod(f); });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.setMarginStart(dp(8));
+        b.setLayoutParams(p);
+        b.setPadding(dp(14), dp(8), dp(14), dp(8));
+        b.setEnabled(going || !modsWorking && f.zip());
+        if (b.isEnabled() && !going) { b.setBackground(round(accent, dp(18))); b.setTextColor(Color.BLACK); }
+    }
+    private void modSaid(ModSource.Upload f) { if (modMessage != null && modAt.equals(f.md5)) { TextView t = text(modMessage, 13, modColor); if (modsWorking) modProgress.add(t); } }
+    private void fetchMod(ModSource.Upload f) {
+        if (modsWorking) return;
+        android.content.Context ctx = getApplicationContext();
+        String doing = L.t("جارٍ التنزيل: ", "Downloading: ") + L.ltr(f.name);
+        long[] shown = {0};
+        modAt = f.md5;
+        modCancel.set(false);
+        modWork(doing, () -> {
+            if (!Updater.online(ctx)) throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection."));
+            File to = new File(ctx.getCacheDir(), "mod.zip");
+            if (Math.min(ctx.getCacheDir().getUsableSpace(), Mods.root(ctx).getUsableSpace()) < f.size * 3 + (200L << 20)) // the file, what is in it, and what is made from it
+                throw new Exception(L.t("المساحة الفارغة لا تكفي. المطلوب: ", "Not enough free space. Needed: ") + L.ltr(Saves.human(f.size * 3 + (200L << 20))));
+            ModSource.download(f, to, ModSource.SITE, (done, total) -> {
+                if (done < total && android.os.SystemClock.uptimeMillis() - shown[0] < 250) return;
+                shown[0] = android.os.SystemClock.uptimeMillis();
+                String line = done < total ? doing + " " + L.ltr(done * 100 / total + "%") : L.t("جارٍ فحص المود…", "Checking the mod…");
+                ui.post(() -> { if (!modsWorking) return; modMessage = line; Launcher l = front(); if (l != null) for (TextView t : l.modProgress) t.setText(line); });
+            }, modCancel);
+            added(ctx, Mods.unpack(ctx, to, f.name));
+        });
     }
 
     // ---- Restore Defaults ----

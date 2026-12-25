@@ -25,7 +25,7 @@ final class ModBuild {
     /** The game's files by path, for reading at any place; null for one that is not there. */
     interface Game { FileInputStream open(String path) throws IOException; }
 
-    private static final String KEY = "made.properties", VERSION = "1";
+    private static final String KEY = "made.properties", VERSION = "2";
     private static final long BASE = 0x400000L;
     /** The loader takes no longer write (probe.c). */
     static final int LONGEST = 4096;
@@ -44,6 +44,52 @@ final class ModBuild {
         return out;
     }
 
+    /** What the mod brings to a start with others (ModJoin). dir: the mod's own folder, where its whole files stay. */
+    static ModJoin.Member member(ModPackage p, File dir, File made, String key) {
+        ModJoin.Member m = new ModJoin.Member();
+        m.id = p.id; m.key = key; m.archives = archives(made);
+        Properties about = Mods.load(new File(made, KEY));
+        for (String k : about.stringPropertyNames()) if (k.startsWith("file.")) m.files.put(k.substring(5), new File(new File(dir, "data"), about.getProperty(k)));
+        for (String l : lines(new File(made, "edits.txt"))) { int tab = l.indexOf('\t'); m.edits.put(l.substring(0, tab), l.substring(tab + 1)); }
+        m.racer.addAll(lines(new File(made, "racer.txt")));
+        m.other.addAll(lines(new File(made, "other.txt")));
+        return m;
+    }
+    private static List<String> lines(File f) {
+        try { return f.isFile() ? java.nio.file.Files.readAllLines(f.toPath(), StandardCharsets.UTF_8) : new ArrayList<>(); } catch (IOException e) { return new ArrayList<>(); }
+    }
+    private static void write(File f, java.util.Collection<String> lines) throws IOException { if (!lines.isEmpty()) java.nio.file.Files.write(f.toPath(), lines, StandardCharsets.UTF_8); }
+
+    /** The whole files: each checked against its sum, and the place it goes to against what the mod says of it. */
+    private static void files(ModPackage p, File dir, List<ModPackage.Op> ops, Game game, File fresh, Properties about) throws IOException {
+        java.util.Set<String> taken = new java.util.HashSet<>(), racer = new java.util.TreeSet<>(), other = new java.util.TreeSet<>();
+        for (ModPackage.Op o : ops) {
+            if (!taken.add(o.target.toLowerCase(Locale.ROOT))) throw ModPackage.invalid("two files for " + o.target);
+            int number = ModJoin.number(o.target);
+            if (!o.whole && number < 0) try (FileInputStream in = game.open(o.target)) { // an update archive gets a free number later
+                if (o.original == null ? in != null : in == null || !sum(in).equals(o.original)) throw ModPackage.mismatch(o.target);
+            }
+            File f = p.file(dir, o.payload);
+            try (FileInputStream in = new FileInputStream(f)) { if (!sum(in).equals(o.patched)) throw ModPackage.invalid("wrong content: " + o.payload); }
+            about.setProperty("file." + o.target, f.getName());
+            if (number < 0) continue;
+            try (FileInputStream in = new FileInputStream(f)) {
+                String[] paths = new ModArchive(in.getChannel()).paths();
+                boolean racers = false;
+                for (String x : paths) racers |= x.equals(ModRacers.SYSTEM) || x.equals(ModRacers.LISTING);
+                for (String x : paths) (racers ? racer : other).add(x.toLowerCase(Locale.ROOT));
+            }
+        }
+        write(new File(fresh, "racer.txt"), racer);
+        write(new File(fresh, "other.txt"), other);
+    }
+    private static String sum(InputStream in) throws IOException {
+        MessageDigest d = BootMaker.sha256();
+        byte[] b = new byte[1 << 18];
+        for (int n; (n = in.read(b)) > 0; ) d.update(b, 0, n);
+        return BootMaker.hex(d.digest());
+    }
+
     /** Makes everything in a new folder and then puts it in the place of `made`. work: a scratch folder of our own. */
     static void make(ModPackage p, File dir, Map<String, String> values, String title, String eboot, Game game, File made, File work) throws IOException {
         File fresh = new File(made.getPath() + ".new");
@@ -60,7 +106,13 @@ final class ModBuild {
                 try { Mods.writePatch(new File(fresh, "patches.bin"), BASE, w); } catch (Exception e) { throw new IOException(e.getMessage()); }
             }
             Map<String, List<ModPackage.Op>> by = new TreeMap<>();
-            for (ModPackage.Op o : r.ops) by.computeIfAbsent(o.archive.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(o);
+            List<ModPackage.Op> whole = new ArrayList<>();
+            List<String> edits = new ArrayList<>();
+            for (ModPackage.Op o : r.ops) if (o.target != null) whole.add(o); else edits.add((o.archive + "/" + o.index + "\t" + o.asset).toLowerCase(Locale.ROOT));
+            files(p, dir, whole, game, fresh, about);
+            write(new File(fresh, "edits.txt"), edits);
+            for (ModPackage.Op o : whole) for (ModPackage.Op x : r.ops) if (x.archive != null && o.target.equalsIgnoreCase("archives/" + x.archive)) throw ModPackage.invalid(o.target + " both brought and changed");
+            for (ModPackage.Op o : r.ops) if (o.target == null) by.computeIfAbsent(o.archive.toLowerCase(Locale.ROOT), k -> new ArrayList<>()).add(o);
             for (Map.Entry<String, List<ModPackage.Op>> e : by.entrySet()) {
                 String archive = e.getValue().get(0).archive, guest = "/app0/archives/" + archive, file = ModArchive.patchName(guest);
                 try (FileInputStream in = game.open("archives/" + archive)) {
@@ -80,9 +132,19 @@ final class ModBuild {
     private static void archive(ModPackage p, File dir, List<ModPackage.Op> ops, ModArchive a, File to, String guest) throws IOException {
         TreeMap<Integer, ModArchive.Replacement> entries = new TreeMap<>();
         for (ModPackage.Op o : ops) {
-            if (o.index >= a.count || !a.path(o.index).equals(o.asset) || !ModPackage.sha(a.extract(o.index)).equals(o.original)) throw ModPackage.mismatch(o.archive + ": " + o.asset);
-            File f = p.file(dir, o.payload);
-            if (entries.put(o.index, new ModArchive.Replacement(() -> new FileInputStream(f), p.files.get(o.payload).bytes, o.patched)) != null) throw ModPackage.invalid("replaced twice: " + o.asset);
+            byte[] was = o.index < a.count && a.path(o.index).equals(o.asset) ? a.extract(o.index) : null;
+            if (was == null || !ModPackage.sha(was).equals(o.original)) throw ModPackage.mismatch(o.archive + ": " + o.asset);
+            ModArchive.Replacement now;
+            if (o.strings != null) now = new ModArchive.Replacement(ModRacers.texts(was, o.strings));
+            else if (o.runs != null) {
+                for (ModPackage.Run x : o.runs) {
+                    if (x.at + x.was.length > was.length || !java.util.Arrays.equals(java.util.Arrays.copyOfRange(was, x.at, x.at + x.was.length), x.was)) throw ModPackage.mismatch(o.archive + ": " + o.asset);
+                    System.arraycopy(x.now, 0, was, x.at, x.now.length);
+                }
+                now = new ModArchive.Replacement(was);
+                if (!now.sha.equals(o.patched)) throw ModPackage.invalid("wrong result: " + o.asset);
+            } else { File f = p.file(dir, o.payload); now = new ModArchive.Replacement(() -> new FileInputStream(f), p.files.get(o.payload).bytes, o.patched); }
+            if (entries.put(o.index, now) != null) throw ModPackage.invalid("replaced twice: " + o.asset);
         }
         a.patch(to, guest, entries);
     }

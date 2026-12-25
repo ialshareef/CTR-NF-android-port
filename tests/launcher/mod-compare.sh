@@ -41,8 +41,8 @@ if step == 'make':
         _, flat = mod_format.resolve(m, {}, s)
         chosen = [(p, None, meta) for p in flat['patches'] for meta in ET.parse(root / p).getroot().iter('Metadata')]
         writes = patches.compile_external(chosen, patches.eboot_segments(raw), raw, strict=True, require_verification=True)
-        patches.write_blob(to, writes)
-        mod_overlays.compose(Path(game), to, [(o, root) for o in flat['operations']], {})
+        if chosen: patches.write_blob(to, writes)
+        mod_overlays.compose(Path(game), to, [(o, root) for o in flat['operations'] if o['kind'] != 'game_file'], {})
 else:
     bad = 0; n = 0
     def image(p):  # the writes as address -> byte: the app cuts long ones
@@ -56,7 +56,7 @@ else:
         return struct.unpack_from('<Q', b, 8)[0], d
     for to in sorted(out.glob('octr-*')):
         mine = out / 'app-out' / ('made-' + to.name[5:])
-        want = {p.name for p in to.iterdir()}; have = {p.name for p in mine.iterdir()} - {'made.properties'}
+        want = {p.name for p in to.iterdir()}; have = {p.name for p in mine.iterdir()} - {'made.properties', 'edits.txt', 'racer.txt', 'other.txt'}  # the app's own notes
         if want != have: bad += 1; print('FILES', to.name, want ^ have)
         for f in want & have:
             n += 1

@@ -311,7 +311,7 @@ public class ModPackageTest {
             {"settings of the game", "settings", (java.util.function.Consumer<Pack>) p -> p.more = ",\"settings\":{\"fps_limit\":\"60\"}"},
             {"another mod needed", "requires", (java.util.function.Consumer<Pack>) p -> p.more = ",\"requires\":[{\"id\":\"x\",\"version\":\"1.0.0\"}]"},
             {"no marker", "octr-mod.required", (java.util.function.Consumer<Pack>) p -> p.files.remove("octr-mod.required")},
-            {"a whole archive", "whole archives", (java.util.function.Consumer<Pack>) p -> p.files.put("archives/update3.pak", ascii("x"))},
+            {"a whole archive that is none", "archives/update3.pak", (java.util.function.Consumer<Pack>) p -> p.files.put("archives/update3.pak", ascii("x"))},
             {"an id that is a path", "id", (java.util.function.Consumer<Pack>) p -> p.id = "../x"},
             {"options without a variant", "variant", (java.util.function.Consumer<Pack>) p -> p.variants = p.variants.substring(0, p.variants.indexOf(",{\"id\":\"r\""))},
             {"options with two variants", "variant", (java.util.function.Consumer<Pack>) p -> p.variants = p.variants.replace("\"place\":[\"left\"]", "\"place\":[\"left\",\"right\"]")},
@@ -428,7 +428,7 @@ public class ModPackageTest {
     static int find(byte[] in, byte[] what) { for (int i = 0; ; ++i) if (Arrays.equals(Arrays.copyOfRange(in, i, i + what.length), what)) return i; }
     static byte[] changed(byte[] pak) { byte[] b = pak.clone(); b[find(b, Arrays.copyOfRange(contents()[1], 65536 + 100, 65536 + 200))] ^= 1; return b; }
 
-    static Mods.Mod mod(String id, String... archives) { Mods.Mod m = new Mods.Mod(); m.id = id; for (String a : archives) m.archives.put(a, new File(a)); return m; }
+    static Mods.Mod mod(String id, String... archives) { Mods.Mod m = new Mods.Mod(); m.id = id; for (String a : archives) m.brings.edits.put(a + "/1", "x"); return m; }
     static File patch(File f, long at) throws Exception { Mods.Write w = new Mods.Write(); w.offset = at; w.data = new byte[4]; Mods.writePatch(f, 0x400000, List.of(w)); return f; }
     static void places(File t) throws Exception {
         File root = new File(t, "root"), zip = new File(t, "z.zip"), adding = new File(root, Mods.ADDING);
@@ -451,7 +451,7 @@ public class ModPackageTest {
         check(Mods.modDirs(root, GameInfo.USA).size() == 2, "list: no hidden folders");
 
         Mods.Mod x = mod("x", "race.pak"), y = mod("y", "race.pak", "hub.pak"), z = mod("z", "hub.pak");
-        check(Mods.clash(x, y) != null && Mods.clash(y, z) != null && Mods.clash(x, z) == null, "together: not two that change one archive");
+        check(Mods.clash(x, y) != null && Mods.clash(y, z) != null && Mods.clash(x, z) == null, "together: not two that change the same part of an archive");
         z.conflicts.add("x");
         check(Mods.clash(x, z) != null && Mods.clash(z, x) != null, "together: not where either names the other");
         Mods.Mod f = mod("f"), g = mod("g"), h = mod("h");

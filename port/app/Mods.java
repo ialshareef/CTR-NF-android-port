@@ -77,7 +77,7 @@ final class Mods {
         // Of an added mod only:
         ModPackage pack;                                     // null for this project's own packages
         Map<String, String> values = new LinkedHashMap<>();  // its options as chosen
-        Map<String, File> archives = new TreeMap<>();        // the game's archives it changes, and the patch of each
+        ModJoin.Member brings = new ModJoin.Member();        // the game's archives it changes and the files it adds
         File made;                                           // where ModBuild puts what the game gets
         String key = "";
         boolean stale;                                       // not made yet for this game and these options
@@ -539,6 +539,10 @@ final class Mods {
     private static void added(Context c, Mod m, Known k, String gameTitle, String sha, Properties options) throws Exception {
         ModPackage p = m.pack = k.pack;
         m.name = p.name; m.description = p.description; m.version = p.version; m.author = p.author;
+        if (p.plain) { // nothing but archives: there is no author's text to show
+            m.version = m.author = "";
+            m.description = L.t("ملفات لعبة دون بيان من مؤلفها، ولا يعرف التطبيق ما تفعله.", "Game files without a description by their author; the app cannot tell what they do.");
+        }
         m.conflicts.addAll(p.conflicts);
         m.save = "separate"; // whatever it says of itself: it may change more than it says
         m.values = p.chosen(ModPackage.saved(options, p.id));
@@ -550,18 +554,26 @@ final class Mods {
         m.stale = !ModBuild.ready(m.made, m.key);
         if (m.stale) return;
         m.patch = ModBuild.writes(m.made);
-        m.archives = ModBuild.archives(m.made);
+        m.brings = ModBuild.member(p, m.dir, m.made, m.key);
     }
 
     /** Unpacks and checks a picked ZIP file; add() then puts it in its place. Not on the UI thread. */
     static ModPackage.Added unpack(Context c, android.net.Uri zip) throws Exception {
+        String called = "Mod";
+        try (android.database.Cursor q = c.getContentResolver().query(zip, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (q != null && q.moveToFirst() && q.getString(0) != null) called = q.getString(0);
+        } catch (RuntimeException unknown) { /* it is only a name */ }
         File copy = new File(c.getCacheDir(), "mod.zip");
         try (InputStream in = c.getContentResolver().openInputStream(zip); OutputStream out = new FileOutputStream(copy)) {
             byte[] b = new byte[1 << 16];
             long all = 0;
             for (int n; (n = in.read(b)) > 0; ) { if ((all += n) > ModPackage.MAX_BYTES) throw ModPackage.invalid("too large"); out.write(b, 0, n); }
-            return ModPackage.unpack(copy, new File(root(c), ADDING));
+            return ModPackage.unpack(copy, new File(root(c), ADDING), called);
         } finally { copy.delete(); }
+    }
+    /** The same for a file the app downloaded; the file goes when it is unpacked, or cannot be. */
+    static ModPackage.Added unpack(Context c, File zip, String called) throws Exception {
+        try { return ModPackage.unpack(zip, new File(root(c), ADDING), called); } finally { zip.delete(); }
     }
     static final String ADDING = "mods-adding";
     /** Where an unpacked mod goes: the folder of the edition its patches are for, else of the game in use. */
@@ -615,12 +627,39 @@ final class Mods {
         ModBuild.make(m.pack, m.dir, m.values, GameInfo.read(c).title, gameSha(c), game(c), m.made, new File(c.getCacheDir(), "mod-work"));
         m.stale = false;
         m.patch = ModBuild.writes(m.made);
-        m.archives = ModBuild.archives(m.made);
+        m.brings = ModBuild.member(m.pack, m.dir, m.made, m.key);
     }
-    /** Whether PLAY has added mods to make first (their options or the game changed). */
-    static boolean waiting(Context c) { for (Mod m : list(c)) if (m.enabled && m.problem == null && m.stale) return true; return false; }
+    /** What the added mods of a start bring: those that are on, can be used and fit the ones before them. */
+    static List<ModJoin.Member> together(List<Mod> all) throws Exception {
+        List<Mod> with = new ArrayList<>();
+        List<ModJoin.Member> out = new ArrayList<>();
+        for (Mod m : all) {
+            if (!m.enabled || m.problem != null || m.stale) continue;
+            boolean fits = true;
+            for (Mod o : with) fits &= clash(m, o) == null;
+            if (!fits) continue;
+            with.add(m);
+            if (!m.brings.files.isEmpty() || !m.brings.archives.isEmpty()) out.add(m.brings);
+        }
+        return out;
+    }
+    private static File togetherDir(Context c) { return new File(c.getFilesDir(), "mods-made/" + GameInfo.read(c).title + "/.together"); }
+    /** Puts together what several mods bring (ModJoin), if that is needed and not there already. */
+    private static void join(Context c) throws Exception {
+        List<ModJoin.Member> all = together(list(c));
+        String key = ModJoin.key(all, gameSha(c));
+        if (!ModJoin.needed(all) || ModJoin.ready(togetherDir(c), key)) return;
+        ModJoin.make(all, key, game(c), togetherDir(c));
+    }
+    /** Whether PLAY has something of the added mods to make first (their options, which are on, or the game changed). */
+    static boolean waiting(Context c) {
+        List<Mod> all = list(c);
+        for (Mod m : all) if (m.enabled && m.problem == null && m.stale) return true;
+        try { List<ModJoin.Member> t = together(all); return ModJoin.needed(t) && !ModJoin.ready(togetherDir(c), ModJoin.key(t, gameSha(c))); } catch (Exception e) { return true; } // then PLAY says why
+    }
     static void prepareAll(Context c) throws Exception {
         for (Mod m : list(c)) if (m.enabled && m.problem == null) try { prepare(c, m); } catch (Exception e) { throw new Exception(name(m) + ": " + e.getMessage(), e); }
+        join(c);
     }
     /** Turns an added mod on: made first, so a mod that does not fit this game is never on, and only beside mods it can be with. */
     static void turnOn(Context c, Mod m) throws Exception {
@@ -628,11 +667,13 @@ final class Mods {
         for (Mod o : list(c)) if (o.enabled && o.problem == null && !o.id.equals(m.id) && clash(m, o) != null)
             throw new Exception(L.t("لا يعمل مع مود مفعّل: ", "Does not work together with a mod that is on: ") + name(o));
         setEnabled(c, m.id, true);
+        try { join(c); } catch (Exception e) { setEnabled(c, m.id, false); throw e; }
     }
     /** Why two mods cannot be on together, or null. */
     static String clash(Mod a, Mod b) throws Exception {
         if (a.conflicts.contains(b.id) || b.conflicts.contains(a.id)) return "conflicts with " + b.id;
-        for (String x : a.archives.keySet()) if (b.archives.containsKey(x)) return "changes the same archive as " + b.id + " (" + x + ")"; // the loader takes one patch per archive
+        String same = ModJoin.clash(a.brings, b.brings);
+        if (same != null) return same;
         if (a.patch != null && b.patch != null) {
             List<Write> theirs = readPatch(b.patch);
             for (Write w : theirs) w.owner = b.id;
@@ -691,12 +732,16 @@ final class Mods {
 
             List<String> separateIds = new ArrayList<>();
             List<Mod> with = new ArrayList<>();
-            Map<String, File> archives = new TreeMap<>();
-            for (Mod m : list(c)) {
+            List<Mod> all = list(c);
+            List<ModJoin.Member> members = together(all);
+            boolean joined = ModJoin.needed(members), made = joined && ModJoin.ready(togetherDir(c), ModJoin.key(members, gameSha(c)));
+            List<File> archives = new ArrayList<>();
+            for (Mod m : all) {
                 if (!m.enabled) continue;
                 String why = m.problem;
                 if (why == null && m.stale) why = "not made for this game and these options yet (PLAY makes it)";
                 if (why == null) for (Mod other : with) if (why == null) why = clash(m, other);
+                if (why == null && joined && !made && members.contains(m.brings)) why = "not put together with the other mods yet (PLAY makes it)";
                 List<Write> mw = null;
                 if (why == null && m.patch != null) {
                     mw = readPatch(m.patch);
@@ -707,12 +752,13 @@ final class Mods {
                 }
                 if (why == null) for (Map.Entry<String, String> e : m.settings.entrySet())
                     if (ini.containsKey(e.getKey()) && !ini.get(e.getKey()).equals(e.getValue())) why = e.getKey() + " set otherwise by " + iniOwner.get(e.getKey());
+                if (why != null && made && members.contains(m.brings)) throw new Exception("mod " + m.id + " cannot be left out by itself: " + why);
                 if (why != null) { log.accept("A| mod " + m.id + " left out: " + why); continue; }
                 if (mw != null) { writesBase = base; writes.addAll(mw); }
                 for (Map.Entry<String, String> e : m.settings.entrySet()) { ini.put(e.getKey(), e.getValue()); iniOwner.put(e.getKey(), m.id); }
                 p.env.putAll(m.env);
                 if (m.save.equals("separate")) separateIds.add(m.id);
-                archives.putAll(m.archives);
+                if (!joined) archives.addAll(m.brings.archives.values());
                 with.add(m);
                 p.applied.add("mod " + m.id + " " + m.version);
             }
@@ -729,13 +775,22 @@ final class Mods {
                 Files.write(f.toPath(), s.toString().getBytes(StandardCharsets.UTF_8));
                 p.env.put("BB_CONFIG", f.getPath());
             }
+            if (made) {
+                archives.addAll(ModJoin.patches(togetherDir(c)));
+                File files = ModJoin.files(togetherDir(c));
+                if (files != null) p.env.put("BB_MOD_FILE_MAP", files.getPath());
+                for (ModJoin.Member m : members) for (File f : m.files.values()) if (!f.isFile()) throw new Exception("a file of the mod " + m.id + " is gone");
+                for (String l : ModJoin.said(togetherDir(c))) log.accept("A| mods: " + l);
+            }
             if (!archives.isEmpty()) {
                 List<String> files = new ArrayList<>();
-                for (File f : archives.values()) files.add(f.getPath());
+                for (File f : archives) files.add(f.getPath());
                 p.env.put("BB_ARCHIVE_PATCHES", String.join("|", files));
             }
             if (!separateIds.isEmpty()) { // never the user's own save: these mods get their own progress folder
-                File dir = new File(root(c), "saves/mods-" + String.join("+", separateIds));
+                String ids = String.join("+", separateIds);
+                if (ids.length() > 160) ids = ModPackage.sha(ids.getBytes(StandardCharsets.UTF_8)).substring(0, 16); // a folder's name has a limit
+                File dir = new File(root(c), "saves/mods-" + ids);
                 dir.mkdirs();
                 p.env.put("BB_PROGRESS_DIR", dir.getPath());
             }

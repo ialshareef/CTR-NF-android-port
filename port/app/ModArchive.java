@@ -1,6 +1,7 @@
 package dev.ctrnf.testapp;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -12,6 +13,8 @@ import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.zip.DataFormatException;
@@ -70,6 +73,21 @@ final class ModArchive {
         for (int i = from; i < b.limit(); ++i) if (b.get(i) == 0) return i;
         throw new IOException("damaged archive names");
     }
+
+    /** The path of every entry, in order (the first text for an entry without a second). */
+    String[] paths() throws IOException {
+        if (namesSize > MAX_ENTRY) throw new IOException("damaged archive names");
+        ByteBuffer b = read(namesAt, (int) namesSize);
+        String[] out = new String[count];
+        for (int i = 0; i < count; ++i) {
+            int at = b.getInt(4 * i);
+            if (at < 0 || at >= namesSize) throw new IOException("damaged archive names");
+            int first = end(b, at), second = end(b, first + 1);
+            out[i] = (second > first + 1 ? new String(b.array(), first + 1, second - first - 1, StandardCharsets.UTF_8) : new String(b.array(), at, first - at, StandardCharsets.UTF_8)).replace('\\', '/');
+        }
+        return out;
+    }
+    int flags() throws IOException { return read(52, 4).getInt(0); }
 
     /** The bytes of an entry, unpacked. */
     byte[] extract(int index) throws IOException {
@@ -235,6 +253,7 @@ final class ModArchive {
     interface Payload { InputStream open() throws IOException; }
     static final class Replacement {
         final Payload from; final long length; final String sha;
+        Replacement(byte[] content) { this(() -> new java.io.ByteArrayInputStream(content), content.length, ModPackage.sha(content)); }
         Replacement(Payload from, long length, String sha) { this.from = from; this.length = length; this.sha = sha; }
     }
 
@@ -273,5 +292,111 @@ final class ModArchive {
             file.getFD().sync();
         }
     }
+
+    /** What a patch of this archive puts in the place of an entry, or null. */
+    byte[] changed(File patch, int index) throws IOException {
+        try (FileChannel c = FileChannel.open(patch.toPath())) {
+            long at = 20L + whole(c, 0, 20).getInt(16);
+            int half = whole(c, at, 4).getInt(0) / 2;
+            ByteBuffer records = whole(c, at += 4, 28 * half);
+            at += 28L * half;
+            for (int k = 0; k < half; at += 12L + records.getInt(28 * k + 20), ++k)
+                if (records.getLong(28 * k) == recordAt(index)) return whole(c, at + 12, records.getInt(28 * k + 20)).array();
+        }
+        return null;
+    }
+
+    /** Patches of the same archive as one. No entry may be in two of them. */
+    static void combine(File to, List<File> patches) throws IOException {
+        byte[] name = null;
+        long size = 0;
+        TreeMap<Long, long[]> entries = new TreeMap<>(); // where the record is -> {file, where its content is in it, its length, bits kept of the record}
+        FileChannel[] in = new FileChannel[patches.size()];
+        try {
+            for (int i = 0; i < in.length; ++i) {
+                FileChannel c = in[i] = FileChannel.open(patches.get(i).toPath());
+                ByteBuffer h = whole(c, 0, 20);
+                byte[] n = whole(c, 20, h.getInt(16)).array();
+                if (name == null) { name = n; size = h.getLong(8); }
+                if (!java.util.Arrays.equals(name, n) || size != h.getLong(8)) throw new IOException("patches of two archives");
+                long at = 20 + n.length;
+                int half = whole(c, at, 4).getInt(0) / 2;
+                ByteBuffer records = whole(c, at += 4, 28 * half);
+                at += 28L * half;
+                for (int k = 0; k < half; ++k) { // the contents follow in the same order
+                    int length = records.getInt(28 * k + 20);
+                    if (entries.put(records.getLong(28 * k), new long[] {i, at + 12, length, records.getInt(28 * k + 16) & 0xffffff00}) != null) throw new IOException("an entry changed twice");
+                    at += 12L + length;
+                }
+            }
+            if (entries.isEmpty() || 2 * entries.size() > MAX_RANGES) throw new IOException("too many replaced entries");
+            try (FileOutputStream file = new FileOutputStream(to); OutputStream out = new BufferedOutputStream(file, 1 << 16)) {
+                out.write(le(24 + name.length).put("BBPAK001".getBytes(StandardCharsets.US_ASCII)).putLong(size).putInt(name.length).put(name).putInt(2 * entries.size()).array());
+                long end = size;
+                for (Map.Entry<Long, long[]> e : entries.entrySet()) {
+                    long at = (end + SECTOR - 1) / SECTOR * SECTOR;
+                    out.write(le(28).putLong(e.getKey()).putInt(16).putInt((int) at).putInt((int) e.getValue()[3] | (int) (at >>> 32)).putInt((int) e.getValue()[2]).putInt(-1).array());
+                    end = at + e.getValue()[2];
+                }
+                end = size;
+                for (long[] e : entries.values()) {
+                    long at = (end + SECTOR - 1) / SECTOR * SECTOR;
+                    out.write(le(12).putLong(at).putInt((int) e[2]).array());
+                    for (long done = 0; done < e[2]; ) { int n = (int) Math.min(1 << 16, e[2] - done); out.write(whole(in[(int) e[0]], e[1] + done, n).array()); done += n; }
+                    end = at + e[2];
+                }
+                out.flush();
+                file.getFD().sync();
+            }
+        } finally { for (FileChannel c : in) if (c != null) c.close(); }
+    }
+    private static ByteBuffer whole(FileChannel c, long at, int n) throws IOException {
+        if (n < 0 || at + n > c.size()) throw new EOFException("a patch is cut short");
+        ByteBuffer b = le(n);
+        while (b.hasRemaining()) if (c.read(b, at + b.position()) <= 0) throw new EOFException("a patch is cut short");
+        b.flip();
+        return b;
+    }
+
+    // ---- a new archive ----
+
+    static int fnv1a(String text) {
+        int h = 0x811C9DC5;
+        for (byte b : text.toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.UTF_8)) h = (h ^ b & 0xff) * 0x01000193;
+        return h;
+    }
+    /** An uncompressed archive of these files, by path, as OCTR's racer_registry.write makes it. */
+    static void write(File to, Map<String, byte[]> files, int flags) throws IOException {
+        List<String> order = new ArrayList<>(files.keySet());
+        order.sort((a, b) -> Integer.compareUnsigned(fnv1a(a), fnv1a(b)));
+        int n = order.size(), toc = 20 * n;
+        long start = (0x38 + toc + SECTOR - 1) / SECTOR * SECTOR, at = start, divider = (1L << 32) / n - 1, slop = 0;
+        ByteBuffer ids = le(4 * n), infos = le(16 * n), offsets = le(4 * n);
+        ByteArrayOutputStream names = new ByteArrayOutputStream();
+        for (int i = 0; i < n; ++i) {
+            String p = order.get(i);
+            long id = fnv1a(p) & 0xffffffffL;
+            byte[] d = files.get(p);
+            ids.putInt((int) id);
+            infos.putInt((int) at).putInt(i << 8).putInt(d.length).putInt(-1);
+            at += (d.length + SECTOR - 1L) / SECTOR * SECTOR;
+            slop = Math.max(slop, Math.abs(i - id / divider));
+            offsets.putInt(4 * n + names.size());
+            names.write((PREFIX + p).getBytes(StandardCharsets.UTF_8)); names.write(0);
+            names.write(p.getBytes(StandardCharsets.UTF_8)); names.write(new byte[5]);
+        }
+        if (at > 0xffffffffL) throw new IOException("the archive is too large");
+        try (FileOutputStream file = new FileOutputStream(to); OutputStream out = new BufferedOutputStream(file, 1 << 16)) {
+            out.write(le(0x38).putInt(MAGIC).putInt(13).putInt(toc).putInt(n).putInt(SECTOR).putInt((int) divider).putInt((int) slop + 1).putInt(0).putInt(0).putInt(0)
+                .putLong(at).putInt(4 * n + names.size()).putInt(flags).array());
+            out.write(ids.array()); out.write(infos.array());
+            out.write(new byte[(int) (start - 0x38 - toc)]);
+            for (String p : order) { byte[] d = files.get(p); out.write(d); out.write(new byte[-d.length & SECTOR - 1]); }
+            out.write(offsets.array()); names.writeTo(out);
+            out.flush();
+            file.getFD().sync();
+        }
+    }
+    private static final String PREFIX = "temporary/octane/data/ps4/output/";
     private static ByteBuffer le(int n) { return ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN); }
 }

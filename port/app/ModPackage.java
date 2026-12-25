@@ -1,6 +1,7 @@
 package dev.ctrnf.testapp;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,8 +34,10 @@ import org.xml.sax.InputSource;
 import org.xml.sax.helpers.DefaultHandler;
 
 /** A mod made for OCTR's PC port ("OCTR Mod Package 2"), added from a ZIP file the player picked. The rules are those of
- *  OCTR's scripts/mod_format.py and mod_options.py, for the parts this app supports: entries of the game's archives
- *  replaced, and changes to the executable, both with options. Everything else is refused by name, never passed over.
+ *  OCTR's scripts/mod_format.py and mod_options.py, for the parts this app supports: files of the mod's own beside the
+ *  game's (racers, tracks, sounds), entries of the game's archives replaced or changed in part, texts, and changes to the executable,
+ *  all with options. Everything else is refused by name, never passed over. A ZIP file of archives alone, without a
+ *  mod.json, is taken as a mod that only adds them.
  *
  *  Such a mod can put machine code into the game (its XML patches): the app says so before it is turned on. What is
  *  checked is that every write lands on exactly the code it was made for, and that every file is the one its list names.
@@ -42,10 +45,12 @@ import org.xml.sax.helpers.DefaultHandler;
  *  Kept as mods/ID/mod.json (as it came) and mods/ID/data/SHA256, one file for each different content: no name from
  *  the package is ever used as a path. No Android classes: tested on a computer. */
 final class ModPackage {
-    static final Set<String> SUPPORTED = Set.of("archive-assets", "xml-patches", "code-signatures", "variants", "mod-options");
+    /** In the mod.json made here for a ZIP file that has none, only archives (plain()). */
+    private static final String PLAIN = "appPlainArchives";
+    static final Set<String> SUPPORTED = Set.of("archive-assets", "game-files", "localized-strings", "xml-patches", "code-signatures", "variants", "mod-options");
     private static final Set<String> FIELDS = Set.of("schemaVersion", "id", "name", "version", "author", "description", "files", "requiresCapabilities",
         "compatibility", "requires", "conflicts", "operations", "patches", "settings", "environment", "constraints", "source", "variantSettings", "configuration",
-        "variants", "operationSets");
+        "variants", "operationSets", PLAIN);
     private static final String MARKER = "octr-mod.required", MARK = "OCTR Mod Package 2\n";
     static final long MAX_BYTES = 2L << 30;
     static final int MAX_MANIFEST = 1 << 20, MAX_XML = 8 << 20, MAX_MEMBERS = 20000;
@@ -57,14 +62,20 @@ final class ModPackage {
         final Map<String, String> choices = new LinkedHashMap<>(); // value -> label
         final Map<String, List<String>> patches = new HashMap<>(), uses = new HashMap<>();
     }
-    /** One entry of an archive replaced. */
-    static final class Op { String archive, asset, original, patched, payload; int index; }
+    /** One entry of an archive changed: replaced by a payload, or some of its bytes (runs) or of its texts (strings). Or, with
+     *  a target, a whole file of the game: a new one, or one put in the place of the game's (whole: whatever that holds). */
+    static final class Op {
+        String archive, asset, original, patched, payload, target; int index; boolean whole;
+        List<Run> runs; Map<String, Map<String, String>> strings;
+    }
+    static final class Run { int at; byte[] was, now; }
     private static final class Variant { String id; final Map<String, Set<String>> when = new HashMap<>(); final List<String> patches = new ArrayList<>(), uses = new ArrayList<>(); final List<Op> ops = new ArrayList<>(); }
     static final class FileRecord { String sha; long bytes; }
     /** What a set of choices comes to. */
     static final class Resolved { final List<Op> ops = new ArrayList<>(); final List<String> patches = new ArrayList<>(); }
 
     String id, name, version, author, description, sha;
+    boolean plain; // a ZIP file of archives without a mod.json of its own
     final List<String> conflicts = new ArrayList<>();
     final Map<String, Option> options = new LinkedHashMap<>();
     final Map<String, FileRecord> files = new LinkedHashMap<>();
@@ -98,6 +109,7 @@ final class ModPackage {
     private void read(Map<String, Object> m) throws IOException {
         if (!Long.valueOf(2).equals(m.get("schemaVersion")))
             throw new IOException(L.t("ليس مودًا بصيغة OCTR Mod Package 2، وهي الصيغة الوحيدة التي تُضاف من ملف.", "Not a mod in the OCTR Mod Package 2 format, the only one that can be added from a file."));
+        plain = Boolean.TRUE.equals(m.get(PLAIN));
         Set<String> caps = new TreeSet<>(texts(m.get("requiresCapabilities"), "requiresCapabilities"));
         caps.removeAll(SUPPORTED);
         if (!caps.isEmpty()) throw unsupported(String.join(", ", caps));
@@ -125,7 +137,11 @@ final class ModPackage {
             x.sha = hash(f.get("sha256"));
             if (!(f.get("bytes") instanceof Long) || (x.bytes = (Long) f.get("bytes")) < 0 || f.size() != 3) throw invalid("file record " + path);
             if (path.equals("mod.json") || !folded.add(path.toLowerCase(Locale.ROOT))) throw invalid("file listed twice: " + path);
-            if (path.toLowerCase(Locale.ROOT).startsWith("archives/")) throw unsupported("whole archives");
+            if (path.startsWith("archives/")) { // no operation names it: the file is the archive
+                Op o = new Op();
+                o.target = target(path); o.payload = path; o.patched = x.sha; o.whole = true;
+                ops.add(o);
+            } else if (path.toLowerCase(Locale.ROOT).startsWith("archives/")) throw invalid("path " + path);
             if ((total += x.bytes) > MAX_BYTES || folded.size() > MAX_MEMBERS) throw invalid("too large");
             files.put(path, x);
         }
@@ -190,23 +206,75 @@ final class ModPackage {
         for (Map.Entry<String, Object> e : m.entrySet()) { List<String> l = texts(e.getValue(), at); if (l.size() > 16) throw invalid(at); to.put(e.getKey(), l); }
     }
 
+    /** Where a whole file goes. Never the executable, its modules or the system's files: those are only changed by patches. */
+    private static String target(Object o) throws IOException {
+        String t = path(o), l = t.toLowerCase(Locale.ROOT);
+        if (l.equals("eboot.bin") || l.startsWith("sce_sys/") || l.startsWith("sce_module/") || t.getBytes(StandardCharsets.UTF_8).length >= 1024) throw invalid("target " + t);
+        if (l.startsWith("archives/") && !t.matches("archives/[A-Za-z0-9_-]+\\.[pP][aA][kK]")) throw invalid("target " + t);
+        if (l.equals("archives/update.pak") || l.equals("archives/update2.pak")) throw unsupported(t); // the game's own newest files
+        return t;
+    }
+
     private void operations(Object v, List<Op> to) throws IOException {
         for (Object x : list(v, "operations")) {
             Map<String, Object> m = map(x, "operations");
-            if (!"archive_asset".equals(m.get("kind"))) throw unsupported(String.valueOf(m.get("kind")));
-            if (m.containsKey("runs")) throw unsupported("runs");
-            if (!m.keySet().equals(Set.of("kind", "archive", "asset", "index", "original_sha256", "patched_sha256", "payload"))) throw invalid("operation fields");
+            Object kind = m.get("kind");
             Op o = new Op();
-            o.archive = path(m.get("archive")); o.asset = path(m.get("asset"));
-            if (!o.archive.matches("[A-Za-z0-9_-]+\\.[pP][aA][kK]")) throw invalid("archive " + o.archive);
-            Object i = m.get("index");
-            if (!(i instanceof Long) || (Long) i < 0 || (Long) i > Integer.MAX_VALUE) throw invalid("archive index");
-            o.index = (int) (long) (Long) i;
-            o.original = hash(m.get("original_sha256")); o.patched = hash(m.get("patched_sha256"));
+            if (!m.containsKey("original_sha256")) throw invalid("operation fields");
+            if (m.get("original_sha256") != null) o.original = hash(m.get("original_sha256"));
+            if ("game_file".equals(kind)) {
+                if (!m.keySet().equals(Set.of("kind", "target", "original_sha256", "patched_sha256", "payload"))) throw invalid("operation fields");
+                o.target = target(m.get("target"));
+            } else {
+                boolean strings = "localized_strings".equals(kind), runs = m.containsKey("runs");
+                if (!strings && !"archive_asset".equals(kind)) throw unsupported(String.valueOf(kind));
+                if (!m.keySet().equals(strings ? Set.of("kind", "archive", "asset", "index", "original_sha256", "strings")
+                    : Set.of("kind", "archive", "asset", "index", "original_sha256", "patched_sha256", runs ? "runs" : "payload")) || o.original == null) throw invalid("operation fields");
+                o.archive = path(m.get("archive")); o.asset = path(m.get("asset"));
+                if (!o.archive.matches("[A-Za-z0-9_-]+\\.[pP][aA][kK]")) throw invalid("archive " + o.archive);
+                Object i = m.get("index");
+                if (!(i instanceof Long) || (Long) i < 0 || (Long) i > Integer.MAX_VALUE) throw invalid("archive index");
+                o.index = (int) (long) (Long) i;
+                if (strings) { o.strings = strings(m.get("strings")); to.add(o); continue; }
+                if (runs) { o.patched = hash(m.get("patched_sha256")); o.runs = runs(m.get("runs")); to.add(o); continue; }
+            }
+            o.patched = hash(m.get("patched_sha256"));
             FileRecord f = files.get(o.payload = path(m.get("payload")));
             if (f == null || !f.sha.equals(o.patched)) throw invalid("content of " + o.payload);
             to.add(o);
         }
+    }
+    private static List<Run> runs(Object v) throws IOException {
+        List<Run> out = new ArrayList<>();
+        java.util.TreeMap<Integer, Integer> taken = new java.util.TreeMap<>();
+        for (Object x : list(v, "runs")) {
+            List<Object> l = list(x, "runs");
+            Run r = new Run();
+            if (l.size() != 3 || !(l.get(0) instanceof Long) || (Long) l.get(0) < 0 || (Long) l.get(0) > Integer.MAX_VALUE) throw invalid("runs");
+            r.at = (int) (long) (Long) l.get(0);
+            for (int i = 1; i < 3; ++i) if (!(l.get(i) instanceof String) || !((String) l.get(i)).matches("(?:[0-9a-fA-F]{2})+")) throw invalid("runs");
+            r.was = GamePatches.hex((String) l.get(1)); r.now = GamePatches.hex((String) l.get(2));
+            Map.Entry<Integer, Integer> before = taken.lowerEntry(r.at == Integer.MAX_VALUE ? r.at : r.at + r.was.length);
+            if (r.was.length != r.now.length || r.at > Integer.MAX_VALUE - r.was.length || before != null && before.getValue() > r.at) throw invalid("runs");
+            taken.put(r.at, r.at + r.was.length);
+            out.add(r);
+        }
+        if (out.isEmpty()) throw invalid("runs");
+        return out;
+    }
+    private static Map<String, Map<String, String>> strings(Object v) throws IOException {
+        Map<String, Map<String, String>> out = new java.util.TreeMap<>();
+        for (Map.Entry<String, Object> e : map(v, "strings").entrySet()) {
+            Map<String, String> fields = new java.util.TreeMap<>();
+            for (Map.Entry<String, Object> f : map(e.getValue(), "strings").entrySet()) {
+                if (f.getKey().isEmpty() || !(f.getValue() instanceof String) || ((String) f.getValue()).indexOf('\0') >= 0 || ((String) f.getValue()).length() > 4000) throw invalid("strings " + e.getKey());
+                fields.put(f.getKey(), (String) f.getValue());
+            }
+            if (e.getKey().isEmpty() || fields.isEmpty()) throw invalid("strings");
+            out.put(e.getKey(), fields);
+        }
+        if (out.isEmpty()) throw invalid("strings");
+        return out;
     }
 
     private Variant variant(Map<String, Object> m) throws IOException {
@@ -402,7 +470,11 @@ final class ModPackage {
 
     /** Unpacks a ZIP file into dir (new) and checks all of it: the list of files is complete and right, every combination
      *  of the options comes to one variant, every patch can be read. Nothing is left behind when it is refused. */
-    static Added unpack(File zip, File dir) throws IOException {
+    static Added unpack(File zip, File dir) throws IOException { return unpack(zip, dir, zip.getName()); }
+    /** called: the ZIP file's own name, for a mod without a mod.json. */
+    static Added unpack(File zip, File dir, String called) throws IOException {
+        byte[] magic = new byte[4];
+        try (FileInputStream in = new FileInputStream(zip)) { if (in.read(magic) == 4 && new String(magic, StandardCharsets.ISO_8859_1).equals("Rar!")) throw new IOException(L.t("هذا ملف RAR، ولا يُضاف إلا ملف ZIP.", "This is a RAR file; only a ZIP file can be added.")); }
         Added a = new Added();
         a.dir = dir;
         boolean done = false;
@@ -412,15 +484,17 @@ final class ModPackage {
             String manifest = null;
             Set<String> seen = new HashSet<>();
             for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
-                String n = e.nextElement().getName(), plain = path(n.endsWith("/") ? n.substring(0, n.length() - 1) : n);
+                String n = name(e.nextElement()), plain = path(n.endsWith("/") ? n.substring(0, n.length() - 1) : n);
                 if (!seen.add(plain.toLowerCase(Locale.ROOT))) throw invalid("name twice: " + plain);
                 if (!n.endsWith("/") && plain.substring(plain.lastIndexOf('/') + 1).equals("mod.json")) { if (manifest != null) throw invalid("more than one mod.json"); manifest = plain; }
             }
-            if (manifest == null) throw invalid("no mod.json");
-            byte[] m = bytes(z, z.getEntry(manifest), MAX_MANIFEST);
+            Map<String, ZipEntry> by = new HashMap<>();
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) { ZipEntry x = e.nextElement(); by.put(name(x), x); }
+            Map<String, String> loose = manifest == null ? plain(z) : null; // file in the ZIP -> its place in the package
+            byte[] m = loose != null ? plainManifest(z, by, loose, called) : bytes(z, by.get(manifest), MAX_MANIFEST);
             ModPackage p = a.pack = parse(m);
             p.checkCombinations();
-            String prefix = manifest.substring(0, manifest.length() - "mod.json".length());
+            String prefix = loose != null ? "" : manifest.substring(0, manifest.length() - "mod.json".length());
             long room = 0;
             for (FileRecord f : p.files.values()) room += f.bytes;
             File data = new File(dir, "data");
@@ -429,9 +503,11 @@ final class ModPackage {
             int listed = 0;
             for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
                 ZipEntry x = e.nextElement();
-                if (x.isDirectory()) continue;
-                if (!x.getName().startsWith(prefix)) throw invalid("file outside the package: " + x.getName());
-                String n = x.getName().substring(prefix.length());
+                String n = name(x);
+                if (n.endsWith("/")) continue;
+                if (!n.startsWith(prefix)) throw invalid("file outside the package: " + n);
+                n = n.substring(prefix.length());
+                if (loose != null && (n = loose.get(n)) == null) continue;
                 if (n.equals("mod.json")) continue;
                 FileRecord f = p.files.get(n);
                 if (f == null) throw invalid("file not in the list: " + n);
@@ -446,7 +522,9 @@ final class ModPackage {
                 if (got != f.bytes || !BootMaker.hex(d.digest()).equals(f.sha)) throw invalid("wrong content: " + n);
                 Files.move(part.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
+            if (loose != null) { Files.write(new File(data, p.files.get(MARKER).sha).toPath(), MARK.getBytes(StandardCharsets.UTF_8)); ++listed; }
             if (listed != p.files.size()) throw invalid("files missing from the package");
+            for (Op o : p.every()) if (o.target != null && o.target.startsWith("archives/")) try (FileInputStream in = new FileInputStream(p.file(dir, o.payload))) { new ModArchive(in.getChannel()); } catch (IOException e) { throw invalid(o.target + ": " + e.getMessage()); }
             for (String x : p.xmls()) a.titles.add(changes(p.content(dir, x)).get(0).title);
             if (a.titles.size() > 1) throw unsupported("patches for more than one edition");
             Files.write(new File(dir, "mod.json").toPath(), m);
@@ -454,6 +532,56 @@ final class ModPackage {
             return a;
         } catch (java.util.zip.ZipException | IllegalArgumentException e) { throw invalid("ZIP: " + e.getMessage()); }
         finally { if (!done) Saves.deleteTree(dir); }
+    }
+    /** Some ZIP files made on Windows have its separator in their names; readers there take it for this one. */
+    private static String name(ZipEntry e) { return e.getName().replace('\\', '/'); }
+    private List<Op> every() {
+        List<Op> l = new ArrayList<>(ops);
+        for (List<Op> x : sets.values()) l.addAll(x);
+        for (Variant v : variants) l.addAll(v.ops);
+        return l;
+    }
+
+    // A ZIP file without a mod.json, as many racers and tracks come: game archives, perhaps with notes and pictures. Its
+    // archives become the whole archives of a package made here; anything that would need more than that is refused.
+    private static final Set<String> BESIDE = Set.of("txt", "md", "png", "jpg", "jpeg");
+    private static Map<String, String> plain(ZipFile z) throws IOException {
+        Map<String, String> out = new LinkedHashMap<>();
+        Set<String> taken = new HashSet<>(), folders = new HashSet<>();
+        for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+            ZipEntry x = e.nextElement();
+            if (name(x).endsWith("/")) continue;
+            String n = name(x), file = n.substring(n.lastIndexOf('/') + 1), l = file.toLowerCase(Locale.ROOT);
+            if (BESIDE.contains(l.substring(l.lastIndexOf('.') + 1)) || l.equals("modsync.json")) continue;
+            if (!l.endsWith(".pak")) throw new IOException(L.t("لا يحوي الملف mod.json ولا أرشيفات لعبة وحدها، فلا يُعرف كيف يُضاف: ", "The file has no mod.json and is not only game archives, so how to add it is not known: ") + L.ltr(file));
+            if (!taken.add(l)) throw invalid("archive twice: " + file);
+            folders.add(n.substring(0, n.length() - file.length()));
+            out.put(n, "archives/" + file);
+        }
+        if (out.isEmpty()) throw invalid("no mod.json");
+        if (folders.size() > 1) throw new IOException(L.t("يحوي الملف أكثر من مود في مجلدات منفصلة؛ أضف كلًا منها في ملف ZIP وحده.", "The file holds more than one mod in separate folders; add each in a ZIP file of its own."));
+        return out;
+    }
+    private static byte[] plainManifest(ZipFile z, Map<String, ZipEntry> by, Map<String, String> loose, String called) throws IOException {
+        List<String> names = new ArrayList<>(loose.values());
+        Collections.sort(names);
+        String name = called.replaceAll("(?i)\\.zip$", "").replaceAll("[\\x00-\\x1f\"\\\\]", " ").trim();
+        if (name.isEmpty()) name = "Mod";
+        if (name.length() > 120) name = name.substring(0, 120);
+        String id = "pak-" + sha(String.join("\n", names).toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)).substring(0, 12);
+        StringBuilder s = new StringBuilder("{\"schemaVersion\":2,\"" + PLAIN + "\":true,\"id\":\"" + id + "\",\"name\":\"" + name
+            + "\",\"version\":\"1.0.0\",\"author\":\"-\",\"description\":\"-\",\"requiresCapabilities\":[],\"compatibility\":{\"online\":\"offline-only\"},\"files\":[");
+        s.append("{\"file\":\"" + MARKER + "\",\"sha256\":\"" + sha(MARK.getBytes(StandardCharsets.UTF_8)) + "\",\"bytes\":" + MARK.length() + "}");
+        byte[] buf = new byte[1 << 16];
+        long all = 0;
+        for (Map.Entry<String, String> f : loose.entrySet()) {
+            target(f.getValue()); // a name the game can have, before it is written into the text
+            MessageDigest d = BootMaker.sha256();
+            long n = 0;
+            try (InputStream in = z.getInputStream(by.get(f.getKey()))) { for (int k; (k = in.read(buf)) > 0; n += k) { d.update(buf, 0, k); if ((all += k) > MAX_BYTES) throw invalid("too large"); } }
+            s.append(",{\"file\":\"" + f.getValue() + "\",\"sha256\":\"" + BootMaker.hex(d.digest()) + "\",\"bytes\":" + n + "}");
+        }
+        return s.append("]}").toString().getBytes(StandardCharsets.UTF_8);
     }
     private static byte[] bytes(ZipFile z, ZipEntry e, int limit) throws IOException {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
