@@ -4,7 +4,7 @@
      downloads from their developers' GitHub releases (DriverSources.java); no online play.
      REQUEST_INSTALL_PACKAGES: to hand a checked update to Android's installer, which asks the user. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ctrnf.testapp" android:versionCode="32" android:versionName="1.2.2">
+    package="dev.ctrnf.testapp" android:versionCode="39" android:versionName="1.3.0-test7">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

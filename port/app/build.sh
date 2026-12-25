@@ -26,7 +26,7 @@ turnip=$HOME/turnip/out/libvulkan_freedreno.so
 [ -f "$turnip" ] && default_extra=$turnip || default_extra=
 for extra in ${BB_EXTRA_LIBS-$default_extra}; do cp "$extra" "$work/lib/arm64-v8a/"; done
 cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
-# The interface translations beyond Arabic and English (L.java), and the launcher icon (res/, from tools/icon/make_icon.py)
+# The interface translations beyond Arabic and English (L.java), and the launcher icon (res/, drawn by icon/tools/MakeIcon.java, which is kept outside the repository)
 mkdir -p "$work/assets/i18n"
 cp "$here/i18n/strings.txt" "$work/assets/i18n/"
 # The licences of everything in the APK (shown in Tools -> Licences): GPL-2.0, the third-party notices and texts
