@@ -124,11 +124,13 @@ public class ModJoinTest {
         int n = m.list("igNameList", names);
         return m.build(m.list("igObjectList", objects), n);
     }
+    static boolean typeMarked;
     static byte[] language(String[]... racers) {
         Maker m = new Maker("igObjectList", "igNameList", "igLocalizedStringDataList", "igLocalizedStringData");
         List<Integer> all = new ArrayList<>();
         for (String[] r : racers) {
             int e = m.object("igLocalizedStringData");
+            if (typeMarked) m.sites.computeIfAbsent("ROFS", k -> new TreeSet<>()).add(e);
             m.string(e + 0x10, "Name of " + r[0]);
             m.handle(e + 0x18, "SystemData_availableDrivers_" + r[0], "systemData", true, "RHND");
             m.handle(e + 0x20, "displayName", "metafield", false, "RNEX");
@@ -185,6 +187,14 @@ public class ModJoinTest {
         check(ModRacers.racers(all.get(ModRacers.SYSTEM)).equals(List.of("DriverCrash", "DriverCoco", "DriverMiku", "DriverGwen")) && listed(all.get(ModRacers.LISTING)).equals(ModRacers.racers(all.get(ModRacers.SYSTEM))), "racers: all, in both lists");
         check(skins(all, "DriverMiku").equals(List.of("Miku", "Diva")) && new String(all.get(hud), StandardCharsets.UTF_8).equals("Miku 2"), "racers: a later mod's old copy does not hide the racer's own");
         check(names(all.get("looseData/systemData_en.lng")).equals(names(language(plus(MIKU, GWEN)))), "racers: their names");
+        byte[] lng = all.get("looseData/systemData_en.lng"), odd;
+        typeMarked = true;
+        try { odd = language(plus(GWEN)); } finally { typeMarked = false; }
+        check(!Arrays.equals(odd, language(plus(GWEN))), "a list with an object's type marked as a reference");
+        Map<String, byte[]> marked = registration(plus(GWEN)), after;
+        marked.put("looseData/systemData_en.lng", odd);
+        after = ModRacers.merge(registration(plus()), List.of(new ModRacers.Source("miku", registration(plus(MIKU)), Set.of("archives/drivermiku.pak")), new ModRacers.Source("gwen", marked, Set.of("archives/drivergwen.pak"))), Set.of(), new LinkedHashMap<>());
+        check(Arrays.equals(after.get("looseData/systemData_en.lng"), lng), "is merged as one without the mark");
         ModRacers.Igz z = new ModRacers.Igz(all.get(ModRacers.SYSTEM));
         int shared = z.items(z.root()).get(z.names().indexOf("SharedUnlock")), count = 0;
         for (int d : z.items(z.drivers())) check(z.ref(d + 0x30) == shared && z.handle(z.u32(d + 0x70))[1].equals(z.stringAt(d + 0x58) + "_HUD_materials") && z.depends.contains(z.stringAt(d + 0x58) + "_HUD_materials"), "racers: what " + z.stringAt(d + 0x58) + " points to");
@@ -345,7 +355,6 @@ public class ModJoinTest {
         refused("a ZIP with a program in it", "x.exe", () -> ModPackage.unpack(zip(new File(t, "n.zip"), Map.of("a.pak", one, "x.exe", snd)), new File(t, "bad")));
         refused("a ZIP with a patch alone", "x.xml", () -> ModPackage.unpack(zip(new File(t, "n.zip"), Map.of("x.xml", snd)), new File(t, "bad")));
         refused("a ZIP with two mods", "more than one mod", () -> ModPackage.unpack(zip(new File(t, "n.zip"), Map.of("a/a.pak", one, "b/b.pak", one)), new File(t, "bad")));
-        refused("a RAR file", "RAR", () -> ModPackage.unpack(ModPackageTest.write(new File(t, "n.rar"), ascii("Rar!\u001a\u0007")), new File(t, "bad")));
         check(!new File(t, "bad").exists(), "nothing left of what was refused");
         Files.write(gwen.files.get("archives/drivergwen.pak").toPath(), snd);
         ModPackage again = ModPackage.parse(Files.readAllBytes(new File(t, "gwen/mod.json").toPath()));

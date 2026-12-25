@@ -1,0 +1,29 @@
+Two changes to libarchive 3.8.12, for rarread.c only:
+- a file whose packed data ends early in a damaged RAR 5 archive is compared with its checksum too (it was passed as right
+  when its size happened to be right);
+- dictionaries up to 1 GB instead of 64 MB: the reader is a program of its own, on 64-bit phones.
+--- a/libarchive/archive_read_support_format_rar5.c
++++ b/libarchive/archive_read_support_format_rar5.c
+@@ -2033,7 +2033,7 @@
+ 
+ 	/* Check if window_size is a sane value. Also, if the file is not
+ 	 * declared as a directory, disallow window_size == 0. */
+-	if(window_size > (64 * 1024 * 1024) ||
++	if(window_size > (1024 * 1024 * 1024) ||
+ 	    (rar5->file.dir == 0 && window_size == 0))
+ 	{
+ 		archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
+@@ -4603,6 +4603,13 @@
+ 		rar5->file.failed = 1;
+ 		return ret;
+ 	}
++	if(ret == ARCHIVE_EOF && !rar5->file.eof) {
++		/* The packed data ended without the finalization below: the
++		 * checksum still has to say whether the file is right. */
++		rar5->file.eof = 1;
++		ret = verify_global_checksums(a);
++		return ret == ARCHIVE_OK ? ARCHIVE_EOF : ret;
++	}
+ 	if(ret != ARCHIVE_OK) {
+ 		return ret;
+ 	}

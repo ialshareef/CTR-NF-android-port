@@ -35,11 +35,12 @@ uses the files only for the executable whose SHA-256 is in their `graphics.json`
 `analysis/EU_720P_INVESTIGATION.md`. Resolution files need CTR port 0.9.1-beta or newer; European mods need
 0.9.6-beta or newer.
 
-Mods made for OCTR's PC port (*OCTR Mod Package 2*) are another format, added on the phone from a ZIP file: `ModPackage.java`
+Mods made for OCTR's PC port (*OCTR Mod Package 2*) are another format, added on the phone from a ZIP or RAR file: `ModPackage.java`
 reads and checks them, `ModBuild.java` and `ModArchive.java` make what the loader gets (`patches.bin`, and for each archive a
 `.bbpatch` file named in `BB_ARCHIVE_PATCHES`). New and replaced files (racers, tracks, sounds) reach the game through the loader's
 `BB_MOD_FILE_MAP`. `ModJoin.java` puts the mods that are on together: update archives get the next free numbers, `ModRacers.java` merges
-the lists of racers. `ModSource.java` is the list and the downloads from GameBanana. `tests/launcher/mod-compare.sh` (one package) and
+the lists of racers. `ModSource.java` is the list and the downloads from GameBanana. `ModRar.java` turns a RAR file into a ZIP file with the reader in
+`port/app/rar` (libarchive; tried by `tests/launcher/rar.sh`). `tests/launcher/mod-compare.sh` (one package) and
 `tests/launcher/join-compare.sh` (merged racers) compare the results with OCTR's own scripts, byte for byte, with a game folder of yours.
 
 ## mod.json (format 1)

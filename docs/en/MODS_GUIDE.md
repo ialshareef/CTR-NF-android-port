@@ -23,13 +23,14 @@ code or data.
 ## Adding a mod from a file (not in a release yet)
 
 Mods made for OCTR's PC port can be added: those in its *OCTR Mod Package 2* format (the ZIP has a `mod.json` with
-`"schemaVersion": 2`), and ZIP files that hold only game archives (`.pak`).
+`"schemaVersion": 2`), and files that hold only game archives (`.pak`). The file may be a ZIP or a RAR (versions 4 and 5).
+A RAR file with a password, or split into parts, cannot be added.
 
 1. Get the mod, in one of two ways. Either way the app checks it, and nothing is turned on:
    - **Saves & Mods → Mods → Browse mods on GameBanana**: the site's list for this game, newest first. **Add** downloads the
      file (it can be cancelled), compares it with the checksum the site states, and adds it. Only files that passed the
      site's own scans are offered. A mod's name opens its page. The list is asked for only when you open this page.
-   - **Add a mod from a ZIP file**: a file you downloaded yourself.
+   - **Add a mod from a ZIP or RAR file**: a file you downloaded yourself.
 2. The app checks every file in the package against the mod's own list.
 3. Open **Mod options** if the mod has any, then turn the mod on. The app reads your own game and makes the mod's changes from
    it: every place the mod changes must hold exactly what the mod was made for. If one does not, the mod stays off and the
@@ -44,10 +45,10 @@ Good to know:
 - **Several mods together:** any number of characters (the app makes one list with all of them, and leaves out a character
   whose files are in no mod that is on), a track with characters, and mods that change different parts of one archive. Not together: two
   tracks, or any two mods that change the same part. The app says which mod is in the way.
-- Supported: characters, tracks, sounds, pictures and texts, changes to the executable, options. Not supported: RAR files, shaders,
+- Supported: characters, tracks, sounds, pictures and texts, changes to the executable, options. Not supported: shaders,
   settings, mods that need another mod, patches on their own (`.xml`). The app says what is missing.
 - A mod without a `mod.json` is shown by its file's name. The app cannot tell what it does.
-- Large mods need room: the app asks for three times the file's size, and 200 MB more.
+- Large mods need room: the app asks for three times the file's size (six times for a RAR), and 200 MB more.
 - A mod is for one edition: a USA mod is refused on the European game.
 - The project ships none of these mods. Their authors' licences apply.
 

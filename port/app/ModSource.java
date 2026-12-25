@@ -24,7 +24,14 @@ final class ModSource {
     private ModSource() { }
     static final int GAME = 26138, PAGE = 50, PAGES = 20, ASK = 25, MAX_LIST = 6 << 20;
 
-    static final class Upload { long id, size, date; String name = "", url = "", md5 = ""; boolean zip() { return name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"); } }
+    static final class Upload { long id, size, date; String name = "", url = "", md5 = ""; 
+        boolean rar() { return ModRar.named(name); }
+        /** Whether the app can open such a file. */
+        boolean opens() { return rar() || name.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"); }
+        String type() { return name.substring(name.lastIndexOf('.') + 1).toUpperCase(java.util.Locale.ROOT); }
+        /** Storage to have before it is fetched: the file, what is in it and what is made from it; a RAR file is also made into a ZIP file, and is packed tighter. */
+        long room() { return size * (rar() ? 6 : 3) + (200L << 20); }
+    }
     static final class Offer {
         long id, date;
         String name = "", author = "", kind = "", version = "";

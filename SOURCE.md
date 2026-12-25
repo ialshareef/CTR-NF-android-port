@@ -29,6 +29,7 @@ clang, cmake, ninja, python3, perl and zip:
    `tests/gpu/fetch-deps.sh`, `port/prepare-gpu.sh` and `port/prepare-picture.sh`. These steps patch OCTR into
    `octr-android/`; that tree is already patched in the archive.
 3. **Turnip (optional):** run `tests/gpu/build-turnip.sh`.
+   `port/app/build.sh` also builds the RAR reader (`port/app/rar`) from libarchive 3.8.12, which it downloads unless `LIBARCHIVE_TAR` names the file.
 4. **APK:** run `port/app/build.sh LOADER_DIR GUEST_DIR LIBRARY_DIR`. Without `CTRNF_RELEASE_DIR` it signs with a debug
    key. Official releases are signed with the project's release key, which is not published (see
    [docs/en/SIGNING.md](docs/en/SIGNING.md)). An APK you build will therefore not update an official install: uninstall

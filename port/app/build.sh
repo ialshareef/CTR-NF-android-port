@@ -47,6 +47,8 @@ patch -s -d "$work/present" -p1 < "$here/present/bbpresent-pacing.patch"
     -I"$android/present" -I"$here/present" "$work/present/bbpresent.c" "$here/present/probe.c" -landroid -llog -lnativewindow -lEGL -lGLESv2 -lsync -o "$work/lib/arm64-v8a/libbbpresent.so"
 # The program that asks a GPU driver what it drives (GpuProbe.java)
 BB_NDK=${BB_NDK:-$sdk/ndk/29.0.14206865} bash "$here/probe/build.sh" "$work/lib/arm64-v8a"
+# The program that reads RAR files (ModRar.java)
+BB_NDK=${BB_NDK:-$sdk/ndk/29.0.14206865} bash "$here/rar/build.sh" "$work/lib/arm64-v8a"
 "$bin/llvm-strip" "$work"/lib/arm64-v8a/*.so
 # The builder's home folder appears in source paths the libraries keep for their messages (__FILE__): its user name
 # is replaced by as many 'b's, byte for byte (same length: nothing else in the file moves), in these copies only.

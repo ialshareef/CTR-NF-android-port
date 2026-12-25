@@ -2705,7 +2705,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         button(L.t("حدّث القائمة", "Refresh the list"), v -> findDrivers(true)).setEnabled(!driversWorking);
     }
     /** A package's file name without its ending; a long one may break after "_". */
-    private static String shortName(String file) { return file.replaceFirst("(?i)(\\.adpkg)?\\.zip$", "").replace("_", "_\u200B"); }
+    private static String shortName(String file) { return file.replaceFirst("(?i)(\\.adpkg)?\\.(zip|rar)$", "").replace("_", "_\u200B"); }
     private void release(List<DriverSources.Offer> files, List<Drivers.Driver> have) {
         DriverSources.Offer o = files.get(0);
         box(() -> {
@@ -3059,8 +3059,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             build();
             if (modOffers == null) findMods();
         });
-        button("＋  " + L.t("إضافة مود من ملف ZIP", "Add a mod from a ZIP file"), v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); // many file apps do not call a ZIP file one
+        button("＋  " + L.t("إضافة مود من ملف ZIP أو RAR", "Add a mod from a ZIP or RAR file"), v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"); // many file apps do not call a ZIP or RAR file one
             act(() -> startActivityForResult(i, PICK_MOD));
         }).setEnabled(!modsWorking);
         text(L.t("المدعوم: شخصيات ومضامير وأصوات وصور وتعديلات للواجهة وكود اللعبة، بصيغة OCTR Mod Package 2 أو كملفات ⁦.pak⁩ وحدها، لنسخة لعبتك.",
@@ -3198,12 +3198,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private static String day(long seconds) { return new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date(seconds * 1000)); }
     private void modButton(LinearLayout row, ModSource.Upload f) {
         boolean going = modsWorking && modAt.equals(f.md5);
-        Button b = half(row, going ? L.t("إلغاء", "Cancel") : f.zip() ? L.t("أضف", "Add") : "RAR", v -> { if (going) modCancel.set(true); else if (steady()) fetchMod(f); });
+        Button b = half(row, going ? L.t("إلغاء", "Cancel") : f.opens() ? L.t("أضف", "Add") : f.type(), v -> { if (going) modCancel.set(true); else if (steady()) fetchMod(f); });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
         p.setMarginStart(dp(8));
         b.setLayoutParams(p);
         b.setPadding(dp(14), dp(8), dp(14), dp(8));
-        b.setEnabled(going || !modsWorking && f.zip());
+        b.setEnabled(going || !modsWorking && f.opens());
         if (b.isEnabled() && !going) { b.setBackground(round(accent, dp(18))); b.setTextColor(Color.BLACK); }
     }
     private void modSaid(ModSource.Upload f) { if (modMessage != null && modAt.equals(f.md5)) { TextView t = text(modMessage, 13, modColor); if (modsWorking) modProgress.add(t); } }
@@ -3217,8 +3217,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         modWork(doing, () -> {
             if (!Updater.online(ctx)) throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection."));
             File to = new File(ctx.getCacheDir(), "mod.zip");
-            if (Math.min(ctx.getCacheDir().getUsableSpace(), Mods.root(ctx).getUsableSpace()) < f.size * 3 + (200L << 20)) // the file, what is in it, and what is made from it
-                throw new Exception(L.t("المساحة الفارغة لا تكفي. المطلوب: ", "Not enough free space. Needed: ") + L.ltr(Saves.human(f.size * 3 + (200L << 20))));
+            if (Math.min(ctx.getCacheDir().getUsableSpace(), Mods.root(ctx).getUsableSpace()) < f.room())
+                throw new Exception(L.t("المساحة الفارغة لا تكفي. المطلوب: ", "Not enough free space. Needed: ") + L.ltr(Saves.human(f.room())));
             ModSource.download(f, to, ModSource.SITE, (done, total) -> {
                 if (done < total && android.os.SystemClock.uptimeMillis() - shown[0] < 250) return;
                 shown[0] = android.os.SystemClock.uptimeMillis();

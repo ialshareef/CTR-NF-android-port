@@ -26,7 +26,7 @@ import org.json.JSONObject;
 /** Optional mods and graphics settings (analysis/CTR_ANDROID_MODS_AND_GRAPHICS_SETTINGS.md). All of it is in the app's
  *  external files folder, next to the user's game files and never in the APK:
  *    mods/ID/mod.json (+ patches.bin)        a package, made on the PC by tools/mods/make_packages.py
- *    mods/ID/mod.json + data/                a mod made for OCTR's PC port, added from a ZIP file (ModPackage.java)
+ *    mods/ID/mod.json + data/                a mod made for OCTR's PC port, added from a ZIP or RAR file (ModPackage.java, ModRar.java)
  *    graphics/graphics.json, render-RES.bin  the render resolutions, from the same tool
  *    mods-CUSA14876/, graphics-CUSA14876/    the same two for the European edition, from its own executable
  *    settings/mods.properties                which mods are on (ID=1); mods-CUSA14876.properties: the European edition's
@@ -557,23 +557,31 @@ final class Mods {
         m.brings = ModBuild.member(p, m.dir, m.made, m.key);
     }
 
-    /** Unpacks and checks a picked ZIP file; add() then puts it in its place. Not on the UI thread. */
-    static ModPackage.Added unpack(Context c, android.net.Uri zip) throws Exception {
+    /** Unpacks and checks a picked ZIP or RAR file; add() then puts it in its place. Not on the UI thread. */
+    static ModPackage.Added unpack(Context c, android.net.Uri picked) throws Exception {
         String called = "Mod";
-        try (android.database.Cursor q = c.getContentResolver().query(zip, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+        try (android.database.Cursor q = c.getContentResolver().query(picked, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (q != null && q.moveToFirst() && q.getString(0) != null) called = q.getString(0);
         } catch (RuntimeException unknown) { /* it is only a name */ }
         File copy = new File(c.getCacheDir(), "mod.zip");
-        try (InputStream in = c.getContentResolver().openInputStream(zip); OutputStream out = new FileOutputStream(copy)) {
+        try (InputStream in = c.getContentResolver().openInputStream(picked); OutputStream out = new FileOutputStream(copy)) {
             byte[] b = new byte[1 << 16];
             long all = 0;
             for (int n; (n = in.read(b)) > 0; ) { if ((all += n) > ModPackage.MAX_BYTES) throw ModPackage.invalid("too large"); out.write(b, 0, n); }
-            return ModPackage.unpack(copy, new File(root(c), ADDING), called);
-        } finally { copy.delete(); }
+        } catch (Exception e) { copy.delete(); throw e; }
+        return unpack(c, copy, called);
     }
     /** The same for a file the app downloaded; the file goes when it is unpacked, or cannot be. */
-    static ModPackage.Added unpack(Context c, File zip, String called) throws Exception {
-        try { return ModPackage.unpack(zip, new File(root(c), ADDING), called); } finally { zip.delete(); }
+    static ModPackage.Added unpack(Context c, File file, String called) throws Exception {
+        File zip = file;
+        try {
+            if (ModRar.is(file)) {
+                zip = new File(c.getCacheDir(), "mod-rar.zip");
+                ModRar.toZip(new File(c.getApplicationInfo().nativeLibraryDir, ModRar.PROGRAM), file, zip, ModPackage.MAX_MEMBERS, ModPackage.MAX_BYTES, 128L << 20);
+                file.delete(); // its files are in the ZIP file now: no need for the room of both
+            }
+            return ModPackage.unpack(zip, new File(root(c), ADDING), called);
+        } finally { file.delete(); zip.delete(); }
     }
     static final String ADDING = "mods-adding";
     /** Where an unpacked mod goes: the folder of the edition its patches are for, else of the game in use. */

@@ -76,8 +76,8 @@ public class ModSourceTest {
         check(l.size() == 3 && l.get(0).id == 3 && l.get(1).id == 4 && l.get(2).id == 1, "both pages, newest first, no obsolete one");
         ModSource.Offer tom = l.get(2);
         check(tom.name.equals("Tom & Jerry's") && tom.author.equals("somebody") && tom.kind.equals("Tracks") && tom.page().equals("https://gamebanana.com/mods/1"), "what a mod is: " + tom.name);
-        check(tom.files.size() == 2 && tom.files.get(0).id == 12 && tom.files.get(0).zip(), "files: newest first; none unscanned, from elsewhere or without a checksum");
-        check(l.get(0).sensitive && !tom.sensitive && !l.get(0).files.get(0).zip() && l.get(1).files.isEmpty(), "marked: sensitive, RAR, no files");
+        check(tom.files.size() == 2 && tom.files.get(0).id == 12 && tom.files.get(0).opens(), "files: newest first; none unscanned, from elsewhere or without a checksum");
+        check(l.get(0).sensitive && !tom.sensitive && l.get(0).files.get(0).rar() && l.get(0).files.get(0).opens() && !tom.files.get(0).rar() && tom.files.get(0).opens() && l.get(1).files.isEmpty(), "marked: sensitive, RAR, no files");
         check(asked.size() == 3, "three requests: " + asked.size());
         text(details, "[{}]");
         check(String.valueOf(whyList(web)).contains("could not be read"), "details that do not fit the list");

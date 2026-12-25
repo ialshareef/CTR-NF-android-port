@@ -471,10 +471,8 @@ final class ModPackage {
     /** Unpacks a ZIP file into dir (new) and checks all of it: the list of files is complete and right, every combination
      *  of the options comes to one variant, every patch can be read. Nothing is left behind when it is refused. */
     static Added unpack(File zip, File dir) throws IOException { return unpack(zip, dir, zip.getName()); }
-    /** called: the ZIP file's own name, for a mod without a mod.json. */
+    /** called: the name the file had (.zip or .rar), for a mod without a mod.json. */
     static Added unpack(File zip, File dir, String called) throws IOException {
-        byte[] magic = new byte[4];
-        try (FileInputStream in = new FileInputStream(zip)) { if (in.read(magic) == 4 && new String(magic, StandardCharsets.ISO_8859_1).equals("Rar!")) throw new IOException(L.t("هذا ملف RAR، ولا يُضاف إلا ملف ZIP.", "This is a RAR file; only a ZIP file can be added.")); }
         Added a = new Added();
         a.dir = dir;
         boolean done = false;
@@ -552,7 +550,7 @@ final class ModPackage {
             ZipEntry x = e.nextElement();
             if (name(x).endsWith("/")) continue;
             String n = name(x), file = n.substring(n.lastIndexOf('/') + 1), l = file.toLowerCase(Locale.ROOT);
-            if (BESIDE.contains(l.substring(l.lastIndexOf('.') + 1)) || l.equals("modsync.json")) continue;
+            if (BESIDE.contains(l.substring(l.lastIndexOf('.') + 1)) || l.equals("modsync.json") || l.equals("build-report.json")) continue;
             if (!l.endsWith(".pak")) throw new IOException(L.t("لا يحوي الملف mod.json ولا أرشيفات لعبة وحدها، فلا يُعرف كيف يُضاف: ", "The file has no mod.json and is not only game archives, so how to add it is not known: ") + L.ltr(file));
             if (!taken.add(l)) throw invalid("archive twice: " + file);
             folders.add(n.substring(0, n.length() - file.length()));
@@ -565,7 +563,7 @@ final class ModPackage {
     private static byte[] plainManifest(ZipFile z, Map<String, ZipEntry> by, Map<String, String> loose, String called) throws IOException {
         List<String> names = new ArrayList<>(loose.values());
         Collections.sort(names);
-        String name = called.replaceAll("(?i)\\.zip$", "").replaceAll("[\\x00-\\x1f\"\\\\]", " ").trim();
+        String name = called.replaceAll("(?i)\\.(zip|rar)$", "").replaceAll("[\\x00-\\x1f\"\\\\]", " ").trim();
         if (name.isEmpty()) name = "Mod";
         if (name.length() > 120) name = name.substring(0, 120);
         String id = "pak-" + sha(String.join("\n", names).toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)).substring(0, 12);

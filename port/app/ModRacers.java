@@ -290,6 +290,7 @@ final class ModRacers {
             for (Object[] x : s.sitesIn(from, size)) {
                 String tag = (String) x[0];
                 int site = (int) x[1], at = to + site - from;
+                if (site == from && !kind.isEmpty()) continue; // some mods mark an object's type as a reference too; it is written by object()
                 if (tag.equals("RSTT")) t.set64(at, t.stringIndex(s.strings.get((int) s.u64(site))));
                 else if (tag.equals("ROFS") || tag.equals("RPID")) {
                     long v = s.u64(site);
