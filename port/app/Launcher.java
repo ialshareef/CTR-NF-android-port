@@ -50,7 +50,7 @@ import java.util.Properties;
  *  in them). Tests by adb still start MainActivity directly with their own words, or this screen with the extra
  *  "progress" (a test save folder: then Play, Saves and Achievements use only that folder). */
 public final class Launcher extends Activity implements InputManager.InputDeviceListener {
-    private static final int PICK_DRIVER = 1;
+    private static final int PICK_DRIVER = 1, PICK_PICTURE = 40;
     private static final String[] PAGES = RaceIcon.NAMES;
     private static String[] pageNames() { return new String[] {L.t("اللعب", "Play"), L.t("مدير تعريفات الرسوم", "GPU Driver Manager"), L.t("الرسوم والأداء", "Graphics & Performance"), L.t("التحكم", "Controls"), L.t("الحفظ والمودات", "Saves & Mods"), L.t("الإعدادات وحول التطبيق", "Settings & About")}; }
     /** The names under the icons of the bottom bar and in the side menu: one or two words. */
@@ -1807,6 +1807,43 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     // ================================ Settings ================================
+    /** The player's own picture behind the main menu (MenuPicture). */
+    private void menuPicture() {
+        boolean own = MenuPicture.file(this).isFile();
+        panel(() -> {
+            head(L.t("صورة القائمة", "Menu picture"));
+            text(L.t("اختر صورة من هاتفك خلفيةً للقائمة الرئيسية. تبقى على هاتفك فقط.", "Pick a picture of your own for the main menu. It stays on your phone."), 13, grey);
+            button("🖼 " + L.t("اختيار صورة…", "Choose a picture…"), v -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                act(() -> startActivityForResult(i, PICK_PICTURE));
+            });
+            if (!own) return;
+            text(L.t("الجزء الظاهر من الصورة", "Part of the picture that is shown"), 13, grey);
+            Properties a = Mods.load(appState(this));
+            SeekBar at = new SeekBar(this);
+            at.setMax(20); // steps of 5 %, so that a controller can move it too
+            at.setProgress(MenuPicture.at(a.getProperty(MenuPicture.AT)) / 5);
+            at.setContentDescription(L.t("الجزء الظاهر من الصورة", "Part of the picture that is shown"));
+            at.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // left is the picture's left
+            at.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
+                    if (user) io(() -> { Properties p = Mods.load(appState(Launcher.this)); p.setProperty(MenuPicture.AT, String.valueOf(v * 5)); Mods.store(appState(Launcher.this), p); }).run();
+                }
+                @Override public void onStartTrackingTouch(SeekBar s) { }
+                @Override public void onStopTrackingTouch(SeekBar s) { }
+            });
+            page.addView(at, new LinearLayout.LayoutParams(-1, dp(44)));
+            button(L.t("العودة إلى صورة التطبيق", "Back to the app's picture"), v -> { MenuPicture.file(this).delete(); TrackView.forget(); build(); });
+        });
+    }
+    private void pictureChosen(android.net.Uri from) {
+        new Thread(() -> {
+            String wrong = null;
+            try { MenuPicture.set(this, from); } catch (Exception | OutOfMemoryError e) { wrong = String.valueOf(e.getMessage()); }
+            String m = wrong == null ? L.t("تم. تظهر الصورة في القائمة الرئيسية.", "Done. The picture is on the main menu.") : L.t("تعذّر استعمال الصورة: ", "The picture could not be used: ") + wrong;
+            runOnUiThread(() -> { TrackView.forget(); android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show(); build(); });
+        }, "picture").start();
+    }
     private void settings(GameInfo g) {
         panel(() -> {
             head(L.t("اللغة", "Language"));
@@ -1822,6 +1859,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             }).run());
             button("💾 " + L.t("الحفظ", "Saves"), v -> { savesTab = "saves"; turnTo("saves"); });
         });
+        menuPicture();
         updates();
         File crash = new File(getExternalFilesDir(null), "crash.txt");
         fold("logs", L.t("سجل التشغيل والتشخيص", "Run log and diagnostics"), crash.isFile() ? "game.log · crash.txt" : "game.log", crash.isFile() ? warn : grey, () -> {
@@ -3059,6 +3097,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (request == EXPORT_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) exportEdition(data.getData()); return; }
         if (request == RESTORE_EDITION) { if (result == RESULT_OK && data != null && data.getData() != null) restorePicked(data.getData()); return; }
         if (request == EXPORT_CACHE || request == IMPORT_CACHE) { if (result == RESULT_OK && data != null && data.getData() != null) cacheFile(data.getData(), request == EXPORT_CACHE); return; }
+        if (request == PICK_PICTURE) { if (result == RESULT_OK && data != null && data.getData() != null) pictureChosen(data.getData()); return; }
         if (request == PICK_MOD) { if (result == RESULT_OK && data != null && data.getData() != null) addMod(data.getData()); return; }
         if (request != PICK_DRIVER || result != RESULT_OK || data == null || data.getData() == null) return;
         android.net.Uri picked = data.getData();

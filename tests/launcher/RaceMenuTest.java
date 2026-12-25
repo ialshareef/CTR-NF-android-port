@@ -48,6 +48,13 @@ public class RaceMenuTest {
             for (float e : TrackView.edge(s[0], s[1])) check(e < (flat ? TrackView.sceneW(s[0], s[1]) : TrackView.sceneH(s[0], s[1])), "no gap between track and panel");
         }
 
+        // ---- the player's own picture: fills its place, not stretched, never past its edges ----
+        for (float[] s : new float[][] {{1344, 756, 1438, 1116}, {1344, 756, 1116, 1141}, {600, 2000, 1438, 1116}, {50, 50, 1116, 1141}}) for (float at = -.1f; at <= 1.1f; at += .1f) for (float zoom : new float[] {1, 1.07f}) {
+            float[] p = MenuPicture.part(s[0], s[1], s[2], s[3], at, zoom);
+            check(p[0] >= -.01 && p[1] >= -.01 && p[2] <= s[0] + .01 && p[3] <= s[1] + .01 && Math.abs((p[2] - p[0]) / (p[3] - p[1]) - s[2] / s[3]) < .01, "part of a picture at " + at);
+        }
+        check(MenuPicture.sample(1344, 756) == 1 && MenuPicture.sample(12000, 9000) == 4, "a large photo is read smaller");
+
         // ---- the focus ----
         check(Math.abs(PadFocus.scale(300, 150, 3) - 1.05f) < 1e-6, "1.05 for a button");
         for (int w : new int[] {1, 100, 1008, 2300, 5000}) check((PadFocus.scale(w, 100, 3) - 1) * w / 2 <= 9 * 3 + .01, "at most 9 dp on a side, " + w);
@@ -60,6 +67,19 @@ public class RaceMenuTest {
             check(s.length > 500 && s.length < MenuSound.RATE / 5 && peak > 500 && peak < 32767 / 4, "sound " + k + ": " + s.length + " samples, peak " + peak);
             check(s[0] == 0 && Math.abs(s[s.length - 1]) < 60, "sound " + k + " begins and ends in silence");
         }
+
+        // ---- the titles' font has every letter of the Latin languages and Arabic ----
+        java.awt.Font font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new File(System.getProperty("ctrnf.app", "port/app"), "fonts/Lalezar-Regular.ttf"));
+        StringBuilder missing = new StringBuilder();
+        for (String line : Files.readAllLines(new File(System.getProperty("ctrnf.app", "port/app"), "i18n/strings.txt").toPath(), StandardCharsets.UTF_8)) {
+            String[] cells = line.split(" \\| ", -1);
+            if (line.startsWith("#") || cells.length != 12) continue;
+            for (int k : new int[] {0, 3, 4, 5, 8, 9, 11}) if (cells[k].length() < 28) for (char x : (cells[k] + cells[k].toUpperCase(java.util.Locale.ROOT)).toCharArray())
+                if (Character.isLetterOrDigit(x) && Look.covers(x) && !font.canDisplay(x) && missing.indexOf("" + x) < 0) missing.append(x);
+        }
+        for (char x : "ابتثجحخدذرزسشصضطظعغفقكلمنهويىةءآأإؤئ٠١٢٣٤٥٦٧٨٩".toCharArray()) if (!font.canDisplay(x)) missing.append(x);
+        check(missing.length() == 0, "letters the titles' font lacks: " + missing);
+        check(!Look.covers(0x0416) && !Look.covers(0x4e2d) && !Look.covers(0x3042) && !Look.covers(0xd55c), "other scripts keep the phone's font");
 
         // ---- the pages ----
         String src = new String(Files.readAllBytes(new File(System.getProperty("ctrnf.app", "port/app"), "Launcher.java").toPath()), StandardCharsets.UTF_8);

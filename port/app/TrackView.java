@@ -19,6 +19,7 @@ final class TrackView extends View {
     private static Bitmap kept;      // the still part, at half size; made again when the size changes
     private static int keptW, keptH;
     private static boolean keptMenu;
+    private static Bitmap own;               // the player's own picture, if one was chosen
     private static Bitmap side, wheel;       // the blue panel, a wheel, the racers and the lanterns
     private static final Bitmap[] racers = new Bitmap[RaceCast.DRIVERS], lanterns = new Bitmap[RaceCast.LANTERNS];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), still = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -27,11 +28,13 @@ final class TrackView extends View {
     private int used;
     private final boolean moves, menu, mirrored;
     private final int shade;
+    private final float at;
 
     TrackView(Context c, boolean menu, boolean mirrored) {
         super(c);
         this.menu = menu;
         this.mirrored = menu && mirrored; // the buttons stand on the other side in Arabic
+        at = menu ? MenuPicture.at(Mods.load(Launcher.appState(c)).getProperty(MenuPicture.AT)) / 100f : .5f;
         shade = menu ? 0 : 0x8c050c24;
         boolean on = android.animation.ValueAnimator.areAnimatorsEnabled();
         android.os.PowerManager p = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
@@ -41,7 +44,7 @@ final class TrackView extends View {
     }
     /** The still picture is not kept while the game runs. */
     static void forget() {
-        kept = side = wheel = null;
+        kept = side = wheel = own = null;
         keptW = keptH = 0;
         java.util.Arrays.fill(racers, null);
         java.util.Arrays.fill(lanterns, null);
@@ -187,9 +190,19 @@ final class TrackView extends View {
         if (menu) { w = Math.round(sceneW(fullW, fullH)); h = Math.round(sceneH(fullW, fullH)); }
         if (kept == null || keptW != fullW || keptH != fullH || keptMenu != menu) {
             forget();
-            kept = picture(Math.max(1, w / 2), Math.max(1, h / 2));
+            if (menu && MenuPicture.file(getContext()).isFile()) own = android.graphics.BitmapFactory.decodeFile(MenuPicture.file(getContext()).getPath());
+            kept = own != null ? own : picture(Math.max(1, w / 2), Math.max(1, h / 2));
             keptW = fullW; keptH = fullH; keptMenu = menu;
             if (menu) side = panel(Math.max(1, fullW / 2), Math.max(1, fullH / 2));
+        }
+        if (own != null) {
+            own(c, fullW, w, h);
+            int all = c.save();
+            if (mirrored) c.scale(-1, 1, fullW / 2f, 0);
+            c.drawBitmap(side, null, new android.graphics.Rect(0, 0, fullW, fullH), still);
+            c.restoreToCount(all);
+            again();
+            return;
         }
         int whole = c.save();
         if (mirrored) c.scale(-1, 1, fullW / 2f, 0);
@@ -212,7 +225,30 @@ final class TrackView extends View {
         }
         c.restoreToCount(whole);
         if (shade != 0) c.drawColor(shade);
-        if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33);
+        again();
+    }
+    private void again() { if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33); }
+    /** The player's own picture: it comes slowly nearer and goes back, with small lights rising over it. It is never mirrored. */
+    private void own(Canvas c, int fullW, int w, int h) {
+        double beat = moves ? android.os.SystemClock.uptimeMillis() / 1000.0 : 0;
+        float x0 = mirrored ? fullW - w : 0;
+        float[] p = MenuPicture.part(own.getWidth(), own.getHeight(), w, h, at + (float) Math.sin(beat * .35) * .012f, 1.035f + .035f * (float) Math.sin(beat * .5));
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setRectToRect(new android.graphics.RectF(p[0], p[1], p[2], p[3]), new android.graphics.RectF(x0, 0, x0 + w, h), android.graphics.Matrix.ScaleToFit.FILL);
+        c.save();
+        c.clipRect(x0, 0, x0 + w, h);
+        c.drawBitmap(own, m, still);
+        if (moves) for (int i = 0; i < 16; ++i) {
+            double way = (beat * (.05 + .013 * (i % 5)) + i * .381) % 1, sway = Math.sin(beat * 1.3 + i * 2.1);
+            float x = x0 + w * (float) ((i * .618) % 1) + (float) sway * w * .015f, y = h * (float) (1 - way), r = Math.min(w, h) * (.003f + .0016f * (i % 3));
+            int light = (int) (150 * Math.sin(Math.PI * way) * (.65 + .35 * Math.sin(beat * 3 + i)));
+            paint.setColor(light / 4 << 24 | 0xffe9a0);
+            c.drawCircle(x, y, r * 2.6f, paint);
+            paint.setColor(light << 24 | 0xfff6d0);
+            c.drawCircle(x, y, r, paint);
+        }
+        paint.setColor(0xff000000);
+        c.restore();
     }
     /** The racer whose turn it is, bouncing over the road, and the lanterns that float round it. */
     private void cast(Canvas c, int w, int h, boolean flat) {

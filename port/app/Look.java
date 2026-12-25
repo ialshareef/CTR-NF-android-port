@@ -51,10 +51,27 @@ final class Look {
     }
     static Drawable chosen(float dp, float radius) { return glass(0xffffd04a, ORANGE, radius * dp, 0, 0); }
 
+    private static Typeface lalezar;
+    /** Lalezar (SIL Open Font License, licenses/third-party): bold and playful, Latin and Arabic. null for a text it has not every letter of
+     *  (Russian, Chinese, Japanese, Korean), which would be set in two styles. */
+    private static Typeface letters(Context c, String text) {
+        try {
+            if (lalezar == null) lalezar = Typeface.createFromAsset(c.getAssets(), "fonts/Lalezar-Regular.ttf");
+        } catch (RuntimeException e) { return null; }
+        for (int i = 0; i < text.length(); i += Character.charCount(text.codePointAt(i))) if (!covers(text.codePointAt(i))) return null;
+        return lalezar;
+    }
+    /** Scripts Lalezar is used for; the test checks the font itself against every title of these languages. */
+    static boolean covers(int letter) {
+        Character.UnicodeScript s = Character.UnicodeScript.of(letter);
+        return s == Character.UnicodeScript.LATIN || s == Character.UnicodeScript.ARABIC || s == Character.UnicodeScript.COMMON || s == Character.UnicodeScript.INHERITED;
+    }
+
     /** Bold and leaning, as on a race game's menu. */
     static void title(TextView t) {
-        t.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-        t.getPaint().setTextSkewX(-.16f);
+        Typeface own = letters(t.getContext(), t.getText().toString());
+        t.setTypeface(own != null ? own : Typeface.create("sans-serif-black", Typeface.BOLD));
+        t.getPaint().setTextSkewX(own != null ? -.1f : -.16f);
         t.setShadowLayer(3 * t.getResources().getDisplayMetrics().density, 0, 1.5f * t.getResources().getDisplayMetrics().density, 0xcc000820);
     }
 

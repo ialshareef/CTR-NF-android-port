@@ -33,3 +33,8 @@ Libraries compiled into the files above, with their licence files in `port/app/l
 The complete corresponding source of each APK is attached to the same GitHub Release as
 `CTR-NF-Android-<version>-source.tar.xz`. It holds the exact trees the APK's libraries were compiled from, plus this
 repository's patches, app source and build scripts. To build it yourself, see [SOURCE.md](SOURCE.md).
+
+## Lalezar (font of the titles and the main menu)
+
+Copyright 2015 The Lalezar Project Authors (https://github.com/BornaIz/Lalezar). SIL Open Font License 1.1, unchanged file from
+https://github.com/google/fonts/tree/main/ofl/lalezar. Full text: `licenses/third-party/Lalezar-OFL.txt`.

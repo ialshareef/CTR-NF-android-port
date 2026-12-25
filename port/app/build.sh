@@ -36,6 +36,8 @@ cp "$here"/boot/* "$work/assets/boot/"
 # The GPU driver manager's lists: where to look, what the packages say about themselves, what was tested (drivers/, tools/drivers/scan.py)
 mkdir -p "$work/assets/drivers"
 cp "$here"/drivers/*.txt "$work/assets/drivers/"
+mkdir -p "$work/assets/fonts"
+cp "$here"/fonts/*.ttf "$work/assets/fonts/"
 mkdir -p "$work/assets/licenses"
 cp -r "$here/licenses/." "$work/assets/licenses/"
 cp "$here/../../THIRD_PARTY_NOTICES.md" "$here/../../SOURCE.md" "$work/assets/licenses/"
