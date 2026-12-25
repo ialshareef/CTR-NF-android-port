@@ -190,7 +190,7 @@ final class TrackView extends View {
         if (menu) { w = Math.round(sceneW(fullW, fullH)); h = Math.round(sceneH(fullW, fullH)); }
         if (kept == null || keptW != fullW || keptH != fullH || keptMenu != menu) {
             forget();
-            if (menu && MenuPicture.file(getContext()).isFile()) own = android.graphics.BitmapFactory.decodeFile(MenuPicture.file(getContext()).getPath());
+            if (menu) own = MenuPicture.load(getContext());
             kept = own != null ? own : picture(Math.max(1, w / 2), Math.max(1, h / 2));
             keptW = fullW; keptH = fullH; keptMenu = menu;
             if (menu) side = panel(Math.max(1, fullW / 2), Math.max(1, fullH / 2));

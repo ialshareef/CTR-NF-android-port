@@ -19,6 +19,28 @@ final class MenuPicture {
 
     static int at(String stored) { try { return Math.max(0, Math.min(100, Integer.parseInt(stored))); } catch (NumberFormatException e) { return 50; } }
 
+    /** The user's custom picture if present, otherwise the bundled default shipped in the APK. */
+    static android.graphics.Bitmap load(Context c) {
+        File custom = file(c);
+        if (custom.isFile()) {
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(custom.getPath());
+            if (b != null) return b;
+        }
+        try {
+            int id = c.getResources().getIdentifier("menu_default_bg", "drawable", c.getPackageName());
+            if (id == 0) return null;
+            try (InputStream in = c.getResources().openRawResource(id)) {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inScaled = false; // keep the bundled art's pixels as authored
+                return BitmapFactory.decodeStream(in, null, o);
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    static boolean hasCustom(Context c) { return file(c).isFile(); }
+
     static void set(Context c, android.net.Uri from) throws IOException {
         byte[] all;
         try (InputStream in = c.getContentResolver().openInputStream(from)) {

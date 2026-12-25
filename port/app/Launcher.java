@@ -240,7 +240,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(menu ? MenuPicture.file(this).isFile() ? "" : "CTR port" // a picture of the player's own has the place to itself: the name is in the state bar
+        title.setText(menu ? (pictured() ? "" : "CTR port") // a picture has the place to itself: the name is in the state bar
              : browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : fetching() ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
         title.setTextSize(menu ? 26 : 18);
         title.setTextColor(menu ? accent : white);
@@ -266,7 +266,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
         llp.setMarginStart(dp(8));
         bar.addView(lang, llp);
-        if (menu && !wide && MenuPicture.file(this).isFile()) lang.setVisibility(View.GONE); // upright it would cover the player's picture; the language is in Settings too
+        if (menu && !wide && pictured()) lang.setVisibility(View.GONE); // upright it would cover the picture; the language is in Settings too
         fitTitle(title, new View[] {back, railed ? drawer : null}, chip, lang, railed ? navOpen ? 180 : 56 : 10);
         column.addView(bar);
 
@@ -974,7 +974,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         l.setPadding(dp(18), 0, dp(10), 0);
         Drivers.Phone phone = Drivers.phone(this);
         TextView t = new TextView(this);
-        t.setText(L.ltr((MenuPicture.file(this).isFile() ? "CTR port  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
+        t.setText(L.ltr((pictured() ? "CTR port  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
         t.setTextColor(grey);
         t.setTextSize(11);
         t.setMaxLines(2);
@@ -1810,9 +1810,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     // ================================ Settings ================================
-    /** The player's own picture behind the main menu (MenuPicture). */
+    /** Whether a picture is behind the main menu: the player's own, or the bundled one (MenuPicture.load). */
+    private boolean pictured() { return MenuPicture.hasCustom(this) || getResources().getIdentifier("menu_default_bg", "drawable", getPackageName()) != 0; }
+    /** The menu picture (bundled default, or the player's own override). */
     private void menuPicture() {
-        boolean own = MenuPicture.file(this).isFile();
+        boolean own = MenuPicture.hasCustom(this);
         panel(() -> {
             head(L.t("صورة القائمة", "Menu picture"));
             text(L.t("اختر صورة من هاتفك خلفيةً للقائمة الرئيسية. تبقى على هاتفك فقط.", "Pick a picture of your own for the main menu. It stays on your phone."), 13, grey);
@@ -1836,7 +1838,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 @Override public void onStopTrackingTouch(SeekBar s) { }
             });
             page.addView(at, new LinearLayout.LayoutParams(-1, dp(44)));
-            button(L.t("العودة إلى صورة التطبيق", "Back to the app's picture"), v -> { MenuPicture.file(this).delete(); TrackView.forget(); build(); });
+            if (own) button(L.t("العودة إلى صورة التطبيق", "Back to the app's picture"), v -> { MenuPicture.file(this).delete(); TrackView.forget(); build(); });
         });
     }
     private void pictureChosen(android.net.Uri from) {
