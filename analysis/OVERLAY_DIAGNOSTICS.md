@@ -2,7 +2,10 @@
 
 State on 2026-12-25: tested on a computer, and on one phone (REDMAGIC 9 Pro, Adreno 750, Turnip T30) with build 1.2.2-test1 in short sessions with a
 test save, 720p, 30 FPS. The "times" view was added in 1.2.2-test2 and seen in a race
-on the same phone: left and right corner, all readings and both lines, no control covered; a tap goes compact, times, one line and back.
+on the same phone: left and right corner, all readings and both lines, no control covered; a tap goes compact, times, one line and back. The Arabic
+"times" view was seen on the title screen. In that build the number of compiled shaders could stand alone on a line; since then a reading without a
+name stays beside the one it belongs to (1.2.2-test3, seen in a race on
+the phone in all four corners).
 
 ## What each reading is
 

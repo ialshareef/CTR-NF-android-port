@@ -80,6 +80,7 @@ public class PanelLayoutTest {
             String text = PanelLayout.flow(r, FONT, f.px, f.textWidth(s.density));
             check(FONT.height(text, f.px, f.textWidth(s.density)) <= f.textHeight(s.density), w + ": the last line is in the panel, the graph under it");
             for (String l : text.split("\n")) check(FONT.width(l, f.px) <= f.textWidth(s.density), w + ": no line is wider than the panel: " + bare(l));
+            if (!few(f.view)) for (PanelLayout.Row row : r) if (!row.latin) for (String i : row.items) check(!bare(i).matches("(?s)([×0-9]|N/A).*"), w + ": a reading that can start a line says what it is: " + bare(i));
             for (PanelLayout.Row row : r) for (String i : row.items) check(bare(text).contains(bare(i)), w + ": shows " + bare(i));
         }
     }
@@ -172,6 +173,12 @@ public class PanelLayoutTest {
         check(!s.covered(f) && f.left > 1116, "let go on a button: moved to a free place on that side: " + f.left + "," + f.top);
         check(PanelLayout.dropped(-500, 5000, 300, 200, s.ground).equals("0.0000,1.0000"), "let go beyond the edge");
         for (String bad : new String[] {null, "", "x,y", "2,0", "0.5", "-1,0", "NaN,0", "1,2,3"}) check(java.util.Arrays.equals(PanelLayout.wish(bad, 2), new float[] {0, 1}), "stored place " + bad + ": the corner");
+        // a second full of shader compiles: the count stays beside its time and the panel where it is
+        f = place(s, "detail", 0, 1.3f, new float[] {0, 0});
+        NOW.put("compile_ms", "812.3"); NOW.put("compiles", "37");
+        check(PanelLayout.keep(f, 3, of(f.view, null), FONT), "a busy second does not move the panel");
+        check(java.util.Arrays.stream(PanelLayout.flow(of(f.view, null), FONT, f.px, f.textWidth(3)).split("\n")).anyMatch(x -> bare(x).equals("Shader compile 812.3 ms ×37")), "the compile time and its count on one line");
+        NOW.put("compile_ms", "0.0"); NOW.put("compiles", "0");
         // the readings grow: the place stays, the text only gets smaller, and too small asks for a new place
         f = place(s, "detail", 2, 1, new float[] {0, 0});
         float was = f.px;

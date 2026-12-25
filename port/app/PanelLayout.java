@@ -35,6 +35,8 @@ final class PanelLayout {
         return (arabic ? "\u2067" : "\u2066") + name + " " + ltr(value) + "\u2069";
     }
     static String ltr(String s) { return "\u2066" + s + "\u2069"; }
+    /** A reading that has no name of its own stays beside the one it belongs to: alone on a line nobody could tell what it is. */
+    private static String with(String item, String between, String value) { return item + between + ltr(value); }
     private static String cut(String s, int most) { return s.length() <= most ? s : s.substring(0, most - 1) + "…"; }
 
     /** The three views, as they are stored and as adb names them. */
@@ -74,7 +76,7 @@ final class PanelLayout {
         Row chips = row(item("CPU", u.apply("cpu_zones", " °C")), item("GPU", u.apply("gpuss_zones", " °C")));
         Row body = row(item(L.t("السطح", "Surface"), u.apply("skin", " °C")), item(L.t("البطارية", "Battery"), u.apply("battery_c", " °C")));
         if (!detail) {
-            r.add(row(item("FPS", fps), ltr(u.apply("frame_ms", " ms")), item(L.t("حمل GPU", "GPU load"), u.apply("gpu_busy", "%"))));
+            r.add(row(with(item("FPS", fps), BAR, u.apply("frame_ms", " ms")), item(L.t("حمل GPU", "GPU load"), u.apply("gpu_busy", "%"))));
             r.add(chips);
             r.add(body);
             r.add(row(item("RAM", g.apply("ram")), item(L.t("اللعبة", "Game"), u.apply("rss_mb", " MB"))));
@@ -87,11 +89,11 @@ final class PanelLayout {
         r.add(row(item("FPS", fps), item(L.t("متوسط", "avg"), u.apply("frame_ms", " ms")), item(L.t("أقصى", "max"), u.apply("frame_ms_max", " ms"))));
         for (String l : g.apply("pacing").split("(?<=ms), (?=p99)")) r.add(latin(", ", l.split(", ")));
         r.add(latin(" ", ("CPU\u00a0MHz " + g.apply("cpu_mhz")).split(" ")));
-        r.add(row(item(L.t("استخدام CPU", "CPU use"), u.apply("cpu_use", "%")), ltr(g.apply("cpu_governor")), item(L.t("اللعبة", "Game"), u.apply("game_cpu", "%"))));
+        r.add(row(with(item(L.t("استخدام CPU", "CPU use"), u.apply("cpu_use", "%")), BAR, g.apply("cpu_governor")), item(L.t("اللعبة", "Game"), u.apply("game_cpu", "%"))));
         List<String> threads = new ArrayList<>();
         for (String t : g.apply("threads").split("(?<=%) ")) threads.add(ltr(cut(t, 21)));
         r.add(new Row("  ", false, threads));
-        r.add(row(item("GPU", u.apply("gpu_mhz", " MHz")), ltr(u.apply("gpu_busy", "%")), item(L.t("رسم/إطار", "draws/frame"), g.apply("draws_frame"))));
+        r.add(row(with(item("GPU", u.apply("gpu_mhz", " MHz")), BAR, u.apply("gpu_busy", "%")), item(L.t("رسم/إطار", "draws/frame"), g.apply("draws_frame"))));
         times(r, now);
         flashes(r, now);
         r.add(chips);
@@ -111,7 +113,7 @@ final class PanelLayout {
         java.util.function.BinaryOperator<String> u = (k, unit) -> { String v = g.apply(k); return NA.equals(v) ? v : v + unit; };
         r.add(row(item(L.t("زمن GPU", "GPU time"), u.apply("gpu_ms", " ms")), item(L.t("انتظار GPU", "GPU wait"), u.apply("gpu_wait_ms", " ms"))));
         r.add(row(item(L.t("زمن CPU", "CPU time"), u.apply("cpu_ms", " ms")), item(L.t("خيوط التسجيل", "Record threads"), g.apply("record_threads"))));
-        r.add(row(item(L.t("ترجمة المظللات", "Shader compile"), u.apply("compile_ms", " ms")), ltr("×" + g.apply("compiles"))));
+        r.add(row(with(item(L.t("ترجمة المظللات", "Shader compile"), u.apply("compile_ms", " ms")), " ", "×" + g.apply("compiles"))));
         r.add(row(item(L.t("العرض كل", "Shown every"), u.apply("shown_ms", " ms")), item(L.t("تأخير العرض", "Display delay"), u.apply("delay_ms", " ms"))));
     }
     /** The detailed view's part about time alone, shown where the whole of it has no place. */
@@ -119,7 +121,7 @@ final class PanelLayout {
         Function<String, String> g = k -> { String v = now.apply(k); return v == null ? NA : v; };
         java.util.function.BinaryOperator<String> u = (k, unit) -> { String v = g.apply(k); return NA.equals(v) ? v : v + unit; };
         List<Row> r = new ArrayList<>();
-        r.add(row(item("FPS", fps), ltr(u.apply("frame_ms", " ms")), item(L.t("السطح", "Surface"), u.apply("skin", " °C"))));
+        r.add(row(with(item("FPS", fps), BAR, u.apply("frame_ms", " ms")), item(L.t("السطح", "Surface"), u.apply("skin", " °C"))));
         times(r, now);
         flashes(r, now);
         r.addAll(caption);
