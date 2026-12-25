@@ -1175,7 +1175,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             p.setPadding(dp(30), 0, dp(30), dp(2));
         } else {
             p.setText(L.t("العب", "PLAY") + " — " + g.problem);
-            p.setTextSize(14);
+            p.setPadding(dp(18), dp(4), dp(18), dp(4));
+            p.setMaxLines(3); // the reason may be long: smaller letters, not half a line
+            p.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             p.setTypeface(Typeface.DEFAULT_BOLD);
         }
         p.setTextColor(g.ready() ? Look.INK : grey);

@@ -20,7 +20,7 @@ short allowed list (`patch_60fps`, `patch_no_motion_blur`, `fps_limit`, `BB_VBLA
 `tools/mods/make_packages.py`. The project ships no game
 code or data.
 
-## Adding a mod from a file (not in a release yet)
+## Adding a mod from a file (from 1.3.0)
 
 Mods made for OCTR's PC port can be added: those in its *OCTR Mod Package 2* format (the ZIP has a `mod.json` with
 `"schemaVersion": 2`), and files that hold only game archives (`.pak`). The file may be a ZIP or a RAR (versions 4 and 5).

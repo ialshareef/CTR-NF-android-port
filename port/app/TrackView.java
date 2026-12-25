@@ -246,7 +246,7 @@ final class TrackView extends View {
         return android.graphics.BitmapFactory.decodeResource(c.getResources(), id, o);
     }
     private void again() { if (moves && isShown() && hasWindowFocus()) postInvalidateDelayed(33); }
-    /** The bundled picture: its kart, logo and mask stand between ART_L and ART_R of its width, and its top SKY rows (of ROWS) are only sky and leaves. */
+    /** The bundled picture: what should be seen of it stands between ART_L and ART_R of its width, and its top SKY rows (of ROWS) are only sky and leaves. */
     private static final float ART_L = .158f, ART_R = .9435f;
     private static final int ROWS = 96, SKY = 8;
     private static boolean bundled; // whether own is the bundled one

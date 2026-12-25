@@ -8,7 +8,7 @@ unchanged, so updating keeps everything). The launcher is its start screen, with
 **PLAY** and a button for each page. On the other pages they are in a bar at the bottom in portrait and in a list at the side in
 landscape; the Back button returns to the main menu. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
-This guide describes **1.2.2**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
+This guide describes **1.3.0-beta.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
 | In 0.9.6-beta and earlier | From 1.0.0 |
 |---|---|
@@ -199,12 +199,13 @@ while you play. All 48 trophies are listed with their grade, and unlocked ones s
 |---|---|
 | Language | The language of the app |
 | Menu sounds | The short sounds when the menu is used (from 1.3.0); on by default |
+| Menu picture | A picture of your own on the main menu instead of the app's (from 1.3.0). It stays on your phone |
 | Saves | Opens the saves and their backups on **Saves & Mods** |
 | Updates | The installed version, the latest one on the project's GitHub Releases (marked Beta or Stable as published) and the update status; the check when the app opens can be turned off here |
 | ▸ Run log and diagnostics | Copies `game.log`, `game.log.old` and `crash.txt` (app crashes). **Export diagnostics report** writes a report to `files/diagnostics/` and copies it: device, driver, game, settings, mods, controls. It contains no personal data, no game files and no saves. |
 | ▸ Files and shader cache | Checks each game and boot file, can hash `eboot.bin` (SHA-256) to compare it with the mod packages, and measures reading speed. Shows the shader cache's size, with a button to delete it (the next start is slower). |
 | ▸ Restore Defaults | Turns all mods off, or resets everything: graphics, display, touch layouts, gamepad buttons, driver, performance and mods. It never touches saves or game files. |
-| ▸ Online play | Not available. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. The app uses the internet only for app updates, and for the GPU drivers and mods (not in a release yet) you choose to download. |
+| ▸ Online play | Not available. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. The app uses the internet only for app updates, and for the GPU drivers and mods (from 1.3.0) you choose to download. |
 | ▸ Licences and source | GPL-2.0 text, third-party notices, how to get the source |
 
 ### Updates

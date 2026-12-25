@@ -96,7 +96,7 @@ the app's folder.
 
 **Also in the app:** the *Unlock Everything* mod with its own separate save, and 13 interface languages ([all complete](tools/i18n/REPORT.md) from 0.9.6-beta: instructions, error messages, achievement descriptions and the project's own mods). Eleven of them, all but Arabic and English, are AI-drafted and not yet reviewed by native speakers. Up to 0.9.5-beta those eleven are partial.
 
-**Not available:** online play. The app uses the internet only for its own updates and, when you ask, for driver lists and downloads on GitHub and mods on GameBanana (mods: not in a release yet).
+**Not available:** online play. The app uses the internet only for its own updates and, when you ask, for driver lists and downloads on GitHub and mods on GameBanana (mods: from 1.3.0).
 
 ## Performance and limitations
 

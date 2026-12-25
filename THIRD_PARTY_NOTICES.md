@@ -34,6 +34,10 @@ The complete corresponding source of each APK is attached to the same GitHub Rel
 `CTR-NF-Android-<version>-source.tar.xz`. It holds the exact trees the APK's libraries were compiled from, plus this
 repository's patches, app source and build scripts. To build it yourself, see [SOURCE.md](SOURCE.md).
 
+## Backgrounds of the start screen
+
+`menu_default_bg.jpg` and `page_default_bg.jpg` were made with an AI image tool for this project. They are not official art of the game.
+
 ## Lalezar (font of the titles and the main menu in Arabic)
 
 Copyright 2015 The Lalezar Project Authors (https://github.com/BornaIz/Lalezar). SIL Open Font License 1.1, unchanged file from

@@ -2,6 +2,22 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.3.0-beta.1 (2026-12-25)
+
+**This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.2 and earlier versions; settings, saves, mods, touch
+layouts and game setup are kept. What is new since 1.2.2:
+
+- **A main menu like a racing game's:** a large PLAY and a leaning button for each page. The GPU drivers have a page of their own. It fits low screens
+  too, works by touch and by controller, and has short sounds that can be turned off in Settings.
+- **New backgrounds:** a jungle track on the main menu and a race circuit behind the other pages. Both were made with an AI image tool; they are not
+  official art of the game. **Settings → Menu picture** puts a picture of your own on the main menu; it stays on your phone.
+- **Mods from files:** characters, tracks, sounds and other mods made for OCTR's PC port, from a ZIP or RAR file or from a list of GameBanana's mods
+  inside the app. Every file is checked, a mod is off until you turn it on, and it plays on a save of its own. See the
+  [mods guide](https://github.com/ialshareef/CTR-NF-android-port/blob/v1.3.0-beta.1/docs/en/MODS_GUIDE.md).
+- A long reason on the PLAY button (for example a lost folder permission) is no longer cut off.
+
+The game's own part (loader, graphics, Turnip) is the same as in 1.2.2.
+
 ## 1.2.2 (2026-12-25)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.1 and earlier versions; settings, saves, mods, touch layouts and game
