@@ -12,8 +12,7 @@ and game setup are kept. What is new since 1.3.0:
   English until you choose, and saves are not touched.
 - **More tracks from files on the European game:** many tracks were made on the USA game and count on files the European one keeps elsewhere, so they never
   finished loading. The app now takes those files from your own game (about 210 MB of storage while such a mod is on).
-- **Neo Bowser City** can be left without the game stopping (version 1.3.1 of the track). This was seen on the phone; the final form of the change has been
-  tested on the computer only.
+- **Neo Bowser City** can be left without the game stopping (version 1.3.1 of the track). On the test phone it was loaded and left twice in one session.
 - **A load that will not finish says so:** it names the mod and the missing file and offers Exit Game or Wait. A load that is only slow is not affected.
 - **Clearer about mods:** a mod with missing files is marked. Tracks locked for OCTR's PC version are refused with that reason; they cannot be opened on
   Android.
