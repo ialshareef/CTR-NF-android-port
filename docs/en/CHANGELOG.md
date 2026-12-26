@@ -7,7 +7,7 @@
 **This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.3.0 and earlier versions; settings, saves, mods, touch layouts
 and game setup are kept. What is new since 1.3.0:
 
-- **Game language:** the texts and voices inside the game can have another language than the app. **Game setup → Game language** offers those your
+- **Game language:** the texts and voices inside the game can have another language than the app. **Settings → Game language** offers those your
   edition has: English, French, German, Spanish, Italian and Arabic in the European one; English, French, Spanish and Portuguese in the USA one. It stays
   English until you choose, and saves are not touched.
 - **More tracks from files on the European game:** many tracks were made on the USA game and count on files the European one keeps elsewhere, so they never
