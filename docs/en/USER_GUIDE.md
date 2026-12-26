@@ -8,7 +8,7 @@ unchanged, so updating keeps everything). The launcher is its start screen, with
 **PLAY** and a button for each page. On the other pages they are in a bar at the bottom in portrait and in a list at the side in
 landscape; the Back button returns to the main menu. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
-This guide describes **1.3.0**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
+This guide describes **1.4.0-beta.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
 | In 0.9.6-beta and earlier | From 1.0.0 |
 |---|---|
@@ -51,6 +51,12 @@ the files every time, so a step already done shows as done and is not repeated.
 | 6. Shader cache | The Vulkan shader cache: its size for this edition. Made on the phone while you play, and kept. It is not the boot files (step 3) nor FEX's JIT disk cache (off by default, nothing to do). |
 
 Your own folders are only read: the app never writes to, renames or deletes anything outside its own folder.
+
+### Game language (from 1.4.0-beta.1)
+
+**Game setup → Game language** sets the texts and voices inside the game, apart from the language of the app. It lists only what your edition has: English,
+French, German, Spanish, Italian and Arabic (Europe), or English, French (Canada), Spanish (Latin America) and Portuguese (Brazil) (USA). Each edition
+keeps its own choice, English at first. It is used from the next **PLAY**, and saves are not touched.
 
 ### Edition folders (USA and Europe)
 

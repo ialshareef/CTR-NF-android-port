@@ -2,6 +2,25 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.0-beta.1 (2026-12-27)
+
+**This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.3.0 and earlier versions; settings, saves, mods, touch layouts
+and game setup are kept. What is new since 1.3.0:
+
+- **Game language:** the texts and voices inside the game can have another language than the app. **Game setup → Game language** offers those your
+  edition has: English, French, German, Spanish, Italian and Arabic in the European one; English, French, Spanish and Portuguese in the USA one. It stays
+  English until you choose, and saves are not touched.
+- **More tracks from files on the European game:** many tracks were made on the USA game and count on files the European one keeps elsewhere, so they never
+  finished loading. The app now takes those files from your own game (about 210 MB of storage while such a mod is on).
+- **Neo Bowser City** can be left without the game stopping (version 1.3.1 of the track). This was seen on the phone; the final form of the change has been
+  tested on the computer only.
+- **A load that will not finish says so:** it names the mod and the missing file and offers Exit Game or Wait. A load that is only slow is not affected.
+- **Clearer about mods:** a mod with missing files is marked. Tracks locked for OCTR's PC version are refused with that reason; they cannot be opened on
+  Android.
+- **Another edition in the same folder** is noticed by itself: the app says so and shows that edition's saves and mods. Nothing is moved.
+
+Online play is not part of this version. The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
+
 ## 1.3.0 (2026-12-25)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.2, the 1.3.0 betas and earlier versions; settings, saves, mods, touch
