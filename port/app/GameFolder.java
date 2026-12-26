@@ -229,9 +229,10 @@ final class GameFolder {
             String last = cachedProblem != null && key.equals(cachedFor) ? cachedProblem : "";
             if (asking.compareAndSet(false, true)) new Thread(() -> {
                 String is;
-                try { is = ask(c, r, key); } finally { asking.set(false); }
+                boolean other = false;
+                try { is = ask(c, r, key); other = is.isEmpty() && identify(c); } finally { asking.set(false); }
                 Runnable tell = changed;
-                if (!is.equals(last) && tell != null) tell.run();
+                if ((other || !is.equals(last)) && tell != null) tell.run();
             }, "game-folder").start();
             return last;
         }
@@ -243,6 +244,22 @@ final class GameFolder {
         return is;
     }
     static void forget() { cachedProblem = null; }
+    /** The folder turned out to hold another edition or version: the start screen says so once. */
+    static volatile boolean editionNews;
+    /** Reads again which edition the folder in use holds (its param.sfo, then its executable), and whether that is news. The
+     *  files may have been replaced by the other edition's since the folder was chosen; a page that went on naming the old one
+     *  could not even be left: with the new executable's fingerprint the files looked mixed, and PLAY, which read them again,
+     *  was off. */
+    private static boolean identify(Context c) {
+        try {
+            Reg r = get(c);
+            if (r == null) return false;
+            String said = refreshIdentity(c, r), had = r.sha;
+            boolean news = !sha(c, r).equals(had) || said != null;
+            if (said != null) { Game.folderIdentityChange = said; editionNews = true; }
+            return news;
+        } catch (Exception unreadable) { return false; } // PLAY and Game setup say why
+    }
 
     // ---- listing ----
 
@@ -329,6 +346,28 @@ final class GameFolder {
         }
         return null;
     }
+    /** The documents of a folder by name: one question to Android, where child() asks for the whole folder again each time
+     *  (about a second for the game's archives), so work that opens many files keeps this. */
+    static Map<String, String> documents(Context c, Uri tree, String parent) {
+        Map<String, String> out = new java.util.HashMap<>();
+        try (Cursor q = c.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent),
+                new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+            while (q != null && q.moveToNext()) out.putIfAbsent(q.getString(1), q.getString(0));
+        }
+        return out;
+    }
+    /** The names in a folder of the game (none when it cannot be read). */
+    static List<String> children(Context c, Reg r, String folder) {
+        List<String> out = new ArrayList<>();
+        try {
+            String in = child(c, r.tree, r.doc, folder);
+            if (in == null) return out;
+            try (Cursor q = c.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(r.tree, in), new String[] {Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                while (q != null && q.moveToNext()) out.add(q.getString(0));
+            }
+        } catch (RuntimeException unreachable) { out.clear(); }
+        return out;
+    }
     /** Reads the folder's param.sfo again: if the folder now holds another edition or version (files replaced in
      *  place), the registration follows the files, never the other way round. Returns what changed, or null. */
     static String refreshIdentity(Context c, Reg r) throws Exception {
@@ -347,11 +386,27 @@ final class GameFolder {
         if (title.equals(r.title) && version.equals(r.version)) return null;
         String was = r.title + " " + r.version;
         Properties app = Mods.load(Launcher.appState(c));
-        app.setProperty("folder_title", title); app.setProperty("folder_version", version); app.setProperty("folder_name", name);
-        app.remove("folder_sha"); app.remove("folder_sha_key"); // computed again for the new executable
+        if (!follow(app, r.tree.toString(), r.doc, title, version, name)) return null; // another folder was chosen meanwhile
         Mods.store(Launcher.appState(c), app);
         r.title = title; r.version = version; r.name = name; r.sha = ""; r.shaKey = "";
         return was + " → " + title + " " + version;
+    }
+    /** The registration follows the files of the folder in use: its param.sfo now says title and version. The folder also
+     *  stops being the other edition's kept folder, and becomes its own edition's where none is kept (another folder kept for
+     *  that edition stays: it is the player's). Bookkeeping only: no file, no save and no read grant is touched. False when
+     *  this is not the folder in use any more. */
+    static boolean follow(Properties app, String tree, String doc, String title, String version, String name) {
+        if (!tree.equals(app.getProperty("folder_tree", "")) || !doc.equals(app.getProperty("folder_doc", ""))) return false;
+        app.setProperty("folder_title", title); app.setProperty("folder_version", version); app.setProperty("folder_name", name);
+        app.remove("folder_sha"); app.remove("folder_sha_key"); // computed again for the new executable
+        for (String e : EDITIONS) {
+            Slot s = slot(app, e);
+            if (s != null && !e.equals(title) && s.tree.equals(tree) && s.doc.equals(doc)) for (String k : SLOT_KEYS) app.remove(key(e, k));
+        }
+        Slot own = known(title) ? slot(app, title) : null;
+        if (known(title) && (own == null || own.tree.equals(tree) && own.doc.equals(doc)))
+            remember(app, title, tree, doc, app.getProperty("folder_where", ""), version, name);
+        return true;
     }
 
     // ---- the executable ----

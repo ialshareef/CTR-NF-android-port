@@ -60,6 +60,19 @@ final class ModArchive {
 
     private long recordAt(int index) { return 0x38 + 4L * count + 16L * index; }
 
+    /** Whether a file is one of OCTR's own tracks as its PC version keeps them: encrypted, with a trailer that says so
+     *  (scripts/archive_patch.py). Only that program opens them; here a level in one could never load. */
+    static boolean locked(File f) throws IOException {
+        long n = f.length();
+        if (n < 48) return false;
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+            byte[] b = new byte[8];
+            r.seek(n - 48);
+            r.readFully(b);
+            return new String(b, StandardCharsets.US_ASCII).equals("OCTRENC1");
+        }
+    }
+
     /** The path of an entry. */
     String path(int index) throws IOException {
         if (index < 0 || index >= count) throw new IOException("no entry " + index);
@@ -90,6 +103,8 @@ final class ModArchive {
     int flags() throws IOException { return read(52, 4).getInt(0); }
 
     /** The bytes of an entry, unpacked. */
+    /** How long an entry is, unpacked. */
+    long length(int index) throws IOException { return read(recordAt(index), 16).getInt(8) & 0xffffffffL; }
     byte[] extract(int index) throws IOException {
         ByteBuffer r = read(recordAt(index), 16);
         long at = r.getInt(0) & 0xffffffffL | (r.getInt(4) & 0xffL) << 32, length = r.getInt(8) & 0xffffffffL;
@@ -367,6 +382,14 @@ final class ModArchive {
     }
     /** An uncompressed archive of these files, by path, as OCTR's racer_registry.write makes it. */
     static void write(File to, Map<String, byte[]> files, int flags) throws IOException {
+        Map<String, Integer> sizes = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, byte[]> e : files.entrySet()) sizes.put(e.getKey(), e.getValue().length);
+        write(to, sizes, files::get, flags);
+    }
+    /** Gives the content of one file. */
+    interface Content { byte[] of(String path) throws IOException; }
+    /** The same with the contents asked for one after the other, for more than fits in memory. */
+    static void write(File to, Map<String, Integer> files, Content content, int flags) throws IOException {
         List<String> order = new ArrayList<>(files.keySet());
         order.sort((a, b) -> Integer.compareUnsigned(fnv1a(a), fnv1a(b)));
         int n = order.size(), toc = 20 * n;
@@ -376,10 +399,10 @@ final class ModArchive {
         for (int i = 0; i < n; ++i) {
             String p = order.get(i);
             long id = fnv1a(p) & 0xffffffffL;
-            byte[] d = files.get(p);
+            int length = files.get(p);
             ids.putInt((int) id);
-            infos.putInt((int) at).putInt(i << 8).putInt(d.length).putInt(-1);
-            at += (d.length + SECTOR - 1L) / SECTOR * SECTOR;
+            infos.putInt((int) at).putInt(i << 8).putInt(length).putInt(-1);
+            at += (length + SECTOR - 1L) / SECTOR * SECTOR;
             slop = Math.max(slop, Math.abs(i - id / divider));
             offsets.putInt(4 * n + names.size());
             names.write((PREFIX + p).getBytes(StandardCharsets.UTF_8)); names.write(0);
@@ -391,7 +414,7 @@ final class ModArchive {
                 .putLong(at).putInt(4 * n + names.size()).putInt(flags).array());
             out.write(ids.array()); out.write(infos.array());
             out.write(new byte[(int) (start - 0x38 - toc)]);
-            for (String p : order) { byte[] d = files.get(p); out.write(d); out.write(new byte[-d.length & SECTOR - 1]); }
+            for (String p : order) { byte[] d = content.of(p); if (d.length != files.get(p)) throw new IOException("another size: " + p); out.write(d); out.write(new byte[-d.length & SECTOR - 1]); }
             out.write(offsets.array()); names.writeTo(out);
             out.flush();
             file.getFD().sync();

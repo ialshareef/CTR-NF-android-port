@@ -215,6 +215,7 @@ public final class MainActivity extends Activity {
             evenRefresh(); // "Restart" may start with another frame limit
             Game.current.whenEnded(this::showEnd);
             Game.current.whenRacing(controls::racing);
+            Game.current.whenStuck(this::stuck);
             apply();
             attachMonitor();
         } catch (Exception e) {
@@ -320,6 +321,24 @@ public final class MainActivity extends Activity {
     }
     private boolean editing;
 
+    /** A level that can never finish loading (LoadWatch): what is missing, whose it is, and the player's choice. Nothing is
+     *  ended without it. */
+    private void stuck(LoadWatch.Failure f) {
+        if (menu || exiting || ending != null || isFinishing()) return; // game.log has it
+        quick.close();
+        menu = true;
+        apply();
+        final boolean[] leave = {false};
+        new Popup(this).setTitle(L.t("لن ينتهي هذا التحميل", "This will not finish loading"))
+            .setMessage((f.mod.isEmpty() ? L.t("تعذر على اللعبة تحميل المضمار.", "The game could not load this track.")
+                    : L.t("تعذر على اللعبة تحميل مضمار من المود: ", "The game could not load a track of the mod: ") + L.ltr(f.mod))
+                + (f.file.isEmpty() ? "" : "\n" + L.t("ينقصه ملف: ", "A file it needs is missing: ") + L.ltr(ModCheck.shown(f.file)))
+                + "\n\n" + L.t("ملفات لعبتك وحفظك لم تتغير. اخرج، ثم أوقف المود أو جرّب إصدارًا آخر منه.", "Your game files and your save are unchanged. Exit, then turn the mod off or try another version of it."))
+            .setPositiveButton(L.t("الخروج من اللعبة", "Exit Game"), (d, w) -> leave[0] = true)
+            .setNegativeButton(L.t("انتظر", "Wait"), null)
+            .setOnDismissListener(d -> { if (leave[0]) { exitGame(); menu = false; return; } menu = false; apply(); }).show();
+    }
+
     private void confirmExit() {
         menu = true;
         apply();
@@ -374,7 +393,7 @@ public final class MainActivity extends Activity {
         if (receiver != null) { unregisterReceiver(receiver); receiver = null; }
         if (indicators != null) { indicators.stop(); indicators = null; }
         Game game = Game.current;
-        if (game != null) { game.whenEnded(null); game.whenRacing(null); }
+        if (game != null) { game.whenEnded(null); game.whenRacing(null); game.whenStuck(null); }
         if (isFinishing() && game != null) { game.kill(); Game.current = null; }
     }
 

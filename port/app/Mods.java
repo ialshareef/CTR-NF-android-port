@@ -81,6 +81,7 @@ final class Mods {
         File made;                                           // where ModBuild puts what the game gets
         String key = "";
         boolean stale;                                       // not made yet for this game and these options
+        boolean anyEdition;                                  // it does not say which edition it was made for
     }
 
     /** What one start of the game gets. */
@@ -90,6 +91,7 @@ final class Mods {
         final Map<String, String> env = new LinkedHashMap<>();
         File patches;
         final List<String> applied = new ArrayList<>();
+        final Map<String, String> brought = new TreeMap<>(); // the archives of the mods of this start (lower case) -> the mod's name
     }
 
     static File root(Context c) { return c.getExternalFilesDir(null); }
@@ -145,9 +147,10 @@ final class Mods {
         Properties p = load(modsState(c));
         if (on) p.setProperty(id, "1"); else p.remove(id);
         store(modsState(c), p);
+        if (!on) tidyShared(c);
     }
 
-    static void disableAll(Context c) throws Exception { store(modsState(c), new Properties()); }
+    static void disableAll(Context c) throws Exception { store(modsState(c), new Properties()); tidyShared(c); }
     /** Restore Defaults: the mods of both editions, whichever is in use (no file is made for an edition without one). */
     static void disableAllEditions(Context c) throws Exception {
         for (String t : GameFolder.EDITIONS) {
@@ -519,7 +522,7 @@ final class Mods {
     // ---- added mods (ModPackage, ModBuild) ----
 
     /** A package as read, kept while its mod.json stays the same: the list is made again with every touch of the page. */
-    private static final class Known { long size, time; ModPackage pack; String title; }
+    private static final class Known { long size, time; ModPackage pack; String title; boolean locked; }
     private static final Map<String, Known> read = new java.util.HashMap<>();
     /** null for a package of this project's own format. */
     private static synchronized Known known(File dir) throws Exception {
@@ -529,7 +532,7 @@ final class Mods {
             k = new Known();
             k.size = f.length(); k.time = f.lastModified();
             byte[] b = k.size > ModPackage.MAX_MANIFEST ? new byte[0] : Files.readAllBytes(f.toPath());
-            if (ModPackage.isFormat2(b)) { k.pack = ModPackage.parse(b); k.title = k.pack.title(dir); }
+            if (ModPackage.isFormat2(b)) { k.pack = ModPackage.parse(b); k.title = k.pack.title(dir); k.locked = k.pack.locked(dir); }
             read.put(dir.getPath(), k);
         }
         return k.pack == null ? null : k;
@@ -544,11 +547,13 @@ final class Mods {
             m.description = L.t("ملفات لعبة دون بيان من مؤلفها، ولا يعرف التطبيق ما تفعله.", "Game files without a description by their author; the app cannot tell what they do.");
         }
         m.conflicts.addAll(p.conflicts);
+        m.anyEdition = k.title.isEmpty();
         m.save = "separate"; // whatever it says of itself: it may change more than it says
         m.values = p.chosen(ModPackage.saved(options, p.id));
         if (!p.id.equals(m.id)) throw new Exception(L.t("اسم المجلد لا يطابق id", "The folder name does not match id"));
         String wrong = modGameProblem(k.title.isEmpty() ? gameTitle : k.title, APP_VERSION, "", false, gameTitle, sha);
         if (wrong != null) throw new Exception(wrong);
+        if (k.locked) throw new Exception(L.t("ملفات هذا المضمار مقفلة لنسخة الكمبيوتر من OCTR، ولا تُفتح على أندرويد", "This track's files are locked for OCTR's PC version and cannot be opened on Android"));
         m.key = ModBuild.key(p, m.values, sha);
         m.made = madeDir(c, gameTitle, m.id);
         m.stale = !ModBuild.ready(m.made, m.key);
@@ -621,21 +626,50 @@ final class Mods {
     private static ModBuild.Game game(Context c) {
         GameFolder.Reg r = GameFolder.get(c);
         if (r == null) { File dir = GameInfo.gameDir(c); return path -> { File f = new File(dir, path); return f.isFile() ? new FileInputStream(f) : null; }; }
+        Map<String, Map<String, String>> seen = new java.util.HashMap<>(); // folders already listed in this piece of work
         return path -> {
             String doc = r.doc;
-            for (String name : path.split("/")) if ((doc = GameFolder.child(c, r.tree, doc, name)) == null) return null;
+            for (String name : path.split("/")) {
+                Map<String, String> in = seen.get(doc);
+                if (in == null) seen.put(doc, in = GameFolder.documents(c, r.tree, doc));
+                if ((doc = in.get(name)) == null) return null;
+            }
             return new android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 c.getContentResolver().openFileDescriptor(android.provider.DocumentsContract.buildDocumentUriUsingTree(r.tree, doc), "r"));
         };
     }
+    /** The names of the game's own archives. */
+    private static List<String> archives(Context c) {
+        List<String> out = new ArrayList<>();
+        GameFolder.Reg r = GameFolder.get(c);
+        if (r != null) { out.addAll(GameFolder.children(c, r, "archives")); return out; }
+        String[] in = new File(GameInfo.gameDir(c), "archives").list();
+        if (in != null) out.addAll(java.util.Arrays.asList(in));
+        return out;
+    }
+    /** Whether files that a mod's own files need are nowhere (ModCheck), looked for once for what was made of it. */
+    private static void check(Context c, Mod m) {
+        if (m.brings.files.isEmpty() || ModCheck.kept(m.made) != null) return;
+        try {
+            List<String> archives = archives(c);
+            ModCheck.Result r = ModCheck.look(m.brings.files, game(c), archives);
+            r.replaced.addAll(ModFill.standIns(new File(m.made, ModFill.STAND_IN), r.missing.keySet(), game(c), archives));
+            r.missing.keySet().removeAll(r.replaced);
+            ModCheck.keep(m.made, r);
+            m.brings = ModBuild.member(m.pack, m.dir, m.made, m.key);
+        }
+        catch (java.io.IOException | RuntimeException e) { /* only advice: the mod is used without it, and it is looked at again next time */ }
+    }
     /** Makes what the game gets of an added mod, if it is not there already. Seconds: not on the UI thread. */
     static void prepare(Context c, Mod m) throws Exception {
         if (m.problem != null) throw new Exception(m.problem);
-        if (m.pack == null || !m.stale) return;
+        if (m.pack == null) return;
+        if (!m.stale) { check(c, m); return; }
         ModBuild.make(m.pack, m.dir, m.values, GameInfo.read(c).title, gameSha(c), game(c), m.made, new File(c.getCacheDir(), "mod-work"));
         m.stale = false;
         m.patch = ModBuild.writes(m.made);
         m.brings = ModBuild.member(m.pack, m.dir, m.made, m.key);
+        check(c, m);
     }
     /** What the added mods of a start bring: those that are on, can be used and fit the ones before them. */
     static List<ModJoin.Member> together(List<Mod> all) throws Exception {
@@ -651,10 +685,50 @@ final class Mods {
         }
         return out;
     }
+    // ---- files that tracks made on the USA game count on, and the European one keeps elsewhere (ModFill) ----
+    private static final String SHARED = ".shared-1-";
+    private static File sharedFile(Context c) throws Exception { String sha = gameSha(c); return new File(togetherDir(c).getParentFile(), SHARED + (sha.length() < 16 ? "none" : sha.substring(0, 16).toLowerCase(java.util.Locale.ROOT)) + ".pak"); }
+    private static boolean wantsShared(Context c, List<Mod> all) {
+        if (!GameInfo.EUROPE.equals(GameInfo.read(c).title)) return false;
+        for (Mod m : all) if (m.enabled && m.problem == null && !m.stale && m.anyEdition && ModFill.level(m.brings.files.keySet())) return true;
+        return false;
+    }
+    private static boolean roomForShared(Context c) { return c.getFilesDir().getUsableSpace() > 700L << 20; } // the archive has 213 MB
+    /** Removes it when no mod that is on asks for it, or it is another game's: whether it is wanted. */
+    private static boolean tidyShared(Context c) {
+        try {
+            File f = sharedFile(c);
+            boolean wanted = wantsShared(c, list(c));
+            File[] in = f.getParentFile().listFiles();
+            if (in != null) for (File x : in) if (x.getName().startsWith(SHARED) && !(wanted && x.equals(f))) x.delete();
+            return wanted;
+        } catch (Exception unreadable) { return false; } // PLAY says why
+    }
+    /** Makes it: some seconds, once for each game. Without it a mod is used as before. */
+    private static void shareFiles(Context c) throws Exception {
+        File f = sharedFile(c);
+        if (!tidyShared(c) || f.isFile() || !roomForShared(c)) return;
+        f.getParentFile().mkdirs();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getAssets().open("boot/shared-" + GameInfo.EUROPE + ".txt"), "UTF-8"))) { ModFill.shared(f, ModFill.list(r), game(c)); }
+        catch (java.io.IOException | RuntimeException e) { android.util.Log.w("CTR", "shared files", e); }
+    }
+    /** What a start gets of the mods, with the shared files when a track asks for them and they are there. */
+    private static List<ModJoin.Member> members(Context c, List<Mod> all) throws Exception {
+        List<ModJoin.Member> out = together(all);
+        File f = sharedFile(c);
+        if (!wantsShared(c, all) || !f.isFile()) return out;
+        ModJoin.Member s = new ModJoin.Member();
+        s.id = "(shared files)"; s.key = f.getName();
+        s.files.put(ModFill.TARGET, f);
+        out.add(s);
+        return out;
+    }
+
     private static File togetherDir(Context c) { return new File(c.getFilesDir(), "mods-made/" + GameInfo.read(c).title + "/.together"); }
     /** Puts together what several mods bring (ModJoin), if that is needed and not there already. */
     private static void join(Context c) throws Exception {
-        List<ModJoin.Member> all = together(list(c));
+        shareFiles(c);
+        List<ModJoin.Member> all = members(c, list(c));
         String key = ModJoin.key(all, gameSha(c));
         if (!ModJoin.needed(all) || ModJoin.ready(togetherDir(c), key)) return;
         ModJoin.make(all, key, game(c), togetherDir(c));
@@ -663,7 +737,11 @@ final class Mods {
     static boolean waiting(Context c) {
         List<Mod> all = list(c);
         for (Mod m : all) if (m.enabled && m.problem == null && m.stale) return true;
-        try { List<ModJoin.Member> t = together(all); return ModJoin.needed(t) && !ModJoin.ready(togetherDir(c), ModJoin.key(t, gameSha(c))); } catch (Exception e) { return true; } // then PLAY says why
+        try {
+            if (wantsShared(c, all) && !sharedFile(c).isFile() && roomForShared(c)) return true;
+            List<ModJoin.Member> t = members(c, all);
+            return ModJoin.needed(t) && !ModJoin.ready(togetherDir(c), ModJoin.key(t, gameSha(c)));
+        } catch (Exception e) { return true; } // then PLAY says why
     }
     static void prepareAll(Context c) throws Exception {
         for (Mod m : list(c)) if (m.enabled && m.problem == null) try { prepare(c, m); } catch (Exception e) { throw new Exception(name(m) + ": " + e.getMessage(), e); }
@@ -741,7 +819,8 @@ final class Mods {
             List<String> separateIds = new ArrayList<>();
             List<Mod> with = new ArrayList<>();
             List<Mod> all = list(c);
-            List<ModJoin.Member> members = together(all);
+            List<ModJoin.Member> members = members(c, all);
+            if (wantsShared(c, all) && !sharedFile(c).isFile()) log.accept("A| mods: the files shared by the USA game's levels could not be made here (room?): a track made for it may not load");
             boolean joined = ModJoin.needed(members), made = joined && ModJoin.ready(togetherDir(c), ModJoin.key(members, gameSha(c)));
             List<File> archives = new ArrayList<>();
             for (Mod m : all) {
@@ -767,8 +846,23 @@ final class Mods {
                 p.env.putAll(m.env);
                 if (m.save.equals("separate")) separateIds.add(m.id);
                 if (!joined) archives.addAll(m.brings.archives.values());
+                for (String f : m.brings.files.keySet()) p.brought.put(f.toLowerCase(java.util.Locale.ROOT).replace("archives/", ""), name(m));
+                ModCheck.Result lacks = m.pack == null ? null : ModCheck.kept(m.made);
+                if (lacks != null && !lacks.missing.isEmpty()) log.accept("A| mod " + m.id + ": files it needs are in neither the mod nor the game, so a track of it may never finish loading: " + lacks.missing.keySet());
                 with.add(m);
                 p.applied.add("mod " + m.id + " " + m.version);
+            }
+            for (Mod m : with) if (m.pack != null && ModFill.badHandle(m.brings.files)) {
+                File boot = GameInfo.locate(c).boot;
+                Write w = boot == null ? null : ModFill.release(gameSha(c), new File(boot, "boot-linked.bin"));
+                if (w == null || writesBase >= 0 && writesBase != ModBuild.BASE || overlap(writes, java.util.Collections.singletonList(w)) != null) {
+                    log.accept("A| mods: the change that lets " + m.id + " be left was not made (the game's code is not the known one, or another mod changes it): leaving its track may stop the game");
+                    break;
+                }
+                writesBase = ModBuild.BASE;
+                writes.add(w);
+                log.accept("A| mods: " + m.id + ": its track can be left (a handle that is none is passed over)");
+                break;
             }
             if (!writes.isEmpty()) {
                 p.patches = new File(c.getFilesDir(), "run-patches.bin");

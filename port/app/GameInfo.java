@@ -159,7 +159,7 @@ final class GameInfo {
         if (!USA.equals(title) && !EUROPE.equals(title) && region.isEmpty())
             return L.t("المنطقة غير مكتشفة (", "Region not detected (") + (title.isEmpty() ? "TITLE_ID ?" : title) + L.t("): اختر المنطقة يدويًا", "): choose the region manually");
         if (!"01.21".equals(version)) return L.t("الإصدار ", "Version ") + version + L.t(" — المطلوب 01.21 (دمج التحديث 1.21)", " — 01.21 is needed (merge update 1.21)");
-        if (editionMismatch(title, reg != null ? reg.sha : cachedSha)) return L.t("ملف التشغيل لنسخة أخرى غير التي يذكرها param.sfo: الملفات مختلطة بين الأمريكية والأوروبية", "The executable belongs to another edition than param.sfo says: USA and Europe files are mixed");
+        if (editionMismatch(title, reg != null ? reg.sha : cachedSha)) return L.t("ملف التشغيل لنسخة أخرى غير التي يذكرها param.sfo: الملفات مختلطة بين الأمريكية والأوروبية", "The executable belongs to another edition than param.sfo says: USA and Europe files are mixed") + ". " + L.t("اختر مجلدًا يحوي نسخة واحدة كاملة.", "Choose a folder that holds one complete edition.");
         if ("other".equals(where.bootState)) return L.t("ملفات الإقلاع صُنعت لنسخة أخرى من اللعبة", "The boot files were made for another copy of the game");
         for (Map.Entry<String, Boolean> b : boot.entrySet()) if (!b.getValue()) return L.t("ملفات الإقلاع لم تُجهَّز بعد: «جهّز ملفات اللعبة» في «إعداد اللعبة»", "The boot files are not prepared yet: \"Prepare game files\" in Game setup");
         return null;

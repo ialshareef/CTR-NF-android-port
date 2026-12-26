@@ -106,7 +106,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         front = new java.lang.ref.WeakReference<>(this);
-        GameFolder.changed = () -> ui.post(() -> { Launcher l = front(); if (l != null) l.build(); });
+        GameFolder.changed = () -> ui.post(() -> { Launcher l = front(); if (l != null) { l.build(); l.sayEdition(); } });
         keepCrashes(this);
         Mods.lookAtSettings(this);
         L.init(this);
@@ -145,7 +145,18 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         super.onResume();
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(this, null);
         build();
+        sayEdition();
         autoCheck();
+    }
+    /** Once, when the files in the player's folder turned out to be another edition's than when it was chosen. */
+    private void sayEdition() {
+        if (!GameFolder.editionNews || isFinishing()) return;
+        GameFolder.editionNews = false;
+        GameInfo g = GameInfo.read(this);
+        new Popup(this).setTitle(L.t("تغيّرت نسخة اللعبة في مجلدك", "The game in your folder has changed"))
+            .setMessage(L.t("المجلد يحوي الآن: ", "The folder now holds: ") + GameInfo.regionArabic(g.title) + " " + L.ltr(g.version) + "\n\n"
+                + L.t("لكل نسخة حفظها وموداتها، ولم يُنقل أو يُحذف شيء.", "Each edition has its own saves and mods; nothing was moved or deleted."))
+            .setPositiveButton(L.t("إغلاق", "Close"), null).show();
     }
     @Override protected void onPause() {
         super.onPause();
@@ -355,6 +366,31 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 String to = L.LANGUAGES.get(w).code;
                 act(io(() -> { L.set(this, to); build(); }));
             }).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+
+    /** The game's own language, of those its edition has (GameLanguage): another thing than the language of this app. */
+    private void chooseGameLanguage(String title) {
+        List<GameLanguage.Choice> all = GameLanguage.of(title);
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; ++i) names[i] = all.get(i).nativeName;
+        new Popup(this).setTitle(L.t("لغة اللعبة", "Game language"))
+            .setSingleChoiceItems(names, all.indexOf(GameLanguage.get(Mods.load(appState(this)), title)), (d, w) -> {
+                d.dismiss();
+                setGameLanguage(title, all.get(w).code);
+            }).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    private void setGameLanguage(String title, String to) {
+        act(io(() -> { Properties a = Mods.load(appState(this)); GameLanguage.set(a, title, to); Mods.store(appState(this), a); build(); }));
+    }
+    private void gameLanguage(GameInfo g) {
+        if (!GameFolder.known(g.title)) return;
+        Properties a = Mods.load(appState(this));
+        button("🎮 " + L.t("لغة اللعبة: ", "Game language: ") + GameLanguage.get(a, g.title).nativeName, v -> chooseGameLanguage(g.title));
+        text(L.t("لغة النصوص والأصوات داخل اللعبة، منفصلة عن لغة هذا التطبيق. تُستعمل من التشغيل التالي، ولا تمس الحفظ.",
+            "The texts and voices inside the game, apart from the language of this app. Used from the next PLAY; saves are not touched."), 12, grey);
+        GameLanguage.Choice same = GameLanguage.sameAsLauncher(a, g.title, L.code());
+        if (same != null && !GameLanguage.chosen(a, g.title)) button(L.t("اجعل اللعبة بهذه اللغة: ", "Play the game in this language: ") + same.nativeName, v -> setGameLanguage(g.title, same.code));
+        else if (!GameLanguage.has(g.title, L.code())) text(L.t("نسخة لعبتك لا تحوي لغة هذا التطبيق.", "Your edition of the game does not have the language of this app."), 12, grey);
     }
 
     private static int index(String p) { for (int i = 0; i < PAGES.length; ++i) if (PAGES[i].equals(p)) return i; return 0; }
@@ -1135,6 +1171,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("ملفات اللعبة", "Game files"), g.ready() ? L.t("جاهزة", "Ready") : g.problem, g.ready() ? good : bad);
             status(L.t("المنطقة", "Region"), g.regionLine(),
                    g.source.equals("conflict") || g.source.equals("manual") ? warn : GameFolder.known(g.title) ? good : bad);
+            if (GameFolder.known(g.title)) status(L.t("لغة اللعبة", "Game language"), GameLanguage.get(app, g.title).nativeName, good);
             String active = Drivers.active(this);
             status(L.t("تعريف الرسوم", "GPU driver"), driverShown(active), Drivers.fine(this, active) ? good : warn);
             status(L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good);
@@ -1864,6 +1901,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         panel(() -> {
             head(L.t("اللغة", "Language"));
             button("🌐 " + L.t("اللغة: ", "Language: ") + L.current().nativeName, v -> chooseLanguage());
+            gameLanguage(g);
         });
         panel(() -> {
             toggleRow("🔊 " + L.t("أصوات القائمة", "Menu sounds"), sound.on, true, to -> io(() -> {
@@ -2403,6 +2441,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             .append(", ").append(d.source).append(", sha256 ").append(d.sha).append('\n');
         s.append("game: ").append(g.title).append(' ').append(g.version).append(" (").append(GameInfo.regionName(g.title)).append("), ")
          .append(g.ready() ? "ready" : "problem: " + g.problem).append('\n');
+        s.append("edition known by: ").append(g.source.isEmpty() ? "nothing" : g.source).append(", game language ").append(GameLanguage.get(Mods.load(appState(this)), g.title).code)
+         .append(", app language ").append(L.code()).append('\n');
         s.append("graphics: ").append(Mods.load(Mods.graphicsState(this))).append('\n');
         s.append("display: ").append(Display.describe(Mods.load(Display.state(this)))).append('\n');
         Properties app = Mods.load(appState(this));
@@ -2410,6 +2450,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         StringBuilder mods = new StringBuilder();
         for (Mods.Mod m : Mods.list(this)) mods.append(m.id).append(m.enabled ? "+" : "-").append(m.problem == null ? "" : "(" + m.problem + ")").append(' ');
         s.append("mods: ").append(mods.length() == 0 ? "none" : mods.toString().trim()).append('\n');
+        for (Mods.Mod m : Mods.list(this)) {
+            ModCheck.Result r = m.made == null ? null : ModCheck.kept(m.made);
+            if (r != null && (!r.missing.isEmpty() || r.unreadable > 0)) s.append("mod ").append(m.id).append(": missing ").append(r.missing).append(", protected or unreadable files ").append(r.unreadable).append('\n');
+        }
         s.append("controls: touch ").append(Controls.active(this)).append(", gamepads ").append(Gamepad.connected().size()).append('\n');
         File crash = new File(getExternalFilesDir(null), "crash.txt");
         if (full && crash.isFile()) s.append("\n--- crash.txt (end) ---\n").append(tail(crash, 60)).append('\n');
@@ -3216,7 +3260,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
     private void placeMod(android.content.Context ctx, ModPackage.Added a, File place) throws Exception {
         Mods.add(Mods.root(ctx), a, place);
-        ui.post(() -> { modMessage = L.t("أُضيف المود، وهو متوقف حتى تشغّله: ", "The mod was added; it is off until you turn it on: ") + L.ltr(a.pack.plain ? a.pack.name : a.pack.name + " " + a.pack.version); modColor = good; Launcher l = front(); if (l != null) l.open.remove(BROWSE); });
+        String not = null; // a mod of the other edition is kept for it, and cannot be turned on with this game
+        for (Mods.Mod m : Mods.list(ctx)) if (place.equals(m.dir) && m.problem != null) not = m.problem;
+        final String why = not;
+        ui.post(() -> { modMessage = L.t("أُضيف المود، وهو متوقف حتى تشغّله: ", "The mod was added; it is off until you turn it on: ") + L.ltr(a.pack.plain ? a.pack.name : a.pack.name + " " + a.pack.version); modColor = good; if (why != null) { modMessage = L.ltr(a.pack.name) + "\n" + L.t("غير متاح — ", "Not available — ") + why; modColor = warn; } Launcher l = front(); if (l != null) l.open.remove(BROWSE); });
     }
     private void askReplace(ModPackage.Added a, File place, String there) {
         android.content.Context ctx = getApplicationContext();
@@ -3322,6 +3369,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             TextView st = text(d.toString(), 13, m.problem != null ? warn : grey);
             st.setPadding(0, dp(2), 0, dp(8));
             if (m.pack == null) continue;
+            ModCheck.Result lacks = m.problem != null || m.made == null ? null : ModCheck.kept(m.made);
+            if (lacks != null && !lacks.missing.isEmpty()) {
+                StringBuilder what = new StringBuilder();
+                int n = 0;
+                for (String f : lacks.missing.keySet()) if (n++ < 3) what.append('\n').append(L.ltr(ModCheck.shown(f)));
+                text(L.t("المود ناقص: يحتاج ملفات ليست فيه ولا في لعبتك، وقد لا ينتهي تحميل مضماره أبدًا:", "This mod is incomplete: it needs files that neither it nor your game has, and its track may never finish loading:") + what + (n > 3 ? "\n+" + (n - 3) : ""), 12, warn);
+            }
+            if (lacks != null && !lacks.replaced.isEmpty()) text(L.t("ينقص المود رمزٌ لقائمة المضامير، فيظهر رمز من رموز اللعبة بدله.", "The mod lacks a track-select icon; one of the game's own is shown instead."), 12, grey);
+            if (m.anyEdition && m.problem == null) text(L.t("لا يذكر هذا المود نسخة اللعبة التي صُنع لها.", "This mod does not say which edition of the game it was made for."), 12, grey);
             if (!m.pack.options.isEmpty() && m.problem == null) more("mod." + m.id, L.t("خيارات المود", "Mod options"), () -> {
                 modOptions(m);
                 text(L.t("تُطبَّق الخيارات عند اللعب التالي.", "The options are used from the next PLAY."), 12, grey);
@@ -3450,6 +3506,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 Properties kept = new Properties(); // the interface language and the player's name are choices, not settings to reset
                 kept.setProperty("lang", L.code());
                 PlayerName.set(kept, PlayerName.of(Mods.load(appState(this))));
+                GameLanguage.copy(Mods.load(appState(this)), kept);
                 Mods.store(appState(this), kept);
                 Mods.disableAllEditions(this);
                 for (String id : Controls.LAYOUTS) Controls.reset(this, id);

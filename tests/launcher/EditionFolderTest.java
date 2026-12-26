@@ -88,6 +88,36 @@ public class EditionFolderTest {
 
         check(GameFolder.recommended(EU).equals("game/CTR-Port/EU") && GameFolder.recommended(US).equals("game/CTR-Port/US"), "recommended paths");
 
+        // The files in the played folder replaced by the other edition's (follow): the title read from param.sfo wins over
+        // what was kept, the old edition no longer points at the folder, and nothing but settings changes.
+        String doc = "primary:game/ctr";
+        Properties f = new Properties();
+        f.setProperty("lang", "ar"); f.setProperty("mods", "x");
+        GameFolder.remember(f, US, TREE_PORT, doc, "game/ctr", "01.21", "CTR");
+        GameFolder.activate(f, GameFolder.slot(f, US));
+        f.setProperty("folder_sha", GameInfo.USA_121_SHA); f.setProperty("folder_sha_key", "1 2");
+        check(GameFolder.editionProblem(f.getProperty("folder_title"), "01.21", GameInfo.EU_121_SHA) != null, "follow: before, the kept title and the new executable disagree");
+        check(GameFolder.follow(f, TREE_PORT, doc, EU, "01.21", "CTR EU"), "follow: the active folder's news is taken");
+        check(f.getProperty("folder_title").equals(EU) && f.getProperty("folder_sha") == null && f.getProperty("folder_sha_key") == null, "follow: the edition is the files', the old fingerprint is gone");
+        check(GameFolder.slot(f, US) == null && GameFolder.slot(f, EU).doc.equals(doc), "follow: the folder is the European one's now");
+        check(GameFolder.editionProblem(f.getProperty("folder_title"), "01.21", GameInfo.EU_121_SHA) == null, "follow: after, they agree");
+        check(f.getProperty("lang").equals("ar") && f.getProperty("mods").equals("x"), "follow: other settings untouched");
+        check(!GameFolder.follow(f, TREE_OLD, doc, US, "01.21", "x") && f.getProperty("folder_title").equals(EU), "follow: news of a folder that is no longer the active one is dropped");
+
+        // Another folder is already kept for the edition that appeared: it stays, and the played one is still told right.
+        Properties g = new Properties();
+        GameFolder.remember(g, EU, TREE_OLD, "other", "Other/EU", "01.21", "EU");
+        GameFolder.remember(g, US, TREE_PORT, doc, "game/ctr", "01.21", "CTR");
+        GameFolder.activate(g, GameFolder.slot(g, US));
+        GameFolder.follow(g, TREE_PORT, doc, EU, "01.21", "CTR EU");
+        check(GameFolder.slot(g, EU).doc.equals("other") && GameFolder.slot(g, US) == null && g.getProperty("folder_title").equals(EU), "follow: another European folder is not replaced");
+
+        // The CTR HUD Customizer 2.0.0 names CUSA13795 1.21 only: refused with the reason on the European game, taken on the USA one.
+        String why = Mods.modGameProblem(US, "01.21", GameInfo.USA_121_SHA, true, EU, GameInfo.EU_121_SHA);
+        check(why != null && why.contains("CUSA13795") && why.contains("CUSA14876"), "a USA mod on the European game: the reason names both: " + why);
+        check(Mods.modGameProblem(US, "01.21", GameInfo.USA_121_SHA, true, US, GameInfo.USA_121_SHA) == null, "and is taken on the USA game");
+        check(Mods.modGameProblem(EU, "01.21", GameInfo.EU_121_SHA, true, EU, GameInfo.EU_121_SHA) == null, "a European mod is taken on the European game");
+
         System.out.println("EditionFolderTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

@@ -26,7 +26,7 @@ final class ModBuild {
     interface Game { FileInputStream open(String path) throws IOException; }
 
     private static final String KEY = "made.properties", VERSION = "2";
-    private static final long BASE = 0x400000L;
+    static final long BASE = 0x400000L;
     /** The loader takes no longer write (probe.c). */
     static final int LONGEST = 4096;
 
@@ -51,6 +51,8 @@ final class ModBuild {
         Properties about = Mods.load(new File(made, KEY));
         for (String k : about.stringPropertyNames()) if (k.startsWith("file.")) m.files.put(k.substring(5), new File(new File(dir, "data"), about.getProperty(k)));
         for (String l : lines(new File(made, "edits.txt"))) { int tab = l.indexOf('\t'); m.edits.put(l.substring(0, tab), l.substring(tab + 1)); }
+        File icons = new File(made, ModFill.STAND_IN); // what the mod lacks, from the game's own
+        if (icons.isFile()) { m.files.put(ModFill.TARGET, icons); m.key += "+icons"; }
         m.racer.addAll(lines(new File(made, "racer.txt")));
         m.other.addAll(lines(new File(made, "other.txt")));
         return m;
@@ -192,7 +194,7 @@ final class ModBuild {
         return false;
     }
     /** What the executable holds there. The room after its code, where mods put theirs, holds zeros. */
-    private static byte[] original(BootMaker.Elf elf, long at, int n, String address) throws IOException {
+    static byte[] original(BootMaker.Elf elf, long at, int n, String address) throws IOException {
         long more = BootMaker.codeExtension(elf);
         for (BootMaker.Segment s : elf.segments) {
             if (s.type != 1) continue;

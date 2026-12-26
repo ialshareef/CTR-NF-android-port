@@ -152,7 +152,10 @@ final class Game {
             env.put("BB_VULKAN_DRIVER", driverPath);
         }
         if (game) { // as run.py offline: base PS4, 60 Hz
-            env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", PlayerName.of(Mods.load(Launcher.appState(c)))); env.put("BB_LANGUAGE", "1");
+            env.put("BB_GAME_PROFILE", "ctr"); env.put("BB_USER_NAME", PlayerName.of(Mods.load(Launcher.appState(c))));
+            GameLanguage.Choice speaks = GameLanguage.get(Mods.load(Launcher.appState(c)), where.game == null ? "" : where.game.title);
+            env.put("BB_LANGUAGE", String.valueOf(speaks.system));
+            line("A| game language: " + speaks.code + " (" + speaks.system + ")");
             env.put("BB_NEO", "0"); env.put("BB_VBLANK_HZ", "60");
             // One Vulkan recording thread. With the renderer's own choice (2 on this phone) the HUD and the particles were
             // gone or scrambled for one picture now and then; with one, not once in 25 minutes (analysis/VISUAL_FLASH_STUDY.md).
@@ -175,6 +178,7 @@ final class Game {
                 env.putAll(plan.env);
                 fpsLimit = plan.fpsLimit;
                 modsApplied = plan.applied;
+                loading.brought.putAll(plan.brought);
                 if (monitor != null) { monitor.now.put("render_setting", plan.renderResolution + "p"); monitor.fpsLimit = plan.fpsLimit; }
                 if (plan.patches != null) { b.command().add("--patches"); b.command().add(plan.patches.getPath()); }
             }
@@ -222,6 +226,7 @@ final class Game {
         if (drivers.fall != null) line("A| GPU driver \"" + drivers.fall.from + "\" failed: " + drivers.fall.why);
         line("A| GPU driver: " + (driver != null ? Drivers.plain(c, driver) : "chosen by the words of this start") + ", " + env.get("BB_VULKAN_DRIVER"));
         framesAtStart = ro.cobrabm.fexdroid.BbPresent.framesIfLoaded();
+        main.postDelayed(this::watchLoading, 10_000);
         if (driver != null) main.postDelayed(this::watchDriver, 5000);
         new Thread(this::read, "game-output").start();
     }
@@ -246,6 +251,23 @@ final class Game {
         return to.getPath();
     }
 
+    /** What the game says of the levels it loads: a load that cannot end is told to the player (whenStuck). */
+    private final LoadWatch loading = new LoadWatch();
+    private java.util.function.Consumer<LoadWatch.Failure> onStuck;
+    void whenStuck(java.util.function.Consumer<LoadWatch.Failure> r) { onStuck = r; }
+    private void stuck(LoadWatch.Failure f) {
+        if (f == null) return;
+        line("A| loading " + f.level + " cannot finish: part '" + f.chunk + "' failed" + (f.file.isEmpty() ? "" : ", it needs " + f.file) + (f.mod.isEmpty() ? "" : " (mod " + f.mod + ")"));
+        main.post(() -> { if (!ended && onStuck != null) onStuck.accept(f); });
+    }
+    private void watchLoading() {
+        if (ended) return;
+        stuck(loading.due(SystemClock.elapsedRealtime()));
+        String note = loading.note(SystemClock.elapsedRealtime());
+        if (note != null) line("A| " + note);
+        main.postDelayed(this::watchLoading, 10_000);
+    }
+
     private static final String RACE = "Race state: ";
     /** A line for the log, from the loader or from the app itself ("A| ", "S| "). */
     void line(String s) {
@@ -261,6 +283,7 @@ final class Game {
         if (s.startsWith("STOP: ") || s.startsWith("Vulkan: ") && (s.contains("cannot") || s.contains("rejected") || s.contains("exports none") || s.contains("no ")))
             vulkanLine = s;
         if (monitor != null) monitor.feed(s);
+        stuck(loading.line(s, SystemClock.elapsedRealtime()));
         synchronized (tail) {
             tail.add(s);
             if (tail.size() > SHOWN) tail.remove();
@@ -348,6 +371,7 @@ final class Game {
         spansPause = true;
         fps = -1; // the speed before the pause is not the speed now
         if (monitor != null) monitor.pause(on, why);
+        loading.paused(on, SystemClock.elapsedRealtime());
         sound.pause(on);
         if (pid > 0) android.os.Process.sendSignal(pid, on ? SIGSTOP : SIGCONT);
         line((on ? "A| paused: " : "A| continued: ") + why);

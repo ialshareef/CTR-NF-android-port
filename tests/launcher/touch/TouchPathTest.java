@@ -232,7 +232,7 @@ public class TouchPathTest {
     static final String[] SCREENS = {"no race", "no race clock", "before the start", "paused", "finished", "the adventure hub", "a battle", "no kart", "no racer", "not the player's kart"};
     static Game game() throws Exception {
         Game g = (Game) raw(Game.class);
-        set(g, Game.class, "main", new android.os.Handler()); set(g, Game.class, "tail", new java.util.ArrayDeque<String>()); set(g, Game.class, "log", new java.io.PrintWriter(new java.io.StringWriter()));
+        set(g, Game.class, "main", new android.os.Handler()); set(g, Game.class, "loading", new LoadWatch()); set(g, Game.class, "tail", new java.util.ArrayDeque<String>()); set(g, Game.class, "log", new java.io.PrintWriter(new java.io.StringWriter()));
         return g;
     }
     static void run() throws Exception { while (!View.later.isEmpty()) View.later.poll().run(); look(); }

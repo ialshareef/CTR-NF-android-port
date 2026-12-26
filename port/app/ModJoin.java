@@ -29,7 +29,7 @@ import java.util.TreeSet;
  *    - one list of racers (ModRacers) in place of the last mod's.
  *  Two mods that change the same thing are never here together (Mods.clash). No Android classes. */
 final class ModJoin {
-    private static final String KEY = "together.properties", VERSION = "1";
+    private static final String KEY = "together.properties", VERSION = "2";
 
     /** What one mod brings, as ModBuild left it. */
     static final class Member {

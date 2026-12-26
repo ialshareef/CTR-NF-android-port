@@ -590,6 +590,11 @@ final class ModPackage {
 
     /** Where a file of an added package is. */
     File file(File dir, String path) { return new File(new File(dir, "data"), files.get(path).sha); }
+    /** Whether it brings archives that only OCTR's PC version can open (ModArchive.locked). */
+    boolean locked(File dir) throws IOException {
+        for (String p : files.keySet()) if (p.toLowerCase(java.util.Locale.ROOT).endsWith(".pak") && file(dir, p).isFile() && ModArchive.locked(file(dir, p))) return true;
+        return false;
+    }
     /** A small file of it, checked again: the folder can be changed by other apps. */
     byte[] content(File dir, String path) throws IOException {
         File f = file(dir, path);
