@@ -12,6 +12,8 @@ export default {
     if (!m || request.method !== 'GET') return new Response('CTR port relay\n', { status: m ? 405 : 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('', { status: 426 });
     if (!/^[0-9a-f]{32}$/.test(request.headers.get('X-Room-Token') || '')) return new Response('', { status: 400 });
+    // so that one network cannot use up everyone's daily share, or try many rooms; the address is only counted, never kept
+    if (env.JOINS && !(await env.JOINS.limit({ key: request.headers.get('CF-Connecting-IP') || '' })).success) return new Response('', { status: 429 });
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
   },
 };

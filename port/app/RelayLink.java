@@ -40,7 +40,7 @@ final class RelayLink implements AutoCloseable {
     private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6, ECHO = 7, ECHO_BACK = 8, WHERE = 9;
     private static final int FULL = 256 << 10, LATE = 48 << 10, GATHER_MS = 4, MOST_MESSAGE = 1 << 17, MOST_PART = 8 << 10;
 
-    /** The refusal of the relay: its HTTP status (404 no such room, 409 full or taken, 429 too many). */
+    /** The refusal of the relay: its HTTP status (404 no such room, 409 full or taken, 410 ended for this version, 429 too many or the day's share used up). */
     static final class Refused extends IOException { final int status; Refused(int s) { super("the relay said " + s); status = s; } }
 
     static InetAddress address(int player) {
@@ -184,7 +184,7 @@ final class RelayLink implements AutoCloseable {
                 else if (low.startsWith("transfer-encoding:")) words = true;
             }
             // the relay refuses without a word; "error code: 1042" and the like are Cloudflare's own, and pass
-            if (status != 101) { if (words || status >= 500 || status == 0) throw new IOException("the relay is not ready (" + status + ")"); throw new Refused(status); }
+            if (status != 101) { if (status == 429) throw new Refused(status); if (words || status >= 500 || status == 0) throw new IOException("the relay is not ready (" + status + ")"); throw new Refused(status); }
             if (!accept.equals(Base64.getEncoder().encodeToString(LanWire.hash("SHA-1", (nonce + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII))))) throw new IOException("not a WebSocket");
             input = in;
             byte[] hello = message(s.getOutputStream());
@@ -246,7 +246,7 @@ final class RelayLink implements AutoCloseable {
                 if (out != null) { log.line("relay: the line is lost: " + e.getMessage()); lost = System.nanoTime(); }
                 out = null;
                 for (int k = 1; k <= MOST; k++) gone(k); // a connection that lost a piece cannot go on
-                if (e instanceof Refused || System.nanoTime() - lost > 60_000_000_000L) { log.line("relay: given up"); close(); return; }
+                if (e instanceof Refused && ((Refused) e).status != 429 || System.nanoTime() - lost > 60_000_000_000L) { log.line("relay: given up"); close(); return; }
                 try { Thread.sleep(1000); } catch (InterruptedException x) { return; }
             }
         }

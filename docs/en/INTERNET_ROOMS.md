@@ -1,0 +1,69 @@
+# Race over the internet (experiment)
+
+**English** · [العربية](../ar/INTERNET_ROOMS.md)
+
+Race friends who are somewhere else, each on their own phone. One opens an internet room and sends its code; the others paste it. No account and no other
+app is needed. From **1.4.0-beta.3**.
+
+> **This is an experiment.** It was tried with one phone and one computer **in the same home** only, never between two homes. That is what we need you for.
+> Friends in the same place: the [Wi-Fi race](WIFI_MULTIPLAYER.md) needs no internet.
+
+## What you need
+- **The same app version** on every phone.
+- **Your own copy of the game on each phone**, update 1.21, all of the **same region**: all USA (CUSA13795) or all Europe (CUSA14876).
+- Internet on every phone. Wi-Fi is better than mobile data.
+
+## Start a race
+**The host**
+1. Main menu → **Wi-Fi race** → **Create internet room** → **Copy the code**, and send it to your friends privately. It is valid for 10 minutes.
+2. When everyone is in and ready, press **Start race**.
+3. In the game: **Online → Private Match → Go to Lobby**. Wait there until the others have joined, then start.
+
+**Everyone else**
+1. Copy the code, then main menu → **Wi-Fi race** → **Paste a copied code**.
+2. Press **Ready** and wait. The game opens by itself when the host starts.
+3. In the game: **Online**, then the **friends list**, the host's name, **Join**.
+
+The save, mods, 30 FPS and the missing pause are as in a [Wi-Fi race](WIFI_MULTIPLAYER.md#good-to-know).
+
+## The ping
+With the FPS indicator on, the ping stands next to the FPS: the time to the farthest player and back.
+- **Green, below 150 ms:** good. **Above 250 ms:** karts may jump.
+- The phones try to reach each other **directly**. Where a router does not allow that, the race goes through the relay, and the ping is higher. The app
+  chooses by itself, and changes over when a way fails.
+
+## Privacy and safety
+- **The players of a room can learn each other's internet address (IP)**, because their phones connect directly. Play only with people you trust. The app
+  has no switch yet to use the relay only.
+- What the phones send each other is encrypted with a key that is in the room's code. The relay passes it on and cannot read it. **Whoever has the code can
+  ask to join**, so never post it in public.
+- The relay runs on Cloudflare. We keep no names, codes or logs of rooms there. Cloudflare sees the IP addresses that connect, also when a phone asks its
+  servers how it is seen from outside.
+- There is no list of rooms, no matchmaking with strangers and no chat.
+- It is not connected to Activision's servers, RyuNet or any other service.
+
+## Limits
+- The service has a **free share per day for everybody together**. When it is used up, no internet room opens until the next day (00:00 UTC). It may be
+  changed or ended at any time during this experiment.
+- When a phone loses the internet for some seconds, the players are usually separated and each goes on alone. Meet again in a new Private Match.
+- A room ends after 6 hours.
+
+## What was tried
+One phone (REDMAGIC 9 Pro, Android 16) and one computer running OCTR's PC version, both in the same home, in a separate test app with the same code:
+- **Through the relay:** joined, met in the lobby and raced on Crash Cove with matching clocks and places. About 210-245 ms, 30 FPS. Neither player drove three laps.
+- **Directly:** lobby and the start of a race, 3-8 ms. That is so low because both were on the same network; between two homes it will be higher.
+- **With pretended routers on a computer:** ordinary home routers reach each other directly; two routers of the strict kind do not and stay on the relay.
+
+**Not tried:** two homes, two phones, more than two players, mobile data, and a whole race with the direct connection.
+
+## Send us your notes
+[Open an issue](https://github.com/ialshareef/CTR-NF-android-port/issues/new/choose) or write in the [Discord community](https://discord.gg/XZSWypEPZ7):
+- the phones, the game's region, and how many players;
+- the country of each player (no address), and Wi-Fi or mobile data;
+- **the ping you saw** in the race;
+- how far you came: code, room, lobby, race, finish; and what went wrong.
+
+Never send game files, saves, an IP address or a room code.
+
+## For developers
+`RelayLink` (the way through the relay), `DirectPath` (the direct way), and the relay itself in [`relay/`](../../relay/README.md). Tests: `tests/net`.

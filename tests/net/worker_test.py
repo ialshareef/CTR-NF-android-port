@@ -14,6 +14,7 @@ const out=[],ok=(n,c,x)=>out.push((c?'PASS ':'FAIL ')+n+(c?'':'  '+JSON.stringif
  const ctx=new Ctx(); let room=new Room(ctx); const env={ROOMS:{idFromName:n=>n,get:()=>room}}, id='ab'.repeat(16), T=n=>String(n).repeat(32).slice(0,32);
  const go=async(tok,role,path='/r/'+id,up='websocket')=>{const before=made.length;const h=new Map([['Upgrade',up],['X-Room-Token',tok],['X-Room-Role',role]]);const r=await worker.fetch({url:'https://x'+path,method:'GET',headers:{get:k=>h.get(k)}},env);return [r.status,made[before]]};
  ok('another path: 404',(await go(T(1),'host','/x'))[0]===404); ok('no WebSocket: 426',(await go(T(1),'host',undefined,'')) [0]===426); ok('a wrong token: 400',(await go('zz','host'))[0]===400);
+ env.JOINS={limit:async()=>({success:false})}; ok('too many joins: 429',(await go(T(1),'host'))[0]===429); env.JOINS={limit:async()=>({success:true})};
  ok('a guest before the host: 404',(await go(T(2),'guest'))[0]===404);
  const [s1,h]=await go(T(1),'host'); ok('the host is player 1',s1===101&&h.log[0]==='me 1',h&&h.log); ok('a second host: 409',(await go(T(9),'host'))[0]===409);
  const [,g]=await go(T(2),'guest'); const [,g3]=await go(T(3),'guest'); ok('guests get 2 and 3',g.log[0]==='me 2'&&g3.log[0]==='me 3',[g.log,g3.log]); ok('all are told who is there',h.log.includes('in 2')&&h.log.includes('in 3')&&g.log.includes('in 1')&&g.log.includes('in 3')&&g3.log.includes('in 2'),h.log);

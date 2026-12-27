@@ -2,6 +2,18 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.0-beta.3 (not released yet)
+
+**This is a beta.** It installs over 1.4.0-beta.2 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
+your saves first.
+
+- **Internet rooms (experiment):** race friends who are somewhere else, with a room code. No account and no other app. The phones connect directly where
+  their routers allow it, otherwise through a relay that cannot read what it passes on. **The players of a room can learn each other's IP address.** It was
+  tried with one phone and one computer in the same home only. How it works and its limits: [Race over the internet](INTERNET_ROOMS.md).
+- **The ping** to the other players stands next to the FPS in internet rooms.
+
+The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
+
 ## 1.4.0-beta.2 (2026-12-27)
 
 **This is a beta.** It installs over 1.4.0-beta.1, 1.3.0 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so

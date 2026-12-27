@@ -211,7 +211,7 @@ while you play. All 48 trophies are listed with their grade, and unlocked ones s
 | ▸ Run log and diagnostics | Copies `game.log`, `game.log.old` and `crash.txt` (app crashes). **Export diagnostics report** writes a report to `files/diagnostics/` and copies it: device, driver, game, settings, mods, controls. It contains no personal data, no game files and no saves. |
 | ▸ Files and shader cache | Checks each game and boot file, can hash `eboot.bin` (SHA-256) to compare it with the mod packages, and measures reading speed. Shows the shader cache's size, with a button to delete it (the next start is slower). |
 | ▸ Restore Defaults | Turns all mods off, or resets everything: graphics, display, touch layouts, gamepad buttons, driver, performance and mods. It never touches saves or game files. |
-| ▸ Online play | Not available over the internet. On the same Wi-Fi: [Wi-Fi race](WIFI_MULTIPLAYER.md) (beta). The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. The app uses the internet only for app updates, and for the GPU drivers and mods (from 1.3.0) you choose to download. |
+| ▸ Online play | With friends only, in the 1.4.0 betas: [Wi-Fi race](WIFI_MULTIPLAYER.md) and [internet rooms](INTERNET_ROOMS.md) (experiment). No public matchmaking. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. Apart from internet rooms, the app uses the internet only for app updates, and for the GPU drivers and mods (from 1.3.0) you choose to download. |
 | ▸ Licences and source | GPL-2.0 text, third-party notices, how to get the source |
 
 ### Updates

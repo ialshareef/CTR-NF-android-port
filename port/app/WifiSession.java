@@ -103,6 +103,8 @@ final class WifiSession {
         catch (RelayLink.Refused e) {
             if (e.status == 404) throw new IOException(L.t("لا توجد غرفة بهذا الرمز الآن. تأكد أن المضيف ما زال في الغرفة.", "There is no room with this code now. Is the host still in it?"));
             if (e.status == 409) throw new IOException(why("full"));
+            if (e.status == 410) throw new IOException(L.t("انتهت غرف الإنترنت لهذه النسخة. حدّث التطبيق.", "Internet rooms have ended for this version. Update the app."));
+            if (e.status == 429) throw new IOException(L.t("الخدمة مزدحمة أو انتهت حصتها اليوم. حاول لاحقًا، أو العبوا على الواي فاي نفسه.", "The service is busy or its share for today is used up. Try again later, or race on the same Wi-Fi."));
             throw e;
         }
         catch (java.net.BindException e) { throw new IOException(L.t("يوجد تطبيق آخر يستعمل منافذ الغرفة على هذا الهاتف. أغلقه وحاول مجددًا.", "Another app on this phone uses the room's ports. Close it and try again.")); }

@@ -1,5 +1,5 @@
 # The relay for internet rooms (experiment)
-Not in any release. `src/worker.js` is a Cloudflare Worker with one Durable Object per room. It passes encrypted messages between the phones
+From 1.4.0-beta.3. `src/worker.js` is a Cloudflare Worker with one Durable Object per room. It passes encrypted messages between the phones
 of a room and cannot read them; the app's side is `port/app/RelayLink.java`. The host's phone stays the room's server (`LanServer`).
 
 **Straight from phone to phone** (`port/app/DirectPath.java`): the phones ask Cloudflare's free STUN servers how they are seen from outside, tell each
@@ -10,6 +10,10 @@ another port for everyone (symmetric), but the next one each time, is guessed; t
 **Put it on Cloudflare** (the owner of the account signs in; no key goes into this repository or the app):
 1. `npx wrangler login`, and accept in the browser.
 2. `npx wrangler deploy` in this folder. It prints the relay's address, `https://ctr-rooms.<name>.workers.dev`.
+
+`<name>` is public, in the app too. By itself Cloudflare may take it from the owner's e-mail address: choose a neutral one before the first deploy.
+The app reads the address from `ctrnf.relay` in `port/app/AndroidManifest.xml` (`wss://...`); while that is empty it offers no internet rooms.
+At most 40 joins a minute from one address (`JOINS`). To end the service for old versions, answer 410: the app then asks for an update.
 
 Use the Workers **Free** plan: when its daily share is used up, requests fail until the next day instead of costing money.
 

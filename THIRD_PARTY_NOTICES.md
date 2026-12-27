@@ -38,7 +38,8 @@ repository's patches, app source and build scripts. To build it yourself, see [S
 
 The room server, the joining code and the QR code (`Lan*.java`, `Wifi*.java`, `Qr.java` in `port/app`) are this project's own code, GPL-2.0-or-later.
 What the game expects was learned from OCTR's GPL client code, our own logs and reading the game on our own copy. The author had earlier studied a public PS4 server
-whose licence forbids competing products; none of its code is used or included. No third-party library was added.
+whose licence forbids competing products; none of its code is used or included. No third-party library was added. The same holds for internet rooms (from 1.4.0-beta.3: `RelayLink.java`, `DirectPath.java`, `relay/`), which use Cloudflare's
+service for the relay and its public STUN servers.
 
 ## Backgrounds of the start screen
 
