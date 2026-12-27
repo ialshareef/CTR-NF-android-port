@@ -7,9 +7,9 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 
-/** The start screen's own icons, drawn on a field of 24 by 24: a checkered flag, a tyre, a speedometer, a steering wheel, a trophy, a gear with a wrench. */
+/** The start screen's own icons, drawn on a field of 24 by 24: a checkered flag, a tyre, a speedometer, a steering wheel, a trophy, a gear with a wrench, and the waves of Wi-Fi. */
 final class RaceIcon extends Drawable {
-    static final String[] NAMES = {"play", "drivers", "graphics", "controls", "saves", "settings"};
+    static final String[] NAMES = {"play", "drivers", "graphics", "controls", "saves", "settings", "wifi"};
     private final String name;
     private final int size;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), cut = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -39,6 +39,7 @@ final class RaceIcon extends Drawable {
             case "graphics": dial(c); break;
             case "controls": wheel(c); break;
             case "saves": trophy(c); break;
+            case "wifi": waves(c); break;
             default: gear(c);
         }
         c.restoreToCount(layer);
@@ -91,6 +92,11 @@ final class RaceIcon extends Drawable {
         c.drawArc(15, 3.8f, 21.8f, 11.4f, -90, 180, false, line);
         stroke(c, 2.4f, 12, 14, 12, 18.4f);
         c.drawRoundRect(7, 18.4f, 17, 21.8f, 1, 1, fill);
+    }
+    private void waves(Canvas c) {
+        line.setStrokeWidth(2.4f);
+        for (int r = 6; r <= 16; r += 5) c.drawArc(12 - r, 19 - r, 12 + r, 19 + r, 225, 90, false, line);
+        c.drawCircle(12, 18.6f, 2, fill);
     }
     private void gear(Canvas c) {
         for (int i = 0; i < 8; ++i) { c.save(); c.rotate(i * 45, 12, 12); c.drawRoundRect(10.1f, 1.2f, 13.9f, 6, .8f, .8f, fill); c.restore(); }

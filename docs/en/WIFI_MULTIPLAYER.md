@@ -15,17 +15,19 @@ internet, no account and no public server. From **1.4.0-beta.2**.
 
 ## Start a race
 **The host**
-1. Main menu → **Wi-Fi race (beta)** → **Create room**. A code appears.
+1. Main menu → **Wi-Fi race** → **Create room**. A code appears.
 2. When everyone is in and ready, press **Start race**. The game opens on every phone.
 3. In the game: **Online → Private Match → Go to Lobby**. Wait there until the others have joined, then start.
 
 **Everyone else**
-1. Main menu → **Wi-Fi race (beta)** → **Join: scan the code**, and point the camera at the host's screen. Without a camera, use
+1. Main menu → **Wi-Fi race** → **Join: scan the code**, and point the camera at the host's screen. Without a camera, use
    **Paste a copied code**.
 2. Press **Ready** and wait. The game opens by itself when the host starts.
 3. In the game: **Online**, then the **friends list**, the host's name, **Join**.
 
 The first time, the game may show its own agreements and an empty save: a room has a save of its own.
+
+**Use Private Match, not Matchmaking:** players in Matchmaking were not seen to find each other.
 
 **Tip:** when the first racer finishes, the game gives everyone else 20 seconds. If that is too short, the host can choose
 **Game Settings → Difficulty → No AI** in the lobby.
@@ -47,14 +49,19 @@ The first time, the game may show its own agreements and an empty save: a room h
 - The game's files are not changed. While a room's game runs, the app changes it in memory only, so that it signs in at the host's phone.
 
 ## What was tried
-One phone (REDMAGIC 9 Pro, Android 16) with one computer running OCTR's PC version, USA edition, same Wi-Fi. This was a separate test app
-with the same Wi-Fi code; see the release notes for what was tried with the published file.
+One phone (REDMAGIC 9 Pro, Android 16) with one computer running OCTR's PC version, on the same network.
+
+**In 1.4.0-beta.2, European edition, the phone as a guest:** the code was scanned, the game opened by itself, and the phone joined the computer's Private Match.
+One race on Crash Cove ran to its end on both screens with the clocks less than half a second apart and matching places, and both went on to the podium. The two karts stayed near the start:
+this tried the connection, not the driving.
+
+**Before that, in a separate test app with the same Wi-Fi code, USA edition, the phone as the host:**
 - The code was scanned with the camera; joining, ready and leaving work.
 - A three-lap race on Crash Cove: the player on the phone finished first. The computer's kart was driven by a script and did not finish.
 - An incoming app call in the middle of that race: 39 seconds away, and the race went on.
 - Wi-Fi lost for about 15 seconds in a race: no crash, but the players were separated.
 
-**Not tried:** two phones with each other, more than two players, a phone's hotspot, the European edition, a phone call, other phones, cups, battles, and long sessions.
+**Not tried:** two phones with each other, more than two players, a phone's hotspot, a phone call, other phones, cups, battles, and long sessions.
 
 ## Next: play over the internet
 This is a plan, **not a promise, and has no date**.

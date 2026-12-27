@@ -950,7 +950,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         Properties gr = Mods.load(Mods.graphicsState(this));
         boolean look = broken > 0 || !g.ready() || !Drivers.fine(this, active) && !active.equals(Drivers.BUNDLED) || testProgress != null;
         playButton(g);
-        button(L.t("سباق واي فاي (تجريبي)", "Wi-Fi race (beta)"), v -> { if (steady()) startActivity(new Intent(this, WifiActivity.class)); });
         if (look) playStatus(g);
         adviseGraphics();
         int pads = Gamepad.connected().size();
@@ -959,9 +958,15 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         boolean wide = wide();
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(LinearLayout.VERTICAL);
+        String race = L.t("سباق واي فاي", "Wi-Fi race"); // first: a screen of its own, not a page
+        View wifi = tile("wifi", race, race, L.t("تجريبي", "Beta"), wide);
+        wifi.setOnClickListener(v -> { if (steady()) startActivity(new Intent(this, WifiActivity.class)); });
+        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-1, -2);
+        first.setMarginEnd(dp(3 * (PAGES.length - 1)));
+        all.addView(wifi, first);
         for (int i = 1; i < PAGES.length; ++i) { // each a little further in than the one above, along the panel's leaning edge
             LinearLayout.LayoutParams one = new LinearLayout.LayoutParams(-1, -2);
-            one.setMarginStart(dp(3 * (i - 1)));
+            one.setMarginStart(dp(3 * i));
             one.setMarginEnd(dp(3 * (PAGES.length - 1 - i)));
             all.addView(tile(PAGES[i], navNames()[i], pageNames()[i], says[i], wide), one);
         }
