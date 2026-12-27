@@ -108,7 +108,7 @@ public final class WifiTest {
             check("rubbish on both ports: the room goes on", again.state(false).contains("after"));
             s.close();
             String gone = no(() -> again.state(false));
-            check("the host closed: " + gone, gone.equals("ConnectException"));
+            check("the host closed: " + gone, gone.matches("(Connect|Socket|EOF|IO)Exception")); // refused, or cut in the moment of closing
             LanServer t = new LanServer(new LanRoom("Host_1", GameInfo.USA, "b1", () -> now[0]), ip, 20, 0, LanServer.LOBBY, LanWire.newKey(), x -> { });
             check("a new room at once on the same ports", t.lobbyPort == LanServer.LOBBY);
             t.close();

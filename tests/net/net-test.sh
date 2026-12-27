@@ -4,16 +4,19 @@
 # 2: three phones sending to each other as the game does. No game and no internet.
 R=$(cd "$(dirname "$0")/../.." && pwd); W=$(mktemp -d); N=t$$; LIB=$1; D=${2:-0}; J=${3:-0}; L=${4:-0}; S=$(head -c16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 end() { kill $(jobs -p) 2>/dev/null; for n in r a b c; do ip netns pids $N$n 2>/dev/null | xargs -r kill 2>/dev/null; ip netns del $N$n 2>/dev/null; done; rm -rf "$W"; }; trap end EXIT
-mkdir -p "$W/c" "$W/work"; javac --release 11 -d "$W/c" "$R"/port/app/Lan*.java "$R"/port/app/MiniJson.java "$R"/port/app/RelayLink.java "$R"/tests/wifi/LanHost.java "$R"/tests/net/{NetPlayer,TestRelay}.java 2>&1 | grep -v warning
+mkdir -p "$W/c" "$W/work"; javac --release 11 -d "$W/c" "$R"/port/app/Lan*.java "$R"/port/app/MiniJson.java "$R"/port/app/{RelayLink,DirectPath}.java "$R"/tests/wifi/LanHost.java "$R"/tests/net/{NetPlayer,TestRelay,DirectTest}.java 2>&1 | grep -v warning
 ip netns add ${N}r; ip -n ${N}r link set lo up; ip -n ${N}r link add br0 type bridge; ip -n ${N}r addr add 10.9.0.1/24 dev br0; ip -n ${N}r link set br0 up; i=2
 for n in a b c; do ip netns add $N$n; ip -n $N$n link set lo up; ip link add v$n netns $N$n type veth peer name v$n netns ${N}r; ip -n ${N}r link set v$n master br0 up
   ip -n $N$n addr add 10.9.0.$i/24 dev v$n; ip -n $N$n link set v$n up; i=$((i+1))
   [ "$L" = 0 ] || { ip netns exec $N$n tc qdisc add dev v$n root netem loss $L% && ip netns exec ${N}r tc qdisc add dev v$n root netem loss $L%; } || echo "no netem here"; done
-J1() { n=$1; shift; ip netns exec $N$n java -Xshare:auto -cp "$W/c" dev.ctrnf.testapp."$@"; }
+J1() { n=$1; shift; ip netns exec $N$n java -Xshare:auto -Dstun=${STUN:-none} -cp "$W/c" dev.ctrnf.testapp."$@"; }
 J1 r TestRelay 9000 "$D" "$J" > "$W/relay.txt" 2>&1 & sleep 1.5; U=ws://10.9.0.1:9000; E=0
 echo "== three phones, $D+$J ms each way through the relay, loss $L%"
 J1 a NetPlayer $U $S host 12 3 > "$W/1" 2>&1 & A=$!; sleep 1; J1 b NetPlayer $U $S guest 12 3 > "$W/2" 2>&1 & B=$!; J1 c NetPlayer $U $S guest 12 3 > "$W/3" 2>&1 & C=$!
 wait $A || E=1; wait $B || E=1; wait $C || E=1; grep -hE "^player|Exception|lost|given" "$W"/[123]
+echo "== the same, straight from phone to phone (one network, nobody to ask for the outside address)"; S3=${S:8}${S:0:8}; export STUN=10.9.0.99:3478
+J1 a NetPlayer $U $S3 host 8 3 > "$W/4" 2>&1 & A=$!; sleep 1; J1 b NetPlayer $U $S3 guest 8 3 > "$W/5" 2>&1 & B=$!; J1 c NetPlayer $U $S3 guest 8 3 > "$W/6" 2>&1 & C=$!
+wait $A || E=1; wait $B || E=1; wait $C || E=1; grep -hE "^player|Exception|direct" "$W"/[456]; grep -hE "^player.*straight 0," "$W"/[456] && E=1; unset STUN
 echo "== the game's login, lobby, rooms and introductions through the relay"; S=${S:16}${S:0:16}
 J1 a LanHost 127.77.0.1 24 "$W" usa mp_host trace < /dev/null > "$W/host.txt" 2>&1 & J1 a NetPlayer $U $S host 100 2 only > "$W/ha.txt" 2>&1 & sleep 1.5
 J1 b NetPlayer $U $S guest 100 2 only > "$W/gb.txt" 2>&1 & sleep 1.5

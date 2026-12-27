@@ -226,8 +226,8 @@ public final class WifiActivity extends Activity {
             "Every player needs their own copy of the game, of the same region. Wi-Fi rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room."), 12, Look.GREY);
         if (WifiSession.relay(this) != null) panel(() -> {
             text(L.t("عبر الإنترنت (تجربة)", "Over the internet (trial)"), 17, Look.GOLD);
-            text(L.t("لأصدقاء في مكان آخر. أنشئ غرفة وانسخ رمزها وأرسله لهم، فيلصقونه هنا. البيانات مشفّرة وتمرّ عبر خدمة وسيطة لا تستطيع قراءتها.",
-                "For friends somewhere else. Create a room, copy its code and send it to them; they paste it here. What is sent is encrypted and passes through a relay that cannot read it."), 13, Look.WHITE);
+            text(L.t("لأصدقاء في مكان آخر. أنشئ غرفة وانسخ رمزها وأرسله لهم، فيلصقونه هنا. البيانات مشفّرة. تتصل الهواتف مباشرة إن أمكن، فيمكن للاعبي الغرفة معرفة عنوان الإنترنت (IP) لبعضهم، وإلا فعبر خدمة وسيطة لا تستطيع قراءتها.",
+                "For friends somewhere else. Create a room, copy its code and send it to them; they paste it here. What is sent is encrypted. The phones connect directly where possible, so the room's players can learn each other's internet address (IP); otherwise it passes through a relay that cannot read it."), 13, Look.WHITE);
             Button far = big(L.t("إنشاء غرفة عبر الإنترنت", "Create internet room"), v -> openFar());
             far.setEnabled(g.ready() && !working);
         });

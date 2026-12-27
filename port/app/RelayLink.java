@@ -30,12 +30,14 @@ import javax.crypto.spec.SecretKeySpec;
  *  host is player 1, and his LanServer listens on 127.77.0.1 as it otherwise does on his Wi-Fi address. No VPN, no root, and no
  *  change to the game.
  *
+ *  Where two phones can reach each other straight, the game's quick messages skip the relay (DirectPath).
+ *
  *  The relay passes on what it cannot read: everything is encrypted with a key made from the room's secret, which only the
  *  players have (AES-GCM; who it is from and for, and its number, are part of what is checked). Plain Java (no Android). */
 final class RelayLink implements AutoCloseable {
     interface Log { void line(String s); }
     static final int MOST = 8;
-    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6, ECHO = 7, ECHO_BACK = 8;
+    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6, ECHO = 7, ECHO_BACK = 8, WHERE = 9;
     private static final int FULL = 256 << 10, LATE = 48 << 10, GATHER_MS = 4, MOST_MESSAGE = 1 << 17, MOST_PART = 8 << 10;
 
     /** The refusal of the relay: its HTTP status (404 no such room, 409 full or taken, 429 too many). */
@@ -63,6 +65,11 @@ final class RelayLink implements AutoCloseable {
     private final long[] sent = new long[256], got = new long[256];
     private final boolean[] here = new boolean[256];
     private final java.util.List<ServerSocket> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Who tells a phone how it is seen from outside; null: everything over the relay (tests). */
+    static volatile String stun = "stun.cloudflare.com:3478";
+    private volatile DirectPath direct;
+    /** Of these messages, straight to the other phones. */
+    volatile long straight;
     volatile long messagesOut, bytesOut, bytesIn, dropped;
     /** ms to the relay and back, -1 while unknown. */
     volatile int ping = -1;
@@ -74,8 +81,20 @@ final class RelayLink implements AutoCloseable {
     /** The farthest player of those here, ms there and back; -1: nobody here, or no answer in the last ten seconds. */
     int trip() {
         int most = -1;
-        synchronized (trip) { for (int k = 1; k <= MOST; k++) if (here[k] && answered[k] != 0 && System.nanoTime() - answered[k] < 10_000_000_000L) most = Math.max(most, trip[k]); }
-        return out == null ? -1 : most;
+        DirectPath p = direct;
+        for (int k = 1; k <= MOST; k++) {
+            int ms = p == null ? -1 : p.trip(k);
+            if (ms < 0 && out != null) synchronized (trip) { if (here[k] && answered[k] != 0 && System.nanoTime() - answered[k] < 10_000_000_000L) ms = trip[k]; }
+            most = Math.max(most, ms);
+        }
+        return most;
+    }
+    /** How many players are reached without the relay now. */
+    int near() {
+        DirectPath p = direct;
+        int n = 0;
+        if (p != null) for (int k = 1; k <= MOST; k++) if (p.trip(k) >= 0) n++;
+        return n;
     }
 
     /** What waits to be sent, by player. Guarded by itself. */
@@ -99,6 +118,18 @@ final class RelayLink implements AutoCloseable {
             }
             for (int k = 1; k <= MOST; k++) if (k != me) door(k, gamePort(k));
         } catch (IOException e) { close(); throw e; }
+        if (stun != null) try {
+            direct = new DirectPath(me, key, new DatagramSocket(), stun, null, new DirectPath.Relay() {
+                @Override public void tell(int k, byte[] where) { put(k, record(WHERE, 0, 0, where, where.length), true); }
+                @Override public void taken(int from, byte[] r) {
+                    ByteBuffer b = ByteBuffer.wrap(r);
+                    if (r.length < 7 || b.get() != UDP) return;
+                    int x = b.getShort() & 0xffff, y = b.getShort() & 0xffff;
+                    if ((b.getShort() & 0xffff) == r.length - 7) record(from, UDP, x, y, Arrays.copyOfRange(r, 7, r.length));
+                }
+                @Override public void log(String s) { log.line(s); }
+            });
+        } catch (IOException e) { log.line("direct: not here: " + e.getMessage()); }
         run("relay-in", () -> reading(host));
         run("relay-out", this::writing);
     }
@@ -228,6 +259,7 @@ final class RelayLink implements AutoCloseable {
         synchronized (trip) { answered[k] = 0; }
         if (w[0].equals("in")) { gone(k); synchronized (got) { got[k] = 0; here[k] = true; } }
         else if (w[0].equals("out")) { gone(k); here[k] = false; }
+        if (direct != null) direct.here(k, w[0].equals("in"));
         log.line("relay: player " + k + " " + w[0]);
     }
     private void gone(int k) {
@@ -250,6 +282,12 @@ final class RelayLink implements AutoCloseable {
             waiting.notifyAll();
         }
     }
+    /** One of the game's quick messages: straight where that works; over the relay where not, and over both while in doubt. */
+    private void send(int to, byte[] record) {
+        DirectPath p = direct;
+        if (p != null && p.send(to, record)) { straight++; return; }
+        put(to, record, true);
+    }
     /** What gathers within a few milliseconds leaves as one message: the relay's free share is counted in messages. */
     private void writing() {
         long pinged = System.nanoTime(), echoed = 0;
@@ -264,7 +302,7 @@ final class RelayLink implements AutoCloseable {
             if (System.nanoTime() - echoed > ECHO_NS) {
                 echoed = System.nanoTime();
                 byte[] now = ByteBuffer.allocate(8).putLong(echoed).array();
-                for (int k = 1; k <= MOST; k++) if (k != me && here[k]) put(k, record(ECHO, 0, 0, now, 8), true);
+                for (int k = 1; k <= MOST; k++) if (k != me && here[k] && !(direct != null && direct.trip(k) >= 0)) put(k, record(ECHO, 0, 0, now, 8), true);
             }
             synchronized (waiting) {
                 for (java.util.Iterator<Map.Entry<Integer, ArrayDeque<byte[]>>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
@@ -347,6 +385,7 @@ final class RelayLink implements AutoCloseable {
                 if (s != null) try { s.getOutputStream().write(d); } catch (IOException e) { shut(s); }
                 return;
             }
+            case WHERE: if (direct != null) direct.told(from, d); return;
             case ECHO: if (d.length == 8) put(from, record(ECHO_BACK, 0, 0, d, 8), true); return;
             case ECHO_BACK: {
                 long ms = d.length == 8 ? (System.nanoTime() - ByteBuffer.wrap(d).getLong()) / 1_000_000 : -1;
@@ -373,7 +412,7 @@ final class RelayLink implements AutoCloseable {
                 while (!stopped) try {
                     DatagramPacket p = new DatagramPacket(b, b.length);
                     s.receive(p);
-                    if (p.getAddress().isLoopbackAddress()) put(player, record(UDP, p.getPort(), port, b, p.getLength()), true);
+                    if (p.getAddress().isLoopbackAddress()) send(player, record(UDP, p.getPort(), port, b, p.getLength()));
                 } catch (IOException e) { if (s.isClosed()) return; }
             });
             return s;
@@ -409,6 +448,7 @@ final class RelayLink implements AutoCloseable {
         out = null;
         if (o != null) try { frame(o, 8, new byte[] {3, (byte) 232}); } catch (IOException ignored) { }
         shut(line);
+        if (direct != null) direct.close();
         synchronized (doors) { for (DatagramSocket s : doors.values()) s.close(); }
         for (ServerSocket l : listeners) shut(l);
         for (Socket s : mine.values()) shut(s);

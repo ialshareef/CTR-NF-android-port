@@ -2,6 +2,11 @@
 Not in any release. `src/worker.js` is a Cloudflare Worker with one Durable Object per room. It passes encrypted messages between the phones
 of a room and cannot read them; the app's side is `port/app/RelayLink.java`. The host's phone stays the room's server (`LanServer`).
 
+**Straight from phone to phone** (`port/app/DirectPath.java`): the phones ask Cloudflare's free STUN server how they are seen from outside, tell each
+other through the relay, and send the game's quick messages directly where both routers allow it, encrypted the same way. Two "hard" (symmetric)
+routers do not; then, and while a direct way is silent, the relay carries them. The connections (login, rooms) always use the relay.
+`tests/net/DirectTest.java` tries this behind pretended routers.
+
 **Put it on Cloudflare** (the owner of the account signs in; no key goes into this repository or the app):
 1. `npx wrangler login`, and accept in the browser.
 2. `npx wrangler deploy` in this folder. It prints the relay's address, `https://ctr-rooms.<name>.workers.dev`.
