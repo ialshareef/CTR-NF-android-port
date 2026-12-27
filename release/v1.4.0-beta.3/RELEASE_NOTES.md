@@ -38,7 +38,10 @@ Guide: [Race over the internet](https://github.com/ialshareef/CTR-NF-android-por
 [Open an issue](https://github.com/ialshareef/CTR-NF-android-port/issues/new/choose) or write on [Discord](https://discord.gg/XZSWypEPZ7): the phones, the game's region, each player's country, Wi-Fi or mobile data, **the ping you saw**, and how far you came. **It worked** is just as useful. Never send game files, saves, an IP address or a room code.
 
 ### Files and checksums (SHA-256)
-TO BE FILLED IN AFTER THE BUILD
+- `CTR-NF-Android-1.4.0-beta.3.apk`: `0f6e23f05d60bb95aec3208476a83d206fa148739449bd538037de1e5ae883f7`
+- `CTR-NF-Android-1.4.0-beta.3-source.tar.xz` (complete corresponding source, GPL-2.0-or-later, with the parts' own licences inside): `62fe88474b67563692b71281d4428f1e2b1fed118a58b683024953085bece3ef`
+- **Source commit:** [`40df6013c1d4eab2c7dea63d1ed4f4aaf473751a`](https://github.com/ialshareef/CTR-NF-android-port/commit/40df6013c1d4eab2c7dea63d1ed4f4aaf473751a). The archive holds exactly this commit's files. The tag points to a later commit that adds only these notes, the release data and a remark in the relay's README.
+- Package `dev.ctrnf.testapp`, versionCode 46. Signing certificate SHA-256 `525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b`, the same as before.
 
 ---
 

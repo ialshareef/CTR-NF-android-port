@@ -14,7 +14,8 @@ another port for everyone (symmetric), but the next one each time, is guessed; t
 `<name>` is public, in the app too. By itself Cloudflare may take it from the owner's e-mail address: choose a neutral one before the first deploy.
 The app reads the address from `ctrnf.relay` in `port/app/AndroidManifest.xml` (`wss://...`); while that is empty it offers no internet rooms.
 The address there is this project's own relay: if you build a changed app of your own, put in the address of your own relay, or leave it empty.
-At most 40 joins a minute from one address (`JOINS`). To end the service for old versions, answer 410: the app then asks for an update.
+About 40 joins a minute from one address (`JOINS`). Cloudflare counts loosely: on 2026-12-28 the first refusal
+came after about 140 joins in 36 seconds, so this slows a flood down but does not protect the daily share. To end the service for old versions, answer 410: the app then asks for an update.
 
 Use the Workers **Free** plan: when its daily share is used up, requests fail until the next day instead of costing money.
 
