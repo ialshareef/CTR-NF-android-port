@@ -52,6 +52,11 @@ public final class MainActivity extends Activity {
             root.removeView(top);
             addTop();
         }
+        @Override public boolean reading(String key) { return Readings.on(Mods.load(Launcher.appState(MainActivity.this)), key); }
+        @Override public void reading(String key, boolean on) {
+            saveSetting(Readings.setting(key), on ? "1" : "0");
+            if (indicators != null) { indicators.chosen = Readings.chosen(Mods.load(Launcher.appState(MainActivity.this))); if (bar != null) bar.refresh(); }
+        }
         @Override public PerfOverlay overlay() { return overlay; }
         @Override public float volume() { return Game.current == null ? 1 : Game.current.volume(); }
         @Override public void volume(float v) { if (Game.current != null) Game.current.volume(v); }
@@ -204,7 +209,7 @@ public final class MainActivity extends Activity {
         showTouchButton();
         top.addView(touchButton, new LinearLayout.LayoutParams(-2, -2));
         if (!app.getProperty("stats", "1").equals("0")) {
-            indicators = new Indicators(this);
+            indicators = new Indicators(this, Readings.chosen(app));
             bar = new Indicators.Bar(this, indicators);
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
             blp.topMargin = dp(4);

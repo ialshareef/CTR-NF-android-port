@@ -10,7 +10,10 @@ your saves first.
 - **Internet rooms (experiment):** race friends who are somewhere else, with a room code. No account and no other app. The phones connect directly where
   their routers allow it, otherwise through a relay that cannot read what it passes on. **The players of a room can learn each other's IP address.** It was
   tried with one phone and one computer in the same home only. How it works and its limits: [Race over the internet](INTERNET_ROOMS.md).
-- **The ping** to the other players stands next to the FPS in internet rooms.
+- **The connection at a glance:** in internet rooms the ping stands next to the FPS with signal bars, and under it jitter, loss, direct or relay, and a
+  warning when something is wrong.
+- **Choose each reading:** Graphics → Readings over the game (overlay) has a switch for FPS, each connection reading, each temperature and the memory. The same
+  list is in the quick settings while playing.
 
 The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
 

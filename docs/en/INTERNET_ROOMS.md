@@ -27,10 +27,13 @@ app is needed. From **1.4.0-beta.3**.
 The save, mods, 30 FPS and the missing pause are as in a [Wi-Fi race](WIFI_MULTIPLAYER.md#good-to-know).
 
 ## The ping
-With the FPS indicator on, the ping stands next to the FPS: the time to the farthest player and back.
+The ping stands next to the FPS with four signal bars: the time to the farthest player and back.
 - **Green, below 150 ms:** good. **Above 250 ms:** karts may jump.
 - The phones try to reach each other **directly**. Where a router does not allow that, the race goes through the relay, and the ping is higher. The app
   chooses by itself, and changes over when a way fails.
+- Under it stand, as long as another player is there, **JITTER** (how much the ping changes), **LOSS** (what did not arrive in the last 20 seconds) and
+  **Direct** or **Relay**. A warning names what is wrong: no connection, data getting lost, unstable connection or high ping.
+- Each of these can be turned off: **Graphics → Readings over the game (overlay)**, or while playing in the quick settings.
 
 ## Privacy and safety
 - **The players of a room can learn each other's internet address (IP)**, because their phones connect directly. Play only with people you trust. The app
@@ -60,7 +63,7 @@ One phone (REDMAGIC 9 Pro, Android 16) and one computer running OCTR's PC versio
 [Open an issue](https://github.com/ialshareef/CTR-NF-android-port/issues/new/choose) or write in the [Discord community](https://discord.gg/XZSWypEPZ7):
 - the phones, the game's region, and how many players;
 - the country of each player (no address), and Wi-Fi or mobile data;
-- **the ping you saw** in the race;
+- **the ping, jitter and loss you saw** in the race, and whether it said Direct or Relay;
 - how far you came: code, room, lobby, race, finish; and what went wrong.
 
 Never send game files, saves, an IP address or a room code.

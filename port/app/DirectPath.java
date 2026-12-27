@@ -54,6 +54,7 @@ final class DirectPath implements AutoCloseable {
         long knocked;
         volatile InetSocketAddress on; // the way that answers; null: none
         volatile int trip;
+        final Quality quality = new Quality(1000 * MS);
         volatile long heard;
         long since = System.nanoTime(), tried;
         final AtomicLong sent = new AtomicLong();
@@ -107,6 +108,7 @@ final class DirectPath implements AutoCloseable {
         return packet(k, p, to, DATA, record) && silent < DOUBT;
     }
     /** ms to player k and back, -1: no straight way now. */
+    Quality quality(int k) { return trip(k) < 0 ? null : peers[k].quality; }
     int trip(int k) { Peer p = peers[k]; return p == null || p.on == null || System.nanoTime() - p.heard > DEAD ? -1 : p.trip; }
 
     // ---- where one may be reached ----
@@ -256,7 +258,7 @@ final class DirectPath implements AutoCloseable {
     }
     private void tend(int k, Peer p, long now) {
         InetSocketAddress on = p.on;
-        if (on != null && now - p.heard > DEAD) { p.on = on = null; p.since = now; relay.log("direct: player " + k + " is silent; over the relay again"); }
+        if (on != null && now - p.heard > DEAD) { p.on = on = null; p.quality.clear(); p.since = now; relay.log("direct: player " + k + " is silent; over the relay again"); }
         boolean trying = now - p.since < TRYING;
         InetSocketAddress[] doors = p.doors;
         if (on == null && trying && doors != null && !changing() && now - p.knocked > 1000 * MS) {
@@ -270,6 +272,7 @@ final class DirectPath implements AutoCloseable {
         List<InetSocketAddress> all;
         synchronized (p.ways) { all = on != null && !trying ? List.of(on) : new ArrayList<>(p.ways); }
         if (on != null && !all.contains(on)) all.add(on);
+        if (on != null) p.quality.asked(now);
         for (InetSocketAddress a : all) packet(k, p, a, PING, t);
     }
 
@@ -328,7 +331,7 @@ final class DirectPath implements AutoCloseable {
             if (ns < 0 || ns > 5000 * MS) return;
             int ms = (int) (ns / MS);
             InetSocketAddress on = p.on;
-            if (at.equals(on)) { p.trip = (p.trip + ms) / 2; p.heard = now; return; }
+            if (at.equals(on)) { p.quality.answered(now - ns, now); p.trip = (p.trip + ms) / 2; p.heard = now; return; }
             if (on != null && ms >= p.trip * 0.7 - 2) return;
             p.trip = ms; p.heard = now; p.on = at;
             relay.log("direct: player " + from + (on == null ? " reached" : ", a shorter way") + ", " + ms + " ms there and back");

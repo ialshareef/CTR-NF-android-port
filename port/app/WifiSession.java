@@ -240,7 +240,7 @@ final class WifiSession {
         long at = SystemClock.elapsedRealtime();
         if (reached != (lostSince == 0)) { lostSince = reached ? 0 : at; log(reached ? "reached again" : host() ? "the Wi-Fi is gone" : "the host does not answer"); tell(); }
         if (lostSince != 0 && at - lostSince > LOST_MS || relay != null && relay.over()) why = "lost";
-        if (relay != null && at - told > 30_000) { told = at; log("relay: " + relay.ping + " ms there and back, players " + relay.trip() + " ms, " + relay.near() + " reached straight (" + relay.straight + "), " + relay.messagesOut + " messages, " + relay.bytesOut / 1024 + " KB out, " + relay.bytesIn / 1024 + " KB in, " + relay.dropped + " late ones left out"); }
+        if (relay != null && at - told > 30_000) { told = at; log("relay: " + relay.ping + " ms there and back, players " + relay.trip() + " ms, " + steady(relay.health()) + relay.near() + " reached straight (" + relay.straight + "), " + relay.messagesOut + " messages, " + relay.bytesOut / 1024 + " KB out, " + relay.bytesIn / 1024 + " KB in, " + relay.dropped + " late ones left out"); }
         if (!why.isEmpty()) {
             log("the room is over: " + why);
             over = why;
@@ -384,8 +384,9 @@ final class WifiSession {
             default: return L.t("رد غير متوقع من المضيف.", "An unexpected answer from the host.");
         }
     }
-    /** An internet room's time to the farthest player and back, ms; -1: not known now; -2: no such room. For the bar over the game. */
-    static int ping() { WifiSession s = current; return s == null || s.relay == null || !s.over.isEmpty() ? -2 : s.relay.trip(); }
+    private static String steady(Quality.Health h) { return "jitter " + h.jitter + " ms, loss " + h.loss + "%, "; }
+    /** An internet room's connection, for the readings over the game; null: no such room. */
+    static Quality.Health health() { WifiSession s = current; return s == null || s.relay == null || !s.over.isEmpty() ? null : s.relay.health(); }
     /** What the game screen says over the game; null: nothing. */
     String banner() {
         if (!over.isEmpty()) return why(over) + " " + L.t("يمكنك الخروج من اللعبة.", "You can leave the game.");

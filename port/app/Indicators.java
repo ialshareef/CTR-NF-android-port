@@ -32,6 +32,9 @@ import java.util.Locale;
  *    starts to slow the chip, and its severe point). Without trip points the number is shown white (no limit known).
  *  - Hysteresis: a colour goes up at once, and comes down only when the value is clearly below that limit
  *    (temperatures 1 °C, RAM 2 points, FPS 1.5), so small jitter does not make it flicker.
+ *  - In an internet room the ping stands beside the FPS with signal bars, and under the row the connection: jitter, loss,
+ *    direct or relay, and what is wrong with it, if anything (Quality.java).
+ *  - The player chooses each reading (Readings.java).
  *  - One background thread reads every 2 s (a handful of small files); the views change only when the text or the
  *    colour does. Nothing here touches the game's threads or its Vulkan work. */
 final class Indicators {
@@ -63,8 +66,12 @@ final class Indicators {
 
     final Gauge fps = new Gauge("fps"), skin = new Gauge("skin"), battery = new Gauge("battery"), cpu = new Gauge("cpu"),
         gpu = new Gauge("gpu"), ram = new Gauge("ram"), game = new Gauge("game"), ping = new Gauge("ping");
-    /** Whether the time to the other players is shown beside the FPS: only in an internet room. */
-    volatile boolean online;
+    final Gauge jitter = new Gauge("jitter"), loss = new Gauge("loss");
+    /** The connection of an internet room; null: not in one. */
+    volatile Quality.Health health;
+    final Quality.Trouble trouble = new Quality.Trouble();
+    /** The readings the player wants (Readings.java). */
+    volatile java.util.Set<String> chosen;
     volatile int thermalStatus = -1;
     private final Context context;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -75,12 +82,19 @@ final class Indicators {
     private final List<String> cpuZones = new ArrayList<>(), gpuZones = new ArrayList<>();
     private String skinZone;
 
-    Indicators(Context c) {
+    Indicators(Context c, java.util.Set<String> chosen) {
+        this.chosen = chosen;
         context = c.getApplicationContext();
         fps.hyst = 1.5;
         ping.up = new double[] {150, 250, 400}; // our own steps: the way over the relay alone takes about 100 to 250
         ping.hyst = 15;
         ping.limits = "150 / 250 / 400 ms";
+        jitter.up = new double[] {15, 30, 60};
+        jitter.hyst = 3;
+        jitter.limits = "15 / 30 / 60 ms";
+        loss.up = new double[] {2, 6, 12};
+        loss.hyst = 1;
+        loss.limits = "2 / 6 / 12 %";
         battery.up = new double[] {35, 40, 45}; // no trip points for the battery: the usual charging limits of Li-ion cells (45 °C stops charging)
         battery.hyst = 1;
         battery.limits = "35 / 40 / 45 °C";
@@ -181,6 +195,28 @@ final class Indicators {
         g.update(ms);
         g.value = ms + "ms";
     }
+    private static void number(Gauge g, int v, String unit) {
+        if (v < 0) { g.known = false; g.level = -1; g.value = "…"; return; }
+        g.update(v);
+        g.value = v + unit;
+    }
+    /** Read more often than the rest: a connection changes quickly. */
+    private void connection() {
+        Game gm = Game.current;
+        Quality.Health h = gm != null && gm.wifi ? WifiSession.health() : null;
+        if (h != null) {
+            ping(ping, h.lost() ? -1 : h.ping);
+            number(jitter, h.jitter, "ms");
+            number(loss, h.loss, "%");
+        }
+        trouble.look(h, System.nanoTime());
+        health = h;
+    }
+    private void again() {
+        if (stopped || health == null) return;
+        try { connection(); } catch (Exception ignored) { }
+        if (changed != null) ui.post(changed);
+    }
     /** The game's own line where there is one; until then (just continued) the frames counted here. */
     private void speed(Game gm) {
         float f = gm == null ? -1 : gm.fps;
@@ -228,13 +264,11 @@ final class Indicators {
         try {
             Game gm = Game.current;
             speed(gm);
-            int away = gm != null && gm.wifi ? WifiSession.ping() : -2;
-            online = away != -2;
-            ping(ping, away);
+            connection();
             if (gm != null && gm != counted && gm.fps < 0) count();
             temp(skin, skinZone == null ? Double.NaN : maxOf(java.util.Collections.singletonList(skinZone)));
-            temp(cpu, maxOf(cpuZones));
-            temp(gpu, maxOf(gpuZones));
+            if (chosen.contains("cpu")) temp(cpu, maxOf(cpuZones));
+            if (chosen.contains("gpu")) temp(gpu, maxOf(gpuZones));
             Intent b = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int bt = b == null ? Integer.MIN_VALUE : b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
             temp(battery, bt == Integer.MIN_VALUE ? Double.NaN : bt / 10.0);
@@ -257,15 +291,45 @@ final class Indicators {
         } catch (Exception ignored) { }
         if (changed != null) ui.post(changed);
         if (!stopped) sampler.postDelayed(this::sample, 2000);
+        if (!stopped && health != null) sampler.postDelayed(this::again, 1000);
     }
 
     // ---------------------------------------------------------------- the bar over the game
-    /** The chips in one row; tap the row for what the colours mean. */
+    /** Four bars of rising height, as many of them lit as the connection is good. */
+    private static final class Bars extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final int lit, color;
+        Bars(int lit, int color, int size) { this.lit = lit; this.color = color; setBounds(0, 0, Math.round(size * 1.25f), size); }
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float step = b.width() / 4f, w = step * .68f;
+            for (int i = 0; i < 4; ++i) {
+                float h = b.height() * (.34f + .22f * i), x = b.left + i * step;
+                paint.setColor(i < lit ? color : 0x66ffffff);
+                c.drawRoundRect(x, b.bottom - h, x + w, b.bottom, w / 4, w / 4, paint);
+            }
+            if (lit > 0) return; // no connection: a red line through the empty bars
+            paint.setColor(RED);
+            paint.setStrokeWidth(Math.max(2, b.height() / 7f));
+            c.drawLine(b.left, b.bottom, b.right, b.top, paint);
+        }
+        @Override public int getIntrinsicWidth() { return getBounds().width(); }
+        @Override public int getIntrinsicHeight() { return getBounds().height(); }
+        @Override public void setAlpha(int a) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+    static int barColor(int bars) { return bars >= 3 ? GREEN : bars == 2 ? ORANGE : RED; }
+
+    /** The chips in one row, and under it, in an internet room, the connection; tap for what the colours mean. */
     static final class Bar extends LinearLayout {
         private final Indicators in;
+        private final String[] keys = {"fps", "skin", "battery", "cpu", "gpu", "ram", "game", "thermal"};
         private final TextView[] values = new TextView[8];
         private final LinearLayout[] chips = new LinearLayout[8];
         private final Gauge[] gauges;
+        private final LinearLayout row, net;
+        private final TextView jitter, loss, route, trouble;
         private TextView first; // the name over the FPS
         private String both = "";
 
@@ -274,18 +338,17 @@ final class Indicators {
             this.in = in;
             gauges = new Gauge[] {in.fps, in.skin, in.battery, in.cpu, in.gpu, in.ram, in.game};
             String[] names = {"FPS", L.t("الجهاز", "Device"), L.t("البطارية", "Battery"), "CPU", "GPU", "RAM", L.t("اللعبة", "Game")};
-            setOrientation(HORIZONTAL);
+            setOrientation(VERTICAL);
             setLayoutDirection(LAYOUT_DIRECTION_LTR); // numbers keep one order in both languages
-            setGravity(Gravity.CENTER);
+            setGravity(Gravity.CENTER_HORIZONTAL);
+            row = line(c, 0);
+            net = line(c, 3);
             for (int i = 0; i <= gauges.length; ++i) {
                 LinearLayout chip = new LinearLayout(c);
                 chip.setOrientation(VERTICAL);
                 chip.setGravity(Gravity.CENTER);
                 chip.setPadding(dp(5), dp(1), dp(5), dp(2));
-                GradientDrawable bg = new GradientDrawable();
-                bg.setColor(0x8c000000);
-                bg.setCornerRadius(dp(9));
-                chip.setBackground(bg);
+                chip.setBackground(back(0x8c000000));
                 TextView name = new TextView(c);
                 name.setText(i < gauges.length ? names[i] : L.t("حراري", "Thermal"));
                 name.setTextSize(8.5f);
@@ -298,47 +361,104 @@ final class Indicators {
                 if (i == 0) first = name;
                 chip.addView(name);
                 chip.addView(value);
-                LayoutParams lp = new LayoutParams(-2, -2);
-                lp.setMargins(dp(1.5f), 0, dp(1.5f), 0);
-                addView(chip, lp);
+                add(row, chip);
                 chips[i] = chip;
                 values[i] = value;
             }
-            chips[gauges.length].setVisibility(GONE); // shown only when Android reports thermal throttling
+            jitter = small(c); loss = small(c); route = small(c); trouble = small(c);
             setOnClickListener(v -> legend());
             refresh();
         }
+        private LinearLayout line(Context c, float top) {
+            LinearLayout l = new LinearLayout(c);
+            l.setGravity(Gravity.CENTER);
+            LayoutParams lp = new LayoutParams(-2, -2);
+            lp.topMargin = dp(top);
+            addView(l, lp);
+            return l;
+        }
+        private void add(LinearLayout l, android.view.View v) {
+            LayoutParams lp = new LayoutParams(-2, -2);
+            lp.setMargins(dp(1.5f), 0, dp(1.5f), 0);
+            l.addView(v, lp);
+        }
+        private GradientDrawable back(int color) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(color);
+            bg.setCornerRadius(dp(9));
+            return bg;
+        }
+        private TextView small(Context c) {
+            TextView t = new TextView(c);
+            t.setTextSize(10.5f);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setPadding(dp(6), dp(1), dp(6), dp(2));
+            t.setBackground(back(0x8c000000));
+            add(net, t);
+            return t;
+        }
         private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
-
-        void refresh() {
-            for (int i = 0; i < gauges.length; ++i) {
-                Gauge g = gauges[i];
-                if (i == 0 && in.online) { together(); continue; }
-                if (i == 0 && !both.isEmpty()) { both = ""; first.setText("FPS"); }
-                if (!g.value.contentEquals(values[i].getText())) values[i].setText(g.value);
-                if (values[i].getCurrentTextColor() != g.color()) values[i].setTextColor(g.color());
-            }
-            int ts = in.thermalStatus;
-            TextView t = values[gauges.length];
-            chips[gauges.length].setVisibility(ts >= 1 ? VISIBLE : GONE);
-            if (ts >= 1) {
-                String[] word = {"", L.t("خفيف", "light"), L.t("متوسط", "moderate"), L.t("شديد", "severe"), L.t("حرج", "critical"), L.t("طارئ", "emergency"), L.t("إيقاف", "shutdown")};
-                t.setText(word[Math.min(ts, 6)]);
-                t.setTextColor(ts == 1 ? WHITE : ts == 2 ? ORANGE : RED);
-            }
+        private static void seen(android.view.View v, boolean on) { int to = on ? VISIBLE : GONE; if (v.getVisibility() != to) v.setVisibility(to); }
+        private static void put(TextView t, String s, int color) {
+            if (!s.contentEquals(t.getText())) t.setText(s);
+            if (t.getCurrentTextColor() != color) t.setTextColor(color);
         }
 
-        /** FPS and ping in one chip, each in its own colour. */
-        private void together() {
+        void refresh() {
+            java.util.Set<String> on = in.chosen;
+            Quality.Health h = in.health;
+            boolean ping = h != null && on.contains("ping"), any = false;
+            int ts = in.thermalStatus;
+            for (int i = 0; i < keys.length; ++i) {
+                boolean show = i == 0 ? on.contains("fps") || ping : on.contains(keys[i]) && (i < gauges.length || ts >= 1); // the last only when Android reports throttling
+                seen(chips[i], show);
+                any |= show;
+                if (show && i > 0 && i < gauges.length) put(values[i], gauges[i].value, gauges[i].color());
+            }
+            if (on.contains("fps") || ping) together(on.contains("fps"), ping ? h : null);
+            if (ts >= 1) {
+                String[] word = {"", L.t("خفيف", "light"), L.t("متوسط", "moderate"), L.t("شديد", "severe"), L.t("حرج", "critical"), L.t("طارئ", "emergency"), L.t("إيقاف", "shutdown")};
+                put(values[gauges.length], word[Math.min(ts, 6)], ts == 1 ? WHITE : ts == 2 ? ORANGE : RED);
+            }
+            seen(row, any);
+            connection(on, h);
+        }
+
+        /** FPS and ping in one chip, each in its own colour, the signal bars between them. */
+        private void together(boolean fps, Quality.Health h) {
             Gauge f = in.fps, p = in.ping;
-            String now = f.value + "  " + p.value, key = now + f.color() + p.color();
+            int bars = h == null ? -1 : h.bars();
+            String now = (fps ? f.value : "") + (h == null ? "" : (fps ? "  " : "") + (bars < 0 ? "" : "# ") + p.value), key = now + f.color() + p.color() + bars + fps;
             if (key.equals(both)) return;
-            if (both.isEmpty()) first.setText("FPS · PING");
             both = key;
+            String name = h == null ? "FPS" : fps ? "FPS · PING" : "PING";
+            if (!name.contentEquals(first.getText())) first.setText(name);
             android.text.SpannableString s = new android.text.SpannableString(now);
-            s.setSpan(new android.text.style.ForegroundColorSpan(f.color()), 0, f.value.length(), 0);
-            s.setSpan(new android.text.style.ForegroundColorSpan(p.color()), f.value.length() + 2, now.length(), 0);
+            if (fps) s.setSpan(new android.text.style.ForegroundColorSpan(f.color()), 0, f.value.length(), 0);
+            if (h != null) {
+                int at = now.length() - p.value.length();
+                s.setSpan(new android.text.style.ForegroundColorSpan(p.color()), at, now.length(), 0);
+                if (bars >= 0) s.setSpan(new android.text.style.ImageSpan(new Bars(bars, barColor(bars), dp(11)), android.text.style.ImageSpan.ALIGN_BASELINE), at - 2, at - 1, 0);
+            }
             values[0].setText(s);
+        }
+
+        private void connection(java.util.Set<String> on, Quality.Health h) {
+            boolean others = h != null && h.players > 0;
+            Quality.Trouble t = in.trouble;
+            seen(jitter, others && on.contains("jitter"));
+            seen(loss, others && on.contains("loss"));
+            seen(route, others && on.contains("route"));
+            seen(trouble, h != null && t.kind != Quality.Trouble.NONE && on.contains("trouble"));
+            seen(net, jitter.getVisibility() == VISIBLE || loss.getVisibility() == VISIBLE || route.getVisibility() == VISIBLE || trouble.getVisibility() == VISIBLE);
+            if (h == null) return;
+            put(jitter, "JITTER " + in.jitter.value, in.jitter.color());
+            put(loss, "LOSS " + in.loss.value, in.loss.color());
+            put(route, h.near == 0 ? L.t("عبر الخدمة", "Relay") : h.near == h.players ? L.t("مباشر", "Direct") : L.t("مباشر", "Direct") + " " + h.near + "/" + h.players, h.near == h.players ? GREEN : WHITE);
+            if (t.kind == Quality.Trouble.NONE) return;
+            String what = t.kind == Quality.Trouble.GONE ? L.t("لا يوجد اتصال", "No connection") : t.kind == Quality.Trouble.LOSS ? L.t("بيانات مفقودة", "Data is getting lost")
+                : t.kind == Quality.Trouble.JITTER ? L.t("اتصال غير مستقر", "Unstable connection") : L.t("بنق مرتفع", "High ping");
+            put(trouble, "⚠ " + what, t.bad ? RED : ORANGE);
         }
 
         private void legend() {
@@ -347,7 +467,12 @@ final class Indicators {
                 "● Green: below the target, comfortable\n● White: normal and steady\n● Orange: nearing a limit\n● Red: at or past a limit\n● Grey N/A: this device has no readable sensor\n\n"));
             s.append(L.t("الحدود على هذا الجهاز (أبيض / برتقالي / أحمر):\n", "Limits on this device (white / orange / red):\n"));
             line(s, "FPS", in.fps.limits.isEmpty() ? "…" : in.fps.limits);
-            if (in.online) line(s, "PING", in.ping.limits);
+            if (in.health != null) {
+                line(s, "PING", in.ping.limits);
+                line(s, "JITTER", in.jitter.limits);
+                line(s, "LOSS", in.loss.limits);
+                s.append(L.t("البنق: زمن الوصول إلى أبعد لاعب والعودة. التذبذب: كم يتغير هذا الزمن. الفقد: نسبة ما لم يصل في آخر 20 ثانية.", "Ping: the time to the farthest player and back. Jitter: how much that time changes. Loss: the share that did not arrive in the last 20 seconds.")).append('\n');
+            }
             line(s, L.t("الجهاز (حساس السطح)", "Device (surface sensor)"), in.skin.limits);
             line(s, L.t("البطارية", "Battery"), in.battery.limits);
             line(s, "CPU", in.cpu.limits);

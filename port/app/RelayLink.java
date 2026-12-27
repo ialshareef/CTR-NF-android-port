@@ -77,7 +77,9 @@ final class RelayLink implements AutoCloseable {
     /** ms to each player and back, through the relay and both phones' lines: what the players feel. By player, with the time of the answer. */
     private final int[] trip = new int[MOST + 1];
     private final long[] answered = new long[MOST + 1];
-    private static final long ECHO_NS = 3_000_000_000L;
+    private static final long ECHO_NS = 1_500_000_000L;
+    private final Quality[] quality = new Quality[MOST + 1];
+    { for (int k = 1; k <= MOST; k++) quality[k] = new Quality(3_000_000_000L); }
     /** The farthest player of those here, ms there and back; -1: nobody here, or no answer in the last ten seconds. */
     int trip() {
         int most = -1;
@@ -88,6 +90,24 @@ final class RelayLink implements AutoCloseable {
             most = Math.max(most, ms);
         }
         return most;
+    }
+    /** Ping, jitter and loss, each of the player where it is worst. */
+    Quality.Health health() {
+        Quality.Health h = new Quality.Health();
+        DirectPath p = direct;
+        long now = System.nanoTime();
+        h.ping = trip();
+        h.connected = connected();
+        for (int k = 1; k <= MOST; k++) {
+            Quality q = p == null ? null : p.quality(k);
+            if (q != null) h.near++;
+            else if (here[k]) q = quality[k];
+            else continue;
+            h.players++;
+            h.jitter = Math.max(h.jitter, q.jitter());
+            h.loss = Math.max(h.loss, q.loss(now));
+        }
+        return h;
     }
     /** How many players are reached without the relay now. */
     int near() {
@@ -257,6 +277,7 @@ final class RelayLink implements AutoCloseable {
         if (w.length != 2 || !w[1].matches("[1-8]")) return;
         int k = Integer.parseInt(w[1]);
         synchronized (trip) { answered[k] = 0; }
+        if (k <= MOST) quality[k].clear();
         if (w[0].equals("in")) { gone(k); synchronized (got) { got[k] = 0; here[k] = true; } }
         else if (w[0].equals("out")) { gone(k); here[k] = false; }
         if (direct != null) direct.here(k, w[0].equals("in"));
@@ -302,7 +323,7 @@ final class RelayLink implements AutoCloseable {
             if (System.nanoTime() - echoed > ECHO_NS) {
                 echoed = System.nanoTime();
                 byte[] now = ByteBuffer.allocate(8).putLong(echoed).array();
-                for (int k = 1; k <= MOST; k++) if (k != me && here[k] && !(direct != null && direct.trip(k) >= 0)) put(k, record(ECHO, 0, 0, now, 8), true);
+                for (int k = 1; k <= MOST; k++) if (k != me && here[k] && !(direct != null && direct.trip(k) >= 0)) { quality[k].asked(echoed); put(k, record(ECHO, 0, 0, now, 8), true); }
             }
             synchronized (waiting) {
                 for (java.util.Iterator<Map.Entry<Integer, ArrayDeque<byte[]>>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
@@ -390,6 +411,7 @@ final class RelayLink implements AutoCloseable {
             case ECHO_BACK: {
                 long ms = d.length == 8 ? (System.nanoTime() - ByteBuffer.wrap(d).getLong()) / 1_000_000 : -1;
                 if (ms < 0 || ms > 60_000) return;
+                quality[from].answered(ByteBuffer.wrap(d).getLong(), System.nanoTime());
                 synchronized (trip) { trip[from] = (int) (answered[from] == 0 ? ms : (trip[from] + ms) / 2); answered[from] = System.nanoTime(); }
                 return;
             }

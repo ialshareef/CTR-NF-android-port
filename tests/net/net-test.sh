@@ -4,7 +4,7 @@
 # 2: three phones sending to each other as the game does. No game and no internet.
 R=$(cd "$(dirname "$0")/../.." && pwd); W=$(mktemp -d); N=t$$; LIB=$1; D=${2:-0}; J=${3:-0}; L=${4:-0}; S=$(head -c16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 end() { kill $(jobs -p) 2>/dev/null; for n in r a b c; do ip netns pids $N$n 2>/dev/null | xargs -r kill 2>/dev/null; ip netns del $N$n 2>/dev/null; done; rm -rf "$W"; }; trap end EXIT
-mkdir -p "$W/c" "$W/work"; javac --release 11 -d "$W/c" "$R"/port/app/Lan*.java "$R"/port/app/MiniJson.java "$R"/port/app/{RelayLink,DirectPath}.java "$R"/tests/wifi/LanHost.java "$R"/tests/net/{NetPlayer,TestRelay,DirectTest}.java 2>&1 | grep -v warning
+mkdir -p "$W/c" "$W/work"; javac --release 11 -d "$W/c" "$R"/port/app/Lan*.java "$R"/port/app/MiniJson.java "$R"/port/app/{RelayLink,DirectPath,Quality}.java "$R"/tests/wifi/LanHost.java "$R"/tests/net/{NetPlayer,TestRelay,DirectTest}.java 2>&1 | grep -v warning
 ip netns add ${N}r; ip -n ${N}r link set lo up; ip -n ${N}r link add br0 type bridge; ip -n ${N}r addr add 10.9.0.1/24 dev br0; ip -n ${N}r link set br0 up; i=2
 for n in a b c; do ip netns add $N$n; ip -n $N$n link set lo up; ip link add v$n netns $N$n type veth peer name v$n netns ${N}r; ip -n ${N}r link set v$n master br0 up
   ip -n $N$n addr add 10.9.0.$i/24 dev v$n; ip -n $N$n link set v$n up; i=$((i+1))

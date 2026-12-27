@@ -2475,6 +2475,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         panel(() -> resolution(g));
         panel(() -> smoothness(game, g));
         fold("display", L.t("العرض", "Display"), Display.shown(Mods.load(Display.state(this))), good, this::display);
+        Properties app = Mods.load(appState(this));
+        boolean shown = !app.getProperty("stats", "1").equals("0");
+        fold("overlay", L.t("القراءات فوق اللعبة (Overlay)", "Readings over the game (overlay)"),
+            shown ? L.t("تعمل", "On") + ": " + L.ltr(Readings.chosen(app).size() + "/" + Readings.count()) : L.t("متوقفة", "off"), shown ? good : grey, () -> overlay(app, shown));
         panel(() -> measurement(Mods.load(appState(this))));
         Button reset = button(L.t("استعادة إعدادات الرسوم الافتراضية", "Restore default graphics settings"), v -> act(() -> saveGraphics(new Properties())));
         ((LinearLayout.LayoutParams) reset.getLayoutParams()).topMargin = dp(14);
@@ -2549,10 +2553,19 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void saveApp(Properties app, String key, boolean on) { io(() -> { app.setProperty(key, on ? "1" : "0"); Mods.store(appState(this), app); }).run(); build(); }
     private void saveGraphics(Properties g) { io(() -> Mods.store(Mods.graphicsState(this), g)).run(); build(); }
 
+    /** The whole overlay, and each reading by itself (Readings.java). */
+    private void overlay(Properties app, boolean shown) {
+        toggleRow(L.t("إظهار القراءات فوق اللعبة", "Show readings over the game"), shown, true, to -> saveApp(app, "stats", to));
+        text(L.t("اختر ما تريد رؤيته. القائمة نفسها متاحة أثناء اللعب من القائمة السريعة.", "Choose what you want to see. The same list is in the quick settings while playing."), 12, grey);
+        for (int g = 0; g < Readings.GROUPS.length; ++g) {
+            text(Readings.title(g), 15, white);
+            for (String key : Readings.GROUPS[g]) toggleRow(Readings.name(key), Readings.on(app, key), shown, to -> saveApp(app, Readings.setting(key), to));
+        }
+    }
+
     // ---- The measurements shown over the game ----
     private void measurement(Properties app) {
         head(L.t("القياس أثناء اللعب", "Measurements while playing"));
-        toggleRow(L.t("مؤشرات الجهاز أثناء اللعب (FPS، الحرارة، الذاكرة)", "Device indicators while playing (FPS, temperature, memory)"), !app.getProperty("stats", "1").equals("0"), true, to -> saveApp(app, "stats", to));
         toggleRow(L.t("لوحة القياس التفصيلية (FPS، المعالج، الرسوم، الحرارة)", "Detailed measurement panel (FPS, CPU, GPU, temperature)"), app.getProperty("perf", "0").equals("1"), true, to -> saveApp(app, "perf", to));
         if (app.getProperty("perf", "0").equals("1")) {
             toggleRow(L.t("كشف الومضات في الصورة (تجريبي)", "Detect visual flashes (experimental)"), app.getProperty("flash", "0").equals("1"), true, to -> saveApp(app, "flash", to));

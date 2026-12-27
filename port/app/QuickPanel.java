@@ -24,6 +24,8 @@ final class QuickPanel {
         void toggleTouch();
         boolean indicators();
         void indicators(boolean on);
+        boolean reading(String key);
+        void reading(String key, boolean on);
         PerfOverlay overlay(); // null: the game was started without the measurement panel
         float volume();
         void volume(float v);
@@ -90,16 +92,30 @@ final class QuickPanel {
         box.addView(b);
     }
 
+    /** A switch for each reading; what is changed is seen at once. */
+    private void readings() {
+        LinearLayout box = begin();
+        if (box == null) return;
+        label(box, L.t("اختيار القراءات", "Choose the readings"), 16);
+        button(box, L.t("إغلاق", "Close"), () -> {});
+        for (int g = 0; g < Readings.GROUPS.length; ++g) {
+            label(box, Readings.title(g), 14);
+            for (String key : Readings.GROUPS[g]) {
+                android.widget.Switch s = new android.widget.Switch(context);
+                s.setText(Readings.name(key));
+                s.setTextColor(0xffffffff);
+                s.setPadding(dp(12), dp(8), dp(12), dp(8));
+                s.setChecked(host.reading(key));
+                s.setOnCheckedChangeListener((v, to) -> host.reading(key, to));
+                box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+            }
+        }
+        show(box);
+    }
+
     void open() {
-        if (panel != null || !host.ready()) return;
-        controls.holdOff(); // the game goes on under the panel, and nobody watches a held button there
-        LinearLayout box = new LinearLayout(context);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setLayoutDirection(L.direction());
-        int right = dp(8);
-        WindowInsets insets = root.getRootWindowInsets();
-        if (insets != null) right += insets.getInsets(WindowInsets.Type.displayCutout()).right;
-        box.setPadding(dp(8), dp(8), right, dp(8));
+        LinearLayout box = begin();
+        if (box == null) return;
         label(box, L.t("القائمة السريعة", "Quick settings"), 16);
         button(box, L.t("إغلاق", "Close"), () -> {});
         label(box, L.t("مستوى صوت اللعبة", "Game volume"), 14);
@@ -115,7 +131,8 @@ final class QuickPanel {
         box.addView(volume);
         button(box, controls.touchHidden() ? L.t("إظهار أزرار اللمس", "Show touch controls") : L.t("إخفاء أزرار اللمس", "Hide touch controls"), host::toggleTouch);
         boolean on = host.indicators();
-        button(box, on ? L.t("إخفاء مؤشرات الجهاز", "Hide device indicators") : L.t("إظهار مؤشرات الجهاز", "Show device indicators"), () -> host.indicators(!on));
+        button(box, on ? L.t("إخفاء القراءات", "Hide the readings") : L.t("إظهار القراءات", "Show the readings"), () -> host.indicators(!on));
+        if (on) button(box, L.t("اختيار القراءات", "Choose the readings"), this::readings);
         PerfOverlay overlay = host.overlay();
         if (overlay != null) {
             button(box, L.t("لوحة القياس: سطر واحد", "Measurement panel: one line"), () -> overlay.choose(PanelLayout.LINE));
@@ -129,6 +146,23 @@ final class QuickPanel {
             "Measurement panel and frame-time graph: turn it on under Graphics & Performance, then restart the game."), 12);
         label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة وحد الإطارات والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من التطبيق قبل تشغيل اللعبة.",
             "These change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver are changed in the app before starting the game."), 12);
+        show(box);
+    }
+
+    /** An empty panel to fill, null: not now. */
+    private LinearLayout begin() {
+        if (panel != null || !host.ready()) return null;
+        controls.holdOff(); // the game goes on under the panel, and nobody watches a held button there
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(L.direction());
+        int right = dp(8);
+        WindowInsets insets = root.getRootWindowInsets();
+        if (insets != null) right += insets.getInsets(WindowInsets.Type.displayCutout()).right;
+        box.setPadding(dp(8), dp(8), right, dp(8));
+        return box;
+    }
+    private void show(LinearLayout box) {
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(0xee18212b);
         scroll.setClickable(true); // a finger on the panel presses nothing under it
