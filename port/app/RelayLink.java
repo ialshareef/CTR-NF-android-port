@@ -66,7 +66,7 @@ final class RelayLink implements AutoCloseable {
     private final boolean[] here = new boolean[256];
     private final java.util.List<ServerSocket> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Who tells a phone how it is seen from outside; null: everything over the relay (tests). */
-    static volatile String stun = "stun.cloudflare.com:3478";
+    static volatile String stun = "stun.cloudflare.com:3478,turn.cloudflare.com:3478";
     private volatile DirectPath direct;
     /** Of these messages, straight to the other phones. */
     volatile long straight;
