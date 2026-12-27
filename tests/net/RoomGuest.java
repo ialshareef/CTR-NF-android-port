@@ -12,15 +12,17 @@ public final class RoomGuest {
         byte[] t = Qr.find(g, w, h, w); WifiClient.Link l = t == null ? null : WifiClient.Link.of(new String(t));
         if (l == null || l.secret == null) { say("no internet room's code in the picture"); System.exit(1); }
         RelayLink r = new RelayLink(new URI(a[0]), l.secret, false, new int[] {l.port, LanServer.LOBBY}, RoomGuest::say);
+        Path d = Paths.get(a[2]);
+        if (!Files.exists(d.resolve("key.pem"))) { // kept: back in the same room, also after its race has begun
         WifiClient c = WifiClient.join(l, Socket::new, "key_check", a.length > 4 ? "CUSA14876" : "CUSA13795", "net-1"); c.leave(); // only for the host's key
         java.security.PublicKey k = java.security.KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.RSAPublicKeySpec(new java.math.BigInteger(1, c.modulus), java.math.BigInteger.valueOf(65537)));
-        Path d = Paths.get(a[2]);
         Files.write(d.resolve("key.pem"), ("-----BEGIN PUBLIC KEY-----\n" + java.util.Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(k.getEncoded()) + "\n-----END PUBLIC KEY-----\n").getBytes());
-        say("place " + r.me + ", port " + RelayLink.gamePort(r.me) + ", host " + c.host);
+        }
+        say("place " + r.me + ", port " + RelayLink.gamePort(r.me));
         long end = System.currentTimeMillis() + 1000L * Integer.parseInt(a[3]), m = 0;
         while (System.currentTimeMillis() < end && !r.over() && !Files.exists(d.resolve("ctl"))) {
             Thread.sleep(10_000); long n = r.messagesOut;
-            say("relay " + r.ping + " ms, " + (n - m) / 10 + " messages/s, " + r.bytesOut / 1024 + " KB out, " + r.bytesIn / 1024 + " KB in, " + r.dropped + " left out"); m = n;
+            say("relay " + r.ping + " ms, players " + r.trip() + " ms, " + (n - m) / 10 + " messages/s, " + r.bytesOut / 1024 + " KB out, " + r.bytesIn / 1024 + " KB in, " + r.dropped + " left out"); m = n;
         }
         r.close(); say("closed"); System.exit(0);
     }
