@@ -51,7 +51,7 @@ Good to know:
 - Large mods need room: the app asks for three times the file's size (six times for a RAR), and 200 MB more.
 - A mod is for one edition: a USA mod is refused on the European game. A mod that holds only game archives names no edition; the app says so.
 - **Tracks on the European game (from 1.4.0-beta.1):** files a track expects from the USA game are taken from your own game. This needs about 210 MB, removed
-  again when no mod needs it.
+  again when no mod needs it. On a phone this was tried with one track only, Neo Bowser City 1.3.1, and not in a whole race.
 - **Tracks locked for OCTR's PC version** are refused: only that program can open them. Ask the author for an unlocked copy.
 - The project ships none of these mods. Their authors' licences apply.
 

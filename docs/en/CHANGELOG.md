@@ -4,15 +4,18 @@
 
 ## 1.4.0-beta.1 (2026-12-27)
 
-**This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.3.0 and earlier versions; settings, saves, mods, touch layouts
-and game setup are kept. What is new since 1.3.0:
+**This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It has the same package name as 1.3.0, so it **replaces** 1.3.0 and earlier versions
+and cannot be installed beside them; settings, saves, mods, touch layouts and game setup are kept. **Going back** to 1.3.0 means uninstalling, which can erase
+the app's data, saves included: export your saves first. What is new since 1.3.0:
 
 - **Game language:** the texts and voices inside the game can have another language than the app. **Settings → Game language** offers those your
   edition has: English, French, German, Spanish, Italian and Arabic in the European one; English, French, Spanish and Portuguese in the USA one. It stays
   English until you choose, and saves are not touched.
-- **More tracks from files on the European game:** many tracks were made on the USA game and count on files the European one keeps elsewhere, so they never
-  finished loading. The app now takes those files from your own game (about 210 MB of storage while such a mod is on).
-- **Neo Bowser City** can be left without the game stopping (version 1.3.1 of the track). On the test phone it was loaded and left twice in one session.
+- **Added tracks on the European game:** a track made on the USA game can count on files the European one keeps elsewhere, and then never finishes loading.
+  The app now takes those files from your own game (about 210 MB of storage while such a mod is on). This was seen with two tracks only: Neo Bowser City,
+  which now loads on the test phone, and Baku Christmas, tried on OCTR's PC version only; its files are locked, so this app refuses it.
+- **Neo Bowser City** (version 1.3.1 of the track only) can be left without the game stopping. On the test phone it was loaded and left twice in one session,
+  on the European game. **Not tested:** driving it to the finish, repeated races or a long session, and the USA game on a phone.
 - **A load that will not finish says so:** it names the mod and the missing file and offers Exit Game or Wait. A load that is only slow is not affected.
 - **Clearer about mods:** a mod with missing files is marked. Tracks locked for OCTR's PC version are refused with that reason; they cannot be opened on
   Android.
