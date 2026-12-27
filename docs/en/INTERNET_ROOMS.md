@@ -66,6 +66,7 @@ One phone (REDMAGIC 9 Pro, Android 16) and one computer running OCTR's PC versio
 - **Through the relay:** joined, met in the lobby and raced on Crash Cove with matching clocks and places. About 210-245 ms, 30 FPS. Neither player drove three laps.
 - **Directly:** lobby and the start of a race, 3-8 ms. That is so low because both were on the same network; between two homes it will be higher.
 - **On 2026-12-28**, directly and with the app's present service: joined, met in the lobby and drove part of a race on Crash Cove together. 3-9 ms, loss 0%, 30 FPS.
+- **Your own service:** with an address typed in the app, the computer joined through the code alone and a race began. That address was this project's own relay; one in another account was not tried.
 - **With pretended routers on a computer:** ordinary home routers reach each other directly; two routers of the strict kind do not and stay on the relay.
 
 **Not tried:** two homes, two phones, more than two players, mobile data, and a whole race with the direct connection.
