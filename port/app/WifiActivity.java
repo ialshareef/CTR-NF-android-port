@@ -155,6 +155,7 @@ public final class WifiActivity extends Activity {
             requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, NOTICE); // the room works without it too
     }
     private void open() { notice(); work(() -> WifiSession.open(this)); }
+    private void openFar() { notice(); work(() -> WifiSession.openFar(this)); }
     private void join(String text) {
         WifiClient.Link l = WifiClient.Link.of(text);
         if (l == null) { said = L.t("هذا ليس رمز غرفة من هذا التطبيق.", "This is not a room code of this app."); refresh(); return; }
@@ -177,7 +178,7 @@ public final class WifiActivity extends Activity {
         join(c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(this)));
     }
     private String link(WifiSession s) throws LanRoom.Refused {
-        return new WifiClient.Link(s.place.address, s.server.httpPort, s.room.codeKey(), WifiClient.print(s.server.modulus())).toString();
+        return new WifiClient.Link(s.place.address, s.server.httpPort, s.room.codeKey(), WifiClient.print(s.server.modulus()), s.secret).toString();
     }
     private void play(WifiSession s) {
         if (SaveBackup.busy.get()) { said = L.t("عملية حفظ أخرى جارية", "Another save operation is running"); refresh(); return; }
@@ -204,7 +205,7 @@ public final class WifiActivity extends Activity {
         page.setPadding(dp(20), dp(12), dp(20), dp(20));
         scroll.addView(page);
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        TextView head = text(L.t("غرفة الواي فاي", "Wi-Fi Room").toUpperCase(L.locale()), 26, Look.WHITE);
+        TextView head = text((s != null && s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
         Look.title(head);
         if (!said.isEmpty()) text(said, 14, Look.WARN);
         if (working) text(L.t("لحظة…", "One moment…"), 14, Look.SKY);
@@ -223,6 +224,13 @@ public final class WifiActivity extends Activity {
         c.setEnabled(g.ready() && !working);
         text(L.t("على كل لاعب نسخته من اللعبة، من المنطقة نفسها. لغرف الواي فاي حفظ منفصل: حفظك الأصلي لا يُقرأ ولا يُغيَّر. المودات متوقفة في الغرفة.",
             "Every player needs their own copy of the game, of the same region. Wi-Fi rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room."), 12, Look.GREY);
+        if (WifiSession.relay(this) != null) panel(() -> {
+            text(L.t("عبر الإنترنت (تجربة)", "Over the internet (trial)"), 17, Look.GOLD);
+            text(L.t("لأصدقاء في مكان آخر. أنشئ غرفة وانسخ رمزها وأرسله لهم، فيلصقونه هنا. البيانات مشفّرة وتمرّ عبر خدمة وسيطة لا تستطيع قراءتها.",
+                "For friends somewhere else. Create a room, copy its code and send it to them; they paste it here. What is sent is encrypted and passes through a relay that cannot read it."), 13, Look.WHITE);
+            Button far = big(L.t("إنشاء غرفة عبر الإنترنت", "Create internet room"), v -> openFar());
+            far.setEnabled(g.ready() && !working);
+        });
         a.requestFocus();
     }
     private void scanner() {

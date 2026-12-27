@@ -64,6 +64,9 @@ final class RelayLink implements AutoCloseable {
     private final boolean[] here = new boolean[256];
     private final java.util.List<ServerSocket> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile long messagesOut, bytesOut, bytesIn, dropped;
+    /** ms to the relay and back, -1 while unknown. */
+    volatile int ping = -1;
+    private volatile long asked;
 
     /** What waits to be sent, by player. Guarded by itself. */
     private final Map<Integer, ArrayDeque<byte[]>> waiting = new java.util.TreeMap<>();
@@ -74,7 +77,11 @@ final class RelayLink implements AutoCloseable {
         if (secret.length != 16) throw new IllegalArgumentException("secret");
         this.relay = relay; this.secret = secret.clone(); this.tcp = tcp.clone(); this.log = log;
         key = new SecretKeySpec(LanWire.sha256mac(secret, "CTRNF relay key".getBytes(StandardCharsets.US_ASCII)), "AES");
-        me = connect(host);
+        int place = 0;
+        for (int i = 1; place == 0; i++) try { place = connect(host); } // the first tries may meet Cloudflare on the wrong foot
+        catch (Refused | java.net.UnknownHostException e) { throw e; }
+        catch (IOException e) { if (i == 3) throw e; try { Thread.sleep(1000); } catch (InterruptedException x) { throw e; } }
+        me = place;
         try {
             if (me != 1) {
                 for (int port : tcp) listen(port);
@@ -89,6 +96,8 @@ final class RelayLink implements AutoCloseable {
     private static void run(String name, Runnable r) { Thread t = new Thread(r, name); t.setDaemon(true); t.start(); }
     private static void shut(java.io.Closeable c) { if (c != null) try { c.close(); } catch (IOException ignored) { } }
     boolean connected() { return out != null; }
+    /** Given up: a minute without the relay, or it no longer knows the room. */
+    boolean over() { return stopped; }
 
     // ---- the WebSocket (RFC 6455, client side) ----
     private int connect(boolean host) throws IOException {
@@ -115,16 +124,23 @@ final class RelayLink implements AutoCloseable {
             String[] first = headline(in).split(" ");
             int status = first.length > 1 && first[1].matches("[0-9]{3}") ? Integer.parseInt(first[1]) : 0;
             String accept = "", h;
-            while (!(h = headline(in)).isEmpty()) if (h.toLowerCase(java.util.Locale.ROOT).startsWith("sec-websocket-accept:")) accept = h.substring(21).trim();
-            if (status != 101) throw new Refused(status);
+            boolean words = false;
+            while (!(h = headline(in)).isEmpty()) {
+                String low = h.toLowerCase(java.util.Locale.ROOT);
+                if (low.startsWith("sec-websocket-accept:")) accept = h.substring(21).trim();
+                else if (low.startsWith("content-length:")) words = !low.substring(15).trim().equals("0");
+                else if (low.startsWith("transfer-encoding:")) words = true;
+            }
+            // the relay refuses without a word; "error code: 1042" and the like are Cloudflare's own, and pass
+            if (status != 101) { if (words || status >= 500 || status == 0) throw new IOException("the relay is not ready (" + status + ")"); throw new Refused(status); }
             if (!accept.equals(Base64.getEncoder().encodeToString(LanWire.hash("SHA-1", (nonce + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII))))) throw new IOException("not a WebSocket");
             input = in;
             byte[] hello = message(s.getOutputStream());
             String[] w = new String(hello, StandardCharsets.US_ASCII).split(" ");
             int k = text && w.length == 2 && w[0].equals("me") && w[1].matches("[1-8]") ? Integer.parseInt(w[1]) : 0;
-            if (k == 0 || host != (k == 1) || me != 0 && k != me) throw new IOException("the relay gave no place");
+            if (k == 0 || host != (k == 1) || had != 0 && k != had) throw new IOException("the relay gave no place");
             s.setSoTimeout(45_000); // a ping goes out every 15 seconds, so silence means the line is dead
-            line = s; out = s.getOutputStream();
+            line = s; out = s.getOutputStream(); had = k;
             if (stopped) throw new IOException("closed");
             return k;
         } catch (IOException | RuntimeException e) { shut(s); throw e; }
@@ -134,6 +150,7 @@ final class RelayLink implements AutoCloseable {
         for (int c; (c = in.read()) != '\n'; ) { if (c < 0 || b.length() > 4096) throw new IOException("no answer"); if (c != '\r') b.append((char) c); }
         return b.toString();
     }
+    private int had; // the place given the first time
     private DataInputStream input;
     private boolean text; // the kind of the message read last
     /** The next whole message; answers pings on the way. */
@@ -148,7 +165,7 @@ final class RelayLink implements AutoCloseable {
             input.readFully(d);
             if (op == 8) throw new IOException("closed by the relay");
             if (op == 9) { frame(o, 10, d); continue; }
-            if (op == 10) continue;
+            if (op == 10) { if (asked != 0) ping = (int) ((System.nanoTime() - asked) / 1_000_000); continue; }
             if (op != 0) text = op == 1;
             whole.write(d);
             if ((a & 128) != 0) return whole.toByteArray();
@@ -220,7 +237,7 @@ final class RelayLink implements AutoCloseable {
             synchronized (waiting) { if (waiting.isEmpty()) waiting.wait(1000); }
             Thread.sleep(GATHER_MS);
             o = out;
-            if (o != null && System.nanoTime() - pinged > 15_000_000_000L) { pinged = System.nanoTime(); frame(o, 9, new byte[0]); }
+            if (o != null && System.nanoTime() - pinged > 15_000_000_000L) { asked = pinged = System.nanoTime(); frame(o, 9, new byte[0]); }
             if (o == null) continue;
             synchronized (waiting) {
                 for (java.util.Iterator<Map.Entry<Integer, ArrayDeque<byte[]>>> i = waiting.entrySet().iterator(); i.hasNext(); ) {

@@ -35,7 +35,7 @@ import java.util.Properties;
  *  after AWAY_MS it is ended as "Exit Game" ends it: when its save folder has been quiet. Its saves are in a folder of
  *  their own (saves()), never the player's. */
 final class WifiSession {
-    static final String BUILD = "wifi-1"; // both sides must speak the same
+    static final String BUILD = "wifi-1", FAR_BUILD = "net-1"; // both sides must speak the same
     static final long AWAY_MS = 3 * 60_000, LOST_MS = LanRoom.GONE_MS;
     static volatile WifiSession current;
 
@@ -44,6 +44,9 @@ final class WifiSession {
 
     final Context app; final Place place; final String edition, name;
     final LanRoom room; final LanServer server; final WifiClient client; // room and server: the host's; client: a guest's
+    /** An internet room's way to the others; null in a Wi-Fi room. */
+    final RelayLink relay; final byte[] secret;
+    private long told;
     /** Why the room is over ("" while it is not): closed, gone, lost, moved, error. */
     volatile String over = "";
     /** Since when the host (or, for the host, the Wi-Fi) is out of reach; 0: it is not. uptime ms. */
@@ -60,7 +63,8 @@ final class WifiSession {
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
 
-    private WifiSession(Context c, Place p, String edition, String name, LanRoom room, LanServer server, WifiClient client) {
+    private WifiSession(Context c, Place p, String edition, String name, LanRoom room, LanServer server, WifiClient client, RelayLink relay, byte[] secret) {
+        this.relay = relay; this.secret = secret;
         app = c.getApplicationContext(); place = p; this.edition = edition; this.name = name; this.room = room; this.server = server; this.client = client;
     }
     boolean host() { return server != null; }
@@ -79,15 +83,63 @@ final class WifiSession {
         LanServer s;
         try { s = new LanServer(r, p.address, p.prefix, 8080, LanServer.LOBBY, k, WifiSession::log); }
         catch (java.net.BindException e) { s = new LanServer(r, p.address, p.prefix, 0, LanServer.LOBBY, k, WifiSession::log); } // 8080 is another app's
-        return new WifiSession(c, p, title, r.host().name, r, s, null).begin();
+        return new WifiSession(c, p, title, r.host().name, r, s, null, null, null).begin();
+    }
+
+    // ---- over the internet ----
+    /** The relay's address; null where this build has none, and then there are no internet rooms. */
+    static java.net.URI relay(Context c) {
+        try {
+            android.os.Bundle b = c.getPackageManager().getApplicationInfo(c.getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;
+            String s = b == null ? "" : b.getString("ctrnf.relay", "");
+            return s.startsWith("wss://") ? java.net.URI.create(s) : null;
+        } catch (android.content.pm.PackageManager.NameNotFoundException | IllegalArgumentException e) { return null; }
+    }
+    private static Place far() { Place p = new Place(); p.address = RelayLink.address(1); p.prefix = 24; return p; }
+    private static RelayLink reach(Context c, byte[] secret, boolean host, int port) throws IOException {
+        java.net.URI at = relay(c);
+        if (at == null) throw new IOException(L.t("لا تدعم هذه النسخة غرف الإنترنت.", "This version has no internet rooms."));
+        try { return new RelayLink(at, secret, host, new int[] {port, LanServer.LOBBY}, WifiSession::log); }
+        catch (RelayLink.Refused e) {
+            if (e.status == 404) throw new IOException(L.t("لا توجد غرفة بهذا الرمز الآن. تأكد أن المضيف ما زال في الغرفة.", "There is no room with this code now. Is the host still in it?"));
+            if (e.status == 409) throw new IOException(why("full"));
+            throw e;
+        }
+        catch (java.net.BindException e) { throw new IOException(L.t("يوجد تطبيق آخر يستعمل منافذ الغرفة على هذا الهاتف. أغلقه وحاول مجددًا.", "Another app on this phone uses the room's ports. Close it and try again.")); }
+        catch (IOException e) { log("relay: " + e); throw new IOException(L.t("تعذر الوصول إلى الخدمة. تحقق من الإنترنت.", "The service could not be reached. Check the internet connection.")); }
+    }
+    static synchronized WifiSession openFar(Context c) throws Exception {
+        leave();
+        String title = GameInfo.read(c).title;
+        LanRoom r = new LanRoom(playerName(c), title, FAR_BUILD, SystemClock::elapsedRealtime);
+        java.security.KeyPair k = LanWire.newKey();
+        Place p = far();
+        LanServer s;
+        try { s = new LanServer(r, p.address, p.prefix, 8080, LanServer.LOBBY, k, WifiSession::log); }
+        catch (java.net.BindException e) { s = new LanServer(r, p.address, p.prefix, 0, LanServer.LOBBY, k, WifiSession::log); }
+        byte[] secret = LanWire.random(16);
+        RelayLink l;
+        try { l = reach(c, secret, true, s.httpPort); } catch (IOException e) { s.close(); throw e; }
+        return new WifiSession(c, p, title, r.host().name, r, s, null, l, secret).begin();
+    }
+    private static WifiSession joinFar(Context c, WifiClient.Link to) throws Exception {
+        String title = GameInfo.read(c).title;
+        RelayLink l = reach(c, to.secret, false, to.port);
+        try {
+            WifiClient w = WifiClient.join(to, Socket::new, playerName(c), title, FAR_BUILD);
+            WifiSession s = new WifiSession(c, far(), title, w.name, null, null, w, l, to.secret);
+            s.shown = w.room;
+            return s.begin();
+        } catch (Exception e) { l.close(); throw e; }
     }
     static synchronized WifiSession join(Context c, WifiClient.Link l) throws Exception {
         leave();
+        if (l.secret != null) return joinFar(c, l);
         Place p = place(c);
         if (p == null) throw new IOException(L.t("لا توجد شبكة واي فاي. اتصل بالشبكة نفسها التي عليها المضيف.", "No Wi-Fi. Connect to the same network as the host."));
         String title = GameInfo.read(c).title;
         WifiClient w = WifiClient.join(l, () -> p.network != null ? p.network.getSocketFactory().createSocket() : new Socket(), playerName(c), title, BUILD);
-        WifiSession s = new WifiSession(c, p, title, w.name, null, null, w);
+        WifiSession s = new WifiSession(c, p, title, w.name, null, null, w, null, null);
         s.shown = w.room;
         return s.begin();
     }
@@ -107,7 +159,10 @@ final class WifiSession {
         s.stopped = true;
         s.quit("the room was left");
         if (s.server != null) s.server.close();
-        else if (s.over.isEmpty()) new Thread(() -> { try { s.client.leave(); } catch (Exception ignored) { } }, "wifi-bye").start();
+        if (s.relay != null || s.server == null) new Thread(() -> {
+            if (s.server == null && s.over.isEmpty()) try { s.client.leave(); } catch (Exception ignored) { }
+            if (s.relay != null) s.relay.close();
+        }, "wifi-bye").start();
         s.locks(false);
         s.tell();
     }
@@ -154,6 +209,7 @@ final class WifiSession {
         return null;
     }
     private boolean here() {
+        if (relay != null) return relay.connected();
         try { return NetworkInterface.getByInetAddress(place.address) != null; } catch (IOException e) { return false; }
     }
 
@@ -173,7 +229,7 @@ final class WifiSession {
             room.sweep();
             room.playing(room.host(), game);
             reached = here();
-            Place now = reached ? null : place(app);
+            Place now = reached || relay != null ? null : place(app);
             if (now != null && !now.address.equals(place.address)) why = "moved"; // the code and every guest have the old address
         } else try { shown = client.state(game); }
         catch (WifiClient.No e) { why = e.why.isEmpty() || e.why.equals("code") ? "error" : e.why; }
@@ -181,7 +237,8 @@ final class WifiSession {
         if (stopped) return;
         long at = SystemClock.elapsedRealtime();
         if (reached != (lostSince == 0)) { lostSince = reached ? 0 : at; log(reached ? "reached again" : host() ? "the Wi-Fi is gone" : "the host does not answer"); tell(); }
-        if (lostSince != 0 && at - lostSince > LOST_MS) why = "lost";
+        if (lostSince != 0 && at - lostSince > LOST_MS || relay != null && relay.over()) why = "lost";
+        if (relay != null && at - told > 30_000) { told = at; log("relay: " + relay.ping + " ms there and back, " + relay.messagesOut + " messages, " + relay.bytesOut / 1024 + " KB out, " + relay.bytesIn / 1024 + " KB in, " + relay.dropped + " late ones left out"); }
         if (!why.isEmpty()) {
             log("the room is over: " + why);
             over = why;
@@ -246,6 +303,7 @@ final class WifiSession {
         e.put("BB_USER_NAME", name);
         e.put("BB_ONLINE_KEYHASH", host() ? room.host().key : client.key);
         e.put("BB_ONLINE_FRIENDS", String.join(",", others));
+        if (relay != null) e.put("BB_ONLINE_PORT", String.valueOf(RelayLink.gamePort(relay.me)));
         e.put("BB_ONLINE_RELAYS", "0");
         e.put("BB_ONLINE_EOS", "0");
         e.put("BB_NET_TRACE", "1");
@@ -328,6 +386,7 @@ final class WifiSession {
     String banner() {
         if (!over.isEmpty()) return why(over) + " " + L.t("يمكنك الخروج من اللعبة.", "You can leave the game.");
         if (lostSince == 0) return null;
+        if (relay != null && !relay.connected()) return L.t("انقطع الإنترنت. ننتظر عودته…", "The internet connection is lost. Waiting for it to come back…");
         return host() ? L.t("انقطع الواي فاي. ننتظر عودته…", "Wi-Fi lost. Waiting for it to come back…") : L.t("المضيف لا يستجيب. ننتظر عودته…", "The host does not answer. Waiting…");
     }
 }

@@ -39,6 +39,10 @@ public final class WifiTest {
             check("the code's text: " + qr.length() + " letters", qr.length() == 58 && qr.equals(WifiClient.Link.of(" " + qr + "\n").toString()));
             check("the drawn code leads to the same place", qr.equals(new String(Qr.read(Qr.draw(qr.getBytes())))));
             for (String bad : new String[] {null, "", "https://example.com", "CTRNF1:", "CTRNF1:AAAA", qr.substring(0, 50), qr + "AAAA", "CTRNF1:####" + qr.substring(11)}) check("no code: " + bad, WifiClient.Link.of(bad) == null);
+            String far = new WifiClient.Link(RelayLink.address(1), 8080, l.code, l.print, Arrays.copyOf(l.print, 16)).toString();
+            WifiClient.Link away = WifiClient.Link.of(far);
+            check("an internet room's code: " + far.length() + " letters", far.startsWith("CTRNF2:") && far.length() == 74 && away.toString().equals(far) && away.host.equals(RelayLink.address(1)) && far.equals(new String(Qr.read(Qr.draw(far.getBytes())))));
+            check("no mixed codes", WifiClient.Link.of(far.replace("F2", "F1")) == null && WifiClient.Link.of(qr.replace("F1", "F2")) == null && WifiClient.Link.of(new WifiClient.Link(RelayLink.address(1), 80, l.code, l.print).toString()) == null);
             check("a public address is refused", WifiClient.Link.of(new WifiClient.Link(InetAddress.getByName("8.8.8.8"), 80, l.code, l.print).toString()) == null);
 
             WifiClient one = WifiClient.join(l, d, "Sara K", GameInfo.USA, "b1"), two = WifiClient.join(l, d, "sara_k", GameInfo.USA, "b1");
