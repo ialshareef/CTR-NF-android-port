@@ -1,0 +1,10 @@
+{
+  "versionCode": 45,
+  "versionName": "1.4.0-beta.2",
+  "channel": "beta",
+  "apk": "CTR-NF-Android-1.4.0-beta.2.apk",
+  "sha256": "5910b5a336308955fa8a5e81655087f69d93eb6ccdc386a039eddfcd39d81bcc",
+  "size": 10809461,
+  "minSdk": 30,
+  "notes": "https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.0-beta.2"
+}
