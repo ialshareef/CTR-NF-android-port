@@ -129,7 +129,26 @@ public final class MainActivity extends Activity {
             + "; display " + Display.describe(Mods.load(Display.state(this))) + (present.isEmpty() ? "" : " " + present));
         attachMonitor();
         evenRefresh();
+        if (wifi()) {
+            wifiNote = new TextView(this);
+            wifiNote.setTextColor(0xffffffff);
+            wifiNote.setBackgroundColor(0xc0803000);
+            wifiNote.setPadding(dp(14), dp(6), dp(14), dp(6));
+            root.addView(wifiNote, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+            room = WifiSession.current;
+            if (room != null) room.watch(note);
+            note.run();
+        }
     }
+    // ---- a game in a Wi-Fi room: it is never stopped ----
+    private TextView wifiNote;
+    private WifiSession room;
+    private final Runnable note = () -> {
+        String s = room == null ? null : room.banner();
+        wifiNote.setVisibility(s == null || ending != null ? View.GONE : View.VISIBLE);
+        if (s != null) wifiNote.setText(s);
+    };
+    private static boolean wifi() { return Game.current != null && Game.current.wifi; }
 
     /** 45 frames a second only spread evenly over a refresh rate that is a multiple of 45. The window asks for one when the
      *  screen has it, as any app may; the phone decides, its settings stay as they are, and other limits ask for nothing. */
@@ -256,6 +275,7 @@ public final class MainActivity extends Activity {
         if (exiting) return; // the game runs on until it is ended
         final boolean away = !visible || !focused || menu;
         if (away) controls.release();
+        if (wifi() && WifiSession.current != null) WifiSession.current.away(!visible);
         if (Game.current != null) Game.current.pause(away, menu ? "a menu of the app is open" : !visible ? "the game screen left the front" : !focused ? "another window took the focus" : "the game screen is in front");
         if (indicators != null) indicators.paused();
     }
@@ -311,7 +331,7 @@ public final class MainActivity extends Activity {
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
         final int[] chosen = {0};
-        new Popup(this).setTitle(L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
+        new Popup(this).setTitle(wifi() ? L.t("اللعبة مستمرة: لا إيقاف في غرفة الواي فاي", "The game goes on: no pause in a Wi-Fi room") : L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
             .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
                 if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
                 if (chosen[0] == 2) { confirmExit(); return; }
@@ -392,6 +412,7 @@ public final class MainActivity extends Activity {
         super.onDestroy();
         if (receiver != null) { unregisterReceiver(receiver); receiver = null; }
         if (indicators != null) { indicators.stop(); indicators = null; }
+        if (room != null) room.unwatch(note);
         Game game = Game.current;
         if (game != null) { game.whenEnded(null); game.whenRacing(null); game.whenStuck(null); }
         if (isFinishing() && game != null) { game.kill(); Game.current = null; }
@@ -399,6 +420,7 @@ public final class MainActivity extends Activity {
 
     private void showEnd() {
         Game g = Game.current;
+        if (room != null && room.ended.equals("away")) { showEnd(L.t("أُغلقت لعبة الواي فاي لأنك ابتعدت عنها 3 دقائق. حفظ الغرفة سليم.", "The Wi-Fi game was closed: you were away for 3 minutes. The room's save was written first."), g.shownLog()); return; }
         showEnd((g.driverNote != null ? g.driverNote + "\n" : "") + g.meaning() + " (" + g.code + ")", g.shownLog());
     }
     private void showEnd(String title, String log) {

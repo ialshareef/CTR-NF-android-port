@@ -1,0 +1,85 @@
+# Wi-Fi race (beta)
+
+**English** · [العربية](../ar/WIFI_MULTIPLAYER.md)
+
+Race friends in the same place, each on their own phone. One phone opens a room and the others scan its code. It needs no
+internet, no account and no public server. From **1.4.0-beta.2**.
+
+> **This is a first test.** What was tried, and what was not, is listed below. Please [tell us how it went](#send-us-your-notes).
+
+## What you need
+- **The same app version** (1.4.0-beta.2) on every Android phone.
+- **Your own copy of the game on each phone**, update 1.21, all of the **same region**: all USA (CUSA13795) or all Europe (CUSA14876).
+- **The same Wi-Fi**, or the hotspot of one of the phones. Guest networks often keep devices apart; those do not work.
+- Up to 8 players fit in a room. Only 2 were ever tried.
+
+## Start a race
+**The host**
+1. Main menu → **Wi-Fi race (beta)** → **Create room**. A code appears.
+2. When everyone is in and ready, press **Start race**. The game opens on every phone.
+3. In the game: **Online → Private Match → Go to Lobby**. Wait there until the others have joined, then start.
+
+**Everyone else**
+1. Main menu → **Wi-Fi race (beta)** → **Join: scan the code**, and point the camera at the host's screen. Without a camera, use
+   **Paste a copied code**.
+2. Press **Ready** and wait. The game opens by itself when the host starts.
+3. In the game: **Online**, then the **friends list**, the host's name, **Join**.
+
+The first time, the game may show its own agreements and an empty save: a room has a save of its own.
+
+**Tip:** when the first racer finishes, the game gives everyone else 20 seconds. If that is too short, the host can choose
+**Game Settings → Difficulty → No AI** in the lobby.
+
+## Good to know
+- **Your main save is neither read nor changed.** Rooms use a separate save.
+- **Mods are off** in a room and the game runs at 30 FPS, so that all play the same game.
+- **There is no pause.** If you leave the game it goes on, silent. After 3 minutes away it is closed.
+- **If Wi-Fi drops during a race, the players are separated** and each goes on alone. Meet again in a new Private Match; the app need not be restarted.
+- A code is valid for 10 minutes. The host can make a new one.
+- If the Wi-Fi has no internet, turn mobile data off before the race.
+- It warms the phone: the test phone reached 45.6 °C on its surface after several races in a row. Take breaks.
+
+## Privacy and safety
+- The host's phone is the server, only while its room is open, and only for its own Wi-Fi.
+- Only someone who has the code can join. Show it only to people you want in the room.
+- The camera is used only to read the code. Pictures are neither kept nor sent.
+- **Not hidden:** the game's own traffic. Someone recording the same Wi-Fi could see player names. Use a network you trust.
+- The game's files are not changed. While a room's game runs, the app changes it in memory only, so that it signs in at the host's phone.
+
+## What was tried
+One phone (REDMAGIC 9 Pro, Android 16) with one computer running OCTR's PC version, USA edition, same Wi-Fi. This was a separate test app
+with the same Wi-Fi code; see the release notes for what was tried with the published file.
+- The code was scanned with the camera; joining, ready and leaving work.
+- A three-lap race on Crash Cove: the player on the phone finished first. The computer's kart was driven by a script and did not finish.
+- An incoming app call in the middle of that race: 39 seconds away, and the race went on.
+- Wi-Fi lost for about 15 seconds in a race: no crash, but the players were separated.
+
+**Not tried:** two phones with each other, more than two players, a phone's hotspot, the European edition, a phone call, other phones, cups, battles, and long sessions.
+
+## Next: play over the internet
+This is a plan, **not a promise, and has no date**.
+1. **Now:** make Wi-Fi races dependable with your reports, first of all between two phones.
+2. **Then:** more players, other modes, and coming back after a lost connection.
+3. **Later:** racing friends over the internet by a room code. This needs either permission from an existing community service or a service of our
+   own, with its costs, safety and moderation. We have asked one community project for permission and will not connect to it without a yes.
+
+There is no internet play in this version.
+
+## Send us your notes
+[Open an issue](https://github.com/ialshareef/CTR-NF-android-port/issues/new/choose) or write in the
+[Discord community](https://discord.gg/XZSWypEPZ7). Please say:
+- the phones (model and Android version), and who was the host;
+- the game's region, and the number of players;
+- home Wi-Fi or a hotspot;
+- how far you came: scan, room, lobby, race, finish;
+- what went wrong, and when.
+
+Never send game files, saves or a room code.
+
+## For developers
+- The room and its server: `LanRoom`, `LanServer`, `LanWire`. Joining: `WifiClient`, `Qr`, `WifiCamera`. The room's life and screen: `WifiSession`,
+  `WifiService`, `WifiActivity`. One start's memory patch: `WifiPatch`, `WifiNames`. All in `port/app`; tests in `tests/wifi`.
+- The code holds the host's private address, a port, a random 128-bit value and half of the SHA-256 of the host's key. Requests and answers are proved with HMAC.
+- The server is this project's own code (GPL-2.0-or-later). What the game expects was learned from OCTR's GPL client code, our own logs and
+  reading the game on our own copy. The author had earlier studied a public PS4 server whose licence forbids competing products; none of its code
+  is used or included.

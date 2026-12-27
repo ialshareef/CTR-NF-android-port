@@ -2,6 +2,18 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.0-beta.2 (2026-12-27)
+
+**This is a beta.** It installs over 1.4.0-beta.1, 1.3.0 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so
+export your saves first.
+
+- **Wi-Fi race (beta):** race friends on the same Wi-Fi, each on their own phone. One opens a room, the others scan its code. No internet, no account and no
+  public server. Rooms have a save of their own, so your main save is not touched. **Two phones with each other were not tried yet:** it was tried with one
+  phone and one computer. How it works, its limits and what comes next: [Wi-Fi race](WIFI_MULTIPLAYER.md).
+- New permissions, used only for rooms: the camera (to read the code), notifications (while a room is open), Wi-Fi state, and a background service that keeps a room open.
+
+There is no internet play. The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
+
 ## 1.4.0-beta.1 (2026-12-27)
 
 **This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It has the same package name as 1.3.0, so it **replaces** 1.3.0 and earlier versions

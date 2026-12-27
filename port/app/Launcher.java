@@ -950,6 +950,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         Properties gr = Mods.load(Mods.graphicsState(this));
         boolean look = broken > 0 || !g.ready() || !Drivers.fine(this, active) && !active.equals(Drivers.BUNDLED) || testProgress != null;
         playButton(g);
+        button(L.t("سباق واي فاي (تجريبي)", "Wi-Fi race (beta)"), v -> { if (steady()) startActivity(new Intent(this, WifiActivity.class)); });
         if (look) playStatus(g);
         adviseGraphics();
         int pads = Gamepad.connected().size();

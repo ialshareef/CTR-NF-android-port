@@ -84,7 +84,14 @@ final class Game {
     static File socket(Context c) { return new File(c.getFilesDir(), "p.sock"); } // short: sockaddr_un holds 108 bytes
     static File logFile(Context c) { return new File(c.getExternalFilesDir(null), "game.log"); }
 
+    /** Started for a Wi-Fi room (WifiSession): it is never stopped by the app, only silenced. */
+    final boolean wifi;
+
     Game(Context c, String mode) throws Exception {
+        wifi = WifiSession.plain(mode);
+        WifiSession session = WifiSession.current;
+        if (wifi && session == null) throw new java.io.IOException(L.t("انتهت الغرفة.", "The room is over."));
+        Map<String, String> room = wifi ? session.env() : null;
         if (SaveBackup.busy.get()) throw new java.io.IOException(L.t("عملية حفظ أخرى جارية", "Another save operation is running"));
         context = c.getApplicationContext();
         this.mode = mode;
@@ -174,13 +181,15 @@ final class Game {
             }
             // The user's mods and graphics settings (Mods.java; nothing with the defaults). "MODS=0" leaves them out.
             if (!java.util.Arrays.asList(words).contains("MODS=0")) {
+                Mods.room = wifi;
                 Mods.Plan plan = Mods.plan(c, this::line);
                 env.putAll(plan.env);
                 fpsLimit = plan.fpsLimit;
                 modsApplied = plan.applied;
                 loading.brought.putAll(plan.brought);
                 if (monitor != null) { monitor.now.put("render_setting", plan.renderResolution + "p"); monitor.fpsLimit = plan.fpsLimit; }
-                if (plan.patches != null) { b.command().add("--patches"); b.command().add(plan.patches.getPath()); }
+                File patches = wifi ? session.patches(plan.patches) : plan.patches;
+                if (patches != null) { b.command().add("--patches"); b.command().add(patches.getPath()); }
             }
             for (int i = 1; i < words.length; ++i) {
                 final int eq = words[i].indexOf('=');
@@ -188,6 +197,7 @@ final class Game {
                 // Tests by adb only: "BB_ENV_NAME=value" also sets NAME (the CPU emulator's FEX_* or the driver's TU_DEBUG).
                 if (words[i].startsWith("BB_ENV_") && eq > 7) env.put(words[i].substring(7, eq), words[i].substring(eq + 1));
             }
+            if (wifi) env.putAll(room); // last: nothing leads out of the room
             // Optional game patches (off unless asked): "PATCHES=name" passes boot/patches-name.bin, compiled on the PC by
             // OCTR's scripts/patches.py from the user's own executable (analysis/CTR_GAME_PATCHES_TEST.md).
             for (int i = 1; i < words.length; ++i) {
@@ -357,8 +367,12 @@ final class Game {
     }
 
     // ---- the activity, on the main thread ----
-    void volume(float v) { sound.volume(v); }
-    float volume() { return sound.volume(); }
+    private float loud = 1;
+    private boolean hushed;
+    void volume(float v) { loud = v; sound.volume(hushed ? 0 : v); }
+    float volume() { return loud; }
+    /** Silent, with the chosen volume kept. */
+    void hush(boolean on) { hushed = on; sound.volume(on ? 0 : loud); }
 
     void whenEnded(Runnable r) { onEnd = r; if (ended && r != null) r.run(); }
     boolean running() { return !ended; }
@@ -366,7 +380,7 @@ final class Game {
     /** Stops or continues the whole program, sound first: what is still in the pipe is not played into the silence. */
     /** why: for the monitor's events and the game's log. */
     void pause(boolean on, String why) {
-        if (ended || on == stopped) return;
+        if (ended || on == stopped || wifi) return; // the others in the room go on
         stopped = on;
         spansPause = true;
         fps = -1; // the speed before the pause is not the speed now

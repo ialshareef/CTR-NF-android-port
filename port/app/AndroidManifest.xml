@@ -4,10 +4,19 @@
      downloads from their developers' GitHub releases (DriverSources.java); no online play.
      REQUEST_INSTALL_PACKAGES: to hand a checked update to Android's installer, which asks the user. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ctrnf.testapp" android:versionCode="44" android:versionName="1.4.0-beta.1">
+    package="dev.ctrnf.testapp" android:versionCode="45" android:versionName="1.4.0-beta.2">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Wi-Fi rooms: the QR code, the room that stays open, the game that goes on behind a dark screen. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- extractNativeLibs: the program must be a file in nativeLibraryDir, the only place a modern app may execute from. -->
@@ -25,5 +34,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".WifiActivity" android:exported="false" android:theme="@style/Start"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|locale|layoutDirection" />
+        <service android:name=".WifiService" android:exported="false" android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

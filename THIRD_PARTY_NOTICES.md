@@ -34,6 +34,12 @@ The complete corresponding source of each APK is attached to the same GitHub Rel
 `CTR-NF-Android-<version>-source.tar.xz`. It holds the exact trees the APK's libraries were compiled from, plus this
 repository's patches, app source and build scripts. To build it yourself, see [SOURCE.md](SOURCE.md).
 
+## Wi-Fi rooms (from 1.4.0-beta.2)
+
+The room server, the joining code and the QR code (`Lan*.java`, `Wifi*.java`, `Qr.java` in `port/app`) are this project's own code, GPL-2.0-or-later.
+What the game expects was learned from OCTR's GPL client code, our own logs and reading the game on our own copy. The author had earlier studied a public PS4 server
+whose licence forbids competing products; none of its code is used or included. No third-party library was added.
+
 ## Backgrounds of the start screen
 
 `menu_default_bg.jpg` and `page_default_bg.jpg` were made with an AI image tool for this project. They are not official art of the game.

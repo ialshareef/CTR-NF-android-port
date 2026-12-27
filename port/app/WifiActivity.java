@@ -1,0 +1,388 @@
+package dev.ctrnf.testapp;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+
+/** The Wi-Fi room's screen: open a room and show its QR code, or scan one; who is in it; start the race. The room itself is
+ *  WifiSession: it goes on when this screen is gone. */
+public final class WifiActivity extends Activity {
+    private static final int CAMERA = 1, NOTICE = 2;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final Runnable changed = this::refresh, second = this::second;
+    private FrameLayout root;
+    private LinearLayout page;
+    private WifiCamera camera;
+    private TextView left;
+    private WifiSession on;
+    private String drawn = "", said = "";
+    private boolean front, scanning, working, answered;
+    private final Set<String> asking = new HashSet<>();
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private boolean wide() { return getResources().getConfiguration().screenWidthDp >= 600; }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Launcher.keepCrashes(this);
+        L.init(this);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        root = new FrameLayout(this);
+        root.setBackground(Look.glass(0xff17346e, Look.NIGHT, 0, 0, 0));
+        root.setLayoutDirection(L.direction());
+        root.setOnApplyWindowInsetsListener((v, i) -> { android.graphics.Insets b = i.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout()); v.setPadding(b.left, b.top, b.right, b.bottom); return i; });
+        getWindow().setDecorFitsSystemWindows(false);
+        setContentView(root);
+        PadFocus.frame(root, () -> { });
+    }
+    @Override protected void onResume() { super.onResume(); front = true; drawn = ""; service(); refresh(); second(); }
+    /** Android is told of the open room (WifiService); again on each return here, in case it was refused before. */
+    private void service() {
+        if (WifiSession.current != null && !isFinishing()) try { WifiService.start(this); } catch (RuntimeException e) { WifiSession.log("no service: " + e.getClass().getSimpleName()); }
+    }
+    @Override protected void onPause() { super.onPause(); front = false; ui.removeCallbacks(second); if (camera != null) camera.stop(); }
+    @Override protected void onDestroy() { super.onDestroy(); follow(null); }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
+    @Override public boolean dispatchKeyEvent(KeyEvent e) { return super.dispatchKeyEvent(PadFocus.translate(e)); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); drawn = ""; refresh(); }
+    @Override public void onBackPressed() {
+        if (scanning) { scan(false); return; }
+        if (WifiSession.current == null) { finish(); return; }
+        new Popup(this).setTitle(L.t("مغادرة الغرفة؟", "Leave the room?"))
+            .setMessage(WifiSession.current.host() ? L.t("تُغلق الغرفة عند جميع اللاعبين.", "The room closes for all players.") : "")
+            .setPositiveButton(L.t("مغادرة", "Leave"), (d, w) -> leave()).setNegativeButton(L.t("البقاء", "Stay"), null).show();
+    }
+    private void leave() {
+        WifiService.stop(this);
+        new Thread(() -> { WifiSession.leave(); ui.post(this::refresh); }, "wifi-leave").start();
+    }
+    private void follow(WifiSession s) {
+        if (on == s) return;
+        if (on != null) on.unwatch(changed);
+        on = s;
+        answered = false;
+        asking.clear();
+        if (s != null) s.watch(changed);
+    }
+
+    // ---- the room's changes ----
+    private void second() {
+        ui.removeCallbacks(second);
+        if (!front) return;
+        WifiSession s = WifiSession.current;
+        if (left != null && s != null && s.host()) {
+            long ms = s.room.codeLeft();
+            left.setText(ms > 0 ? L.t("ينتهي الرمز بعد ", "The code runs out in ") + L.ltr(ms / 60_000 + ":" + String.format(java.util.Locale.US, "%02d", ms / 1000 % 60)) : L.t("انتهى الرمز. اصنع رمزًا جديدًا.", "The code has run out. Make a new one."));
+            if (ms == 0 && !drawn.contains("|out")) refresh();
+        }
+        ui.postDelayed(second, 1000);
+    }
+    private void refresh() {
+        if (isFinishing() || isDestroyed()) return;
+        WifiSession s = WifiSession.current;
+        follow(s);
+        if (s != null && s.over.isEmpty() && front) {
+            Map<String, Object> room = MiniJson.object(MiniJson.parse(s.json()));
+            boolean started = MiniJson.text(room, "state").equals("started");
+            if (s.host() && started && answered && !working && !s.busy()) { // back from the game: the room is open again
+                for (LanRoom.Player p : s.room.players()) if (!p.host) s.room.ready(p, p.kind.equals(LanRoom.PC));
+                s.room.start(false);
+                started = false;
+            }
+            if (!started) answered = false;
+            else if (!answered && !s.busy() && s.lostSince == 0) { answered = true; play(s); }
+            if (s.host()) for (LanRoom.Player p : s.room.players()) if (p.asked && asking.add(p.name)) computer(s, p.name);
+        }
+        String now = (s == null ? "none" : s.json() + s.over + (s.lostSince != 0) + s.busy() + (s.host() ? s.room.computers() + s.room.code().substring(0, 4) + (s.room.codeLeft() == 0 ? "|out" : "") : "")) + scanning + working + said;
+        if (now.equals(drawn) || !front) return;
+        drawn = now;
+        build(s);
+    }
+    private void computer(WifiSession s, String name) {
+        new Popup(this).setTitle(L.t("حاسوب يطلب الانضمام", "A computer asks to join")).setMessage(L.ltr(name))
+            .setPositiveButton(L.t("اسمح", "Allow"), (d, w) -> s.room.answer(name, true)).setNegativeButton(L.t("ارفض", "Refuse"), (d, w) -> s.room.answer(name, false))
+            .setOnCancelListener(d -> s.room.answer(name, false)).setOnDismissListener(d -> asking.remove(name)).show();
+    }
+
+    // ---- what the buttons do ----
+    private interface Work { void run() throws Exception; }
+    /** On a thread; an error is shown on this screen. */
+    private void work(Work w) {
+        if (working) return;
+        working = true;
+        said = "";
+        refresh();
+        new Thread(() -> {
+            String why = "";
+            try { w.run(); }
+            catch (WifiClient.No e) { why = WifiSession.why(e.why); }
+            catch (java.net.SocketTimeoutException | java.net.ConnectException | java.net.NoRouteToHostException e) { why = L.t("تعذر الوصول إلى المضيف. تأكدا أنكما على شبكة الواي فاي نفسها، وأنها لا تعزل الأجهزة (مثل شبكات الضيوف).", "The host could not be reached. Be on the same Wi-Fi, one that does not keep devices apart (as guest networks do)."); }
+            catch (Exception | OutOfMemoryError e) { why = e.getMessage() == null ? e.toString() : e.getMessage(); WifiSession.log(e.getClass().getSimpleName()); }
+            final String say = why;
+            ui.post(() -> {
+                working = false;
+                said = say;
+                service();
+                refresh();
+            });
+        }, "wifi-work").start();
+    }
+    private void notice() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, NOTICE); // the room works without it too
+    }
+    private void open() { notice(); work(() -> WifiSession.open(this)); }
+    private void join(String text) {
+        WifiClient.Link l = WifiClient.Link.of(text);
+        if (l == null) { said = L.t("هذا ليس رمز غرفة من هذا التطبيق.", "This is not a room code of this app."); refresh(); return; }
+        scan(false);
+        work(() -> WifiSession.join(this, l));
+    }
+    private void scan(boolean now) {
+        if (now && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA); return; }
+        scanning = now;
+        said = "";
+        refresh();
+    }
+    @Override public void onRequestPermissionsResult(int id, String[] what, int[] given) {
+        if (id != CAMERA) return;
+        if (given.length > 0 && given[0] == PackageManager.PERMISSION_GRANTED) scan(true);
+        else { said = L.t("لا يمكن مسح الرمز دون الكاميرا. يمكنك لصق الرمز بدلًا من ذلك.", "The code cannot be scanned without the camera. You can paste it instead."); refresh(); }
+    }
+    private void paste() {
+        ClipData c = getSystemService(ClipboardManager.class).getPrimaryClip();
+        join(c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(this)));
+    }
+    private String link(WifiSession s) throws LanRoom.Refused {
+        return new WifiClient.Link(s.place.address, s.server.httpPort, s.room.codeKey(), WifiClient.print(s.server.modulus())).toString();
+    }
+    private void play(WifiSession s) {
+        if (SaveBackup.busy.get()) { said = L.t("عملية حفظ أخرى جارية", "Another save operation is running"); refresh(); return; }
+        if (Game.current != null && Game.current.running()) { said = L.t("اللعبة مفتوحة. أغلقها أولًا.", "The game is open. Close it first."); refresh(); return; }
+        work(() -> {
+            s.prepare();
+            ui.post(() -> {
+                if (!front || WifiSession.current != s) { s.notLaunched(); return; } // never behind the player's back
+                Properties app = Mods.load(Launcher.appState(this));
+                String mode = "game WIFI=1" + (app.getProperty("pacing", "1").equals("0") ? " BB_PRESENT_PACING=0" : "") + (app.getProperty("perf", "0").equals("1") ? " BB_PERF=1" : "");
+                startActivity(new Intent(this, MainActivity.class).putExtra("mode", mode));
+            });
+        });
+    }
+
+    // ---- drawing ----
+    private void build(WifiSession s) {
+        if (camera != null) { camera.stop(); camera = null; }
+        left = null;
+        root.removeAllViews();
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        page = column();
+        page.setPadding(dp(20), dp(12), dp(20), dp(20));
+        scroll.addView(page);
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        TextView head = text(L.t("غرفة الواي فاي", "Wi-Fi Room").toUpperCase(L.locale()), 26, Look.WHITE);
+        Look.title(head);
+        if (!said.isEmpty()) text(said, 14, Look.WARN);
+        if (working) text(L.t("لحظة…", "One moment…"), 14, Look.SKY);
+        if (scanning) scanner(); else if (s == null) first(); else room(s);
+    }
+    private void first() {
+        GameInfo g = GameInfo.read(this);
+        panel(() -> {
+            text(L.t("سباق مع أصدقاء على شبكة الواي فاي نفسها، دون إنترنت ودون خادم عام.", "Race friends on the same Wi-Fi, without the internet and without a public server."), 14, Look.WHITE);
+            if (g.ready()) text(L.t("اسمك: ", "Your name: ") + L.ltr(WifiSession.playerName(this)) + "  ·  " + GameInfo.regionArabic(g.region) + " " + L.ltr(g.version), 13, Look.GREY);
+            else text(g.problem, 14, Look.WARN);
+        });
+        Button a = big(L.t("إنشاء غرفة", "Create room"), v -> open()), b = big(L.t("الانضمام بمسح الرمز", "Join: scan the code"), v -> scan(true));
+        a.setEnabled(g.ready() && !working); b.setEnabled(g.ready() && !working);
+        Button c = button(L.t("لصق رمز منسوخ", "Paste a copied code"), v -> paste());
+        c.setEnabled(g.ready() && !working);
+        text(L.t("على كل لاعب نسخته من اللعبة، من المنطقة نفسها. لغرف الواي فاي حفظ منفصل: حفظك الأصلي لا يُقرأ ولا يُغيَّر. المودات متوقفة في الغرفة.",
+            "Every player needs their own copy of the game, of the same region. Wi-Fi rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room."), 12, Look.GREY);
+        a.requestFocus();
+    }
+    private void scanner() {
+        text(L.t("وجّه الكاميرا إلى الرمز على شاشة المضيف.", "Point the camera at the code on the host's screen."), 14, Look.WHITE);
+        camera = new WifiCamera(this, t -> { if (scanning) join(t); }, () -> { scanning = false; said = L.t("تعذر فتح الكاميرا.", "The camera could not be opened."); refresh(); });
+        page.addView(camera, new LinearLayout.LayoutParams(-1, 0, 1));
+        camera.setMinimumHeight(dp(180));
+        button(L.t("رجوع", "Back"), v -> scan(false)).requestFocus();
+        camera.start();
+    }
+    private void room(WifiSession s) {
+        if (!s.over.isEmpty()) {
+            panel(() -> text(WifiSession.why(s.over), 16, Look.WARN));
+            big(L.t("حسنًا", "OK"), v -> leave()).requestFocus();
+            return;
+        }
+        if (s.lostSince != 0) text(s.banner(), 14, Look.WARN);
+        if (s.place.mobileFirst) text(L.t("هذا الواي فاي بلا إنترنت، والهاتف يفضّل بيانات الجوال: أوقفها قبل السباق وإلا لن ترى اللعبة بقية اللاعبين.", "This Wi-Fi has no internet and the phone prefers mobile data: turn it off before the race, or the game will not see the others."), 13, Look.WARN);
+        LinearLayout outer = page, first = column(), then = column();
+        LinearLayout both = new LinearLayout(this);
+        both.setOrientation(wide() ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams a = wide() ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-1, -2), b = wide() ? new LinearLayout.LayoutParams(0, -2, 1) : new LinearLayout.LayoutParams(-1, -2);
+        if (wide()) b.setMarginStart(dp(14));
+        both.addView(first, a);
+        both.addView(then, b);
+        outer.addView(both);
+        Map<String, Object> room = MiniJson.object(MiniJson.parse(s.json()));
+        boolean started = MiniJson.text(room, "state").equals("started");
+        page = s.host() ? then : first;
+        panel(() -> players(room, s.name));
+        if (s.host()) { page = first; if (!started) panel(() -> code(s)); else panel(this::steps); page = then; hostButtons(s, room, started); }
+        else { page = then; if (started) panel(this::steps); guestButtons(s, room, started); }
+        page = outer;
+    }
+    private void players(Map<String, Object> room, String me) {
+        java.util.List<Object> all = MiniJson.array(room.get("players"));
+        text(L.t("اللاعبون ", "Players ") + L.ltr(all.size() + "/" + LanRoom.MAX), 17, Look.GOLD);
+        for (Object x : all) {
+            Map<String, Object> p = MiniJson.object(x);
+            String name = MiniJson.text(p, "name");
+            boolean ready = Boolean.TRUE.equals(p.get("ready")), game = Boolean.TRUE.equals(p.get("playing"));
+            text((game ? "🏁 " : ready ? "✔ " : "… ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
+                + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : ready ? L.t(" · جاهز", " · ready") : L.t(" · ليس جاهزًا بعد", " · not ready yet")), 15, game || ready ? Look.GOOD : Look.WHITE);
+        }
+    }
+    private void code(WifiSession s) {
+        String link;
+        try { link = link(s); } catch (LanRoom.Refused e) { link = null; }
+        if (link != null) {
+            boolean[][] q = Qr.draw(link.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            int n = q.length + 8; // the white edge belongs to the code
+            Bitmap m = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+            m.eraseColor(0xffffffff);
+            for (int y = 0; y < q.length; ++y) for (int x = 0; x < q.length; ++x) if (q[y][x]) m.setPixel(x + 4, y + 4, 0xff000000);
+            BitmapDrawable d = new BitmapDrawable(getResources(), m);
+            d.setFilterBitmap(false); // sharp squares
+            ImageView i = new ImageView(this);
+            i.setImageDrawable(d);
+            i.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            i.setContentDescription(L.t("رمز الانضمام إلى الغرفة", "The code to join the room"));
+            int side = Math.min(dp(300), dp(Math.min(getResources().getConfiguration().screenHeightDp - 150, getResources().getConfiguration().screenWidthDp - 80)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(dp(170), side), Math.max(dp(170), side));
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            page.addView(i, lp);
+        }
+        left = text("", 13, Look.SKY);
+        final String copy = link;
+        button(L.t("رمز جديد", "New code"), v -> { s.room.newCode(); refresh(); });
+        if (copy != null) button(L.t("نسخ الرمز", "Copy the code"), v -> {
+            ClipData c = ClipData.newPlainText("CTR", copy);
+            android.os.PersistableBundle secret = new android.os.PersistableBundle();
+            secret.putBoolean("android.content.extra.IS_SENSITIVE", true); // not shown by the system's own clipboard notice
+            c.getDescription().setExtras(secret);
+            getSystemService(ClipboardManager.class).setPrimaryClip(c);
+            Toast.makeText(this, L.t("نُسخ. أرسله لمن تريد في غرفتك فقط.", "Copied. Send it only to those you want in your room."), Toast.LENGTH_LONG).show();
+        });
+        second();
+    }
+    private void hostButtons(WifiSession s, Map<String, Object> room, boolean started) {
+        int all = 0, ready = 0;
+        for (Object x : MiniJson.array(room.get("players"))) { ++all; if (Boolean.TRUE.equals(MiniJson.object(x).get("ready"))) ++ready; }
+        if (!started) {
+            Button b = big(L.t("ابدأ السباق", "Start race"), v -> s.room.start(true)); // every phone in the room then opens the game, this one too (refresh)
+            b.setEnabled(all > 1 && ready == all && !working);
+            if (all < 2) text(L.t("بانتظار لاعب آخر.", "Waiting for another player."), 13, Look.GREY);
+            else if (ready < all) text(L.t("بانتظار أن يضغط الجميع «جاهز».", "Waiting for everyone to press Ready."), 13, Look.GREY);
+            else b.requestFocus();
+            boolean pc = s.room.computers();
+            button(pc ? L.t("الحواسيب: يمكنها الطلب (تسألك أولًا)", "Computers: may ask (you are asked first)") : L.t("الحواسيب: ممنوعة", "Computers: not allowed"), v -> { s.room.allowComputers(!pc); refresh(); });
+        } else again(s);
+        button(L.t("إغلاق الغرفة", "Close the room"), v -> onBackPressed());
+    }
+    private void guestButtons(WifiSession s, Map<String, Object> room, boolean started) {
+        boolean ready = false;
+        for (Object x : MiniJson.array(room.get("players"))) { Map<String, Object> p = MiniJson.object(x); if (MiniJson.text(p, "name").equals(s.name)) ready = Boolean.TRUE.equals(p.get("ready")); }
+        final boolean now = ready;
+        if (started) again(s);
+        else {
+            Button b = big(now ? L.t("لست جاهزًا", "Not ready") : L.t("جاهز", "Ready"), v -> work(() -> s.client.ready(!now)));
+            b.setEnabled(!working);
+            b.requestFocus();
+            text(L.t("يبدأ المضيف السباق، فتُفتح اللعبة هنا وحدها.", "The host starts the race; the game then opens here by itself."), 13, Look.GREY);
+        }
+        button(L.t("مغادرة الغرفة", "Leave the room"), v -> onBackPressed());
+    }
+    /** The race has begun: the game again, if it was left or did not open. */
+    private void again(WifiSession s) {
+        big(L.t("افتح اللعبة", "Open the game"), v -> { if (WifiSession.playing()) startActivity(new Intent(this, MainActivity.class)); else play(s); }).setEnabled(!working);
+    }
+    private void steps() {
+        text(L.t("داخل اللعبة", "In the game"), 17, Look.GOLD);
+        text(L.t("المضيف: Online ← Private Match ← Go to Lobby، ثم ينتظر الجميع ويبدأ من هناك.", "Host: Online → Private Match → Go to Lobby, wait for everyone, then start from there."), 14, Look.WHITE);
+        text(L.t("البقية: Online، ثم قائمة الأصدقاء، ثم اسم المضيف، ثم Join.", "Everyone else: Online, then the friends list, the host's name, Join."), 14, Look.WHITE);
+        text(L.t("لا تتوقف اللعبة عند تركها. بعد 3 دقائق بعيدًا عنها تُغلق وحدها.", "The game does not pause when you leave it. After 3 minutes away it is closed."), 12, Look.GREY);
+    }
+
+    // ---- building blocks ----
+    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private void panel(Runnable inside) {
+        LinearLayout outer = page, p = column();
+        p.setPadding(dp(16), dp(10), dp(16), dp(12));
+        p.setBackground(Look.panel(dp(1)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        outer.addView(p, lp);
+        page = p;
+        try { inside.run(); } finally { page = outer; }
+    }
+    private TextView text(String s, float size, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setPadding(0, dp(4), 0, dp(4));
+        t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        t.setTextDirection(L.ar() ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        page.addView(t);
+        return t;
+    }
+    private Button button(String s, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextColor(new android.content.res.ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {0x80ffffff, Look.WHITE}));
+        b.setTextSize(14);
+        b.setBackground(Look.button(dp(1)));
+        b.setOnClickListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(8);
+        page.addView(b, lp);
+        return b;
+    }
+    private Button big(String s, View.OnClickListener l) {
+        Button b = button(s, l);
+        b.setTextSize(20);
+        b.setTextColor(new android.content.res.ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {0x800b3f73, Look.INK}));
+        Look.title(b);
+        b.setShadowLayer(0, 0, 0, 0);
+        b.setBackground(Look.slant(this, Look.ICE_TOP, Look.ICE, Look.GOLD, false));
+        b.setMinimumHeight(dp(56));
+        return b;
+    }
+}

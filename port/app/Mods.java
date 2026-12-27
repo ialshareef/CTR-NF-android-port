@@ -780,6 +780,8 @@ final class Mods {
     }
 
     /** The environment and patch file for a start, from the stored choices. Never throws: what fails is left out. */
+    /** Set before a start in a Wi-Fi room: no mods and the game's own 30 pictures a second, so that all play the same game. */
+    static volatile boolean room;
     static Plan plan(Context c, Consumer<String> log) {
         Plan p = new Plan();
         try {
@@ -805,7 +807,7 @@ final class Mods {
                 if (why == null) { ini.put("patch_no_motion_blur", "1"); iniOwner.put("patch_no_motion_blur", "graphics"); }
                 else { blur = true; log.accept("A| graphics: motion blur stays on (" + why + ")"); }
             }
-            int fps = limit(g);
+            int fps = room ? 30 : limit(g);
             boolean lifted = false;
             if (fps > 30) { // the fps60 mod's game patch (tools/mods/make_packages.py), the same value, so the two never conflict
                 String why = limitProblem(fps, usa, problem);
@@ -818,7 +820,7 @@ final class Mods {
 
             List<String> separateIds = new ArrayList<>();
             List<Mod> with = new ArrayList<>();
-            List<Mod> all = list(c);
+            List<Mod> all = room ? new ArrayList<>() : list(c);
             List<ModJoin.Member> members = members(c, all);
             if (wantsShared(c, all) && !sharedFile(c).isFile()) log.accept("A| mods: the files shared by the USA game's levels could not be made here (room?): a track made for it may not load");
             boolean joined = ModJoin.needed(members), made = joined && ModJoin.ready(togetherDir(c), ModJoin.key(members, gameSha(c)));
