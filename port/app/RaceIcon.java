@@ -9,7 +9,7 @@ import android.graphics.drawable.Drawable;
 
 /** The start screen's own icons, drawn on a field of 24 by 24: a checkered flag, a tyre, a speedometer, a steering wheel, a trophy, a gear with a wrench, and the waves of Wi-Fi. */
 final class RaceIcon extends Drawable {
-    static final String[] NAMES = {"play", "drivers", "graphics", "controls", "saves", "settings", "wifi"};
+    static final String[] NAMES = {"play", "drivers", "graphics", "controls", "saves", "settings"}; // the pages; "wifi" is an icon only;
     private final String name;
     private final int size;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), cut = new Paint(Paint.ANTI_ALIAS_FLAG);
