@@ -10,3 +10,7 @@ Use the Workers **Free** plan: when its daily share is used up, requests fail un
 
 **Tests:** `tests/net/net-test.sh` (phones as separate networks, with a stand-in for the relay, delay and loss) and `tests/net/worker_test.py`
 (this code with stand-ins for Cloudflare's classes). Neither has tried Cloudflare itself or the game.
+
+**On Cloudflare (2026-12-27):** `relay-check.mjs` passed from one computer in Saudi Arabia. There and back between two "players" took 310 ms in
+the middle (95%: about 350-370), so about 155 ms one way: the address `workers.dev` was reached through Marseille. In the first minutes after the
+first deploy Cloudflare itself answered some requests with 404 and "error code: 1042"; the app must not take that for "no such room".
