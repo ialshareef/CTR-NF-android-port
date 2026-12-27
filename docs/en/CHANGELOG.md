@@ -2,7 +2,7 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
-## 1.4.0-beta.3 (not released yet)
+## 1.4.0-beta.3 (2026-12-28)
 
 **This is a beta.** It installs over 1.4.0-beta.2 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
 your saves first.

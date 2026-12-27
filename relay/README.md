@@ -13,6 +13,7 @@ another port for everyone (symmetric), but the next one each time, is guessed; t
 
 `<name>` is public, in the app too. By itself Cloudflare may take it from the owner's e-mail address: choose a neutral one before the first deploy.
 The app reads the address from `ctrnf.relay` in `port/app/AndroidManifest.xml` (`wss://...`); while that is empty it offers no internet rooms.
+The address there is this project's own relay: if you build a changed app of your own, put in the address of your own relay, or leave it empty.
 At most 40 joins a minute from one address (`JOINS`). To end the service for old versions, answer 410: the app then asks for an update.
 
 Use the Workers **Free** plan: when its daily share is used up, requests fail until the next day instead of costing money.
@@ -20,6 +21,6 @@ Use the Workers **Free** plan: when its daily share is used up, requests fail un
 **Tests:** `tests/net/net-test.sh` (phones as separate networks, with a stand-in for the relay, delay and loss) and `tests/net/worker_test.py`
 (this code with stand-ins for Cloudflare's classes). Neither has tried Cloudflare itself or the game.
 
-**On Cloudflare (2026-12-27):** `relay-check.mjs` passed from one computer in Saudi Arabia. There and back between two "players" took 310 ms in
+**On Cloudflare (2026-12-27):** `relay-check.mjs` passed from one computer. There and back between two "players" took 310 ms in
 the middle (95%: about 350-370), so about 155 ms one way: the address `workers.dev` was reached through Marseille. In the first minutes after the
 first deploy Cloudflare itself answered some requests with 404 and "error code: 1042"; the app must not take that for "no such room".

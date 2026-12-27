@@ -37,6 +37,6 @@
         <activity android:name=".WifiActivity" android:exported="false" android:theme="@style/Start"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale|locale|layoutDirection" />
         <service android:name=".WifiService" android:exported="false" android:foregroundServiceType="connectedDevice" />
-        <meta-data android:name="ctrnf.relay" android:value="" /> <!-- the relay of internet rooms (relay/); empty: this build has none -->
+        <meta-data android:name="ctrnf.relay" android:value="wss://ctr-rooms.ctrport.workers.dev" /> <!-- the relay of internet rooms (relay/); empty: this build has none -->
     </application>
 </manifest>
