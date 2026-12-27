@@ -39,6 +39,12 @@ public final class WifiTest {
             check("the code's text: " + qr.length() + " letters", qr.length() == 58 && qr.equals(WifiClient.Link.of(" " + qr + "\n").toString()));
             check("the drawn code leads to the same place", qr.equals(new String(Qr.read(Qr.draw(qr.getBytes())))));
             for (String bad : new String[] {null, "", "https://example.com", "CTRNF1:", "CTRNF1:AAAA", qr.substring(0, 50), qr + "AAAA", "CTRNF1:####" + qr.substring(11)}) check("no code: " + bad, WifiClient.Link.of(bad) == null);
+            try (java.net.ServerSocket there = new java.net.ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))) { // 192.0.2.1 and 2001:db8:: never answer
+                InetAddress six = InetAddress.getByName("2001:db8::1"), dead = InetAddress.getByName("192.0.2.1"), good = InetAddress.getByName("127.0.0.1");
+                long t = System.nanoTime();
+                try (Socket x = RelayLink.dial(new InetAddress[] {six, good}, there.getLocalPort(), 1500)) { check("a dead IPv6 address first: not waited for", x.getInetAddress().equals(good) && System.nanoTime() - t < 1_000_000_000L); }
+                try (Socket x = RelayLink.dial(new InetAddress[] {dead, good}, there.getLocalPort(), 700)) { check("a dead address: the next one", x.getInetAddress().equals(good)); }
+            }
             String far = new WifiClient.Link(RelayLink.address(1), 8080, l.code, l.print, Arrays.copyOf(l.print, 16)).toString();
             WifiClient.Link away = WifiClient.Link.of(far);
             check("an internet room's code: " + far.length() + " letters", far.startsWith("CTRNF2:") && far.length() == 74 && away.toString().equals(far) && away.host.equals(RelayLink.address(1)) && far.equals(new String(Qr.read(Qr.draw(far.getBytes())))));

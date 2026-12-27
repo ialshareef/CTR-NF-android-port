@@ -1,0 +1,27 @@
+package dev.ctrnf.testapp;
+import java.net.*; import java.nio.file.*;
+/** RoomGuest RELAY_URL SCREENSHOT.png FOLDER SECONDS : a computer's way into an internet room, for a game started beside it with the server
+ *  127.77.0.1 and BB_ONLINE_PORT of the printed place. Reads the code from a picture of the host's screen and never prints it; the host's key goes
+ *  to FOLDER/key.pem. Ends after SECONDS or when FOLDER/ctl appears. */
+public final class RoomGuest {
+    static void say(String x) { System.out.println(java.time.LocalTime.now().withNano(0) + " " + x); }
+    public static void main(String[] a) throws Exception {
+        java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(new java.io.File(a[1]));
+        int w = b.getWidth(), h = b.getHeight(); byte[] g = new byte[w * h];
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { int p = b.getRGB(x, y); g[y * w + x] = (byte) (((p >> 16 & 255) * 3 + (p >> 8 & 255) * 6 + (p & 255)) / 10); }
+        byte[] t = Qr.find(g, w, h, w); WifiClient.Link l = t == null ? null : WifiClient.Link.of(new String(t));
+        if (l == null || l.secret == null) { say("no internet room's code in the picture"); System.exit(1); }
+        RelayLink r = new RelayLink(new URI(a[0]), l.secret, false, new int[] {l.port, LanServer.LOBBY}, RoomGuest::say);
+        WifiClient c = WifiClient.join(l, Socket::new, "key_check", a.length > 4 ? "CUSA14876" : "CUSA13795", "net-1"); c.leave(); // only for the host's key
+        java.security.PublicKey k = java.security.KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.RSAPublicKeySpec(new java.math.BigInteger(1, c.modulus), java.math.BigInteger.valueOf(65537)));
+        Path d = Paths.get(a[2]);
+        Files.write(d.resolve("key.pem"), ("-----BEGIN PUBLIC KEY-----\n" + java.util.Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(k.getEncoded()) + "\n-----END PUBLIC KEY-----\n").getBytes());
+        say("place " + r.me + ", port " + RelayLink.gamePort(r.me) + ", host " + c.host);
+        long end = System.currentTimeMillis() + 1000L * Integer.parseInt(a[3]), m = 0;
+        while (System.currentTimeMillis() < end && !r.over() && !Files.exists(d.resolve("ctl"))) {
+            Thread.sleep(10_000); long n = r.messagesOut;
+            say("relay " + r.ping + " ms, " + (n - m) / 10 + " messages/s, " + r.bytesOut / 1024 + " KB out, " + r.bytesIn / 1024 + " KB in, " + r.dropped + " left out"); m = n;
+        }
+        r.close(); say("closed"); System.exit(0);
+    }
+}

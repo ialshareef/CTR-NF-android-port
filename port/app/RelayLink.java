@@ -100,12 +100,23 @@ final class RelayLink implements AutoCloseable {
     boolean over() { return stopped; }
 
     // ---- the WebSocket (RFC 6455, client side) ----
+    /** The first address that answers, IPv4 before IPv6: home networks often hand out IPv6 addresses that lead nowhere. */
+    static Socket dial(java.net.InetAddress[] all, int port, int ms) throws IOException {
+        java.net.InetAddress[] order = all.clone();
+        java.util.Arrays.sort(order, java.util.Comparator.comparing(a -> !(a instanceof java.net.Inet4Address))); // keeps the order within each kind
+        IOException last = new java.net.UnknownHostException("no address");
+        for (java.net.InetAddress a : order) {
+            Socket s = new Socket();
+            try { s.connect(new InetSocketAddress(a, port), ms); return s; }
+            catch (IOException e) { shut(s); last = e; }
+        }
+        throw last;
+    }
     private int connect(boolean host) throws IOException {
         boolean tls = "wss".equals(relay.getScheme());
         int port = relay.getPort() > 0 ? relay.getPort() : tls ? 443 : 80;
-        Socket s = new Socket();
+        Socket s = dial(java.net.InetAddress.getAllByName(relay.getHost()), port, 4000);
         try {
-            s.connect(new InetSocketAddress(relay.getHost(), port), 8000);
             s.setTcpNoDelay(true);
             s.setSoTimeout(10_000);
             if (tls) {
