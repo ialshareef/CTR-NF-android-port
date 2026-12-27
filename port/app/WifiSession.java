@@ -46,6 +46,8 @@ final class WifiSession {
     final LanRoom room; final LanServer server; final WifiClient client; // room and server: the host's; client: a guest's
     /** An internet room's way to the others; null in a Wi-Fi room. */
     final RelayLink relay; final byte[] secret;
+    /** The relay's address where it is not the app's own; it goes into the room's code. */
+    String service;
     private long told;
     /** Why the room is over ("" while it is not): closed, gone, lost, moved, error. */
     volatile String over = "";
@@ -87,8 +89,36 @@ final class WifiSession {
     }
 
     // ---- over the internet ----
+    static final String OWN = "relay_own", USE_OWN = "relay_use_own"; // in the app's settings
+    /** The player's own relay where they chose it for the rooms they open; null: the app's. */
+    static String service(Context c) {
+        Properties p = Mods.load(Launcher.appState(c));
+        return p.getProperty(USE_OWN, "0").equals("1") ? WifiClient.service(p.getProperty(OWN, "")) : null;
+    }
+    static void service(Context c, String own, boolean use) throws Exception {
+        Properties p = Mods.load(Launcher.appState(c));
+        if (own != null) p.setProperty(OWN, own);
+        p.setProperty(USE_OWN, use ? "1" : "0");
+        Mods.store(Launcher.appState(c), p);
+    }
+    /** Is a relay of this app there? It greets every wrong question with its name. */
+    static boolean answers(String service) {
+        try {
+            java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL("https://" + service + "/").openConnection();
+            h.setInstanceFollowRedirects(false);
+            h.setConnectTimeout(8000);
+            h.setReadTimeout(8000);
+            try (InputStream in = h.getResponseCode() == 404 ? h.getErrorStream() : null) {
+                byte[] b = new byte[14];
+                int n = 0;
+                for (int k; in != null && n < b.length && (k = in.read(b, n, b.length - n)) > 0; ) n += k;
+                return new String(b, 0, n, StandardCharsets.US_ASCII).equals("CTR port relay");
+            } finally { h.disconnect(); }
+        } catch (IOException e) { return false; }
+    }
     /** The relay's address; null where this build has none, and then there are no internet rooms. */
-    static java.net.URI relay(Context c) {
+    static java.net.URI relay(Context c, String service) {
+        if (service != null) return java.net.URI.create("wss://" + service);
         try {
             android.os.Bundle b = c.getPackageManager().getApplicationInfo(c.getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;
             String s = b == null ? "" : b.getString("ctrnf.relay", "");
@@ -96,8 +126,8 @@ final class WifiSession {
         } catch (android.content.pm.PackageManager.NameNotFoundException | IllegalArgumentException e) { return null; }
     }
     private static Place far() { Place p = new Place(); p.address = RelayLink.address(1); p.prefix = 24; return p; }
-    private static RelayLink reach(Context c, byte[] secret, boolean host, int port) throws IOException {
-        java.net.URI at = relay(c);
+    private static RelayLink reach(Context c, String service, byte[] secret, boolean host, int port) throws IOException {
+        java.net.URI at = relay(c, service);
         if (at == null) throw new IOException(L.t("لا تدعم هذه النسخة غرف الإنترنت.", "This version has no internet rooms."));
         try { return new RelayLink(at, secret, host, new int[] {port, LanServer.LOBBY}, WifiSession::log); }
         catch (RelayLink.Refused e) {
@@ -121,16 +151,20 @@ final class WifiSession {
         catch (java.net.BindException e) { s = new LanServer(r, p.address, p.prefix, 0, LanServer.LOBBY, k, WifiSession::log); }
         byte[] secret = LanWire.random(16);
         RelayLink l;
-        try { l = reach(c, secret, true, s.httpPort); } catch (IOException e) { s.close(); throw e; }
-        return new WifiSession(c, p, title, r.host().name, r, s, null, l, secret).begin();
+        String service = service(c);
+        try { l = reach(c, service, secret, true, s.httpPort); } catch (IOException e) { s.close(); throw e; }
+        WifiSession far = new WifiSession(c, p, title, r.host().name, r, s, null, l, secret);
+        far.service = service;
+        return far.begin();
     }
     private static WifiSession joinFar(Context c, WifiClient.Link to) throws Exception {
         String title = GameInfo.read(c).title;
-        RelayLink l = reach(c, to.secret, false, to.port);
+        RelayLink l = reach(c, to.service, to.secret, false, to.port);
         try {
             WifiClient w = WifiClient.join(to, Socket::new, playerName(c), title, FAR_BUILD);
             WifiSession s = new WifiSession(c, far(), title, w.name, null, null, w, l, to.secret);
             s.shown = w.room;
+            s.service = to.service;
             return s.begin();
         } catch (Exception e) { l.close(); throw e; }
     }

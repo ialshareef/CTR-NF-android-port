@@ -12,12 +12,18 @@ another port for everyone (symmetric), but the next one each time, is guessed; t
 2. `npx wrangler deploy` in this folder. It prints the relay's address, `https://ctr-rooms.<name>.workers.dev`.
 
 `<name>` is public, in the app too. By itself Cloudflare may take it from the owner's e-mail address: choose a neutral one before the first deploy.
-The app reads the address from `ctrnf.relay` in `port/app/AndroidManifest.xml` (`wss://...`); while that is empty it offers no internet rooms.
+**Your own relay with the published app:** after the deploy, choose Wi-Fi race → Over the internet → Service → My own service… and type the address without `https://`.
+It goes into the codes of the rooms you open, so your friends set nothing. The app checks that `GET /` answers 404 with "CTR port relay"; do not change that answer.
+
+The app reads its own address from `ctrnf.relay` in `port/app/AndroidManifest.xml` (`wss://...`); while that is empty it offers no internet rooms.
 The address there is this project's own relay: if you build a changed app of your own, put in the address of your own relay, or leave it empty.
 About 40 joins a minute from one address (`JOINS`). Cloudflare counts loosely: on 2026-12-28 the first refusal
 came after about 140 joins in 36 seconds, so this slows a flood down but does not protect the daily share. To end the service for old versions, answer 410: the app then asks for an update.
 
 Use the Workers **Free** plan: when its daily share is used up, requests fail until the next day instead of costing money.
+
+**A computer in a room (for tests):** `tests/net/RoomGuest.java` is a computer's way into a room; `PingWindow.java` shows its ping, jitter, loss and way in a small window over
+the game. Drag it anywhere, double-click hides it.
 
 **Tests:** `tests/net/net-test.sh` (phones as separate networks, with a stand-in for the relay, delay and loss) and `tests/net/worker_test.py`
 (this code with stand-ins for Cloudflare's classes). Neither has tried Cloudflare itself or the game.

@@ -160,7 +160,56 @@ public final class WifiActivity extends Activity {
         WifiClient.Link l = WifiClient.Link.of(text);
         if (l == null) { said = L.t("هذا ليس رمز غرفة من هذا التطبيق.", "This is not a room code of this app."); refresh(); return; }
         scan(false);
-        work(() -> WifiSession.join(this, l));
+        if (l.service == null || l.service.equals(WifiSession.service(this))) { work(() -> WifiSession.join(this, l)); return; }
+        new Popup(this).setTitle(L.t("خدمة أخرى", "Another service"))
+            .setMessage(L.t("تستعمل هذه الغرفة الخدمة التالية بدل خدمة التطبيق. من يديرها يمكنه معرفة عنوان الإنترنت (IP) الخاص بك، لا ما يُرسَل. انضم فقط إن كنت تثق بمن أرسل الرمز.",
+                "This room uses the service below instead of the app's. Whoever runs it can see your internet address (IP), but not what is sent. Join only if you trust the person who sent the code.") + "\n\n" + L.ltr(l.service))
+            .setPositiveButton(L.t("انضم", "Join"), (d, w) -> work(() -> WifiSession.join(this, l))).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    // ---- which relay the rooms opened here use ----
+    private String serviceName() { String s = WifiSession.service(this); return s == null ? L.t("خدمة التطبيق", "the app's service") : L.ltr(s); }
+    private void chooseService() {
+        String own = WifiClient.service(Mods.load(Launcher.appState(this)).getProperty(WifiSession.OWN, ""));
+        CharSequence[] names = {L.t("خدمة التطبيق (دون أي إعداد)", "The app's service (nothing to set up)"), own == null ? L.t("خدمتي الخاصة…", "My own service…") : L.t("خدمتي الخاصة: ", "My own service: ") + L.ltr(own)};
+        Popup b = new Popup(this);
+        b.setTitle(L.t("خدمة غرف الإنترنت", "Service for internet rooms"));
+        b.setSingleChoiceItems(names, WifiSession.service(this) == null ? 0 : 1, (d, w) -> {
+            d.dismiss();
+            if (w == 1 && own == null) askService(""); else use(null, w == 1);
+        });
+        if (own != null) b.setNeutralButton(L.t("تغيير العنوان…", "Change the address…"), (d, w) -> askService(own));
+        b.setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    private void use(String own, boolean on) {
+        try { WifiSession.service(this, own, on); said = ""; } catch (Exception e) { said = e.getMessage() == null ? e.toString() : e.getMessage(); }
+        drawn = "";
+        refresh();
+    }
+    private void askService(String now) {
+        LinearLayout box = column();
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        field.setTextDirection(View.TEXT_DIRECTION_LTR);
+        field.setHint("ctr-rooms.name.workers.dev");
+        field.setText(now);
+        box.addView(field);
+        TextView note = new TextView(this);
+        note.setText(L.t("عنوان خدمة وسيطة تشغّلها بنفسك. طريقة إنشائها في دليل غرف الإنترنت على GitHub. لا يحتاج أصدقاؤك إلى أي إعداد: العنوان داخل رمز الغرفة.",
+            "The address of a relay you run yourself. The internet rooms guide on GitHub shows how to make one. Your friends need no setting: the address is in the room's code."));
+        note.setTextSize(13);
+        box.addView(note);
+        android.app.AlertDialog d = new Popup(this).setTitle(L.t("خدمتي الخاصة", "My own service")).setView(box).setPositiveButton(L.t("حفظ", "Save"), null).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String s = WifiClient.service(field.getText().toString());
+            if (s == null) { note.setText(L.t("هذا ليس عنوان خدمة.", "This is not a service's address.")); note.setTextColor(Look.WARN); return; }
+            d.dismiss();
+            work(() -> {
+                if (!WifiSession.answers(s)) throw new java.io.IOException(L.t("لم تجب خدمة غرف على هذا العنوان، فلم يُحفظ: ", "No service for rooms answered at this address, so it was not saved: ") + L.ltr(s));
+                ui.post(() -> use(s, true));
+            });
+        });
     }
     private void scan(boolean now) {
         if (now && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[] {Manifest.permission.CAMERA}, CAMERA); return; }
@@ -178,7 +227,7 @@ public final class WifiActivity extends Activity {
         join(c == null || c.getItemCount() == 0 ? "" : String.valueOf(c.getItemAt(0).coerceToText(this)));
     }
     private String link(WifiSession s) throws LanRoom.Refused {
-        return new WifiClient.Link(s.place.address, s.server.httpPort, s.room.codeKey(), WifiClient.print(s.server.modulus()), s.secret).toString();
+        return new WifiClient.Link(s.place.address, s.server.httpPort, s.room.codeKey(), WifiClient.print(s.server.modulus()), s.secret, s.service).toString();
     }
     private void play(WifiSession s) {
         if (SaveBackup.busy.get()) { said = L.t("عملية حفظ أخرى جارية", "Another save operation is running"); refresh(); return; }
@@ -224,12 +273,13 @@ public final class WifiActivity extends Activity {
         c.setEnabled(g.ready() && !working);
         text(L.t("على كل لاعب نسخته من اللعبة، من المنطقة نفسها. لغرف الواي فاي حفظ منفصل: حفظك الأصلي لا يُقرأ ولا يُغيَّر. المودات متوقفة في الغرفة.",
             "Every player needs their own copy of the game, of the same region. Wi-Fi rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room."), 12, Look.GREY);
-        if (WifiSession.relay(this) != null) panel(() -> {
+        panel(() -> {
             text(L.t("عبر الإنترنت (تجربة)", "Over the internet (trial)"), 17, Look.GOLD);
             text(L.t("لأصدقاء في مكان آخر. أنشئ غرفة وانسخ رمزها وأرسله لهم، فيلصقونه هنا. البيانات مشفّرة. تتصل الهواتف مباشرة إن أمكن، فيمكن للاعبي الغرفة معرفة عنوان الإنترنت (IP) لبعضهم، وإلا فعبر خدمة وسيطة لا تستطيع قراءتها.",
                 "For friends somewhere else. Create a room, copy its code and send it to them; they paste it here. What is sent is encrypted. The phones connect directly where possible, so the room's players can learn each other's internet address (IP); otherwise it passes through a relay that cannot read it."), 13, Look.WHITE);
             Button far = big(L.t("إنشاء غرفة عبر الإنترنت", "Create internet room"), v -> openFar());
-            far.setEnabled(g.ready() && !working);
+            far.setEnabled(g.ready() && !working && WifiSession.relay(this, WifiSession.service(this)) != null);
+            button(L.t("الخدمة: ", "Service: ") + serviceName(), v -> chooseService()).setEnabled(!working);
         });
         a.requestFocus();
     }
@@ -279,7 +329,8 @@ public final class WifiActivity extends Activity {
     private void code(WifiSession s) {
         String link;
         try { link = link(s); } catch (LanRoom.Refused e) { link = null; }
-        if (link != null) {
+        if (link != null && link.length() > Qr.MOST) text(L.t("عنوان خدمتك أطول من أن يُعرض كرمز QR. انسخ الرمز وأرسله.", "Your service's address is too long for a QR code. Copy the code and send it."), 14, Look.WHITE);
+        else if (link != null) {
             boolean[][] q = Qr.draw(link.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
             int n = q.length + 8; // the white edge belongs to the code
             Bitmap m = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
@@ -297,6 +348,7 @@ public final class WifiActivity extends Activity {
             page.addView(i, lp);
         }
         left = text("", 13, Look.SKY);
+        if (s.relay != null && s.service != null) text(L.t("الخدمة: ", "Service: ") + L.ltr(s.service), 13, Look.GREY);
         final String copy = link;
         button(L.t("رمز جديد", "New code"), v -> { s.room.newCode(); refresh(); });
         if (copy != null) button(L.t("نسخ الرمز", "Copy the code"), v -> {

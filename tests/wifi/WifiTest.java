@@ -49,6 +49,10 @@ public final class WifiTest {
             WifiClient.Link away = WifiClient.Link.of(far);
             check("an internet room's code: " + far.length() + " letters", far.startsWith("CTRNF2:") && far.length() == 74 && away.toString().equals(far) && away.host.equals(RelayLink.address(1)) && far.equals(new String(Qr.read(Qr.draw(far.getBytes())))));
             check("no mixed codes", WifiClient.Link.of(far.replace("F2", "F1")) == null && WifiClient.Link.of(qr.replace("F1", "F2")) == null && WifiClient.Link.of(new WifiClient.Link(RelayLink.address(1), 80, l.code, l.print).toString()) == null);
+            String own = new WifiClient.Link(RelayLink.address(1), 8080, l.code, l.print, Arrays.copyOf(l.print, 16), "ctr-rooms.name.workers.dev").toString(); WifiClient.Link there2 = WifiClient.Link.of(own);
+            check("a code with the host's own relay: " + own.length() + " letters", own.equals(far + "@ctr-rooms.name.workers.dev") && there2.service.equals("ctr-rooms.name.workers.dev") && Arrays.equals(there2.secret, away.secret) && away.service == null && own.equals(new String(Qr.read(Qr.draw(own.getBytes())))));
+            for (String bad : new String[] {far + "@", far + "@a", far + "@127.0.0.1", far + "@[::1]", far + "@a.b@c.de", far + "@user:x@a.de", far + "@a.de/x", far + "@a.de:0", far + "@a.de:70000", far + "@a..de", far + "@-a.de", far + "@" + "a".repeat(64) + ".de", far + "@a b.de", qr + "@a.de"}) check("no code: ..." + bad.substring(bad.indexOf('@')), WifiClient.Link.of(bad) == null);
+            check("a relay's address as typed", "ctr-rooms.x.workers.dev".equals(WifiClient.service(" https://CTR-rooms.x.workers.dev/ ")) && "a.de:8443".equals(WifiClient.service("wss://a.de:8443")) && WifiClient.service("http://a.de") == null && WifiClient.service("localhost") == null && WifiClient.service(null) == null);
             check("a public address is refused", WifiClient.Link.of(new WifiClient.Link(InetAddress.getByName("8.8.8.8"), 80, l.code, l.print).toString()) == null);
 
             WifiClient one = WifiClient.join(l, d, "Sara K", GameInfo.USA, "b1"), two = WifiClient.join(l, d, "sara_k", GameInfo.USA, "b1");

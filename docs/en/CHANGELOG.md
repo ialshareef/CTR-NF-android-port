@@ -10,6 +10,8 @@ your saves first.
 - **Internet rooms (experiment):** race friends who are somewhere else, with a room code. No account and no other app. The phones connect directly where
   their routers allow it, otherwise through a relay that cannot read what it passes on. **The players of a room can learn each other's IP address.** It was
   tried with one phone and one computer in the same home only. How it works and its limits: [Race over the internet](INTERNET_ROOMS.md).
+- **The app's service or your own:** internet rooms work without any setup. Whoever does not want to share the free daily limit can enter the address of a relay they
+  run themselves; it travels in the room's code, so friends set nothing.
 - **The connection at a glance:** in internet rooms the ping stands next to the FPS with signal bars, and under it jitter, loss, direct or relay, and a
   warning when something is wrong.
 - **Choose each reading:** Graphics → Readings over the game (overlay) has a switch for FPS, each connection reading, each temperature and the memory. The same

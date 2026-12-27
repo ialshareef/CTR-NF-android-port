@@ -14,6 +14,7 @@ You need your own legal copy of CTR Nitro-Fueled for PS4 with update **1.21** (U
 ### What's new
 - **Internet rooms (experiment):** Wi-Fi race → Create internet room → Copy the code, and send it to your friends privately. They copy it and choose Paste a copied code. Then race in the game's own Private Match.
 - **Direct where possible:** the phones connect to each other directly to keep the ping low. Where a router does not allow it, a relay carries the race.
+- **The app's service or your own:** nothing to set up. If you do not want to depend on the shared daily limit, enter the address of a relay you run yourself; friends set nothing, it is in the room's code.
 - **The connection at a glance** in internet rooms: ping with signal bars, jitter, loss, direct or relay, and a warning when something is wrong.
 - **Choose each reading:** Graphics → Readings over the game (overlay), or the quick settings while playing.
 - **Your main save is not touched.** Rooms have a save of their own. Mods are off and the game runs at 30 FPS in a room.
@@ -55,6 +56,7 @@ Guide: [Race over the internet](https://github.com/ialshareef/CTR-NF-android-por
 
 - **غرف الإنترنت (تجربة):** سباق واي فاي ← إنشاء غرفة عبر الإنترنت ← نسخ الرمز، ثم أرسله إلى أصدقائك في رسالة خاصة ليلصقوه. بعدها تسابقوا في Private Match داخل اللعبة.
 - **اتصال مباشر حين يمكن:** لخفض البنق. وإن لم يسمح الراوتر مرّ السباق عبر خدمة وسيطة.
+- **خدمة التطبيق أو خدمتك:** لا يلزم أي إعداد. وإن لم ترد الاعتماد على الحصة اليومية المشتركة فاكتب عنوان خدمة وسيطة تشغّلها بنفسك، ولا يضبط أصدقاؤك شيئًا لأن العنوان داخل رمز الغرفة.
 - **حالة الاتصال أمامك** في غرف الإنترنت: البنق مع أعمدة الإشارة، والتذبذب، وفقد البيانات، ونوع الاتصال، وتنبيه عند وجود مشكلة.
 - **اختر كل قراءة:** الرسوم ← القراءات فوق اللعبة (Overlay)، أو من القائمة السريعة أثناء اللعب.
 - **حفظك الأساسي لا يُمس.** المودات متوقفة في الغرفة، وتعمل اللعبة بـ30 إطارًا.

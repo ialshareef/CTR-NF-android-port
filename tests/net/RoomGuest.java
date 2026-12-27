@@ -2,7 +2,8 @@ package dev.ctrnf.testapp;
 import java.net.*; import java.nio.file.*;
 /** RoomGuest RELAY_URL SCREENSHOT.png FOLDER SECONDS : a computer's way into an internet room, for a game started beside it with the server
  *  127.77.0.1 and BB_ONLINE_PORT of the printed place. Reads the code from a picture of the host's screen and never prints it; the host's key goes
- *  to FOLDER/key.pem. Ends after SECONDS or when FOLDER/ctl appears. */
+ *  to FOLDER/key.pem. Ends after SECONDS or when FOLDER/ctl appears.
+ *  A small window over the game shows the connection (PingWindow). */
 public final class RoomGuest {
     static void say(String x) { System.out.println(java.time.LocalTime.now().withNano(0) + " " + x); }
     public static void main(String[] a) throws Exception {
@@ -11,8 +12,9 @@ public final class RoomGuest {
         for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) { int p = b.getRGB(x, y); g[y * w + x] = (byte) (((p >> 16 & 255) * 3 + (p >> 8 & 255) * 6 + (p & 255)) / 10); }
         byte[] t = Qr.find(g, w, h, w); WifiClient.Link l = t == null ? null : WifiClient.Link.of(new String(t));
         if (l == null || l.secret == null) { say("no internet room's code in the picture"); System.exit(1); }
-        RelayLink r = new RelayLink(new URI(a[0]), l.secret, false, new int[] {l.port, LanServer.LOBBY}, RoomGuest::say);
+        RelayLink r = new RelayLink(new URI(l.service == null ? a[0] : "wss://" + l.service), l.secret, false, new int[] {l.port, LanServer.LOBBY}, RoomGuest::say);
         Path d = Paths.get(a[2]);
+        PingWindow.show(r::health);
         if (!Files.exists(d.resolve("key.pem"))) { // kept: back in the same room, also after its race has begun
         WifiClient c = WifiClient.join(l, Socket::new, "key_check", a.length > 4 ? "CUSA14876" : "CUSA13795", "net-1"); c.leave(); // only for the host's key
         java.security.PublicKey k = java.security.KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.RSAPublicKeySpec(new java.math.BigInteger(1, c.modulus), java.math.BigInteger.valueOf(65537)));

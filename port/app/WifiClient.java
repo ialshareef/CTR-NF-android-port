@@ -17,33 +17,48 @@ import java.util.Map;
  *  join, answer in the host's place or put a player out. Plain sockets, plain Java. */
 final class WifiClient {
     /** What the QR code holds: where the host is, the join code, and the first half of the fingerprint of the host's key. For an
-     *  internet room (RelayLink) there is no address but the room's secret, and the host is always player 1. */
+     *  internet room (RelayLink) there is no address but the room's secret, and the host is always player 1; where the host uses a
+     *  relay of their own, "@" and its address follow, so that the others need not set anything. */
     static final class Link {
         static final String MARK = "CTRNF1:";
         static final String FAR = "CTRNF2:";
         final InetAddress host; final int port; final byte[] code, print, secret; // secret: null on Wi-Fi
-        Link(InetAddress host, int port, byte[] code, byte[] print) { this(host, port, code, print, null); }
-        Link(InetAddress host, int port, byte[] code, byte[] print, byte[] secret) { this.host = host; this.port = port; this.code = code; this.print = print; this.secret = secret; }
+        final String service; // the relay; null: the app's own
+        Link(InetAddress host, int port, byte[] code, byte[] print) { this(host, port, code, print, null, null); }
+        Link(InetAddress host, int port, byte[] code, byte[] print, byte[] secret) { this(host, port, code, print, secret, null); }
+        Link(InetAddress host, int port, byte[] code, byte[] print, byte[] secret, String service) { this.service = service; this.host = host; this.port = port; this.code = code; this.print = print; this.secret = secret; }
         @Override public String toString() {
-            return (secret == null ? MARK : FAR) + Base64.getUrlEncoder().withoutPadding().encodeToString(LanWire.join(secret == null ? host.getAddress() : secret, new byte[] {(byte) (port >> 8), (byte) port}, code, print));
+            return (secret == null ? MARK : FAR) + Base64.getUrlEncoder().withoutPadding().encodeToString(LanWire.join(secret == null ? host.getAddress() : secret, new byte[] {(byte) (port >> 8), (byte) port}, code, print)) + (service == null ? "" : "@" + service);
         }
         /** null: no code of this app's rooms, or one that leads off the private network. */
         static Link of(String text) {
             text = text == null ? "" : text.trim();
             boolean far = text.startsWith(FAR);
             if (!far && !text.startsWith(MARK)) return null;
+            int at = text.indexOf('@');
+            String service = at < 0 ? null : service(text.substring(at + 1));
+            if (at >= 0 && (!far || service == null)) return null;
+            if (at >= 0) text = text.substring(0, at);
             try {
                 byte[] b = Base64.getUrlDecoder().decode(text.substring(MARK.length()));
                 if (b.length != (far ? 50 : 38)) return null;
                 if (far) {
                     int p = (b[16] & 0xff) << 8 | b[17] & 0xff;
-                    return p > 1023 ? new Link(RelayLink.address(1), p, Arrays.copyOfRange(b, 18, 34), Arrays.copyOfRange(b, 34, 50), Arrays.copyOf(b, 16)) : null;
+                    return p > 1023 ? new Link(RelayLink.address(1), p, Arrays.copyOfRange(b, 18, 34), Arrays.copyOfRange(b, 34, 50), Arrays.copyOf(b, 16), service) : null;
                 }
                 InetAddress a = InetAddress.getByAddress(Arrays.copyOf(b, 4));
                 int port = (b[4] & 0xff) << 8 | b[5] & 0xff;
                 return LanServer.allowed(a) && !LanServer.relayed(a) && port > 0 ? new Link(a, port, Arrays.copyOfRange(b, 6, 22), Arrays.copyOfRange(b, 22, 38)) : null;
             } catch (IllegalArgumentException | java.net.UnknownHostException e) { return null; }
         }
+    }
+    /** A relay's address as typed or pasted, cleaned: a host name, perhaps with a port. null: not one. Only names, so that its
+     *  certificate can be checked; the connection is always wss. */
+    static String service(String typed) {
+        String s = typed == null ? "" : typed.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^(https|wss)://", "").replaceFirst("/$", "");
+        if (s.length() > 120 || !s.matches("([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9](:[0-9]{1,5})?")) return null;
+        int c = s.indexOf(':');
+        return c < 0 || Integer.parseInt(s.substring(c + 1)) > 0 && Integer.parseInt(s.substring(c + 1)) < 65536 ? s : null;
     }
     static byte[] print(byte[] modulus) { return Arrays.copyOf(LanWire.hash("SHA-256", modulus), 16); }
 

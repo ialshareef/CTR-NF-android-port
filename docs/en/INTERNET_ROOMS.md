@@ -26,6 +26,16 @@ app is needed. From **1.4.0-beta.3**.
 
 The save, mods, 30 FPS and the missing pause are as in a [Wi-Fi race](WIFI_MULTIPLAYER.md#good-to-know).
 
+## Your own service (optional)
+Nobody needs this to play. A player who does not want to depend on the shared daily share can run the small relay in their own free Cloudflare account and
+use it for the rooms they open:
+1. Set it up as described in [`relay/README.md`](../../relay/README.md). This needs a computer and a Cloudflare account; only the host does it.
+2. **Wi-Fi race → Over the internet → Service → My own service…**, and type its address, for example `ctr-rooms.name.workers.dev`. The app asks it once whether it is
+   such a relay before saving. **Service** switches back to the app's own at any time.
+
+**Friends set nothing:** the address is in the room's code. The app shows it to them and asks before it connects. Whoever runs a relay can see the IP addresses that
+connect to it, but not what is sent. Join only if you trust the sender. All players still need the same app version.
+
 ## The ping
 The ping stands next to the FPS with four signal bars: the time to the farthest player and back.
 - **Green, below 150 ms:** good. **Above 250 ms:** karts may jump.
@@ -46,7 +56,7 @@ The ping stands next to the FPS with four signal bars: the time to the farthest 
 - It is not connected to Activision's servers, RyuNet or any other service.
 
 ## Limits
-- The service has a **free share per day for everybody together**. When it is used up, no internet room opens until the next day (00:00 UTC). It may be
+- The app's service has a **free share per day for everybody together**. When it is used up, no internet room opens until the next day (00:00 UTC). It may be
   changed or ended at any time during this experiment.
 - When a phone loses the internet for some seconds, the players are usually separated and each goes on alone. Meet again in a new Private Match.
 - A room ends after 6 hours.
@@ -55,6 +65,7 @@ The ping stands next to the FPS with four signal bars: the time to the farthest 
 One phone (REDMAGIC 9 Pro, Android 16) and one computer running OCTR's PC version, both in the same home, in a separate test app with the same code:
 - **Through the relay:** joined, met in the lobby and raced on Crash Cove with matching clocks and places. About 210-245 ms, 30 FPS. Neither player drove three laps.
 - **Directly:** lobby and the start of a race, 3-8 ms. That is so low because both were on the same network; between two homes it will be higher.
+- **On 2026-12-28**, directly and with the app's present service: joined, met in the lobby and drove part of a race on Crash Cove together. 3-9 ms, loss 0%, 30 FPS.
 - **With pretended routers on a computer:** ordinary home routers reach each other directly; two routers of the strict kind do not and stay on the relay.
 
 **Not tried:** two homes, two phones, more than two players, mobile data, and a whole race with the direct connection.
