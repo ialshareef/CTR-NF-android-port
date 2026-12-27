@@ -6,6 +6,7 @@ name: Discord release announcement
 # Each channel has a webhook secret of its own; without its secret, any channel
 # but #announcements is skipped.
 # Editing, deleting or unpublishing a release does not trigger it.
+# v1.4.0-beta.1 is published without any message: the job below leaves it out.
 on:
   release:
     types: [published]
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   announce:
-    if: github.event.release.draft == false
+    if: github.event.release.draft == false && github.event.release.tag_name != 'v1.4.0-beta.1'
     name: ${{ matrix.message }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

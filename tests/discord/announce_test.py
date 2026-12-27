@@ -176,6 +176,14 @@ class Messages(unittest.TestCase):
         self.assertEqual((code, len(got)), (0, 2))
         self.assertEqual(self.run_it("wrong")[0], 1)
 
+    def test_the_quiet_release(self):
+        """v1.4.0-beta.1 posts nothing: the only job of the workflow leaves out that tag, and no other."""
+        with open(os.path.join(HERE, "../../.github/workflows/discord-release-announcement.yml"), encoding="utf-8") as f:
+            jobs = f.read().split("\njobs:\n")[1]
+        self.assertEqual(re.findall(r"^  (\w[\w-]*):", jobs, flags=re.M), ["announce"])
+        self.assertEqual(re.findall(r"^    if: (.*)$", jobs, flags=re.M),
+                         ["github.event.release.draft == false && github.event.release.tag_name != 'v1.4.0-beta.1'"])
+
     def test_a_draft_is_not_posted(self):
         self.assertEqual(self.run_it("release-notes", {**RELEASE, "draft": True})[2], [])
 
