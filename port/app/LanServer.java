@@ -94,7 +94,11 @@ final class LanServer implements AutoCloseable {
     private interface Reopen { void run() throws IOException; }
     private static void shut(java.io.Closeable c) { if (c != null) try { c.close(); } catch (IOException ignored) { } }
 
-    static boolean allowed(InetAddress a) { return a instanceof Inet4Address && a.isSiteLocalAddress(); }
+    static boolean allowed(InetAddress a) { return a instanceof Inet4Address && (a.isSiteLocalAddress() || relayed(a)); }
+    /** 127.77.0.k: player k of an internet room, on this phone (RelayLink). */
+    static boolean relayed(InetAddress a) { byte[] b = a.getAddress(); return b.length == 4 && b[0] == 127 && b[1] == 77 && b[2] == 0; }
+    /** In an internet room the host's own game comes from 127.0.0.1: it is the host. */
+    private InetAddress from(InetAddress a) { return relayed(address) && a.isLoopbackAddress() && !relayed(a) ? address : a; }
     private static int number(InetAddress a) { return ByteBuffer.wrap(a.getAddress()).getInt(); }
     /** An address of the same network as this one. */
     private boolean near(InetAddress a) {
@@ -126,7 +130,7 @@ final class LanServer implements AutoCloseable {
                 if (stopped || !again(web ? "web" : "lobby", () -> { if (web) http = listen(httpPort); else lobby = listen(lobbyPort); })) return;
                 continue;
             }
-            if (!near(s.getInetAddress())) { log.line("refused: an address of another network"); shut(s); continue; }
+            if (!near(from(s.getInetAddress()))) { log.line("refused: an address of another network"); shut(s); continue; }
             if (open.incrementAndGet() > MOST_OPEN) { open.decrementAndGet(); shut(s); continue; }
             try {
                 threads.execute(() -> {
@@ -182,7 +186,7 @@ final class LanServer implements AutoCloseable {
         s.setSoTimeout(8000);
         Request r = read(new java.io.BufferedInputStream(s.getInputStream()));
         Reply a;
-        try { a = answer(r, s.getInetAddress().getHostAddress()); }
+        try { a = answer(r, from(s.getInetAddress()).getHostAddress()); }
         catch (RuntimeException | GeneralSecurityException e) { log.line("bad request " + r.path + ": " + e); a = new Reply(400, JSON, "{}"); }
         StringBuilder h = new StringBuilder("HTTP/1.1 " + a.code + (a.code == 200 ? " OK" : " No") + "\r\nContent-Type: " + a.type + "\r\nContent-Length: " + a.body.length + "\r\nConnection: close\r\nCache-Control: no-store\r\n");
         String stamp = r.header("X-RyuNET-Clock"); // the loader sets its clock for the proofs by this answer
@@ -377,7 +381,7 @@ final class LanServer implements AutoCloseable {
             byte[] ticket = f.length == 149 && (f[0] & 0xff) == 0xab && (f[1] & 0xff) == 0x82 ? ticket(java.util.Arrays.copyOfRange(f, 2, 141)) : null;
             if (ticket == null) throw new IOException("not a ticket");
             Ticket t = tickets.remove(LanWire.hex(LanWire.hash("SHA-256", ticket))); // good once
-            if (t == null || !t.address.equals(socket.getInetAddress().getHostAddress()) || room.get(t.player.name) != t.player) throw new IOException("a ticket of nobody here");
+            if (t == null || !t.address.equals(from(socket.getInetAddress()).getHostAddress()) || room.get(t.player.name) != t.player) throw new IOException("a ticket of nobody here");
             byte[] said = LanWire.join(java.util.Arrays.copyOfRange(hello, 8, 28), LanWire.le32(mine.length), mine, LanWire.le32(f.length), java.util.Arrays.copyOf(f, 141));
             keys = new LanWire.Keys(t.session, said);
             if (!java.security.MessageDigest.isEqual(java.util.Arrays.copyOf(keys.challenge, 8), java.util.Arrays.copyOfRange(f, 141, 149))) throw new IOException("wrong session key");
@@ -518,9 +522,10 @@ final class LanServer implements AutoCloseable {
         while (!stopped) try {
             DatagramPacket p = new DatagramPacket(buffer, buffer.length);
             nat.receive(p);
-            if (p.getLength() < 3 || !near(p.getAddress()) || !room.address(p.getAddress().getHostAddress())) continue;
+            InetAddress who = from(p.getAddress());
+            if (p.getLength() < 3 || !near(who) || !room.address(who.getHostAddress())) continue;
             byte[] d = java.util.Arrays.copyOf(p.getData(), p.getLength());
-            byte[] seen = place(p.getAddress(), p.getPort());
+            byte[] seen = place(who, p.getPort());
             if (d[0] == 20) send(LanWire.join(new byte[] {21, 2, 0}, seen, place(address, lobbyPort)), p.getAddress(), p.getPort());
             else if (d[0] == 30) send(LanWire.join(new byte[] {31, 2, 0}, seen), p.getAddress(), p.getPort());
             else if (d[0] == 10 && d.length >= 29) { // to: the last six bytes; only a player of this room is written to

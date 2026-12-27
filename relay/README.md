@@ -1,0 +1,12 @@
+# The relay for internet rooms (experiment)
+Not in any release. `src/worker.js` is a Cloudflare Worker with one Durable Object per room. It passes encrypted messages between the phones
+of a room and cannot read them; the app's side is `port/app/RelayLink.java`. The host's phone stays the room's server (`LanServer`).
+
+**Put it on Cloudflare** (the owner of the account signs in; no key goes into this repository or the app):
+1. `npx wrangler login`, and accept in the browser.
+2. `npx wrangler deploy` in this folder. It prints the relay's address, `https://ctr-rooms.<name>.workers.dev`.
+
+Use the Workers **Free** plan: when its daily share is used up, requests fail until the next day instead of costing money.
+
+**Tests:** `tests/net/net-test.sh` (phones as separate networks, with a stand-in for the relay, delay and loss) and `tests/net/worker_test.py`
+(this code with stand-ins for Cloudflare's classes). Neither has tried Cloudflare itself or the game.

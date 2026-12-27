@@ -1,0 +1,367 @@
+package dev.ctrnf.testapp;
+
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URI;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/** A room over the internet, for a game that only knows a local network.
+ *
+ *  Every phone keeps one WebSocket to a small relay (relay/). Player k of the room is 127.77.0.k on EVERY phone: what the game
+ *  sends there is carried to that player's phone and comes out as if player k had sent it from the same address and port. The
+ *  host is player 1, and his LanServer listens on 127.77.0.1 as it otherwise does on his Wi-Fi address. No VPN, no root, and no
+ *  change to the game.
+ *
+ *  The relay passes on what it cannot read: everything is encrypted with a key made from the room's secret, which only the
+ *  players have (AES-GCM; who it is from and for, and its number, are part of what is checked). Plain Java (no Android). */
+final class RelayLink implements AutoCloseable {
+    interface Log { void line(String s); }
+    static final int MOST = 8;
+    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6;
+    private static final int FULL = 256 << 10, LATE = 48 << 10, GATHER_MS = 4, MOST_MESSAGE = 1 << 17, MOST_PART = 8 << 10;
+
+    /** The refusal of the relay: its HTTP status (404 no such room, 409 full or taken, 429 too many). */
+    static final class Refused extends IOException { final int status; Refused(int s) { super("the relay said " + s); status = s; } }
+
+    static InetAddress address(int player) {
+        try { return InetAddress.getByAddress(new byte[] {127, 77, 0, (byte) player}); } catch (java.net.UnknownHostException e) { throw new AssertionError(e); }
+    }
+    /** The game's own port, another one for each player: on this phone 127.77.0.k must be free on the port of player k. */
+    static int gamePort(int player) { return 3100 + 20 * player; }
+
+    final int me;
+    private final byte[] secret;
+    private final SecretKeySpec key;
+    private final String token = LanWire.hex(LanWire.random(16));
+    private final URI relay;
+    private final int[] tcp;
+    private final Log log;
+    private volatile boolean stopped;
+    private volatile Socket line;
+    private volatile OutputStream out;
+    private final Map<Integer, DatagramSocket> doors = new ConcurrentHashMap<>(); // player << 16 | port
+    private final Map<Integer, Socket> mine = new ConcurrentHashMap<>(), theirs = new ConcurrentHashMap<>(); // player << 16 | number
+    private final AtomicInteger numbers = new AtomicInteger();
+    private final long[] sent = new long[256], got = new long[256];
+    private final boolean[] here = new boolean[256];
+    private final java.util.List<ServerSocket> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    volatile long messagesOut, bytesOut, bytesIn, dropped;
+
+    /** What waits to be sent, by player. Guarded by itself. */
+    private final Map<Integer, ArrayDeque<byte[]>> waiting = new java.util.TreeMap<>();
+    private int waitingBytes;
+
+    /** relay: wss://host (or ws:// for tests). tcp: the host's ports a guest's game may connect to. */
+    RelayLink(URI relay, byte[] secret, boolean host, int[] tcp, Log log) throws IOException {
+        if (secret.length != 16) throw new IllegalArgumentException("secret");
+        this.relay = relay; this.secret = secret.clone(); this.tcp = tcp.clone(); this.log = log;
+        key = new SecretKeySpec(LanWire.sha256mac(secret, "CTRNF relay key".getBytes(StandardCharsets.US_ASCII)), "AES");
+        me = connect(host);
+        try {
+            if (me != 1) {
+                for (int port : tcp) listen(port);
+                door(1, LanServer.LOBBY);
+            }
+            for (int k = 1; k <= MOST; k++) if (k != me) door(k, gamePort(k));
+        } catch (IOException e) { close(); throw e; }
+        run("relay-in", () -> reading(host));
+        run("relay-out", this::writing);
+    }
+    static String room(byte[] secret) { return LanWire.hex(Arrays.copyOf(LanWire.sha256mac(secret, "CTRNF relay room".getBytes(StandardCharsets.US_ASCII)), 16)); }
+    private static void run(String name, Runnable r) { Thread t = new Thread(r, name); t.setDaemon(true); t.start(); }
+    private static void shut(java.io.Closeable c) { if (c != null) try { c.close(); } catch (IOException ignored) { } }
+    boolean connected() { return out != null; }
+
+    // ---- the WebSocket (RFC 6455, client side) ----
+    private int connect(boolean host) throws IOException {
+        boolean tls = "wss".equals(relay.getScheme());
+        int port = relay.getPort() > 0 ? relay.getPort() : tls ? 443 : 80;
+        Socket s = new Socket();
+        try {
+            s.connect(new InetSocketAddress(relay.getHost(), port), 8000);
+            s.setTcpNoDelay(true);
+            s.setSoTimeout(10_000);
+            if (tls) {
+                javax.net.ssl.SSLSocket t = (javax.net.ssl.SSLSocket) ((javax.net.ssl.SSLSocketFactory) javax.net.ssl.SSLSocketFactory.getDefault()).createSocket(s, relay.getHost(), port, true);
+                javax.net.ssl.SSLParameters p = t.getSSLParameters();
+                p.setEndpointIdentificationAlgorithm("HTTPS"); // the certificate must be this host's
+                t.setSSLParameters(p);
+                t.startHandshake();
+                s = t;
+            }
+            String nonce = Base64.getEncoder().encodeToString(LanWire.random(16));
+            s.getOutputStream().write(("GET /r/" + room(secret) + " HTTP/1.1\r\nHost: " + relay.getHost() + (relay.getPort() > 0 ? ":" + port : "")
+                + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + nonce
+                + "\r\nX-Room-Token: " + token + "\r\nX-Room-Role: " + (host ? "host" : "guest") + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(s.getInputStream()));
+            String[] first = headline(in).split(" ");
+            int status = first.length > 1 && first[1].matches("[0-9]{3}") ? Integer.parseInt(first[1]) : 0;
+            String accept = "", h;
+            while (!(h = headline(in)).isEmpty()) if (h.toLowerCase(java.util.Locale.ROOT).startsWith("sec-websocket-accept:")) accept = h.substring(21).trim();
+            if (status != 101) throw new Refused(status);
+            if (!accept.equals(Base64.getEncoder().encodeToString(LanWire.hash("SHA-1", (nonce + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.US_ASCII))))) throw new IOException("not a WebSocket");
+            input = in;
+            byte[] hello = message(s.getOutputStream());
+            String[] w = new String(hello, StandardCharsets.US_ASCII).split(" ");
+            int k = text && w.length == 2 && w[0].equals("me") && w[1].matches("[1-8]") ? Integer.parseInt(w[1]) : 0;
+            if (k == 0 || host != (k == 1) || me != 0 && k != me) throw new IOException("the relay gave no place");
+            s.setSoTimeout(45_000); // a ping goes out every 15 seconds, so silence means the line is dead
+            line = s; out = s.getOutputStream();
+            if (stopped) throw new IOException("closed");
+            return k;
+        } catch (IOException | RuntimeException e) { shut(s); throw e; }
+    }
+    private static String headline(InputStream in) throws IOException {
+        StringBuilder b = new StringBuilder();
+        for (int c; (c = in.read()) != '\n'; ) { if (c < 0 || b.length() > 4096) throw new IOException("no answer"); if (c != '\r') b.append((char) c); }
+        return b.toString();
+    }
+    private DataInputStream input;
+    private boolean text; // the kind of the message read last
+    /** The next whole message; answers pings on the way. */
+    private byte[] message(OutputStream o) throws IOException {
+        java.io.ByteArrayOutputStream whole = new java.io.ByteArrayOutputStream();
+        while (true) {
+            int a = input.readUnsignedByte(), b = input.readUnsignedByte(), op = a & 15;
+            long n = b & 127;
+            if (n == 126) n = input.readUnsignedShort(); else if (n == 127) n = input.readLong();
+            if ((b & 128) != 0 || n < 0 || n + whole.size() > MOST_MESSAGE) throw new IOException("a wrong frame");
+            byte[] d = new byte[(int) n];
+            input.readFully(d);
+            if (op == 8) throw new IOException("closed by the relay");
+            if (op == 9) { frame(o, 10, d); continue; }
+            if (op == 10) continue;
+            if (op != 0) text = op == 1;
+            whole.write(d);
+            if ((a & 128) != 0) return whole.toByteArray();
+        }
+    }
+    private static void frame(OutputStream o, int op, byte[] d) throws IOException {
+        byte[] mask = LanWire.random(4);
+        ByteBuffer b = ByteBuffer.allocate(d.length + 14);
+        b.put((byte) (128 | op));
+        if (d.length < 126) b.put((byte) (128 | d.length)); else if (d.length < 65536) b.put((byte) 254).putShort((short) d.length); else b.put((byte) 255).putLong(d.length);
+        b.put(mask);
+        for (int i = 0; i < d.length; i++) b.put((byte) (d[i] ^ mask[i & 3]));
+        synchronized (o) { o.write(b.array(), 0, b.position()); o.flush(); }
+    }
+
+    private void reading(boolean host) {
+        long lost = 0;
+        while (!stopped) {
+            try {
+                if (out == null) { connect(host); lost = 0; log.line("relay: connected again"); }
+                byte[] d = message(out);
+                if (text) told(new String(d, StandardCharsets.US_ASCII)); else { bytesIn += d.length; taken(d); }
+            } catch (IOException | RuntimeException e) {
+                if (stopped) return;
+                shut(line);
+                if (out != null) { log.line("relay: the line is lost: " + e.getMessage()); lost = System.nanoTime(); }
+                out = null;
+                for (int k = 1; k <= MOST; k++) gone(k); // a connection that lost a piece cannot go on
+                if (e instanceof Refused || System.nanoTime() - lost > 60_000_000_000L) { log.line("relay: given up"); close(); return; }
+                try { Thread.sleep(1000); } catch (InterruptedException x) { return; }
+            }
+        }
+    }
+    /** "in 3", "out 3": who is at the relay. */
+    private void told(String s) {
+        String[] w = s.split(" ");
+        if (w.length != 2 || !w[1].matches("[1-8]")) return;
+        int k = Integer.parseInt(w[1]);
+        if (w[0].equals("in")) { gone(k); synchronized (got) { got[k] = 0; here[k] = true; } }
+        else if (w[0].equals("out")) { gone(k); here[k] = false; }
+        log.line("relay: player " + k + " " + w[0]);
+    }
+    private void gone(int k) {
+        for (Map<Integer, Socket> m : java.util.List.of(mine, theirs)) for (Map.Entry<Integer, Socket> e : m.entrySet()) if (e.getKey() >> 16 == k) { m.remove(e.getKey()); shut(e.getValue()); }
+        synchronized (waiting) { ArrayDeque<byte[]> q = waiting.remove(k); if (q != null) { for (byte[] r : q) waitingBytes -= r.length; waiting.notifyAll(); } }
+    }
+
+    // ---- sending ----
+    private static byte[] record(int kind, int a, int b, byte[] d, int n) {
+        ByteBuffer r = ByteBuffer.allocate(7 + n);
+        r.put((byte) kind).putShort((short) a).putShort((short) b).putShort((short) n).put(d, 0, n);
+        return r.array();
+    }
+    private void put(int to, byte[] record, boolean mayDrop) {
+        synchronized (waiting) {
+            if (mayDrop && (waitingBytes > LATE || out == null)) { dropped++; return; } // a late position is worth nothing: the next is on its way
+            while (!mayDrop && waitingBytes > FULL && !stopped) try { waiting.wait(1000); } catch (InterruptedException e) { return; }
+            waiting.computeIfAbsent(to, x -> new ArrayDeque<>()).add(record);
+            waitingBytes += record.length;
+            waiting.notifyAll();
+        }
+    }
+    /** What gathers within a few milliseconds leaves as one message: the relay's free share is counted in messages. */
+    private void writing() {
+        long pinged = System.nanoTime();
+        while (!stopped) try {
+            OutputStream o;
+            Map<Integer, byte[]> parts = new java.util.TreeMap<>();
+            synchronized (waiting) { if (waiting.isEmpty()) waiting.wait(1000); }
+            Thread.sleep(GATHER_MS);
+            o = out;
+            if (o != null && System.nanoTime() - pinged > 15_000_000_000L) { pinged = System.nanoTime(); frame(o, 9, new byte[0]); }
+            if (o == null) continue;
+            synchronized (waiting) {
+                for (java.util.Iterator<Map.Entry<Integer, ArrayDeque<byte[]>>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
+                    Map.Entry<Integer, ArrayDeque<byte[]>> e = i.next();
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    while (!e.getValue().isEmpty() && (b.size() == 0 || b.size() + e.getValue().peek().length <= MOST_PART)) { byte[] r = e.getValue().poll(); waitingBytes -= r.length; b.write(r, 0, r.length); }
+                    if (e.getValue().isEmpty()) i.remove();
+                    parts.put(e.getKey(), b.toByteArray());
+                }
+                waiting.notifyAll();
+            }
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            for (Map.Entry<Integer, byte[]> e : parts.entrySet()) {
+                byte[] c = seal(e.getKey(), e.getValue());
+                all.write(e.getKey()); all.write(c.length >> 8); all.write(c.length); all.write(c, 0, c.length);
+            }
+            if (all.size() == 0) continue;
+            messagesOut++; bytesOut += all.size();
+            frame(o, 2, all.toByteArray());
+        } catch (IOException e) { shut(line); /* the reader connects again */ try { Thread.sleep(200); } catch (InterruptedException x) { return; } }
+        catch (InterruptedException e) { return; }
+    }
+    private byte[] seal(int to, byte[] records) {
+        try {
+            byte[] nonce = LanWire.random(12);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+            c.updateAAD(new byte[] {(byte) me, (byte) to});
+            return LanWire.join(nonce, c.doFinal(LanWire.join(ByteBuffer.allocate(8).putLong(++sent[to]).array(), records)));
+        } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); }
+    }
+
+    // ---- receiving ----
+    private void taken(byte[] d) throws IOException {
+        for (int at = 0; at + 3 <= d.length; ) {
+            int from = d[at] & 0xff, n = (d[at + 1] & 0xff) << 8 | d[at + 2] & 0xff;
+            if (at + 3 + n > d.length || from < 1 || from > MOST || from == me || n < 36) throw new IOException("a wrong message");
+            byte[] open;
+            try {
+                Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, d, at + 3, 12));
+                c.updateAAD(new byte[] {(byte) from, (byte) me});
+                open = c.doFinal(d, at + 15, n - 12);
+            } catch (java.security.GeneralSecurityException e) { throw new IOException("a message nobody here wrote"); }
+            at += 3 + n;
+            ByteBuffer b = ByteBuffer.wrap(open);
+            long number = b.getLong();
+            synchronized (got) { if (number <= got[from]) continue; got[from] = number; } // never the same one twice
+            while (b.remaining() >= 7) {
+                int kind = b.get(), x = b.getShort() & 0xffff, y = b.getShort() & 0xffff;
+                byte[] r = new byte[Math.min(b.getShort() & 0xffff, b.remaining())];
+                b.get(r);
+                record(from, kind, x, y, r);
+            }
+        }
+    }
+    private void record(int from, int kind, int x, int y, byte[] d) {
+        int id = from << 16 | x;
+        switch (kind) {
+            case UDP: // only to the room's introductions (at the host) and to the game
+                if (!(y == LanServer.LOBBY && me == 1) && y < 3075 || y > 3300 || x < 1024) return;
+                try { door(from, x).send(new DatagramPacket(d, d.length, address(me), y)); } catch (IOException | RuntimeException e) { dropped++; }
+                return;
+            case OPEN: {
+                boolean known = false;
+                for (int p : tcp) known |= p == y;
+                if (me != 1 || !known || theirs.size() >= 48) { put(from, record(END_BACK, x, 0, d, 0), false); return; }
+                Socket s = new Socket();
+                try {
+                    s.bind(new InetSocketAddress(address(from), 0)); // the server sees which player it is
+                    s.connect(new InetSocketAddress(address(1), y), 2000);
+                    s.setTcpNoDelay(true);
+                } catch (IOException e) { shut(s); put(from, record(END_BACK, x, 0, d, 0), false); return; }
+                theirs.put(id, s);
+                run("relay-tcp", () -> pump(s, from, x, DATA_BACK, END_BACK, theirs));
+                return;
+            }
+            case DATA: case DATA_BACK: {
+                Socket s = (kind == DATA ? theirs : mine).get(id);
+                if (s != null) try { s.getOutputStream().write(d); } catch (IOException e) { shut(s); }
+                return;
+            }
+            case END: case END_BACK: shut((kind == END ? theirs : mine).remove(id)); return;
+            default:
+        }
+    }
+
+    // ---- this phone's side: the other players' addresses ----
+    private DatagramSocket door(int player, int port) throws IOException {
+        int id = player << 16 | port;
+        synchronized (doors) {
+            DatagramSocket had = doors.get(id);
+            if (had != null) return had;
+            if (stopped || doors.size() >= 64) throw new IOException("no more doors");
+            DatagramSocket s = new DatagramSocket(new InetSocketAddress(address(player), port));
+            doors.put(id, s);
+            run("relay-udp", () -> {
+                byte[] b = new byte[2048];
+                while (!stopped) try {
+                    DatagramPacket p = new DatagramPacket(b, b.length);
+                    s.receive(p);
+                    if (p.getAddress().isLoopbackAddress()) put(player, record(UDP, p.getPort(), port, b, p.getLength()), true);
+                } catch (IOException e) { if (s.isClosed()) return; }
+            });
+            return s;
+        }
+    }
+    private void listen(int port) throws IOException {
+        ServerSocket l = new ServerSocket();
+        l.setReuseAddress(true);
+        try { l.bind(new InetSocketAddress(address(1), port), 16); } catch (IOException e) { shut(l); throw e; }
+        listeners.add(l);
+        run("relay-listen", () -> {
+            while (!stopped) try {
+                Socket s = l.accept();
+                s.setTcpNoDelay(true);
+                int n = numbers.incrementAndGet() & 0xffff;
+                mine.put(1 << 16 | n, s);
+                put(1, record(OPEN, n, port, new byte[0], 0), false);
+                run("relay-tcp", () -> pump(s, 1, n, DATA, END, mine));
+            } catch (IOException e) { if (l.isClosed()) return; }
+        });
+    }
+    private void pump(Socket s, int to, int number, int data, int end, Map<Integer, Socket> in) {
+        byte[] b = new byte[4096];
+        try { for (int n; (n = s.getInputStream().read(b)) >= 0; ) put(to, record(data, number, 0, b, n), false); } catch (IOException ignored) { }
+        shut(s);
+        if (in.remove(to << 16 | number, s)) put(to, record(end, number, 0, b, 0), false);
+    }
+
+    @Override public void close() {
+        if (stopped) return;
+        stopped = true;
+        OutputStream o = out;
+        out = null;
+        if (o != null) try { frame(o, 8, new byte[] {3, (byte) 232}); } catch (IOException ignored) { }
+        shut(line);
+        synchronized (doors) { for (DatagramSocket s : doors.values()) s.close(); }
+        for (ServerSocket l : listeners) shut(l);
+        for (Socket s : mine.values()) shut(s);
+        for (Socket s : theirs.values()) shut(s);
+        synchronized (waiting) { waiting.notifyAll(); }
+    }
+}

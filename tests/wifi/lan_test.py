@@ -166,7 +166,8 @@ err, r = B.task(138, 14, Buf().str(CTX).u64(A.id).b); check('guest: finds the ho
 six = lambda m: socket.inet_aton(m[0]) + struct.pack('<H', m[1])
 ask = bytes([0x0A, 2, 0]) + os.urandom(14) + six(B.map) + six(A.map); B.to(ask, HOST, 3074); d, ip, _ = A.frm(0x0B)
 check('host: introduced to the guest by the server', d == b'\x0b' + ask[1:] and ip == HOST)
-A.to(b'\x0c' + d[1:], *B.map); d, ip, port = B.frm(0x0C); check('guest: direct answer from the host', d and (ip, port) == A.map, f'{ip}:{port}')
+A.to(b'\x0c' + d[1:], *B.map); d, ip, port = B.frm(0x0C); one = HOST.startswith('127.') # an internet room's test: both players on one phone, where the way between them is the phone's own
+check('guest: direct answer from the host', d and (ip, port) == (('127.0.0.1', A.map[1]) if one else A.map), f'{ip}:{port}')
 err, _ = A.task(138, 12, Buf().str(CTX).blob(sid).u32(2).b + info(A.map)); check('room renewed for 2 players', err == 0); err, r = B.task(138, 14, Buf().str(CTX).u64(A.id).b); check('room shows 2 of 8 players', r.rstrip(b'\0').endswith((Buf().u32(8).u32(8).u32(2).b + OWN).rstrip(b'\0')), r[-21:].hex())
 err, _ = B.task(138, 12, Buf().str(CTX).blob(sid).u32(5).b + info(B.map)); check('a guest cannot change the host\'s room', err != 0)
 st, r = web('POST', '/ryunet/room-mode?name=mp_test_a&mode=speed&format=text', A.key); check('kind of room stored for its host', (st, r) == (200, 'status ok\n'), r)
