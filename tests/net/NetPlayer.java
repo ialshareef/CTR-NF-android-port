@@ -18,9 +18,11 @@ public final class NetPlayer {
         } catch (SocketTimeoutException e) { } catch (Exception e) { return; } }); t.setDaemon(true); t.start();
         Thread.sleep(3000); long m0 = r.messagesOut, b0 = r.bytesOut;
         for (long end = System.nanoTime() + secs * 1_000_000_000L; System.nanoTime() < end; Thread.sleep(83)) for (int k = 1; k <= players; k++) if (k != r.me) { byte[] d = ByteBuffer.allocate(200).put((byte) 1).put((byte) r.me).putLong(System.nanoTime()).array(); g.send(new DatagramPacket(d, 200, RelayLink.address(k), RelayLink.gamePort(k))); sent[0]++; }
-        long m1 = r.messagesOut, b1 = r.bytesOut; Thread.sleep(2500);
+        long m1 = r.messagesOut, b1 = r.bytesOut; int shown = r.trip(); Thread.sleep(2500);
         List<Double> s = new ArrayList<>(trips); Collections.sort(s); int n = s.size();
         System.out.printf("player %d: %d of %d came back, wrong address %d, dropped %d, round trip ms middle %.0f, 95%% %.0f, most %.0f; %.1f messages/s, %.1f KB/s out%n", r.me, n, sent[0], wrong[0], r.dropped, n > 0 ? s.get(n / 2) : 0, n > 0 ? s.get(n * 95 / 100) : 0, n > 0 ? s.get(n - 1) : 0, (m1 - m0) / (double) secs, (b1 - b0) / 1024.0 / secs);
-        System.out.flush(); r.close(); System.exit(n >= sent[0] * 0.98 && wrong[0] == 0 ? 0 : 1);
+        boolean fair = n > 0 && shown >= 0 && Math.abs(shown - s.get(n / 2)) < 80;
+        System.out.println("player " + r.me + ": the ping shown is " + shown + " ms" + (fair ? "" : ": WRONG"));
+        System.out.flush(); r.close(); System.exit(n >= sent[0] * 0.98 && wrong[0] == 0 && fair ? 0 : 1);
     }
 }

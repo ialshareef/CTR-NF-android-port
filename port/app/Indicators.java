@@ -62,7 +62,9 @@ final class Indicators {
     }
 
     final Gauge fps = new Gauge("fps"), skin = new Gauge("skin"), battery = new Gauge("battery"), cpu = new Gauge("cpu"),
-        gpu = new Gauge("gpu"), ram = new Gauge("ram"), game = new Gauge("game");
+        gpu = new Gauge("gpu"), ram = new Gauge("ram"), game = new Gauge("game"), ping = new Gauge("ping");
+    /** Whether the time to the other players is shown beside the FPS: only in an internet room. */
+    volatile boolean online;
     volatile int thermalStatus = -1;
     private final Context context;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -76,6 +78,9 @@ final class Indicators {
     Indicators(Context c) {
         context = c.getApplicationContext();
         fps.hyst = 1.5;
+        ping.up = new double[] {150, 250, 400}; // our own steps: the way over the relay alone takes about 100 to 250
+        ping.hyst = 15;
+        ping.limits = "150 / 250 / 400 ms";
         battery.up = new double[] {35, 40, 45}; // no trip points for the battery: the usual charging limits of Li-ion cells (45 °C stops charging)
         battery.hyst = 1;
         battery.limits = "35 / 40 / 45 °C";
@@ -170,6 +175,12 @@ final class Indicators {
         g.update(-f);
         g.value = String.format(Locale.US, "%.0f", f);
     }
+    /** The way to the other players and back (WifiSession.ping). */
+    static void ping(Gauge g, int ms) {
+        if (ms < 0) { g.known = false; g.level = -1; g.value = "…"; return; }
+        g.update(ms);
+        g.value = ms + "ms";
+    }
     /** The game's own line where there is one; until then (just continued) the frames counted here. */
     private void speed(Game gm) {
         float f = gm == null ? -1 : gm.fps;
@@ -217,6 +228,9 @@ final class Indicators {
         try {
             Game gm = Game.current;
             speed(gm);
+            int away = gm != null && gm.wifi ? WifiSession.ping() : -2;
+            online = away != -2;
+            ping(ping, away);
             if (gm != null && gm != counted && gm.fps < 0) count();
             temp(skin, skinZone == null ? Double.NaN : maxOf(java.util.Collections.singletonList(skinZone)));
             temp(cpu, maxOf(cpuZones));
@@ -252,6 +266,8 @@ final class Indicators {
         private final TextView[] values = new TextView[8];
         private final LinearLayout[] chips = new LinearLayout[8];
         private final Gauge[] gauges;
+        private TextView first; // the name over the FPS
+        private String both = "";
 
         Bar(Context c, Indicators in) {
             super(c);
@@ -279,6 +295,7 @@ final class Indicators {
                 value.setTextSize(13.5f);
                 value.setTypeface(Typeface.DEFAULT_BOLD);
                 value.setShadowLayer(3, 0, 1, 0xff000000);
+                if (i == 0) first = name;
                 chip.addView(name);
                 chip.addView(value);
                 LayoutParams lp = new LayoutParams(-2, -2);
@@ -296,6 +313,8 @@ final class Indicators {
         void refresh() {
             for (int i = 0; i < gauges.length; ++i) {
                 Gauge g = gauges[i];
+                if (i == 0 && in.online) { together(); continue; }
+                if (i == 0 && !both.isEmpty()) { both = ""; first.setText("FPS"); }
                 if (!g.value.contentEquals(values[i].getText())) values[i].setText(g.value);
                 if (values[i].getCurrentTextColor() != g.color()) values[i].setTextColor(g.color());
             }
@@ -309,12 +328,26 @@ final class Indicators {
             }
         }
 
+        /** FPS and ping in one chip, each in its own colour. */
+        private void together() {
+            Gauge f = in.fps, p = in.ping;
+            String now = f.value + "  " + p.value, key = now + f.color() + p.color();
+            if (key.equals(both)) return;
+            if (both.isEmpty()) first.setText("FPS · PING");
+            both = key;
+            android.text.SpannableString s = new android.text.SpannableString(now);
+            s.setSpan(new android.text.style.ForegroundColorSpan(f.color()), 0, f.value.length(), 0);
+            s.setSpan(new android.text.style.ForegroundColorSpan(p.color()), f.value.length() + 2, now.length(), 0);
+            values[0].setText(s);
+        }
+
         private void legend() {
             StringBuilder s = new StringBuilder();
             s.append(L.t("● أخضر: أقل من المستهدف، مريح\n● أبيض: طبيعي ومستقر\n● برتقالي: يقترب من الحد\n● أحمر: عند الحد أو تجاوزه\n● رمادي N/A: الحساس غير متاح على هذا الجهاز\n\n",
                 "● Green: below the target, comfortable\n● White: normal and steady\n● Orange: nearing a limit\n● Red: at or past a limit\n● Grey N/A: this device has no readable sensor\n\n"));
             s.append(L.t("الحدود على هذا الجهاز (أبيض / برتقالي / أحمر):\n", "Limits on this device (white / orange / red):\n"));
             line(s, "FPS", in.fps.limits.isEmpty() ? "…" : in.fps.limits);
+            if (in.online) line(s, "PING", in.ping.limits);
             line(s, L.t("الجهاز (حساس السطح)", "Device (surface sensor)"), in.skin.limits);
             line(s, L.t("البطارية", "Battery"), in.battery.limits);
             line(s, "CPU", in.cpu.limits);

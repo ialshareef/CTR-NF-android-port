@@ -35,7 +35,7 @@ import javax.crypto.spec.SecretKeySpec;
 final class RelayLink implements AutoCloseable {
     interface Log { void line(String s); }
     static final int MOST = 8;
-    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6;
+    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6, ECHO = 7, ECHO_BACK = 8;
     private static final int FULL = 256 << 10, LATE = 48 << 10, GATHER_MS = 4, MOST_MESSAGE = 1 << 17, MOST_PART = 8 << 10;
 
     /** The refusal of the relay: its HTTP status (404 no such room, 409 full or taken, 429 too many). */
@@ -67,6 +67,16 @@ final class RelayLink implements AutoCloseable {
     /** ms to the relay and back, -1 while unknown. */
     volatile int ping = -1;
     private volatile long asked;
+    /** ms to each player and back, through the relay and both phones' lines: what the players feel. By player, with the time of the answer. */
+    private final int[] trip = new int[MOST + 1];
+    private final long[] answered = new long[MOST + 1];
+    private static final long ECHO_NS = 3_000_000_000L;
+    /** The farthest player of those here, ms there and back; -1: nobody here, or no answer in the last ten seconds. */
+    int trip() {
+        int most = -1;
+        synchronized (trip) { for (int k = 1; k <= MOST; k++) if (here[k] && answered[k] != 0 && System.nanoTime() - answered[k] < 10_000_000_000L) most = Math.max(most, trip[k]); }
+        return out == null ? -1 : most;
+    }
 
     /** What waits to be sent, by player. Guarded by itself. */
     private final Map<Integer, ArrayDeque<byte[]>> waiting = new java.util.TreeMap<>();
@@ -215,6 +225,7 @@ final class RelayLink implements AutoCloseable {
         String[] w = s.split(" ");
         if (w.length != 2 || !w[1].matches("[1-8]")) return;
         int k = Integer.parseInt(w[1]);
+        synchronized (trip) { answered[k] = 0; }
         if (w[0].equals("in")) { gone(k); synchronized (got) { got[k] = 0; here[k] = true; } }
         else if (w[0].equals("out")) { gone(k); here[k] = false; }
         log.line("relay: player " + k + " " + w[0]);
@@ -241,7 +252,7 @@ final class RelayLink implements AutoCloseable {
     }
     /** What gathers within a few milliseconds leaves as one message: the relay's free share is counted in messages. */
     private void writing() {
-        long pinged = System.nanoTime();
+        long pinged = System.nanoTime(), echoed = 0;
         while (!stopped) try {
             OutputStream o;
             Map<Integer, byte[]> parts = new java.util.TreeMap<>();
@@ -250,6 +261,11 @@ final class RelayLink implements AutoCloseable {
             o = out;
             if (o != null && System.nanoTime() - pinged > 15_000_000_000L) { asked = pinged = System.nanoTime(); frame(o, 9, new byte[0]); }
             if (o == null) continue;
+            if (System.nanoTime() - echoed > ECHO_NS) {
+                echoed = System.nanoTime();
+                byte[] now = ByteBuffer.allocate(8).putLong(echoed).array();
+                for (int k = 1; k <= MOST; k++) if (k != me && here[k]) put(k, record(ECHO, 0, 0, now, 8), true);
+            }
             synchronized (waiting) {
                 for (java.util.Iterator<Map.Entry<Integer, ArrayDeque<byte[]>>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
                     Map.Entry<Integer, ArrayDeque<byte[]>> e = i.next();
@@ -329,6 +345,13 @@ final class RelayLink implements AutoCloseable {
             case DATA: case DATA_BACK: {
                 Socket s = (kind == DATA ? theirs : mine).get(id);
                 if (s != null) try { s.getOutputStream().write(d); } catch (IOException e) { shut(s); }
+                return;
+            }
+            case ECHO: if (d.length == 8) put(from, record(ECHO_BACK, 0, 0, d, 8), true); return;
+            case ECHO_BACK: {
+                long ms = d.length == 8 ? (System.nanoTime() - ByteBuffer.wrap(d).getLong()) / 1_000_000 : -1;
+                if (ms < 0 || ms > 60_000) return;
+                synchronized (trip) { trip[from] = (int) (answered[from] == 0 ? ms : (trip[from] + ms) / 2); answered[from] = System.nanoTime(); }
                 return;
             }
             case END: case END_BACK: shut((kind == END ? theirs : mine).remove(id)); return;

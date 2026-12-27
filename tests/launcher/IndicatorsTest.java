@@ -32,6 +32,12 @@ public class IndicatorsTest {
             Indicators.speed(g45, x[0], false, 45);
             check(g45.color() == x[1] && g45.limits.contains("45"), "45 FPS option at " + x[0] + ": " + Integer.toHexString(g45.color()) + " " + g45.limits);
         }
+        Indicators.Gauge p = new Indicators.Gauge("ping");
+        p.up = new double[] {150, 250, 400}; p.hyst = 15;
+        for (int[] x : new int[][] {{-1, Indicators.NA_COLOR}, {90, Indicators.GREEN}, {240, Indicators.WHITE}, {260, Indicators.ORANGE}, {240, Indicators.ORANGE}, {500, Indicators.RED}, {-1, Indicators.NA_COLOR}, {90, Indicators.GREEN}}) {
+            Indicators.ping(p, x[0]);
+            check(p.color() == x[1] && p.value.equals(x[0] < 0 ? "…" : x[0] + "ms"), "ping " + x[0] + ": " + p.value + " " + Integer.toHexString(p.color()));
+        }
         // The rest needs Android: that a pause clears the old speed and tells the chip at once is read from the source.
         String app = System.getProperty("ctrnf.app"), game = Files.readString(new File(app, "Game.java").toPath()), main = Files.readString(new File(app, "MainActivity.java").toPath());
         String pause = game.substring(game.indexOf("void pause(boolean on"), game.indexOf("void kill()"));
