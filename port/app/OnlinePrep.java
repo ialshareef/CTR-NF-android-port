@@ -4,7 +4,6 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.RandomAccessFile;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,10 +12,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /** The game's files for an online start: runs port/online/prepare_online.py, which runs OCTR's own scripts unchanged, in a
- *  process of its own, and takes what it says. Nothing in the app calls it yet: the app has no Python to run it with.
+ *  process of its own, and takes what it says. OnlineStart calls it in the app.
  *
  *  Plain Java (no Android); tests/ryunet/OnlinePrepRun.java runs it on a computer. */
 final class OnlinePrep {
@@ -31,31 +32,55 @@ final class OnlinePrep {
         File code;
     }
 
-    /** PYTHON: the command, up to the script. OCTR: the folder that bundle.py made. OUT: this edition's own folder, kept
-     *  between starts (the scripts make again only what changed). ENV and ITEMS: RyuNet.prepare's, and BB_LANGUAGE. */
-    static Result run(List<String> python, File script, File octr, File game, File out, String title, Map<String, String> env,
-                      Map<String, Object> items, int seconds, Consumer<String> log) throws IOException, InterruptedException {
+    /** Where everything is. */
+    static final class Place {
+        /** OCTR: the folder that bundle.py made. OUT: this edition's own folder, kept between starts (the scripts make again
+         *  only what changed). */
+        final File script, octr, out; final String title;
+        /** The game's folder, its executable, and what tells one executable from another (size and time). */
+        File game; FileChannel eboot; String stamp = "";
+        /** When only the app may read the game's folder: "index" and "broker" (app0_files.py). Else null. */
+        Map<String, Object> app0;
+        Place(File script, File octr, File out, String title) { this.script = script; this.octr = octr; this.out = out; this.title = title; }
+    }
+
+    /** PYTHON: the command, up to the script. OWN: the only environment of that process (null: this one's). ENV and ITEMS:
+     *  RyuNet.prepare's, and BB_LANGUAGE. */
+    static Result run(List<String> python, Map<String, String> own, Place at, Map<String, String> env, Map<String, Object> items, int seconds,
+                      Consumer<String> log, IntConsumer progress, AtomicBoolean cancel) throws IOException, InterruptedException {
+        File out = at.out;
         if (!out.isDirectory() && !out.mkdirs()) throw new IOException("no folder for the online files");
-        elf(new File(game, "eboot.bin"), new File(out, "eboot.elf"));
+        elf(at.eboot, at.stamp, new File(out, "eboot.elf"));
         Map<String, Object> ask = new LinkedHashMap<>();
-        ask.put("octr", octr.getPath()); ask.put("game", game.getPath()); ask.put("out", out.getPath()); ask.put("title", title);
+        ask.put("octr", at.octr.getPath()); ask.put("game", at.game.getPath()); ask.put("out", out.getPath()); ask.put("title", at.title);
+        if (at.app0 != null) ask.put("app0", at.app0);
         ask.put("env", env); ask.put("items", items);
         File request = new File(out, "request.json"), answer = new File(out, "result.json");
         Files.deleteIfExists(answer.toPath()); // an old answer is never taken for this one's
         Files.write(request.toPath(), json(ask).getBytes(StandardCharsets.UTF_8));
         List<String> command = new ArrayList<>(python);
-        command.add(script.getPath()); command.add(request.getPath());
-        Process p = new ProcessBuilder(command).redirectErrorStream(true).directory(out).start();
+        command.add(at.script.getPath()); command.add(request.getPath());
+        ProcessBuilder b = new ProcessBuilder(command).redirectErrorStream(true).directory(out);
+        if (own != null) { b.environment().clear(); b.environment().putAll(own); }
+        Process p = b.start();
         p.getOutputStream().close();
         String[] last = {""};
         Thread reader = new Thread(() -> {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                for (String l; (l = r.readLine()) != null; ) { last[0] = l; log.accept("A| online files: " + l); }
+                for (String l; (l = r.readLine()) != null; ) {
+                    if (l.matches("@progress \\d{1,3}")) { progress.accept(Integer.parseInt(l.substring(10))); continue; }
+                    last[0] = l;
+                    log.accept("A| online files: " + l);
+                }
             } catch (IOException e) { /* the process was ended */ }
         }, "online-files");
         reader.start();
         try {
-            if (!p.waitFor(seconds, TimeUnit.SECONDS)) throw new IOException("the online files took too long");
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+            while (!p.waitFor(200, TimeUnit.MILLISECONDS)) {
+                if (cancel.get()) throw new IOException("the online files were stopped");
+                if (System.nanoTime() > end) throw new IOException("the online files took too long");
+            }
         } finally { p.destroyForcibly(); }
         reader.join(2000);
         if (p.exitValue() != 0 || !answer.isFile()) throw new IOException("the online files were not made: " + last[0]);
@@ -80,14 +105,11 @@ final class OnlinePrep {
     }
 
     /** The executable without its wrapper; kept while the game's file is the same. */
-    static void elf(File eboot, File to) throws IOException {
+    static void elf(FileChannel eboot, String of, File to) throws IOException {
         File mark = new File(to.getPath() + ".of");
-        String of = eboot.length() + " " + eboot.lastModified();
         if (to.isFile() && mark.isFile() && of.equals(new String(Files.readAllBytes(mark.toPath()), StandardCharsets.US_ASCII))) return;
         Files.deleteIfExists(mark.toPath());
-        try (RandomAccessFile f = new RandomAccessFile(eboot, "r")) {
-            new BootMaker.Elf("eboot.bin", f.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, f.length())).write(to);
-        }
+        new BootMaker.Elf("eboot.bin", eboot.map(FileChannel.MapMode.READ_ONLY, 0, eboot.size())).write(to);
         Files.write(mark.toPath(), of.getBytes(StandardCharsets.US_ASCII));
     }
 

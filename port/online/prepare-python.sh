@@ -31,3 +31,4 @@ with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
     for name in sys.stdin.read().split("\n"):
         if name: z.write(name)' "$into/lib/python314.zip")
 "$tools/llvm-strip" --strip-unneeded "$into/python" "$into"/lib/*.so "$into"/lib/python3.14/lib-dynload/*.so
+cp "$lib/LICENSE.txt" "$into/"

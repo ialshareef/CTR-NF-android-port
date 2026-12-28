@@ -86,6 +86,7 @@ re/_parser.py
 reprlib.py
 runpy.py
 selectors.py
+socket.py
 shutil.py
 signal.py
 site.py
@@ -129,6 +130,7 @@ zipimport.py
 +_sha1
 +_sha2
 +_sha3
++_socket
 +_statistics
 +_struct
 +_zstd

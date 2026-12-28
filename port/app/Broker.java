@@ -22,12 +22,12 @@ final class Broker {
     private final Context context;
     private final Uri tree;
     private final Map<String, String> docs;
-    private final Game game;
+    private final java.util.function.Consumer<String> log;
     private volatile boolean closed;
     private long opens, failures, nanos, slowest;
 
-    Broker(Context c, Uri tree, Map<String, String> docs, Game game) throws Exception {
-        this.context = c.getApplicationContext(); this.tree = tree; this.docs = docs; this.game = game;
+    Broker(Context c, Uri tree, Map<String, String> docs, java.util.function.Consumer<String> log) throws Exception {
+        this.context = c.getApplicationContext(); this.tree = tree; this.docs = docs; this.log = log;
         name = "ctrnf.app0." + Long.toHexString(new java.security.SecureRandom().nextLong());
         server = new LocalServerSocket(name);
         Thread t = new Thread(this::accept, "app0-broker");
@@ -44,7 +44,7 @@ final class Broker {
                 t.setDaemon(true);
                 t.start();
             } catch (Exception e) {
-                if (!closed) game.line("A| game folder: broker stopped: " + e);
+                if (!closed) log.accept("A| game folder: broker stopped: " + e);
                 return;
             }
         }
@@ -64,12 +64,12 @@ final class Broker {
                 ParcelFileDescriptor pfd;
                 try { pfd = context.getContentResolver().openFileDescriptor(DocumentsContract.buildDocumentUriUsingTree(tree, doc), "r"); }
                 catch (java.io.FileNotFoundException e) { pfd = null; }
-                catch (SecurityException e) { game.line("A| game folder: permission lost (" + rel + ")"); out.write(EACCES); fail(); continue; }
+                catch (SecurityException e) { log.accept("A| game folder: permission lost (" + rel + ")"); out.write(EACCES); fail(); continue; }
                 catch (Exception e) { // the provider's own failure (it died, the card went away): this file fails, the link stays
-                    game.line("A| game folder: " + rel + " could not be opened: " + e);
+                    log.accept("A| game folder: " + rel + " could not be opened: " + e);
                     out.write(EIO); fail(); continue;
                 }
-                if (pfd == null) { out.write(ENOENT); fail(); game.line("A| game folder: " + rel + " is no longer there"); continue; }
+                if (pfd == null) { out.write(ENOENT); fail(); log.accept("A| game folder: " + rel + " is no longer there"); continue; }
                 try {
                     socket.setFileDescriptorsForSend(new FileDescriptor[] {pfd.getFileDescriptor()});
                     out.write(0);
@@ -82,7 +82,7 @@ final class Broker {
                 synchronized (this) { ++opens; nanos += took; slowest = Math.max(slowest, took); }
             }
         } catch (Exception e) {
-            if (!closed) game.line("A| game folder: broker link: " + e);
+            if (!closed) log.accept("A| game folder: broker link: " + e);
         }
     }
 

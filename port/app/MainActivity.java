@@ -233,6 +233,7 @@ public final class MainActivity extends Activity {
         controls.release();
         controls.setVisibility(View.VISIBLE);
         if (top != null) top.setVisibility(View.VISIBLE);
+        if (OnlineStart.asked(mode) && !OnlineStart.ready()) { onlineFiles(mode); return; }
         try {
             float volume = Game.current == null ? 1 : Game.current.volume(); // "Restart" keeps the volume
             Game.current = new Game(this, mode == null ? "play" : mode);
@@ -247,6 +248,53 @@ public final class MainActivity extends Activity {
             Game.current = null;
             showEnd(L.t("تعذّر تشغيل البرنامج", "Could not start the program"), String.valueOf(e));
         }
+    }
+
+    // ---- the files of an online start (tests by adb), made before the game starts ----
+    private java.util.concurrent.atomic.AtomicBoolean making;
+    private void onlineFiles(String mode) {
+        if (making != null) return;
+        java.util.concurrent.atomic.AtomicBoolean stop = making = new java.util.concurrent.atomic.AtomicBoolean();
+        controls.setVisibility(View.GONE);
+        if (top != null) top.setVisibility(View.GONE);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER);
+        panel.setBackgroundColor(0xff101418);
+        TextView head = new TextView(this), note = new TextView(this);
+        head.setTextSize(20); head.setTextColor(0xffffffff); head.setGravity(Gravity.CENTER);
+        note.setTextSize(14); note.setTextColor(0xffb0b8c0); note.setGravity(Gravity.CENTER);
+        note.setText(L.ar() ? "المرة الأولى تستغرق نحو دقيقتين، ثم ثوانٍ." : "The first time takes about two minutes, later a few seconds.");
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        java.util.function.IntConsumer show = n -> {
+            bar.setProgress(n);
+            head.setText((L.ar() ? "تجهيز ملفات اللعب عبر الشبكة: " : "Preparing the online files: ") + n + "%");
+        };
+        show.accept(0);
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(dp(360), -2);
+        wide.setMargins(0, dp(14), 0, dp(14));
+        panel.addView(head); panel.addView(bar, wide); panel.addView(note);
+        Button cancel = button(L.t("إلغاء", "Cancel"), v -> finish());
+        cancel.setFocusedByDefault(true);
+        LinearLayout.LayoutParams small = new LinearLayout.LayoutParams(-2, -2);
+        small.topMargin = dp(14);
+        panel.addView(cancel, small);
+        ending = panel; // start() takes it away again
+        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        java.util.List<String> said = new java.util.ArrayList<>();
+        new Thread(() -> {
+            Exception[] failed = {null};
+            try { OnlineStart.make(this, n -> runOnUiThread(() -> show.accept(n)), stop, said); } catch (Exception e) { failed[0] = e; }
+            runOnUiThread(() -> {
+                making = null;
+                if (stop.get() || isFinishing() || isDestroyed()) return;
+                if (failed[0] == null) { start(mode); return; }
+                String log;
+                synchronized (said) { log = String.join("\n", said); }
+                showEnd((L.ar() ? "تعذّر تجهيز ملفات اللعب عبر الشبكة: " : "The online files could not be made: ") + failed[0].getMessage(), log);
+            });
+        }, "online-files").start();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -416,6 +464,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
+        if (making != null) making.set(true);
         if (receiver != null) { unregisterReceiver(receiver); receiver = null; }
         if (indicators != null) { indicators.stop(); indicators = null; }
         if (room != null) room.unwatch(note);

@@ -28,6 +28,18 @@ for extra in ${BB_EXTRA_LIBS-$default_extra}; do cp "$extra" "$work/lib/arm64-v8
 cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
 # OCTR's online layer (tools/online_layer/build.sh of the patched OCTR), only when named: test builds
 [ -z "${ONLINE_LAYER:-}" ] || cp "$ONLINE_LAYER" "$work/assets/online_layer.so"
+# What OnlineStart.java runs, only when named (test builds): ONLINE_PARTS holds what port/online/prepare-python.sh made ("python")
+# and what port/online/bundle.py made ("scripts"). Android installs only lib*.so, so the program and its extensions get such names.
+if [ -n "${ONLINE_PARTS:-}" ]; then
+    mkdir -p "$work/assets/online" "$work/assets/licenses/third-party"
+    cp "$ONLINE_PARTS/python/python" "$work/lib/arm64-v8a/libpystart.so"
+    cp "$ONLINE_PARTS/python/lib/libpython3.14.so" "$work/lib/arm64-v8a/"
+    for f in "$ONLINE_PARTS"/python/lib/python3.14/lib-dynload/*.so; do cp "$f" "$work/lib/arm64-v8a/libpy_$(basename "$f")"; done
+    cp "$ONLINE_PARTS/python/lib/python314.zip" "$work/assets/online/"
+    cp "$ONLINE_PARTS/python/LICENSE.txt" "$work/assets/licenses/third-party/Python-LICENSE.txt"
+    rm -rf "$work/online"; cp -r "$ONLINE_PARTS/scripts" "$work/online"; cp "$here"/../online/{prepare_online,app0_files}.py "$work/online/"
+    (cd "$work/online" && find . -type f -exec touch -d '2026-02-03 00:00:00 UTC' {} + && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$work/assets/online/scripts.zip")
+fi
 # The interface translations beyond Arabic and English (L.java), and the launcher icon (res/, drawn by icon/tools/MakeIcon.java, which is kept outside the repository)
 mkdir -p "$work/assets/i18n"
 cp "$here/i18n/strings.txt" "$work/assets/i18n/"

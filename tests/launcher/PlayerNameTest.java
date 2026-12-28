@@ -61,7 +61,7 @@ public class PlayerNameTest {
             String game = new String(Files.readAllBytes(new File(dir, "Game.java").toPath()), "UTF-8"), all = "";
             for (File f : new File(dir).listFiles((d, n) -> n.endsWith(".java"))) all += new String(Files.readAllBytes(f.toPath()), "UTF-8");
             check(game.contains("env.put(\"BB_USER_NAME\", PlayerName.of(Mods.load(Launcher.appState(c))));"), "each start of the game gets the stored name");
-            check(all.split("\"BB_USER_NAME\"", -1).length == 4, "and only a Wi-Fi room's start and an online one (RyuNet, not open yet) set it again");
+            check(all.split("\"BB_USER_NAME\"", -1).length == 5, "and only a Wi-Fi room's start and an online one (RyuNet, not open yet; OnlineStart, a test) set it again");
         }
         try (java.util.stream.Stream<java.nio.file.Path> f = Files.walk(top.toPath())) { f.sorted(java.util.Comparator.reverseOrder()).forEach(x -> x.toFile().delete()); }
         System.out.println("PlayerNameTest: " + passed + " passed, " + failed + " failed");
