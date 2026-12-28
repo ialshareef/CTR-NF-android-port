@@ -32,12 +32,15 @@ import javax.crypto.spec.SecretKeySpec;
  *
  *  Where two phones can reach each other straight, the game's quick messages skip the relay (DirectPath).
  *
+ *  A line that breaks for some seconds is not the end of the game's connections: what goes through them is numbered, kept until the
+ *  other phone has it, and sent again when both are back (Kept).
+ *
  *  The relay passes on what it cannot read: everything is encrypted with a key made from the room's secret, which only the
  *  players have (AES-GCM; who it is from and for, and its number, are part of what is checked). Plain Java (no Android). */
 final class RelayLink implements AutoCloseable {
     interface Log { void line(String s); }
     static final int MOST = 8;
-    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6, ECHO = 7, ECHO_BACK = 8, WHERE = 9;
+    private static final int UDP = 1, OPEN = 2, DATA = 3, END = 4, DATA_BACK = 5, END_BACK = 6, ECHO = 7, ECHO_BACK = 8, WHERE = 9, SURE = 10, HAVE = 11, HELLO = 12, BYE = 13;
     private static final int FULL = 256 << 10, LATE = 48 << 10, GATHER_MS = 4, MOST_MESSAGE = 1 << 17, MOST_PART = 8 << 10;
 
     /** The refusal of the relay: its HTTP status (404 no such room, 409 full or taken, 410 ended for this version, 429 too many or the day's share used up). */
@@ -123,6 +126,23 @@ final class RelayLink implements AutoCloseable {
         return n;
     }
 
+    /** The game's connections to one player. Each piece has a number and stays here until he says that he has it. When a line broke, both
+     *  say hello: which count they are in (a name made at random) and which number they expect; the rest goes out again. Guarded by waiting. */
+    private static final class Kept {
+        final ArrayDeque<byte[]> all = new ArrayDeque<>(); // the oldest first
+        int bytes;
+        long first, next, want, had, hadAt; // numbers: of the oldest kept, of the next new one, of the one expected from him; what he was told of that, and when
+        long mine = name(), his; // 0: he has not said hello yet
+        boolean ready; // he has said hello on this line
+        long lost; // since when he, or this phone, is away
+        static long name() { return 1 + (new java.security.SecureRandom().nextLong() >>> 1); }
+        void had(long n) { while (first < n && !all.isEmpty()) { bytes -= all.poll().length; first++; } }
+        void restart() { all.clear(); bytes = 0; first = next = want = had = his = 0; ready = false; }
+    }
+    private final Kept[] kept = new Kept[MOST + 1];
+    { for (int k = 1; k <= MOST; k++) kept[k] = new Kept(); }
+    static final long AWAY_NS = 20_000_000_000L;
+
     /** What waits to be sent, by player. Guarded by itself. */
     private final Map<Integer, ArrayDeque<byte[]>> waiting = new java.util.TreeMap<>();
     private int waitingBytes;
@@ -146,7 +166,7 @@ final class RelayLink implements AutoCloseable {
         } catch (IOException e) { close(); throw e; }
         if (stun != null) try {
             direct = new DirectPath(me, key, new DatagramSocket(), stun, null, new DirectPath.Relay() {
-                @Override public void tell(int k, byte[] where) { put(k, record(WHERE, 0, 0, where, where.length), true); }
+                @Override public void tell(int k, byte[] where) { put(k, record(WHERE, 0, 0, where, where.length)); }
                 @Override public void taken(int from, byte[] r) {
                     ByteBuffer b = ByteBuffer.wrap(r);
                     if (r.length < 7 || b.get() != UDP) return;
@@ -275,9 +295,9 @@ final class RelayLink implements AutoCloseable {
                 shut(line);
                 if (out != null) { log.line("relay: the line is lost: " + e.getMessage()); lost = System.nanoTime(); }
                 out = null;
-                for (int k = 1; k <= MOST; k++) gone(k); // a connection that lost a piece cannot go on
-                if (e instanceof Refused && ((Refused) e).status != 429 || System.nanoTime() - lost > 60_000_000_000L) { log.line("relay: given up"); close(); return; }
-                try { Thread.sleep(1000); } catch (InterruptedException x) { return; }
+                for (int k = 1; k <= MOST; k++) away(k);
+                if (e instanceof Refused && ((Refused) e).status != 429 && !(((Refused) e).status == 404 && System.nanoTime() - lost < AWAY_NS) /* the host's line broke too */ || System.nanoTime() - lost > 60_000_000_000L) { log.line("relay: given up"); close(); return; }
+                try { Thread.sleep(System.nanoTime() - lost < 300_000_000L ? 200 : 1000); } catch (InterruptedException x) { return; }
             }
         }
     }
@@ -288,14 +308,59 @@ final class RelayLink implements AutoCloseable {
         int k = Integer.parseInt(w[1]);
         synchronized (trip) { answered[k] = 0; }
         if (k <= MOST) quality[k].clear();
-        if (w[0].equals("in")) { gone(k); synchronized (got) { got[k] = 0; here[k] = true; } }
-        else if (w[0].equals("out")) { gone(k); here[k] = false; }
+        if (w[0].equals("in")) { hello(k); synchronized (got) { got[k] = 0; here[k] = true; } }
+        else if (w[0].equals("out")) { away(k); here[k] = false; }
         if (direct != null) direct.here(k, w[0].equals("in"));
         log.line("relay: player " + k + " " + w[0]);
     }
+    /** He, or this phone, has no line for now. */
+    private void away(int k) {
+        synchronized (waiting) {
+            if (kept[k].lost == 0 && (kept[k].his != 0 || here[k])) kept[k].lost = System.nanoTime();
+            kept[k].ready = false;
+            unsent(k);
+        }
+    }
+    private void hello(int k) {
+        synchronized (waiting) {
+            Kept p = kept[k];
+            p.lost = 0; p.ready = false;
+            unsent(k);
+            queue(k, record(HELLO, 0, 0, ByteBuffer.allocate(24).putLong(p.mine).putLong(p.his).putLong(p.want).array(), 24));
+        }
+    }
+    private void hello(int k, long name, long knows, long wants) {
+        Kept p = kept[k];
+        boolean other;
+        synchronized (waiting) { other = p.his != 0 && p.his != name; }
+        if (other) gone(k); // another phone in his place, or he has given the old connections up
+        synchronized (waiting) {
+            if (other) p.restart();
+            p.his = name;
+            p.had(knows == p.mine ? wants : 0);
+            ArrayDeque<byte[]> q = waiting.get(k);
+            if (q != null) for (java.util.Iterator<byte[]> i = q.iterator(); i.hasNext(); ) { byte[] r = i.next(); if (r[0] == SURE) { i.remove(); waitingBytes -= r.length; } }
+            for (byte[] r : p.all) queue(k, r);
+            p.ready = true;
+        }
+    }
+    /** He does not come back: the connections end, and a new count begins. */
+    private void over(int k) { gone(k); synchronized (waiting) { kept[k].restart(); kept[k].mine = Kept.name(); kept[k].lost = 0; } }
+    private void unsent(int k) { ArrayDeque<byte[]> q = waiting.remove(k); if (q != null) { for (byte[] r : q) waitingBytes -= r.length; waiting.notifyAll(); } }
+    private void queue(int k, byte[] r) { waiting.computeIfAbsent(k, x -> new ArrayDeque<>()).add(r); waitingBytes += r.length; waiting.notifyAll(); }
+    /** What must arrive. */
+    private void sure(int to, byte[] record, boolean mayWait) {
+        synchronized (waiting) {
+            Kept p = kept[to];
+            while (mayWait && p.bytes > FULL && !stopped) try { waiting.wait(1000); } catch (InterruptedException e) { return; }
+            byte[] r = record(SURE, 0, 0, LanWire.join(ByteBuffer.allocate(8).putLong(p.next++).array(), record), 8 + record.length);
+            p.all.add(r); p.bytes += r.length;
+            if (p.ready) queue(to, r);
+        }
+    }
     private void gone(int k) {
         for (Map<Integer, Socket> m : java.util.List.of(mine, theirs)) for (Map.Entry<Integer, Socket> e : m.entrySet()) if (e.getKey() >> 16 == k) { m.remove(e.getKey()); shut(e.getValue()); }
-        synchronized (waiting) { ArrayDeque<byte[]> q = waiting.remove(k); if (q != null) { for (byte[] r : q) waitingBytes -= r.length; waiting.notifyAll(); } }
+        synchronized (waiting) { unsent(k); }
     }
 
     // ---- sending ----
@@ -304,20 +369,17 @@ final class RelayLink implements AutoCloseable {
         r.put((byte) kind).putShort((short) a).putShort((short) b).putShort((short) n).put(d, 0, n);
         return r.array();
     }
-    private void put(int to, byte[] record, boolean mayDrop) {
+    private void put(int to, byte[] record) {
         synchronized (waiting) {
-            if (mayDrop && (waitingBytes > LATE || out == null)) { dropped++; return; } // a late position is worth nothing: the next is on its way
-            while (!mayDrop && waitingBytes > FULL && !stopped) try { waiting.wait(1000); } catch (InterruptedException e) { return; }
-            waiting.computeIfAbsent(to, x -> new ArrayDeque<>()).add(record);
-            waitingBytes += record.length;
-            waiting.notifyAll();
+            if (waitingBytes > LATE || out == null) { dropped++; return; } // a late position is worth nothing: the next is on its way
+            queue(to, record);
         }
     }
     /** One of the game's quick messages: straight where that works; over the relay where not, and over both while in doubt. */
     private void send(int to, byte[] record) {
         DirectPath p = direct;
         if (p != null && p.send(to, record)) { straight++; return; }
-        put(to, record, true);
+        put(to, record);
     }
     /** What gathers within a few milliseconds leaves as one message: the relay's free share is counted in messages. */
     private void writing() {
@@ -328,12 +390,21 @@ final class RelayLink implements AutoCloseable {
             synchronized (waiting) { if (waiting.isEmpty()) waiting.wait(1000); }
             Thread.sleep(GATHER_MS);
             o = out;
+            for (int k = 1; k <= MOST; k++) {
+                boolean end;
+                synchronized (waiting) {
+                    Kept p = kept[k];
+                    end = p.lost != 0 && System.nanoTime() - p.lost > AWAY_NS;
+                    if (p.ready && p.want != p.had && (p.want - p.had >= 8 || System.nanoTime() - p.hadAt > 2_000_000_000L)) { p.had = p.want; p.hadAt = System.nanoTime(); queue(k, record(HAVE, 0, 0, ByteBuffer.allocate(8).putLong(p.want).array(), 8)); }
+                }
+                if (end) over(k);
+            }
             if (o != null && System.nanoTime() - pinged > 15_000_000_000L) { asked = pinged = System.nanoTime(); frame(o, 9, new byte[0]); }
             if (o == null) continue;
             if (System.nanoTime() - echoed > ECHO_NS) {
                 echoed = System.nanoTime();
                 byte[] now = ByteBuffer.allocate(8).putLong(echoed).array();
-                for (int k = 1; k <= MOST; k++) if (k != me && here[k] && !(direct != null && direct.trip(k) >= 0)) { quality[k].asked(echoed); put(k, record(ECHO, 0, 0, now, 8), true); }
+                for (int k = 1; k <= MOST; k++) if (k != me && here[k] && !(direct != null && direct.trip(k) >= 0)) { quality[k].asked(echoed); put(k, record(ECHO, 0, 0, now, 8)); }
             }
             synchronized (waiting) {
                 for (java.util.Iterator<Map.Entry<Integer, ArrayDeque<byte[]>>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
@@ -356,7 +427,7 @@ final class RelayLink implements AutoCloseable {
         } catch (IOException e) { shut(line); /* the reader connects again */ try { Thread.sleep(200); } catch (InterruptedException x) { return; } }
         catch (InterruptedException e) { return; }
     }
-    private byte[] seal(int to, byte[] records) {
+    private synchronized byte[] seal(int to, byte[] records) {
         try {
             byte[] nonce = LanWire.random(12);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
@@ -400,13 +471,13 @@ final class RelayLink implements AutoCloseable {
             case OPEN: {
                 boolean known = false;
                 for (int p : tcp) known |= p == y;
-                if (me != 1 || !known || theirs.size() >= 48) { put(from, record(END_BACK, x, 0, d, 0), false); return; }
+                if (me != 1 || !known || theirs.size() >= 48) { sure(from, record(END_BACK, x, 0, d, 0), false); return; }
                 Socket s = new Socket();
                 try {
                     s.bind(new InetSocketAddress(address(from), 0)); // the server sees which player it is
                     s.connect(new InetSocketAddress(address(1), y), 2000);
                     s.setTcpNoDelay(true);
-                } catch (IOException e) { shut(s); put(from, record(END_BACK, x, 0, d, 0), false); return; }
+                } catch (IOException e) { shut(s); sure(from, record(END_BACK, x, 0, d, 0), false); return; }
                 theirs.put(id, s);
                 run("relay-tcp", () -> pump(s, from, x, DATA_BACK, END_BACK, theirs));
                 return;
@@ -416,8 +487,19 @@ final class RelayLink implements AutoCloseable {
                 if (s != null) try { s.getOutputStream().write(d); } catch (IOException e) { shut(s); }
                 return;
             }
+            case SURE: {
+                if (d.length < 15) return;
+                ByteBuffer b = ByteBuffer.wrap(d);
+                synchronized (waiting) { if (b.getLong() != kept[from].want) return; kept[from].want++; } // had already, or a piece before it is missing: it comes again
+                int k = b.get(), n = b.getShort() & 0xffff, m = b.getShort() & 0xffff;
+                if ((b.getShort() & 0xffff) == d.length - 15 && k >= OPEN && k <= END_BACK) record(from, k, n, m, Arrays.copyOfRange(d, 15, d.length));
+                return;
+            }
+            case HAVE: if (d.length == 8) synchronized (waiting) { kept[from].had(ByteBuffer.wrap(d).getLong()); waiting.notifyAll(); } return;
+            case HELLO: if (d.length == 24) { ByteBuffer b = ByteBuffer.wrap(d); hello(from, b.getLong(), b.getLong(), b.getLong()); } return;
+            case BYE: over(from); return;
             case WHERE: if (direct != null) direct.told(from, d); return;
-            case ECHO: if (d.length == 8) put(from, record(ECHO_BACK, 0, 0, d, 8), true); return;
+            case ECHO: if (d.length == 8) put(from, record(ECHO_BACK, 0, 0, d, 8)); return;
             case ECHO_BACK: {
                 long ms = d.length == 8 ? (System.nanoTime() - ByteBuffer.wrap(d).getLong()) / 1_000_000 : -1;
                 if (ms < 0 || ms > 60_000) return;
@@ -461,16 +543,16 @@ final class RelayLink implements AutoCloseable {
                 s.setTcpNoDelay(true);
                 int n = numbers.incrementAndGet() & 0xffff;
                 mine.put(1 << 16 | n, s);
-                put(1, record(OPEN, n, port, new byte[0], 0), false);
+                sure(1, record(OPEN, n, port, new byte[0], 0), true);
                 run("relay-tcp", () -> pump(s, 1, n, DATA, END, mine));
             } catch (IOException e) { if (l.isClosed()) return; }
         });
     }
     private void pump(Socket s, int to, int number, int data, int end, Map<Integer, Socket> in) {
         byte[] b = new byte[4096];
-        try { for (int n; (n = s.getInputStream().read(b)) >= 0; ) put(to, record(data, number, 0, b, n), false); } catch (IOException ignored) { }
+        try { for (int n; (n = s.getInputStream().read(b)) >= 0; ) sure(to, record(data, number, 0, b, n), true); } catch (IOException ignored) { }
         shut(s);
-        if (in.remove(to << 16 | number, s)) put(to, record(end, number, 0, b, 0), false);
+        if (in.remove(to << 16 | number, s)) sure(to, record(end, number, 0, b, 0), false);
     }
 
     @Override public void close() {
@@ -478,6 +560,11 @@ final class RelayLink implements AutoCloseable {
         stopped = true;
         OutputStream o = out;
         out = null;
+        if (o != null) try { // the others need not wait for this phone to come back
+            java.io.ByteArrayOutputStream all = new java.io.ByteArrayOutputStream();
+            for (int k = 1; k <= MOST; k++) if (here[k]) { byte[] c = seal(k, record(BYE, 0, 0, new byte[0], 0)); all.write(k); all.write(c.length >> 8); all.write(c.length); all.write(c, 0, c.length); }
+            if (all.size() > 0) frame(o, 2, all.toByteArray());
+        } catch (IOException ignored) { }
         if (o != null) try { frame(o, 8, new byte[] {3, (byte) 232}); } catch (IOException ignored) { }
         shut(line);
         if (direct != null) direct.close();

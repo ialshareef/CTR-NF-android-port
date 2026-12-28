@@ -1,12 +1,22 @@
 package dev.ctrnf.testapp;
 import java.io.*; import java.net.*; import java.util.*; import java.util.concurrent.*;
-/** The relay (relay/src/worker.js) on this computer, for tests: the same words, plus a delay. TestRelay PORT ONE_WAY_MS JITTER_MS */
+/** The relay (relay/src/worker.js) on this computer, for tests: the same words, plus a delay. TestRelay PORT ONE_WAY_MS JITTER_MS [CUT_MS [OUT_AT_MS OUT_MS]]:
+ *  every CUT_MS the line of one phone after the other breaks; from OUT_AT_MS after the first guest nobody but the host is let in for OUT_MS. */
 public final class TestRelay {
     static final class Phone { int place; String token, role; Socket s; final BlockingQueue<Object[]> q = new LinkedBlockingQueue<>(); long last;
         synchronized void say(int op, byte[] d) { long at = System.nanoTime() + (long) ((delay + Math.random() * jitter) * 1e6); last = Math.max(last, at); q.add(new Object[] {last, op, d}); } }
     static double delay, jitter; static final Map<String, Map<Integer, Phone>> ROOMS = new HashMap<>();
     static String line(InputStream in) throws IOException { StringBuilder b = new StringBuilder(); for (int c; (c = in.read()) != '\n'; ) { if (c < 0) throw new EOFException(); if (c != '\r') b.append((char) c); } return b.toString(); }
+    static long out0, out1; static volatile boolean guest;
+    static void cut(String[] a) { long every = Long.parseLong(a[3]); int n = 0;
+        try { while (!guest) Thread.sleep(50); if (a.length > 5) { out0 = System.nanoTime() + Long.parseLong(a[4]) * 1_000_000; out1 = out0 + Long.parseLong(a[5]) * 1_000_000; }
+            while (true) { if (every > 0) Thread.sleep(every); else Thread.sleep(200);
+                List<Phone> all = new ArrayList<>(); synchronized (ROOMS) { for (Map<Integer, Phone> r : ROOMS.values()) all.addAll(r.values()); }
+                for (Phone p : all) if (every == 0 && p.place != 1 && away()) p.s.close();
+                if (every > 0 && !all.isEmpty()) { Phone p = all.get(n++ % all.size()); System.out.println("cut " + p.place); p.s.close(); } } } catch (Exception e) { e.printStackTrace(); } }
+    static boolean away() { long t = System.nanoTime(); return out0 != 0 && t > out0 && t < out1; }
     public static void main(String[] a) throws Exception {
+        if (a.length > 3) { Thread t = new Thread(() -> cut(a)); t.setDaemon(true); t.start(); }
         delay = Double.parseDouble(a[1]); jitter = Double.parseDouble(a[2]);
         ServerSocket l = new ServerSocket(Integer.parseInt(a[0])); System.out.println("relay ready");
         while (true) { Socket s = l.accept(); new Thread(() -> { try { serve(s); } catch (Exception e) { } finally { try { s.close(); } catch (IOException e) { } } }).start(); }
@@ -17,7 +27,7 @@ public final class TestRelay {
         String room = line(in).split(" ")[1].substring(3), h; Map<String, String> hs = new HashMap<>();
         while (!(h = line(in)).isEmpty()) hs.put(h.split(": ")[0], h.split(": ")[1]);
         Phone p = new Phone(); p.s = s; p.token = hs.get("X-Room-Token"); p.role = hs.get("X-Room-Role");
-        Map<Integer, Phone> r; int no = 0;
+        Map<Integer, Phone> r; int no = 0; if (p.role.equals("guest")) { if (away()) return; guest = true; }
         synchronized (ROOMS) {
             r = ROOMS.computeIfAbsent(room, x -> new ConcurrentHashMap<>());
             for (Phone x : r.values()) if (x.token.equals(p.token)) { p.place = x.place; x.s.close(); }
