@@ -75,7 +75,7 @@ The ping stands next to the FPS with four signal bars: the time to the farthest 
 ## Limits
 - The app's service has a **free share per day for everybody together**. When it is used up, no internet room opens until the next day (00:00 UTC). It may be
   changed or ended at any time during this experiment.
-- When a phone loses the internet for some seconds, the players are usually separated and each goes on alone. Meet again in a new Private Match.
+- When the line to the service breaks for a moment, the app connects again and keeps the game's connection. When a phone loses the internet altogether for some seconds, the players may still be separated and each goes on alone: meet again in a new Private Match or in Matchmaking.
 - A room ends after 6 hours.
 
 ## What was tried
@@ -87,9 +87,10 @@ One phone (REDMAGIC 9 Pro, Android 16) and one computer running OCTR's PC versio
 - **With pretended routers on a computer:** ordinary home routers reach each other directly; two routers of the strict kind do not and stay on the relay.
 
 - **Matchmaking, on 2026-12-28:** a phone and two computers in one home, in a room on the same Wi-Fi, met in one lobby and drove part of a race on Twilight Tour together.
-  The public server's list was tried by a test program only, not yet by a phone.
+- **Public server, on 2026-12-28:** the phone entered it, a computer in the same home found it there without a code, and both met through Matchmaking and began a race. 3-9 ms, 30 FPS.
+- **A short break of the line:** in the first try the service's line broke for a second and the game lost its connection. That is corrected and passes an automated test that breaks the lines on purpose; it was not seen again with the game itself.
 
-**Not tried:** the public server with real players, two homes, two phones, more than two players over the internet, mobile data, and a whole race with the direct connection.
+**Not tried:** the public server with strangers, two homes, two phones, more than two players over the internet, mobile data, and a whole race with the direct connection.
 
 ## Send us your notes
 [Open an issue](https://github.com/ialshareef/CTR-NF-android-port/issues/new/choose) or write in the [Discord community](https://discord.gg/XZSWypEPZ7):
