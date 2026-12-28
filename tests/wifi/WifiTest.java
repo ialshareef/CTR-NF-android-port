@@ -137,10 +137,12 @@ public final class WifiTest {
             byte[] p = WifiPatch.make(elf, a[i + 1], m);
             java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(p).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             boolean usa = a[i + 1].equals(GameInfo.USA);
-            check(a[i + 1] + ": two writes at the known places", p.length == 24 + 16 + 256 + 16 + 1 && b.getLong(16) == 2 && b.getLong(24) == (usa ? 0x1becfa1 : 0x1becf61) && b.getLong(32) == 256
-                && Arrays.equals(Arrays.copyOfRange(p, 40, 296), m) && b.getLong(296) == 0x195ac4 && b.getLong(304) == 1 && p[312] == 1);
+            check(a[i + 1] + ": four writes at the known places", p.length == 24 + 16 + 256 + 16 + 1 + 16 + 5 + 16 + 12 && b.getLong(16) == 4 && b.getLong(24) == (usa ? 0x1becfa1 : 0x1becf61) && b.getLong(32) == 256
+                && Arrays.equals(Arrays.copyOfRange(p, 40, 296), m) && b.getLong(296) == 0x195ac4 && b.getLong(304) == 1 && p[312] == 1 && b.getLong(313) == 0xa22ff4 && b.getLong(321) == 5 && b.getLong(334) == 0xa22bd1 && b.getLong(342) == 12);
+            check("an unknown track: the call goes to the free bytes, and from there to the game's own way out", (p[329] & 0xff) == 0xe8 && 0xa22ff4 + 5 + b.getInt(330) == 0xa22bd1
+                && (p[356] & 0xff) == 0xe9 && 0xa22bd1 + 11 + b.getInt(357) == 0xa233bc && p[354] == 6 && (p[361] & 0xff) == 0xc3);
             byte[] pic = java.nio.ByteBuffer.allocate(24 + 16 + 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).put(p, 0, 16).putLong(1).putLong(0x1000).putLong(4).putInt(7).array(), both = WifiPatch.merge(pic, p);
-            check("two patch files as one", both.length == pic.length + p.length - 24 && both[16] == 3 && Arrays.equals(Arrays.copyOfRange(both, pic.length, both.length), Arrays.copyOfRange(p, 24, p.length)));
+            check("two patch files as one", both.length == pic.length + p.length - 24 && both[16] == 5 && Arrays.equals(Arrays.copyOfRange(both, pic.length, both.length), Arrays.copyOfRange(p, 24, p.length)));
             check("never the same bytes twice", no(() -> WifiPatch.merge(p, p)).equals("IOException"));
             String other = usa ? GameInfo.EUROPE : GameInfo.USA;
             check("not with the other edition's places", no(() -> WifiPatch.make(elf, other, m)).equals("IOException"));

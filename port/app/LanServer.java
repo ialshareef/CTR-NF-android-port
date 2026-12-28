@@ -552,12 +552,14 @@ final class LanServer implements AutoCloseable {
     volatile boolean trace;
 
     private final Match matched = new Match();
-    /** Who plays with whom in the game's Matchmaking: whoever searches first opens a lobby, the next ones are sent to it. */
+    /** Who plays with whom in the game's Matchmaking: whoever searches first opens a lobby, the next ones are sent to it.
+     *  The lobby's host draws the tracks of the vote, and OCTR's PC version has tracks of its own that no phone has. So a phone
+     *  opens the lobby where it can: a computer alone waits for one that is in the room, and is sent over once its lobby stands. */
     private final class Match {
         private final class Lobby {
             final long id = 1 + (java.nio.ByteBuffer.wrap(LanWire.random(8)).getLong() >>> 12), since = System.currentTimeMillis() / 1000;
             final Map<Long, Long> members = new java.util.LinkedHashMap<>(); // account -> its search
-            long host, version = 1, playlist; String front; boolean open = true;
+            long host, version = 1, playlist; String front; boolean open = true, computer; // computer: its host is one
             boolean may(String what) { return front != null && Boolean.TRUE.equals(MiniJson.object(MiniJson.object(MiniJson.parse(front)).get("ruleset_payload")).get(what)); }
         }
         private final Map<Long, Map<String, Object>> about = new HashMap<>();
@@ -580,23 +582,31 @@ final class LanServer implements AutoCloseable {
             threads.execute(() -> { try { Thread.sleep(HOLD_MS + 500); } catch (InterruptedException e) { return; } if (waits(l.player.account, mine)) pair(); });
             return id;
         }
+        private boolean computer(long account) { Link l = links.get(account); return l != null && LanRoom.PC.equals(l.player.kind); }
+        private boolean phoneHere() { for (long x : links.keySet()) if (!computer(x)) return true; return false; }
         private synchronized boolean waits(long who, long[] as) { return waiting.get(who) == as; }
         private void pair() {
             List<Runnable> say = new ArrayList<>();
             synchronized (this) {
-                for (java.util.Iterator<Map.Entry<Long, long[]>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
-                    Map.Entry<Long, long[]> w = i.next();
-                    long who = w.getKey(), search = w.getValue()[0], playlist = w.getValue()[1];
+                waiting.keySet().removeIf(x -> links.get(x) == null);
+                List<Long> order = new ArrayList<>(waiting.keySet());
+                order.sort(java.util.Comparator.comparing(this::computer)); // the phones first, each kind as it came
+                for (long who : order) {
                     Link l = links.get(who);
-                    if (l == null) { i.remove(); continue; }
+                    if (l == null) continue; // just gone: gone() pairs again
+                    long search = waiting.get(who)[0], playlist = waiting.get(who)[1];
+                    boolean pc = computer(who), early = waiting.size() == 1 && System.nanoTime() - waiting.get(who)[2] < HOLD_MS * 1_000_000;
                     Lobby to = null; boolean opening = false, racing = false;
-                    for (Lobby x : lobbies.values()) if (x.playlist == playlist && x.members.size() < LanRoom.MAX) { if (!x.open) racing = true; else if (x.front == null) opening = true; else { to = x; break; } }
-                    // its host is just opening it, or all others race and one alone would wait in a lobby of its own: described() and gone() pair again
-                    if (to == null && (opening || racing && waiting.size() == 1 && System.nanoTime() - w.getValue()[2] < HOLD_MS * 1_000_000)) continue;
-                    i.remove();
+                    for (Lobby x : lobbies.values()) if (x.playlist == playlist && x.members.size() < LanRoom.MAX) {
+                        if (!x.open) racing = true; else if (x.front == null) opening = true; else if (to == null || to.computer && !x.computer) to = x;
+                    }
+                    // its host is just opening it, or one alone would wait in a lobby of its own while all others race or, for a computer, while a phone may
+                    // still come: a search, described() and gone() pair again
+                    if (to == null && (opening || early && (racing || pc && phoneHere()))) continue;
+                    waiting.remove(who);
                     if (to == null) {
                         Lobby n = new Lobby();
-                        n.host = who; n.playlist = playlist; n.members.put(who, search);
+                        n.host = who; n.computer = pc; n.playlist = playlist; n.members.put(who, search);
                         lobbies.put(n.id, n);
                         String front = first(n), back = back(n);
                         say.add(() -> { log.line("matchmaking: " + l.player.name + " opens a lobby"); l.push(2005, new LanWire.Out().u64(search).u64(n.id).u64(n.version).text(front).text(back)); });
