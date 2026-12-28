@@ -1,0 +1,314 @@
+Graphics: pictures uploaded from the game's memory are looked at again (texture_cache, shim/bbport_image_recheck.h).
+- A track's preview in the online lobby was once drawn half loaded (a few right blocks, the rest one repeated block) and
+  stayed so until the race. Likely cause, not proven: the picture was uploaded while the game was still writing it, and
+  the later write was not noticed.
+- A hash of up to 1024 pieces of 64 bytes is kept from just before each upload and compared 0.1, 0.5, 2 and 6 s later. A
+  picture whose memory changed without a notice is uploaded again, and the log says so ("Image recheck: ...").
+- Pictures the GPU writes and pictures replaced all the time (videos) are passed over. The samples are read with
+  process_vm_readv: memory that is gone or closed to reads is passed over without a fault. BB_IMAGE_RECHECK=0: off.
+Applies with git apply after the other graphics patches beside this one. Test: tests/image-recheck/.
+
+diff --git a/gpu/shadps4/video_core/texture_cache/texture_cache.cpp b/gpu/shadps4/video_core/texture_cache/texture_cache.cpp
+index 2a3f991..ce5b14c 100644
+--- a/gpu/shadps4/video_core/texture_cache/texture_cache.cpp
++++ b/gpu/shadps4/video_core/texture_cache/texture_cache.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include <xxhash.h>
+ 
++#include "bbport_image_recheck.h"
+ #include "bbport_toggles.h"
+ #include "bbport_free_check.h"
+ #include "bbport_clobber.h"
+@@ -27,6 +28,24 @@ namespace VideoCore {
+ static constexpr u64 PageShift = 12;
+ static constexpr u64 NumFramesBeforeRemoval = 32;
+ 
++// CTR-NF port: uploaded pictures are looked at again (bbport_image_recheck.h); BB_IMAGE_RECHECK=0: off.
++// Under the texture cache's mutex, of which there is one.
++static BbImageRecheck::Recheck image_recheck;
++
++static bool ImageRecheckOn() {
++    static const bool on = [] {
++        const char* env = std::getenv("BB_IMAGE_RECHECK");
++        return !(env && env[0] == '0');
++    }();
++    return on;
++}
++
++static u64 SteadyMs() {
++    return u64(std::chrono::duration_cast<std::chrono::milliseconds>(
++                   std::chrono::steady_clock::now().time_since_epoch())
++                   .count());
++}
++
+ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler& scheduler_,
+                            Vulkan::Runtime& runtime_, AmdGpu::Liverpool* liverpool_,
+                            BufferCache& buffer_cache_, PageManager& tracker_)
+@@ -996,6 +1015,17 @@ void TextureCache::RefreshImage(Image& image) {
+         return;
+     }
+ 
++    // CTR-NF port: before the memory is copied, so that whatever changes from now on is seen later.
++    if (ImageRecheckOn()) {
++        if (!is_gpu_modified && !is_gpu_dirty &&
++            !buffer_cache.IsRegionGpuModified(image.info.guest_address, image.info.guest_size)) {
++            image_recheck.Note(image.image_uid, image.info.guest_address, image.info.guest_size,
++                               SteadyMs());
++        } else {
++            image_recheck.Forget(image.image_uid);
++        }
++    }
++
+     scheduler.EndRendering();
+ 
+     const auto [in_buffer, in_offset] =
+@@ -1396,10 +1426,70 @@ void TextureCache::RunGarbageCollector() {
+         ++gc_tick;
+     };
+ 
++    if (ImageRecheckOn()) {
++        RecheckImages();
++    }
+     GarbageCollectImages();
+     GarbageCollectSamplers();
+ }
+ 
++void TextureCache::RecheckImages() {
++    std::scoped_lock lock{mutex};
++    const u64 now = SteadyMs();
++    const auto find = [&](u64 uid, VAddr address) {
++        ImageId found{};
++        ForEachImageInRegion(address, 1, [&](ImageId id, Image& image) {
++            if (image.image_uid == uid) {
++                found = id;
++            }
++        });
++        return found;
++    };
++    image_recheck.Run(
++        now,
++        [&](u64 uid, u64 address, u64 size) {
++            const ImageId id = find(uid, address);
++            return id && False(slot_images[id].flags &
++                               (ImageFlagBits::Dirty | ImageFlagBits::GpuModified)) &&
++                   !buffer_cache.IsRegionGpuModified(address, size);
++        },
++        [&](u64 uid, u64 address, u64 size, u64 ms) {
++            const ImageId id = find(uid, address);
++            if (!id) {
++                return;
++            }
++            Image& image = slot_images[id];
++            static u32 printed = 0;
++            if (printed < 100) {
++                ++printed;
++                std::printf("Image recheck: %ux%u format %u, %llu bytes at %#llx changed within %llu ms "
++                            "of its upload without a notice (flags %#x, %s): uploaded again\n",
++                            image.info.size.width, image.info.size.height,
++                            u32(image.info.pixel_format), (unsigned long long)size,
++                            (unsigned long long)address, (unsigned long long)ms, u32(image.flags),
++                            !image.IsTracked() ? "not watched"
++                            : image.track_addr == image.guest_begin &&
++                                    image.track_addr_end == image.guest_end
++                                ? "watched"
++                                : "watched in part");
++                std::fflush(stdout);
++            }
++            image.flags |= ImageFlagBits::CpuDirty;
++            UntrackImage(id);
++        });
++    static u64 reported = now;
++    if (now - reported >= 60000) {
++        reported = now;
++        const auto& s = image_recheck.stats;
++        std::printf("Image recheck: %llu uploads noted, %llu looks, %llu unnoticed changes, %llu not "
++                    "readable, %llu passed over as video, %zu waiting\n",
++                    (unsigned long long)s.noted, (unsigned long long)s.looks,
++                    (unsigned long long)s.missed, (unsigned long long)s.unreadable,
++                    (unsigned long long)s.busy, image_recheck.Count());
++        std::fflush(stdout);
++    }
++}
++
+ void TextureCache::TouchImage(const Image& image) {
+     if (image.lru_touched_tick == gc_tick) {
+         return;
+diff --git a/gpu/shadps4/video_core/texture_cache/texture_cache.h b/gpu/shadps4/video_core/texture_cache/texture_cache.h
+index e1c1b23..ac9bf60 100644
+--- a/gpu/shadps4/video_core/texture_cache/texture_cache.h
++++ b/gpu/shadps4/video_core/texture_cache/texture_cache.h
+@@ -393,6 +393,7 @@ private:
+         DeleteImage(image_id);
+     }
+ 
++    void RecheckImages(); ///< CTR-NF port: bbport_image_recheck.h
+     void GarbageCollectImages();
+     void GarbageCollectSamplers();
+ 
+diff --git b/gpu/shim/bbport_image_recheck.h b/gpu/shim/bbport_image_recheck.h
+new file mode 100755
+index 0000000..0876274
+--- /dev/null
++++ b/gpu/shim/bbport_image_recheck.h
+@@ -0,0 +1,160 @@
++// SPDX-FileCopyrightText: Copyright 2026 CTR-NF Android port
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <cerrno>
++#include <cstdint>
++#include <unordered_map>
++#include <vector>
++#include <sys/uio.h>
++#include <unistd.h>
++#include <xxhash.h>
++
++/// CTR-NF port: a second look at pictures taken from the game's memory. Writes to a picture's memory are
++/// noticed through page protection; one that is missed leaves the picture on the GPU half loaded for as
++/// long as it is shown. A sample of the memory is kept from just before each upload and compared some
++/// moments later. Samples are read with process_vm_readv: memory that is gone or closed to reads makes
++/// the read fail instead of raising a fault. Not thread safe: used under the texture cache's lock.
++namespace BbImageRecheck {
++
++using u32 = std::uint32_t;
++using u64 = std::uint64_t;
++
++constexpr u32 SampleBytes = 64;
++constexpr u32 MaxSamples = 1024;                                     // of one picture (IOV_MAX)
++constexpr u32 NoteBudget = 8192;                                     // samples per 50 ms, then few each
++constexpr u32 CheckBudget = 8192;                                    // samples per look (every 50 ms)
++constexpr std::array<u32, 4> LooksMs{100, 500, 2000, 6000};          // after the upload
++
++inline u32 SamplesFor(u64 size) {
++    return u32(std::clamp<u64>(size / 1024, 1, MaxSamples));
++}
++
++/// The hash of `samples` pieces spread evenly over [address, address + size), its end among them.
++inline bool Sample(u64 address, u64 size, u32 samples, u64& hash) {
++    if (size < SampleBytes || samples == 0 || samples > MaxSamples) {
++        return false;
++    }
++    static thread_local std::array<std::uint8_t, MaxSamples * SampleBytes> bytes;
++    static thread_local std::array<iovec, MaxSamples> remote;
++    const u64 last = size - SampleBytes;
++    for (u32 i = 0; i < samples; ++i) {
++        const u64 at = samples == 1 ? 0 : last * i / (samples - 1);
++        remote[i] = {reinterpret_cast<void*>(address + at), SampleBytes};
++    }
++    iovec local{bytes.data(), u64(samples) * SampleBytes};
++    static const pid_t self = getpid();
++    if (process_vm_readv(self, &local, 1, remote.data(), samples, 0) != ssize_t(local.iov_len)) {
++        return false;
++    }
++    hash = XXH3_64bits(bytes.data(), local.iov_len);
++    return true;
++}
++
++struct Stats {
++    u64 noted = 0, looks = 0, missed = 0, unreadable = 0, busy = 0;
++};
++
++class Recheck {
++public:
++    /// Picture `id` is about to be uploaded from the game's memory.
++    void Note(u64 id, u64 address, u64 size, u64 now_ms) {
++        Entry& e = entries[id];
++        const bool again = e.address == address && e.size == size;
++        e.quick = again && now_ms - e.uploaded_ms < 200 ? e.quick + 1 : 0;
++        e.address = address;
++        e.size = size;
++        e.uploaded_ms = now_ms;
++        e.look = 0;
++        e.samples = 0;
++        if (e.quick >= 4) {
++            ++stats.busy; // a video's picture: replaced all the time, nothing stays wrong
++            return;
++        }
++        if (now_ms - budget_ms >= 50) {
++            budget_ms = now_ms;
++            budget = NoteBudget;
++        }
++        u32 samples = SamplesFor(size);
++        if (samples > budget) {
++            samples = std::min(samples, 16u);
++        }
++        budget -= std::min(budget, samples);
++        if (Sample(address, size, samples, e.hash)) {
++            e.samples = samples;
++            ++stats.noted;
++        } else {
++            ++stats.unreadable;
++        }
++    }
++
++    void Forget(u64 id) {
++        entries.erase(id);
++    }
++
++    /// The looks that are due. `ready(id, address, size)`: whether the picture still is what was uploaded as far as
++    /// is known (else it is left alone); `missed(id, address, size, ms)`: its memory changed unnoticed.
++    template <typename Ready, typename Missed>
++    void Run(u64 now_ms, Ready&& ready, Missed&& missed) {
++        if (now_ms - run_ms < 50) {
++            return;
++        }
++        run_ms = now_ms;
++        u32 left = CheckBudget;
++        gone.clear();
++        changed.clear();
++        for (auto& [id, e] : entries) {
++            if (now_ms - e.uploaded_ms < LooksMs[e.look]) {
++                continue;
++            }
++            if (e.samples == 0 || !ready(id, e.address, e.size)) {
++                gone.push_back(id);
++                continue;
++            }
++            if (e.samples > left) {
++                continue; // at the next look
++            }
++            left -= e.samples;
++            ++stats.looks;
++            u64 hash = 0;
++            if (!Sample(e.address, e.size, e.samples, hash)) {
++                ++stats.unreadable;
++                gone.push_back(id);
++            } else if (hash != e.hash) {
++                ++stats.missed;
++                changed.push_back(id);
++            } else if (++e.look == LooksMs.size()) {
++                gone.push_back(id);
++            }
++        }
++        for (const u64 id : changed) {
++            const Entry e = entries[id];
++            entries.erase(id);
++            missed(id, e.address, e.size, now_ms - e.uploaded_ms);
++        }
++        for (const u64 id : gone) {
++            entries.erase(id);
++        }
++    }
++
++    std::size_t Count() const {
++        return entries.size();
++    }
++
++    Stats stats;
++
++private:
++    struct Entry {
++        u64 address = 0, size = 0, hash = 0, uploaded_ms = 0;
++        u32 samples = 0, look = 0, quick = 0;
++    };
++    std::unordered_map<u64, Entry> entries;
++    std::vector<u64> gone, changed;
++    u64 run_ms = 0, budget_ms = 0;
++    u32 budget = NoteBudget;
++};
++
++} // namespace BbImageRecheck

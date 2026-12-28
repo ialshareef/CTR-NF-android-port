@@ -28,6 +28,7 @@
 | proposed/Graphics-slow-frame-dump… | الرسوم: تفريغ الإطارات البطيئة (`DumpRecentSubmits`) يقرأ قيم مزامنة الخط الزمني فقط، فلا ينهار على تعريف Adreno عند انتظار طويل. تشخيص فقط. مضمَّنة في `libbbgpu.so` منذ 0.9.0-beta؛ اختبارها في `tests/gpu-dump/` |
 | proposed/Graphics-diagnostics-pass-break-trace… | الرسوم: تشخيصان متوقفان ما لم تُضبط كلمتهما: `BB_PASS_BREAK_TRACE=1` (الحواجز التي تُنهي ممر الرسم المفتوح) و`BB_ENV_<NAME>` (متغير بيئة لتعريف Vulkan قبل تحميله). مضمَّنان في `libbbgpu.so` منذ 0.9.0-beta |
 | proposed/Graphics-GPU-time-per-frame… | الرسوم: زمن عمل GPU الحقيقي لكل إطار من طوابع وقته، متوقف ما لم تُضبط `BB_GPU_TIME=1`. يطبع سطر `GPU time| إطار:مللي…` كل ثانية، ولا يقدّر قيمة ناقصة أبدًا. يُطبَّق بـ`git apply` بعد الرقعتين أعلاه |
+| proposed/Graphics-uploaded-pictures-are-looked-at-again | الرسوم: فحص الصور ثانيةً بعد رفعها بلحظات، وإعادة رفع ما تغيّرت ذاكرته دون أن يُلاحَظ (معاينة حلبة ظهرت ناقصة في ردهة الأونلاين). يكتب في السجل `Image recheck: …`، ويتوقف بـ`BB_IMAGE_RECHECK=0`. اختباره في `tests/image-recheck/` |
 
 `guest_cpu.h` و`runtime_cpu.c` مأخوذان من BBA 1.2.0 مع تعديل (GPL-2.0-or-later).
 ومنها أيضاً في الرسوم: `bbport_backtrace.h` و`window_android.cpp` و`bb_present_client` و`bb_present_proto.h` و`vk_driver_loader` و`vk_swapchain_ahb` (دون توليد الإطارات) ومفسّر جداول الموارد و`gen_vk_forwarders.py`.
