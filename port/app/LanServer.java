@@ -221,7 +221,7 @@ final class LanServer implements AutoCloseable {
     private Reply claim(Request r, String from) {
         String k = r.header("X-RyuNET-Key-Hash");
         try {
-            if (!room.computers()) return new Reply(403, JSON, "{\"status\":\"computers\"}");
+            if (room.computers() == LanRoom.NO) return new Reply(403, JSON, "{\"status\":\"computers\"}");
             LanRoom.Player asks = new LanRoom.Player(r.asked("name"), LanRoom.PC, k);
             if (!proved(r, asks)) return new Reply(403, JSON, "{\"status\":\"refused\"}");
             LanRoom.Player x = room.ask(r.asked("name"), k, from);

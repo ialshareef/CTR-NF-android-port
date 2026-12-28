@@ -124,7 +124,27 @@ public final class WifiActivity extends Activity {
     private void computer(WifiSession s, String name) {
         new Popup(this).setTitle(L.t("حاسوب يطلب الانضمام", "A computer asks to join")).setMessage(L.ltr(name))
             .setPositiveButton(L.t("اسمح", "Allow"), (d, w) -> s.room.answer(name, true)).setNegativeButton(L.t("ارفض", "Refuse"), (d, w) -> s.room.answer(name, false))
+            .setNeutralButton(L.t("اسمح دائمًا", "Always allow"), (d, w) -> computers(s, LanRoom.ALWAYS))
             .setOnCancelListener(d -> s.room.answer(name, false)).setOnDismissListener(d -> asking.remove(name)).show();
+    }
+
+    private static String computers(int how) {
+        return how == LanRoom.NO ? L.t("ممنوعة", "Not allowed") : how == LanRoom.ALWAYS ? L.t("مسموحة دائمًا", "Always allowed") : L.t("اسألني أولًا", "Ask me first");
+    }
+    private void chooseComputers(WifiSession s) {
+        int[] all = {LanRoom.ASK, LanRoom.ALWAYS, LanRoom.NO};
+        CharSequence[] names = new CharSequence[all.length];
+        int at = 0;
+        for (int i = 0; i < all.length; ++i) { names[i] = computers(all[i]); if (all[i] == s.room.computers()) at = i; }
+        new Popup(this).setTitle(L.t("الحواسيب في غرفك", "Computers in your rooms"))
+            .setSingleChoiceItems(names, at, (d, w) -> { d.dismiss(); computers(s, all[w]); })
+            .setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    /** For this room and, remembered, for the next ones. */
+    private void computers(WifiSession s, int how) {
+        s.room.computers(how);
+        try { WifiSession.computers(this, how); } catch (Exception e) { said = e.getMessage() == null ? e.toString() : e.getMessage(); }
+        refresh();
     }
 
     // ---- what the buttons do ----
@@ -370,8 +390,10 @@ public final class WifiActivity extends Activity {
             if (all < 2) text(L.t("بانتظار لاعب آخر.", "Waiting for another player."), 13, Look.GREY);
             else if (ready < all) text(L.t("بانتظار أن يضغط الجميع «جاهز».", "Waiting for everyone to press Ready."), 13, Look.GREY);
             else b.requestFocus();
-            boolean pc = s.room.computers();
-            button(pc ? L.t("الحواسيب: يمكنها الطلب (تسألك أولًا)", "Computers: may ask (you are asked first)") : L.t("الحواسيب: ممنوعة", "Computers: not allowed"), v -> { s.room.allowComputers(!pc); refresh(); });
+            int pc = s.room.computers();
+            button(L.t("الحواسيب: ", "Computers: ") + computers(pc), v -> chooseComputers(s));
+            if (pc == LanRoom.ALWAYS) text(s.relay != null ? L.t("يدخل أي حاسوب لديه رمز الغرفة دون سؤالك.", "Any computer with the room's code joins without asking you.")
+                : L.t("يدخل أي حاسوب على شبكة الواي فاي هذه دون سؤالك، حتى دون رمز الغرفة.", "Any computer on this Wi-Fi joins without asking you, even without the room's code."), 13, Look.GREY);
         } else again(s);
         button(L.t("إغلاق الغرفة", "Close the room"), v -> onBackPressed());
     }

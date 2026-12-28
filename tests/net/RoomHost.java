@@ -4,7 +4,7 @@ import java.awt.*; import java.net.*; import java.nio.file.*; import javax.swing
 public final class RoomHost {
     static volatile boolean[][] q; static volatile String line = "";
     public static void main(String[] a) throws Exception {
-        LanRoom room = new LanRoom("PC_host", a[2].equals("eu") ? "CUSA14876" : "CUSA13795", "net-1", System::currentTimeMillis); room.allowComputers(true); java.security.KeyPair key = LanWire.newKey();
+        LanRoom room = new LanRoom("PC_host", a[2].equals("eu") ? "CUSA14876" : "CUSA13795", "net-1", System::currentTimeMillis); room.computers(LanRoom.ASK); java.security.KeyPair key = LanWire.newKey();
         InetAddress ip = RelayLink.address(1); byte[] secret = LanWire.random(16);
         LanServer s = new LanServer(room, ip, 24, 8080, LanServer.LOBBY, key, x -> System.out.println(java.time.LocalTime.now().withNano(0) + " " + x));
         Runnable code = () -> { try { String l = new WifiClient.Link(ip, s.httpPort, room.codeKey(), WifiClient.print(s.modulus()), secret).toString(); q = Qr.draw(l.getBytes("UTF-8")); Files.write(Paths.get(a[1]).resolveSibling("link.txt"), l.getBytes("UTF-8")); } catch (Exception e) { System.out.println(e); } };

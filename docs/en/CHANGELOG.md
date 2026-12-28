@@ -12,6 +12,7 @@ your saves first.
   tried with one phone and one computer in the same home only. How it works and its limits: [Race over the internet](INTERNET_ROOMS.md).
 - **The app's service or your own:** internet rooms work without any setup. Whoever does not want to share the free daily limit can enter the address of a relay they
   run themselves; it travels in the room's code, so friends set nothing.
+- **Computers in your rooms:** when you host, choose Ask me first, Always allowed or Not allowed. The app remembers it. (There is no ready-made program for the PC yet.)
 - **The connection at a glance:** in internet rooms the ping stands next to the FPS with signal bars, and under it jitter, loss, direct or relay, and a
   warning when something is wrong.
 - **Choose each reading:** Graphics → Readings over the game (overlay) has a switch for FPS, each connection reading, each temperature and the memory. The same

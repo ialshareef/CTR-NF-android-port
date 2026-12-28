@@ -11,7 +11,7 @@ public final class LanHost {
     }
     public static void main(String[] a) throws Exception {
         LanRoom room = new LanRoom(a[4], a[3], "test", System::currentTimeMillis);
-        room.allowComputers(true);
+        room.computers(LanRoom.ASK);
         Path d = Paths.get(a[2]), kept = d.resolve("kept.key"), who = d.resolve("kept.players"); // so that a test server can be started again under a running game
         java.security.KeyPair k;
         if (Files.exists(kept)) try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(Files.newInputStream(kept))) { k = (java.security.KeyPair) in.readObject(); }

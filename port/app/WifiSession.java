@@ -81,6 +81,7 @@ final class WifiSession {
         if (p == null) throw new IOException(L.t("لا توجد شبكة واي فاي. اتصل بشبكة، أو شغّل نقطة اتصال الهاتف.", "No Wi-Fi. Connect to a network, or turn on this phone's hotspot."));
         String title = GameInfo.read(c).title;
         LanRoom r = new LanRoom(playerName(c), title, BUILD, SystemClock::elapsedRealtime);
+        r.computers(computers(c));
         java.security.KeyPair k = LanWire.newKey(); // for this room only, never stored
         LanServer s;
         try { s = new LanServer(r, p.address, p.prefix, 8080, LanServer.LOBBY, k, WifiSession::log); }
@@ -89,6 +90,17 @@ final class WifiSession {
     }
 
     // ---- over the internet ----
+    private static final String COMPUTERS = "room_computers";
+    /** The host's choice for computers, for this room and the next ones; without one they are asked about. */
+    static int computers(Context c) {
+        String s = Mods.load(Launcher.appState(c)).getProperty(COMPUTERS, "1");
+        return s.equals("0") ? LanRoom.NO : s.equals("2") ? LanRoom.ALWAYS : LanRoom.ASK;
+    }
+    static void computers(Context c, int how) throws Exception {
+        Properties p = Mods.load(Launcher.appState(c));
+        p.setProperty(COMPUTERS, "" + how);
+        Mods.store(Launcher.appState(c), p);
+    }
     static final String OWN = "relay_own", USE_OWN = "relay_use_own"; // in the app's settings
     /** The player's own relay where they chose it for the rooms they open; null: the app's. */
     static String service(Context c) {
@@ -144,6 +156,7 @@ final class WifiSession {
         leave();
         String title = GameInfo.read(c).title;
         LanRoom r = new LanRoom(playerName(c), title, FAR_BUILD, SystemClock::elapsedRealtime);
+        r.computers(computers(c));
         java.security.KeyPair k = LanWire.newKey();
         Place p = far();
         LanServer s;

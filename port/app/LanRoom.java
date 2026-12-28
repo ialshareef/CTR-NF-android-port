@@ -30,7 +30,9 @@ final class LanRoom {
     final String edition, build;
     private byte[] code;
     private long codeUntil;
-    private boolean started, closed, computers;
+    private boolean started, closed;
+    static final int NO = 0, ASK = 1, ALWAYS = 2; // what a computer meets that wants to join
+    private int computers;
     private final Map<String, Player> players = new LinkedHashMap<>();
     private final Set<String> used = new HashSet<>();
     private final java.util.function.LongSupplier clock;
@@ -94,13 +96,13 @@ final class LanRoom {
     /** A computer asks with its own key, as OCTR registers a nickname; the host has to say yes on the phone. */
     synchronized Player ask(String name, String key, String address) throws Refused {
         if (closed) throw new Refused("closed");
-        if (!computers) throw new Refused("computers");
+        if (computers == NO) throw new Refused("computers");
         if (!name.matches("[A-Za-z0-9_-]{3,16}") || !key.matches("[0-9a-f]{64}")) throw new Refused("name");
         Player had = players.get(id(name));
         if (had != null) { if (had.kind.equals(PC) && LanWire.same(had.key, key)) return had; throw new Refused("taken"); }
         if (players.size() >= MAX) throw new Refused("full");
         Player p = new Player(name, PC, key);
-        p.asked = true; p.address = address; p.seen = clock.getAsLong();
+        p.asked = computers != ALWAYS; p.ready = !p.asked; p.address = address; p.seen = clock.getAsLong();
         players.put(id(name), p);
         changed.run();
         return p;
@@ -111,8 +113,14 @@ final class LanRoom {
         if (yes) { p.asked = false; p.ready = true; } else players.remove(id(name));
         changed.run();
     }
-    synchronized void allowComputers(boolean on) { computers = on; }
-    synchronized boolean computers() { return computers; }
+    /** ALWAYS also lets those in who are waiting for an answer. */
+    synchronized void computers(int how) {
+        computers = how;
+        boolean in = false;
+        if (how == ALWAYS) for (Player p : players.values()) if (p.asked) { p.asked = false; p.ready = in = true; }
+        if (in) changed.run();
+    }
+    synchronized int computers() { return computers; }
 
     /** The player with this name if it may play now, else null. */
     synchronized Player get(String name) { Player p = name == null ? null : players.get(id(name)); return p == null || p.asked || closed ? null : p; }
