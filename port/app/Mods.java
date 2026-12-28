@@ -374,6 +374,21 @@ final class Mods {
         Files.write(f.toPath(), b.array());
     }
 
+    /** The changes to the code for an online start: this app's for the picture and the ones every online player has, which
+     *  must stay whole. Refused when both change the same bytes. MINE: null for none. */
+    static void joinCode(File mine, File online, File to) throws Exception {
+        List<Write> all = readPatch(online);
+        long at = base;
+        for (Write w : all) w.owner = "online";
+        if (mine != null) {
+            List<Write> own = readPatch(mine);
+            if (base != at) throw damaged(mine.getName(), "different patch base");
+            if (overlap(all, own) != null) throw new Exception("the graphics settings change the same code as online play");
+            all.addAll(own);
+        }
+        writePatch(to, at, all);
+    }
+
     static String overlap(List<Write> have, List<Write> add) {
         for (Write a : add) for (Write h : have)
             if (a.offset < h.offset + h.data.length && h.offset < a.offset + a.data.length) return h.owner;

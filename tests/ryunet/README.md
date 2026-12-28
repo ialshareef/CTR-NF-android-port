@@ -11,3 +11,9 @@ OCTR's public client shows. `../online-layer/nonet.c` is preloaded into the load
 `content_test.py OCTR CLASSES GAME_FOLDER [PATCH_FOLDER]` compares the item rules (`ItemRules.java`) and the look at the mods
 (`OnlineContent.java`) with OCTR's `item_rules.py` and `online_content.py`, on your own copy of the game, which is only read.
 CLASSES: the app's classes with `ContentRun.java`, and `android.jar`.
+
+`prep_test.py OCTR GAME_FOLDER EBOOT_ELF WORK_FOLDER [CASE...]` compares `port/online/prepare_online.py` with run.py's own lines:
+every file and value that an online start gets (menus, playlist, Pack Tacho, item rules, Time Trial ghosts, code changes).
+EBOOT_ELF is what OCTR's `scripts/prepare.py` writes. The cases `plain`, `season` and `rules` can run at the same time, each with
+about 170 MB of memory and half a minute. `OnlinePrepRun.java` does the same through the app's `OnlinePrep.java`.
+`port/online/bundle.py` makes the folder of OCTR files that this needs; files in the game's formats are only listed.

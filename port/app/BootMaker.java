@@ -109,6 +109,22 @@ final class BootMaker {
             if (offset >= 0 && n >= 0) for (long[] c : covered) if (c[0] <= offset && offset + n <= c[0] + c[2]) { check(c[1] + offset - c[0], n); return (int) (c[1] + offset - c[0]); }
             throw bad(name + ": a needed part is missing");
         }
+        /** The plain ELF inside the wrapper, as OCTR's prepare.py writes it (eboot.elf): gaps are zeros. */
+        void write(File to) throws IOException {
+            long end = 0;
+            for (Segment s : segments) end = Math.max(end, s.offset + s.filesz);
+            if (end > MAX_IMAGE) throw bad(name + " is too large");
+            try (RandomAccessFile o = new RandomAccessFile(to, "rw")) {
+                o.setLength(0);
+                o.setLength(end);
+                for (long[] c : covered) {
+                    ByteBuffer v = view(c[0], Math.min(c[2], end - c[0]));
+                    o.getChannel().position(c[0]);
+                    while (v.hasRemaining()) o.getChannel().write(v);
+                }
+                o.getFD().sync();
+            }
+        }
         /** n bytes at an ELF offset, as a little-endian view. */
         ByteBuffer view(long offset, long n) throws BadGame {
             ByteBuffer v = raw.duplicate();
