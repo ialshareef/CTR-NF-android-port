@@ -26,6 +26,8 @@ turnip=$HOME/turnip/out/libvulkan_freedreno.so
 [ -f "$turnip" ] && default_extra=$turnip || default_extra=
 for extra in ${BB_EXTRA_LIBS-$default_extra}; do cp "$extra" "$work/lib/arm64-v8a/"; done
 cp "$guest/gfx.bin" "$guest/gfx-names.txt" "$work/assets/"
+# OCTR's online layer (tools/online_layer/build.sh of the patched OCTR), only when named: test builds
+[ -z "${ONLINE_LAYER:-}" ] || cp "$ONLINE_LAYER" "$work/assets/online_layer.so"
 # The interface translations beyond Arabic and English (L.java), and the launcher icon (res/, drawn by icon/tools/MakeIcon.java, which is kept outside the repository)
 mkdir -p "$work/assets/i18n"
 cp "$here/i18n/strings.txt" "$work/assets/i18n/"

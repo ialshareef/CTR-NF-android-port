@@ -1,0 +1,956 @@
+From da54b2e28495bef6d204b1c5f0006bfff47d56c3 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Mon, 28 Dec 2026 21:51:34 +0300
+Subject: [PATCH] Loader: OCTR's online layer as a module of the guest CPU, off
+ unless asked for
+
+---
+ src/probe.c                 |   9 +
+ src/runtime_core_stubs.c    | 205 +++++++++++++++++-----
+ src/runtime_layer.c         | 335 ++++++++++++++++++++++++++++++++++++
+ src/runtime_layer.h         |  11 ++
+ src/runtime_memory.c        |   3 +-
+ tests/core/build.sh         |   2 +-
+ tools/online_layer/build.sh |  44 +++++
+ tools/online_layer/shim.c   | 201 ++++++++++++++++++++++
+ 8 files changed, 768 insertions(+), 42 deletions(-)
+ create mode 100755 src/runtime_layer.c
+ create mode 100755 src/runtime_layer.h
+ create mode 100755 tools/online_layer/build.sh
+ create mode 100755 tools/online_layer/shim.c
+
+diff --git a/src/probe.c b/src/probe.c
+index 6d32bdb..dd0bb35 100644
+--- a/src/probe.c
++++ b/src/probe.c
+@@ -8,6 +8,9 @@
+ #include "runtime.h"
+ #include "runtime_broker.h"
+ #include "runtime_race_state.h"
++#ifdef OCTR_CORE_ONLY
++#include "runtime_layer.h"
++#endif
+ #ifdef GUEST_CPU_NATIVE
+ #include <cpuid.h>
+ #endif
+@@ -1621,6 +1624,9 @@ int main(int argc, char **argv) {
+     }
+     if (!executable_entry) fail("entry is not executable");
+     printf("Mapped %" PRIu64 " bytes, %" PRIu64 " segments; applied %" PRIu64 " relocations\n", size, ns, nr);
++#ifdef OCTR_CORE_ONLY
++    runtime_layer_load(); /* OCTR's additions as a module of the guest CPU: only with BB_ONLINE_LAYER */
++#endif
+     const char *neo = getenv("BB_NEO");
+     runtime_memory_pools_start(image, size, neo && neo[0] == '1'); /* before the modules: libc takes the game's memory */
+ #ifndef _WIN32
+@@ -1683,6 +1689,9 @@ int main(int argc, char **argv) {
+         fflush(NULL);
+         _exit(0);
+     }
++#else
++    runtime_layer_start(image, size);
++    if (runtime_layer_on && getenv("BB_START_ONLY")) { puts("Start only: the game's code is not entered"); fflush(NULL); _exit(0); }
+ #endif
+     runtime_race_state_start(image, size);
+     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
+diff --git a/src/runtime_core_stubs.c b/src/runtime_core_stubs.c
+index 85a2aed..e4b6e48 100755
+--- a/src/runtime_core_stubs.c
++++ b/src/runtime_core_stubs.c
+@@ -1,79 +1,204 @@
+ /* OCTR_CORE_ONLY: the loader without OCTR's additions to the game (online modes, races with other rules, replays,
+- * friends, menus). What the remaining files ask of them is answered here: the feature is off.
++ * friends, menus). What the remaining files ask of them is answered here: the feature is off, unless the online layer is
++ * loaded (runtime_layer.c), which then answers itself.
+  * Empty in a normal build. SPDX-License-Identifier: GPL-2.0-or-later */
+ #include "runtime.h"
+ #ifdef OCTR_CORE_ONLY
+ #include "runtime_ai_catchup.h"
++#include "runtime_layer.h"
++
++/* The module's function of this name, when there is a module. */
++#define ASK(...) do { if (runtime_layer_on) { static uintptr_t at; \
++    const uint64_t args[] = {__VA_ARGS__}; return (int)runtime_layer_call(&at, __func__, sizeof(args) / sizeof(*args), args); } } while (0)
++#define ASK_TEXT(...) do { if (runtime_layer_on) { static uintptr_t at; \
++    const uint64_t args[] = {__VA_ARGS__}; return (const char *)(uintptr_t)runtime_layer_call(&at, __func__, 1, args); } } while (0)
++#define ASK0() do { if (runtime_layer_on) { static uintptr_t at; return (int)runtime_layer_call(&at, __func__, 0, NULL); } } while (0)
++#define TELL(...) do { if (runtime_layer_on) { static uintptr_t at; \
++    const uint64_t args[] = {__VA_ARGS__}; runtime_layer_call(&at, __func__, sizeof(args) / sizeof(*args), args); return; } } while (0)
++#define TELL0() do { if (runtime_layer_on) { static uintptr_t at; runtime_layer_call(&at, __func__, 0, NULL); return; } } while (0)
+ 
+ /* Files that only speed up or restyle the game: it runs its own code. */
+-void runtime_cinematic_video(int delta) { (void)delta; }
++void runtime_cinematic_video(int delta) {
++    TELL((uint64_t)delta);
++    (void)delta;
++}
+ int runtime_cinematic_mode(void); /* the presenter asks: never a video squeezed to 16:9 */
+-int runtime_cinematic_mode(void) { return 0; }
++int runtime_cinematic_mode(void) {
++    ASK0();
++    return 0;
++}
+ int vulkan_smoke(void); /* --vulkan-only */
+ int vulkan_smoke(void) { return 1; }
+-void runtime_load_guard_note(const void *buffer, size_t size) { (void)buffer; (void)size; }
++void runtime_load_guard_note(const void *buffer, size_t size) {
++    TELL(guest_ptr(buffer), (uint64_t)size);
++    (void)buffer; (void)size;
++}
+ void runtime_lzma_report(void) {}
+-void runtime_reserves_bar_save_closed(void) {}
++void runtime_reserves_bar_save_closed(void) {
++    TELL0();
++}
+ 
+ /* Replays: none is played. */
+-int runtime_replay_keeps_save_aside(void) { return 0; }
+-int runtime_replay_no_crates(void) { return 0; }
++int runtime_replay_keeps_save_aside(void) {
++    ASK0();
++    return 0;
++}
++int runtime_replay_no_crates(void) {
++    ASK0();
++    return 0;
++}
+ int runtime_replay_playing(void);
+-int runtime_replay_playing(void) { return 0; }
++int runtime_replay_playing(void) {
++    ASK0();
++    return 0;
++}
+ 
+ /* Race modes: the game's own. */
+-int runtime_online_mode_in_private(void) { return 0; }
+-int runtime_online_mode_private_cup_race(void) { return 0; }
+-int runtime_online_party_active(void) { return 0; }
+-int runtime_private_match_active(void) { return 0; }
+-int runtime_public_itemless_active(void) { return 0; }
+-void runtime_public_itemless_guest_left(const char *session_id) { (void)session_id; }
++int runtime_online_mode_in_private(void) {
++    ASK0();
++    return 0;
++}
++int runtime_online_mode_private_cup_race(void) {
++    ASK0();
++    return 0;
++}
++int runtime_online_party_active(void) {
++    ASK0();
++    return 0;
++}
++int runtime_private_match_active(void) {
++    ASK0();
++    return 0;
++}
++int runtime_public_itemless_active(void) {
++    ASK0();
++    return 0;
++}
++void runtime_public_itemless_guest_left(const char *session_id) {
++    TELL(guest_ptr(session_id));
++    (void)session_id;
++}
+ void runtime_public_itemless_refused(int refused);
+-void runtime_public_itemless_refused(int refused) { (void)refused; }
+-void runtime_public_itemless_reset(void) {}
++void runtime_public_itemless_refused(int refused) {
++    TELL((uint64_t)refused);
++    (void)refused;
++}
++void runtime_public_itemless_reset(void) {
++    TELL0();
++}
+ 
+ /* Rooms and friends: no server. */
+-int runtime_party_hosting(void) { return 0; }
+-int runtime_party_server_enabled(void) { return 0; }
++int runtime_party_hosting(void) {
++    ASK0();
++    return 0;
++}
++int runtime_party_server_enabled(void) {
++    ASK0();
++    return 0;
++}
+ int runtime_party_server_admit(const char *sid);
+-int runtime_party_server_admit(const char *sid) { (void)sid; return 0; }
+-int runtime_party_server_create(const char *sid) { (void)sid; return 0; }
+-int runtime_party_server_join(const char *sid) { (void)sid; return 0; }
+-void runtime_room_mode_host_name(char out[24]) { out[0] = 0; }
+-void runtime_room_mode_hosting(void) {}
+-void runtime_room_mode_joined(const char *session_id) { (void)session_id; }
+-void runtime_room_mode_left(void) {}
+-int runtime_room_mode_race_frozen(void) { return 0; }
++int runtime_party_server_admit(const char *sid) {
++    ASK(guest_ptr(sid));
++    (void)sid; return 0;
++}
++int runtime_party_server_create(const char *sid) {
++    ASK(guest_ptr(sid));
++    (void)sid; return 0;
++}
++int runtime_party_server_join(const char *sid) {
++    ASK(guest_ptr(sid));
++    (void)sid; return 0;
++}
++void runtime_room_mode_host_name(char out[24]) {
++    TELL(guest_ptr(out));
++    out[0] = 0;
++}
++void runtime_room_mode_hosting(void) {
++    TELL0();
++}
++void runtime_room_mode_joined(const char *session_id) {
++    TELL(guest_ptr(session_id));
++    (void)session_id;
++}
++void runtime_room_mode_left(void) {
++    TELL0();
++}
++int runtime_room_mode_race_frozen(void) {
++    ASK0();
++    return 0;
++}
+ void runtime_friends_start(void);
+-void runtime_friends_start(void) {}
++void runtime_friends_start(void) {
++    TELL0();
++}
+ void runtime_friends_notice(int kind, const char *name);
+-void runtime_friends_notice(int kind, const char *name) { (void)kind; (void)name; }
++void runtime_friends_notice(int kind, const char *name) {
++    TELL((uint64_t)kind, guest_ptr(name));
++    (void)kind; (void)name;
++}
+ int runtime_friends_invite_online(void);
+-int runtime_friends_invite_online(void) { return 0; }
++int runtime_friends_invite_online(void) {
++    ASK0();
++    return 0;
++}
+ const char *runtime_friends_names(unsigned *serial);
+-const char *runtime_friends_names(unsigned *serial) { if (serial) *serial = 0; return ""; }
+-void runtime_ranked_start(void) {}
++const char * runtime_friends_names(unsigned *serial) {
++    ASK_TEXT(guest_ptr(serial));
++    if (serial) *serial = 0;
++    return "";
++}
++void runtime_ranked_start(void) {
++    TELL0();
++}
+ void runtime_spectate_start(void);
+-void runtime_spectate_start(void) {}
++void runtime_spectate_start(void) {
++    TELL0();
++}
+ 
+ /* Extra packets between players: none is sent, and none received is ours. */
+-int runtime_ai_catchup_discovery(void) { return 0; }
+-size_t runtime_ai_catchup_send(const char *peer, uint8_t *out, uint64_t now) { (void)peer; (void)out; (void)now; return 0; }
++int runtime_ai_catchup_discovery(void) {
++    ASK0();
++    return 0;
++}
++size_t runtime_ai_catchup_send(const char *peer, uint8_t *out, uint64_t now) {
++    ASK(guest_ptr(peer), guest_ptr(out), (uint64_t)now);
++    (void)peer; (void)out; (void)now; return 0;
++}
+ int runtime_ai_catchup_receive(const char *peer, const uint8_t *in, size_t len, uint64_t now) {
++    ASK(guest_ptr(peer), guest_ptr(in), (uint64_t)len, (uint64_t)now);
+     (void)peer; (void)in; (void)len; (void)now; return 0;
+ }
+-size_t runtime_elimination_net_send(const char *peer, uint8_t *out, uint64_t now) { (void)peer; (void)out; (void)now; return 0; }
++size_t runtime_elimination_net_send(const char *peer, uint8_t *out, uint64_t now) {
++    ASK(guest_ptr(peer), guest_ptr(out), (uint64_t)now);
++    (void)peer; (void)out; (void)now; return 0;
++}
+ int runtime_elimination_net_receive(const char *peer, const uint8_t *in, size_t len, uint64_t now) {
++    ASK(guest_ptr(peer), guest_ptr(in), (uint64_t)len, (uint64_t)now);
+     (void)peer; (void)in; (void)len; (void)now; return 0;
+ }
+ 
+ /* 0.9.14: a track per lap (Crossworld) and its sounds, public matches, the save's items online, larger memory pools. */
+-int runtime_public_match_active(void) { return 0; }
+-int runtime_save_inventory_merge(void) { return 0; }
++int runtime_public_match_active(void) {
++    ASK0();
++    return 0;
++}
++int runtime_save_inventory_merge(void) {
++    ASK0();
++    return 0;
++}
+ void blower_render(float *out, unsigned frames);
+-void blower_render(float *out, unsigned frames) { (void)out; (void)frames; } /* adds to silence: the caller's buffer stays 0 */
+-void runtime_crossworld_sound(float *out, unsigned frames) { (void)out; (void)frames; }
+-void runtime_memory_pools_start(unsigned char *image, size_t size, int pro) { (void)image; (void)size; (void)pro; }
++void blower_render(float *out, unsigned frames) {
++    TELL(guest_ptr(out), (uint64_t)frames);
++    (void)out; (void)frames;
++} /* adds to silence: the caller's buffer stays 0 */
++void runtime_crossworld_sound(float *out, unsigned frames) {
++    TELL(guest_ptr(out), (uint64_t)frames);
++    (void)out; (void)frames;
++}
++void runtime_memory_pools_start(unsigned char *image, size_t size, int pro) {
++    TELL(guest_ptr(image), (uint64_t)size, (uint64_t)pro);
++    (void)image; (void)size; (void)pro;
++}
+ #else
+ typedef int runtime_core_stubs_unused;
+ #endif
+diff --git a/src/runtime_layer.c b/src/runtime_layer.c
+new file mode 100755
+index 0000000..fdb537f
+--- /dev/null
++++ b/src/runtime_layer.c
+@@ -0,0 +1,335 @@
++/* The online layer on a guest CPU. OCTR's additions to the game (rooms, race modes, item rules, version and content
++ * checks) call the game's code and are called by it, which plain C on ARM64 cannot. So they are not translated or
++ * rewritten: tools/online_layer/build.sh compiles OCTR's own files, unchanged, to an x86-64 module, and it runs in the
++ * guest CPU beside the game. This file loads the module, gives it the host functions it asks for, and passes the
++ * loader's questions on to it (runtime_core_stubs.c).
++ * Off unless BB_ONLINE_LAYER names the module. SPDX-License-Identifier: GPL-2.0-or-later */
++#define _GNU_SOURCE
++#include "runtime.h"
++#include "runtime_layer.h"
++#ifdef OCTR_CORE_ONLY
++#include "runtime_http.h"
++#include "runtime_net.h"
++#include "runtime_net_ping.h"
++#include <ctype.h>
++#include <dirent.h>
++#include <elf.h>
++#include <errno.h>
++#include <inttypes.h>
++#include <math.h>
++#include <pthread.h>
++#include <sched.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <strings.h>
++#include <sys/mman.h>
++#include <sys/random.h>
++#include <sys/stat.h>
++#include <sys/uio.h>
++#include <unistd.h>
++
++static unsigned char *base;
++static size_t span;
++static const Elf64_Sym *symbols;
++static const char *strings;
++static size_t symbol_count;
++static const unsigned char *tls_data;
++static size_t tls_filled, tls_size;
++static pthread_key_t tls_key;
++int runtime_layer_on;
++
++__attribute__((noreturn)) static void stop(const char *what, const char *name) {
++    fprintf(stderr, "STOP: online layer: %s%s%s\n", what, name ? ": " : "", name ? name : "");
++    fflush(NULL);
++    _exit(21);
++}
++
++/* ---- host functions whose shape differs between the module's C library and this one ---- */
++static int *layer_errno(void) { return &errno; }
++static int layer_format(char *out, size_t size, const char *format, const uint64_t *v, unsigned count) {
++    size_t at = 0; unsigned n = 0;
++#define ROOM (at < size ? size - at : 0)
++#define PUT (at < size ? out + at : NULL)
++    for (const char *p = format; *p;) {
++        char one[48]; size_t length = 0; int star[2], stars = 0;
++        if (*p != '%') { if (at + 1 < size) out[at] = *p; ++at; ++p; continue; }
++        if (p[1] == '%') { if (at + 1 < size) out[at] = '%'; ++at; p += 2; continue; }
++        const char *start = p++;
++        while (*p && !strchr("diouxXeEfFgGaAcsp", *p)) {
++            if (*p == '*') { if (stars == 2 || n >= count) stop("bad format", format); star[stars++] = (int)v[n++]; }
++            ++p;
++        }
++        if (!*p || n >= count || (length = (size_t)(p - start) + 1) >= sizeof(one)) stop("bad format", format);
++        memcpy(one, start, length); one[length] = 0;
++        const uint64_t value = v[n++]; const char kind = *p++; int wrote;
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wformat-nonliteral"
++#pragma GCC diagnostic ignored "-Wformat-security"
++#define EMIT(x) (stars == 2 ? snprintf(PUT, ROOM, one, star[0], star[1], x) : stars ? snprintf(PUT, ROOM, one, star[0], x) : snprintf(PUT, ROOM, one, x))
++        if (strchr("eEfFgGaA", kind)) { double d; memcpy(&d, &value, 8); wrote = EMIT(d); }
++        else if (kind == 's' || kind == 'p') wrote = EMIT((void *)(uintptr_t)value);
++        else if (strpbrk(one, "lzjt")) wrote = EMIT(value);
++        else wrote = EMIT((unsigned)value);
++#undef EMIT
++#pragma GCC diagnostic pop
++        if (wrote < 0) return wrote;
++        at += (size_t)wrote;
++    }
++#undef ROOM
++#undef PUT
++    if (size) out[at < size ? at : size - 1] = 0;
++    return (int)at;
++}
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wformat-nonliteral"
++static int layer_scan(const char *text, const char *format, void **o) {
++    return sscanf(text, format, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7]);
++}
++#pragma GCC diagnostic pop
++static void layer_write(FILE *file, const char *text, size_t size) { fwrite(text, 1, size, file); }
++static void layer_trace(const char *text) { runtime_net_trace("%s", text); }
++static void layer_exit(const char *why) { stop(why, NULL); }
++/* x86-64's struct stat. */
++static int layer_stat(const char *path, uint64_t out[18]) {
++    struct stat s;
++    if (stat(path, &s)) return -1;
++    memset(out, 0, 18 * 8);
++    out[0] = s.st_dev; out[1] = s.st_ino; out[2] = s.st_nlink; out[3] = s.st_mode | (uint64_t)s.st_uid << 32;
++    out[4] = s.st_gid; out[5] = s.st_rdev; out[6] = (uint64_t)s.st_size; out[7] = (uint64_t)s.st_blksize; out[8] = (uint64_t)s.st_blocks;
++    out[9] = (uint64_t)s.st_atim.tv_sec; out[10] = (uint64_t)s.st_atim.tv_nsec; out[11] = (uint64_t)s.st_mtim.tv_sec;
++    out[12] = (uint64_t)s.st_mtim.tv_nsec; out[13] = (uint64_t)s.st_ctim.tv_sec; out[14] = (uint64_t)s.st_ctim.tv_nsec;
++    return 0;
++}
++/* glibc's numbers for x86-64. */
++static long layer_sysconf(int name) {
++    if (name == 30) return sysconf(_SC_PAGESIZE);
++    if (name == 84) return sysconf(_SC_NPROCESSORS_ONLN);
++    if (name == 85) return sysconf(_SC_PHYS_PAGES);
++    errno = EINVAL; return -1;
++}
++/* Code for the guest: the guest CPU has to know where it is, and must not run an older translation of it. The host never
++ * runs it, so on ARM64 the pages need no execute permission. */
++static int host_protection(int protection) {
++#ifndef GUEST_CPU_NATIVE
++    protection &= ~PROT_EXEC;
++#endif
++    return protection;
++}
++static void *layer_mmap(void *at, size_t size, int protection, int flags, int fd, int64_t offset) {
++    void *p = mmap(at, size, host_protection(protection), flags, fd, (off_t)offset);
++    if (p != MAP_FAILED) guest_cpu_code((uintptr_t)p, size); /* a trampoline may become code only later (mprotect) */
++    return p;
++}
++static int started; static void *opened;
++static int layer_mprotect(void *at, size_t size, int protection) {
++    const int result = mprotect(at, size, host_protection(protection));
++    if (!result && (protection & PROT_EXEC)) {
++        guest_cpu_invalidate((uintptr_t)at, size);
++        /* Left open for a write that no call of ours sees: correct only before the code first runs. */
++        if (started && (protection & PROT_WRITE)) opened = at;
++        else if (opened == at) opened = NULL;
++        if (started && !(protection & PROT_WRITE)) return result;
++        if (opened) { static int told; if (!told++) printf("Online layer: game code at %p is changed while it runs\n", at); }
++    }
++    return result;
++}
++static ssize_t layer_getrandom(void *out, size_t size, unsigned flags) { return getrandom(out, size, flags); }
++
++typedef struct { uintptr_t fn; uint64_t arg; } Entry;
++static void *thread_main(void *p) {
++    const Entry e = *(Entry *)p; free(p);
++    return (void *)(uintptr_t)guest_cpu_call(e.fn, 1, &e.arg);
++}
++/* Released after this thread's module data (tls_key's destructor may not enter the guest, so order does not matter). */
++static pthread_key_t end_key;
++static void thread_ends(void *p) { (void)p; guest_cpu_thread_end(); }
++static void *thread_entry(void *p) { pthread_setspecific(end_key, (void *)1); return thread_main(p); }
++static int layer_pthread_create(pthread_t *thread, const pthread_attr_t *attr, uintptr_t fn, uint64_t arg) {
++    Entry *e = malloc(sizeof(*e));
++    if (!e) return EAGAIN;
++    *e = (Entry){fn, arg};
++    const int error = pthread_create(thread, attr, thread_entry, e);
++    if (error) free(e);
++    return error;
++}
++static void *layer_test_thread(uintptr_t fn, uint64_t arg) {
++    pthread_t t; void *r = NULL;
++    if (layer_pthread_create(&t, NULL, fn, arg) || pthread_join(t, &r)) return NULL;
++    return r;
++}
++static void *layer_tls(const uint64_t index[2]) {
++    unsigned char *mine = pthread_getspecific(tls_key);
++    if (!mine) {
++        if (posix_memalign((void **)&mine, 64, tls_size)) stop("no memory for a thread", NULL);
++        memset(mine, 0, tls_size); memcpy(mine, tls_data, tls_filled);
++        pthread_setspecific(tls_key, mine);
++    }
++    return mine + index[1];
++}
++static void layer_sincosf(float x, float *s, float *c) { *s = sinf(x); *c = cosf(x); }
++int runtime_voice_speaking(const char *nick);
++int runtime_voice_speaking(const char *nick) { (void)nick; return 0; } /* voice chat is part of the PC's overlay */
++
++/* ---- what the module may ask for: nothing else is reachable from it ---- */
++void runtime_invite_join(const char *host);
++void runtime_items_id_set(const char *id);
++uint64_t runtime_crossworld_memory(int tracks);
++const char *runtime_file_progress_dir(void);
++int64_t runtime_file_stat(const char *path, void *guest_stat);
++int runtime_file_translate(const char *guest, char *out, size_t size);
++uint64_t runtime_memory_extra(void);
++int runtime_net_peer_stats(char *out, size_t cap);
++const char *runtime_np_get_online_name(void);
++int runtime_nsane_mode_enabled(void);
++void runtime_nsane_mode_set(int enabled);
++int runtime_nsane_race_active(void);
++uint32_t runtime_pad_host_buttons(void);
++uint32_t runtime_pad_host_left_stick(void);
++uint32_t runtime_pad_host_right_stick(void);
++int runtime_rooms_created(void);
++int runtime_savedata_file(const char *dir, const char *name, char *out, size_t size);
++const char *runtime_savedata_title(void);
++int runtime_speed_mode_enabled(void);
++void runtime_speed_mode_set(int enabled);
++int runtime_speed_race_active(void);
++const char *runtime_text(const char *english);
++int runtime_text_is(const char *shown, const char *english);
++void runtime_trophy_badges(const char *json);
++#include "gpu/bbgpu.h"
++extern volatile unsigned runtime_memory_changes;
++static const RuntimeExport functions[] = {
++#define F(name) {#name, (void *)name}
++#define AS(name, fn) {#name, (void *)fn}
++    AS(host_format, layer_format), AS(host_scan, layer_scan), AS(host_write, layer_write), AS(host_trace, layer_trace),
++    AS(host_exit, layer_exit), AS(host_test_thread, layer_test_thread), AS(__errno_location, layer_errno),
++    AS(__tls_get_addr, layer_tls), AS(stat, layer_stat), AS(sysconf, layer_sysconf), AS(mmap, layer_mmap),
++    AS(mprotect, layer_mprotect), AS(getrandom, layer_getrandom), AS(pthread_create, layer_pthread_create),
++    AS(sincosf, layer_sincosf), AS(__isoc23_strtol, strtol), AS(__isoc23_strtoul, strtoul),
++    AS(__isoc23_strtoll, strtoll), AS(__isoc23_strtoull, strtoull),
++    F(access), F(calloc), F(clock_gettime), F(closedir), F(fclose), F(ferror), F(fflush), F(fgetc), F(fgets), F(fopen), F(fputc),
++    F(fputs), F(putc), F(puts), F(fread), F(free), F(fseek), F(ftell), F(fwrite), F(getenv), F(getpid), F(localtime_r), F(malloc),
++    F(mkdir), F(munmap), F(nanosleep), F(opendir), F(process_vm_readv), F(pthread_attr_destroy), F(pthread_attr_init),
++    F(pthread_attr_setdetachstate), F(pthread_cond_signal), F(pthread_cond_timedwait), F(pthread_cond_wait), F(pthread_detach),
++    F(pthread_join), F(pthread_mutex_lock), F(pthread_mutex_unlock), F(readdir), F(realloc), F(realpath), F(remove), F(rename),
++    F(sched_yield), F(sleep), F(strcasecmp), F(strcspn), F(strdup), F(strncasecmp), F(strndup), F(strspn), F(strstr), F(strtod),
++    F(strtof), F(strtok_r), F(strtol), F(strtoul), F(strtoll), F(strtoull), F(time), F(timespec_get), F(usleep), F(strncat), F(strcat),
++    F(atan), F(atan2f), F(atanf), F(exp), F(expf), F(floor), F(floorf), F(fmax), F(fmaxf), F(fmin), F(fminf), F(fmod), F(fmodf),
++    F(hypot), F(hypotf), F(log), F(log1p), F(lroundf), F(pow), F(powf), F(remainderf), F(sinf), F(cosf), F(sqrtf), F(sqrt), F(tan), F(tanf),
++    F(bbgpu_overlay_captures_input), F(bbgpu_notify), F(runtime_crossworld_memory), F(runtime_file_progress_dir), F(runtime_file_stat),
++    F(runtime_file_translate), F(runtime_invite_join), F(runtime_items_id_set), F(runtime_memory_extra), F(runtime_memory_is_mapped),
++    F(runtime_net_is_online), F(runtime_net_peer_stats), F(runtime_net_ping_view), F(runtime_np_get_online_name),
++    F(runtime_nsane_mode_enabled), F(runtime_nsane_mode_set), F(runtime_nsane_race_active), F(runtime_online_content),
++    F(runtime_pad_host_buttons), F(runtime_pad_host_left_stick), F(runtime_pad_host_right_stick), F(runtime_port_content_ok),
++    F(runtime_restart), F(runtime_rooms_created), F(runtime_ryunet_last_sent_ms), F(runtime_ryunet_request), F(runtime_ryunet_transfer),
++    F(runtime_savedata_file), F(runtime_savedata_title), F(runtime_speed_mode_enabled), F(runtime_speed_mode_set),
++    F(runtime_speed_race_active), F(runtime_text), F(runtime_text_is), F(runtime_track_epoch), F(runtime_track_offset),
++    F(runtime_trophy_badges), F(runtime_voice_speaking),
++};
++
++uintptr_t runtime_layer_symbol(const char *name) {
++    for (size_t i = 1; i < symbol_count; ++i)
++        if (symbols[i].st_shndx != SHN_UNDEF && !strcmp(strings + symbols[i].st_name, name)) return (uintptr_t)base + symbols[i].st_value;
++    return 0;
++}
++uint64_t runtime_layer_call(uintptr_t *at, const char *name, unsigned count, const uint64_t *args) {
++    uintptr_t fn = __atomic_load_n(at, __ATOMIC_RELAXED);
++    if (!fn) {
++        if (!(fn = runtime_layer_symbol(name))) stop("the module lacks", name);
++        __atomic_store_n(at, fn, __ATOMIC_RELAXED);
++    }
++    return guest_cpu_call(fn, count, args);
++}
++
++static uint64_t resolve(const Elf64_Sym *s) {
++    const char *name = strings + s->st_name;
++    if (s->st_shndx != SHN_UNDEF) return (uint64_t)(uintptr_t)base + s->st_value;
++    if (!strcmp(name, "runtime_memory_changes")) return (uint64_t)(uintptr_t)&runtime_memory_changes;
++    for (size_t i = 0; i < sizeof(functions) / sizeof(*functions); ++i)
++        if (!strcmp(functions[i].name, name)) return guest_cpu_host_function(functions[i].function);
++    if (ELF64_ST_BIND(s->st_info) == STB_WEAK) return 0;
++    stop("the module asks for something it may not have", name);
++}
++static void relocate(const Elf64_Rela *r, size_t count) {
++    for (; count; --count, ++r) {
++        const Elf64_Sym *s = &symbols[ELF64_R_SYM(r->r_info)];
++        uint64_t value;
++        if (r->r_offset > span - 8 || ELF64_R_SYM(r->r_info) >= symbol_count) stop("damaged module", NULL);
++        switch (ELF64_R_TYPE(r->r_info)) {
++        case R_X86_64_RELATIVE: value = (uint64_t)(uintptr_t)base + (uint64_t)r->r_addend; break;
++        case R_X86_64_64: value = resolve(s) + (uint64_t)r->r_addend; break;
++        case R_X86_64_GLOB_DAT: case R_X86_64_JUMP_SLOT: value = resolve(s); break;
++        case R_X86_64_DTPMOD64: value = 1; break;
++        case R_X86_64_DTPOFF64: value = s->st_value + (uint64_t)r->r_addend; break;
++        default: stop("unknown relocation", NULL);
++        }
++        memcpy(base + r->r_offset, &value, 8);
++    }
++}
++static size_t up(size_t n) { const size_t page = (size_t)sysconf(_SC_PAGESIZE); return (n + page - 1) & ~(page - 1); }
++
++int runtime_layer_load(void) {
++    const char *path = getenv("BB_ONLINE_LAYER");
++    if (!path || !*path) return 0;
++    FILE *f = fopen(path, "rb");
++    Elf64_Ehdr h;
++    if (!f || fread(&h, sizeof(h), 1, f) != 1 || memcmp(h.e_ident, ELFMAG, SELFMAG) || h.e_machine != EM_X86_64 || h.e_type != ET_DYN ||
++        h.e_phentsize != sizeof(Elf64_Phdr) || !h.e_phnum || h.e_phnum > 32) stop("not a module", path);
++    Elf64_Phdr p[32];
++    if (fseek(f, (long)h.e_phoff, SEEK_SET) || fread(p, sizeof(*p), h.e_phnum, f) != h.e_phnum) stop("damaged module", path);
++    for (unsigned i = 0; i < h.e_phnum; ++i) if (p[i].p_type == PT_LOAD && p[i].p_vaddr + p[i].p_memsz > span) span = p[i].p_vaddr + p[i].p_memsz;
++    if (!span || span > 512u << 20) stop("damaged module", path);
++    span = up(span);
++    if (!(base = runtime_low_map(span, PROT_READ | PROT_WRITE))) stop("no memory for the module", NULL);
++    const Elf64_Dyn *d = NULL;
++    for (unsigned i = 0; i < h.e_phnum; ++i) {
++        if (p[i].p_type == PT_LOAD && (fseek(f, (long)p[i].p_offset, SEEK_SET) || fread(base + p[i].p_vaddr, 1, p[i].p_filesz, f) != p[i].p_filesz))
++            stop("damaged module", path);
++        if (p[i].p_type == PT_DYNAMIC) d = (const void *)(base + p[i].p_vaddr);
++        if (p[i].p_type == PT_TLS) { tls_data = base + p[i].p_vaddr; tls_filled = p[i].p_filesz; tls_size = p[i].p_memsz; }
++    }
++    fclose(f);
++    if (!d) stop("damaged module", path);
++    const uint64_t *starts = NULL; size_t starts_size = 0;
++    const Elf64_Rela *rela = NULL, *plt = NULL; size_t rela_size = 0, plt_size = 0; const uint32_t *hash = NULL;
++    for (; d->d_tag != DT_NULL; ++d) {
++        void *at = base + d->d_un.d_ptr;
++        if (d->d_tag == DT_SYMTAB) symbols = at;
++        if (d->d_tag == DT_STRTAB) strings = at;
++        if (d->d_tag == DT_HASH) hash = at;
++        if (d->d_tag == DT_RELA) rela = at;
++        if (d->d_tag == DT_JMPREL) plt = at;
++        if (d->d_tag == DT_RELASZ) rela_size = d->d_un.d_val;
++        if (d->d_tag == DT_PLTRELSZ) plt_size = d->d_un.d_val;
++        if (d->d_tag == DT_INIT_ARRAY) starts = at;
++        if (d->d_tag == DT_INIT_ARRAYSZ) starts_size = d->d_un.d_val;
++        if (d->d_tag == DT_NEEDED) stop("a module of another kind", path);
++    }
++    if (!symbols || !strings || !hash) stop("damaged module", path);
++    symbol_count = hash[1];
++    if (pthread_key_create(&tls_key, free) || pthread_key_create(&end_key, thread_ends)) stop("no thread key", NULL);
++    relocate(rela, rela_size / sizeof(*rela));
++    relocate(plt, plt_size / sizeof(*plt));
++    for (unsigned i = 0; i < h.e_phnum; ++i) {
++        if (p[i].p_type != PT_LOAD || !(p[i].p_flags & PF_X)) continue;
++        if (mprotect(base + p[i].p_vaddr, up(p[i].p_memsz), host_protection(PROT_READ | PROT_EXEC))) stop("mprotect", strerror(errno));
++        guest_cpu_code((uintptr_t)base + p[i].p_vaddr, up(p[i].p_memsz));
++    }
++    static uintptr_t init, test;
++    const uint64_t files[2] = {(uint64_t)(uintptr_t)stdout, (uint64_t)(uintptr_t)stderr};
++    runtime_layer_call(&init, "layer_init", 2, files);
++    for (size_t i = 0; i < starts_size / 8; ++i) if (starts[i] && starts[i] != ~0ull) guest_cpu_call((uintptr_t)starts[i], 0, NULL);
++    const int failed = (int)runtime_layer_call(&test, "layer_self_test", 0, NULL);
++    if (failed) { char number[16]; snprintf(number, sizeof(number), "%d", failed); stop("self test failed at", number); }
++    runtime_layer_on = 1;
++    printf("Online layer: loaded (%zu KB at %p), self test passed\n", span >> 10, (void *)base);
++    return 1;
++}
++void runtime_layer_start(unsigned char *image, size_t size) {
++    static uintptr_t at;
++    const uint64_t args[2] = {(uint64_t)(uintptr_t)image, size};
++    if (!runtime_layer_on) return;
++    runtime_layer_call(&at, "layer_start", 2, args);
++    started = 1;
++    puts("Online layer: started");
++}
++#endif
+diff --git a/src/runtime_layer.h b/src/runtime_layer.h
+new file mode 100755
+index 0000000..7cba4fa
+--- /dev/null
++++ b/src/runtime_layer.h
+@@ -0,0 +1,11 @@
++/* The online layer as a module of the guest CPU (runtime_layer.c). SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef RUNTIME_LAYER_H
++#define RUNTIME_LAYER_H
++#include <stddef.h>
++#include <stdint.h>
++extern int runtime_layer_on;                 /* loaded: the loader's questions go to it */
++int runtime_layer_load(void);                /* before the game's modules start; 0 without BB_ONLINE_LAYER */
++void runtime_layer_start(unsigned char *image, size_t size); /* its hooks: where the PC installs them */
++uintptr_t runtime_layer_symbol(const char *name);
++uint64_t runtime_layer_call(uintptr_t *at, const char *name, unsigned count, const uint64_t *args);
++#endif
+diff --git a/src/runtime_memory.c b/src/runtime_memory.c
+index 4be91ca..07c3e3a 100644
+--- a/src/runtime_memory.c
++++ b/src/runtime_memory.c
+@@ -8,6 +8,7 @@
+  * encode 40-bit addresses, so host-default 0x7f... addresses would not fit. */
+ #define _GNU_SOURCE
+ #include "runtime.h"
++#include "runtime_layer.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -39,7 +40,7 @@ uint64_t runtime_crossworld_memory(int tracks) {
+ }
+ uint64_t runtime_memory_extra(void) {
+ #ifdef OCTR_CORE_ONLY
+-    return 0; /* the pools keep the console's sizes (runtime_core_stubs.c), so the block does too */
++    if (!runtime_layer_on) return 0; /* the pools keep the console's sizes (runtime_core_stubs.c), so the block does too */
+ #endif
+     const char *env = getenv("BB_MEMORY_EXTRA_MB");
+     if (!env || !*env)
+diff --git a/tests/core/build.sh b/tests/core/build.sh
+index 908bfa6..01d3954 100755
+--- a/tests/core/build.sh
++++ b/tests/core/build.sh
+@@ -14,7 +14,7 @@ if [[ -n ${BBCPU_DIR:-} ]]; then
+     target=(-rdynamic -L"$BBCPU_DIR" -lbbcpu "-Wl,-rpath,\$ORIGIN")
+ fi
+ atrac9=${ATRAC9_DIR:-third_party/LibAtrac9}  # .../third_party/LibAtrac9
+-core=(ajm audio audio_fifo broker content content_crypt core_stubs cpu eventflag file http json2 kernel memory mutex net net_bridge net_eos
++core=(ajm audio audio_fifo broker content content_crypt core_stubs cpu eventflag file http json2 kernel layer memory mutex net net_bridge net_eos
+       net_overrides net_ping net_tunnel np_online pad race_state rtc rwlock savedata sema services text thread time)
+ gpu=(); program=bb-core-test
+ if [[ -n ${BBGPU_DIR:-} ]]; then gpu=(-L"$BBGPU_DIR" -lbbgpu -Wl,--allow-shlib-undefined); program=bb-gfx-test; else no_gpu=tests/core/gpu_none.c; fi
+diff --git a/tools/online_layer/build.sh b/tools/online_layer/build.sh
+new file mode 100755
+index 0000000..908c35b
+--- /dev/null
++++ b/tools/online_layer/build.sh
+@@ -0,0 +1,44 @@
++#!/usr/bin/env bash
++# The online layer: OCTR's additions to the game, from its own unchanged files, as an x86-64 module that the guest CPU
++# runs beside the game (src/runtime_layer.c loads it).
++#   tools/online_layer/build.sh OUT_DIR      (an x86-64 gcc, GNU ld)
++# RELEASE: what it calls itself to other players and to a server; the part before the "-" is the OCTR release.
++set -euo pipefail
++cd -- "$(dirname -- "$0")/../.."
++out=${1:?output directory}; cc=${GUEST_CC:-gcc}; mkdir -p "$out/obj"
++# Not in it: the loader's own files (tests/core/build.sh), and what serves only a PC's processor, disk or window.
++core=$(sed -n '/^core=(/,/)/p' tests/core/build.sh | tr -d '\n' | sed 's/core=(//; s/).*//')
++not=" probe runtime cpu_check isa_emulate isa_rewrite compat_win vulkan_smoke runtime_lzma "
++for name in $core; do not+="runtime_$name "; done
++files=(); for f in src/*.c; do [[ $not == *" $(basename "$f" .c) "* ]] || files+=("$f"); done
++# What the PC's loader starts, in its order: taken from src/probe.c itself, so that it cannot fall behind.
++{
++    echo '/* generated from src/probe.c by tools/online_layer/build.sh */'
++    echo '#include "runtime.h"'; echo '#include <stdlib.h>'
++    echo 'int puts(const char *); extern void host_exit(const char *);'
++    echo '#define fail(why) host_exit(why)'
++    echo '__attribute__((visibility("default"))) void layer_start(unsigned char *image, size_t size) {'
++    sed -n '/^#ifndef OCTR_CORE_ONLY \/\* runtime_core_stubs.c/,/^    if (getenv("BB_START_ONLY"))/p' src/probe.c | sed '1d;$d'
++    echo '}'
++} > "$out/obj/start.c"
++[[ $(grep -c '_start(' "$out/obj/start.c") -ge 20 ]] || { echo 'FAIL: the start list was not found in src/probe.c' >&2; exit 1; }
++# Jaguar's instruction sets, as the game's compiler used. No PLT: every outside call goes through one table.
++flags=(-O2 -g -fPIC -fno-plt -march=btver2 -mno-avx -fno-stack-protector -fcf-protection=none -fno-asynchronous-unwind-tables
++       -fno-omit-frame-pointer -fno-math-errno -ftls-model=global-dynamic -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0
++       "-DSACREDFIRE_RELEASE=\"${RELEASE:-0.9.14-android}\"" -DFLEET -I. -Isrc)
++compile() { "$cc" -std=gnu11 "${flags[@]}" -Wno-implicit-function-declaration -w -c "$1" -o "$out/obj/$(basename "$1" .c).o"; }
++running=0
++for f in "${files[@]}" "$out/obj/start.c"; do
++    compile "$f" &
++    if (( ++running % ${JOBS:-6} == 0 )); then wait; fi
++done
++wait
++"$cc" -std=gnu11 "${flags[@]}" -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns -Wall -Wextra -Wno-builtin-declaration-mismatch \
++    -Wno-attribute-alias -c tools/online_layer/shim.c -o "$out/obj/shim.o"
++objects=("$out/obj/start.o" "$out/obj/shim.o"); for f in "${files[@]}"; do objects+=("$out/obj/$(basename "$f" .c).o"); done
++for o in "${objects[@]}"; do [[ -f $o ]] || { echo "FAIL: $o" >&2; exit 1; }; done
++"$cc" -nostdlib -shared -Wl,-Bsymbolic,-z,now,-z,noexecstack,-z,max-page-size=0x4000,-z,separate-code,-z,norelro,--hash-style=sysv,--build-id=none \
++    "${objects[@]}" -o "$out/online_layer.debug"
++objcopy --strip-debug "$out/online_layer.debug" "$out/online_layer.so"
++strip --strip-unneeded "$out/online_layer.so"
++echo "Built $out/online_layer.so: ${#files[@]} of OCTR's files, $(stat -c %s "$out/online_layer.so") bytes"
+diff --git a/tools/online_layer/shim.c b/tools/online_layer/shim.c
+new file mode 100755
+index 0000000..c36c859
+--- /dev/null
++++ b/tools/online_layer/shim.c
+@@ -0,0 +1,201 @@
++/* The guest side of the online layer (tools/online_layer/build.sh): what OCTR's own files, compiled unchanged for
++ * x86-64, take from a C library. It runs in the guest CPU like the game. Everything that is not plain memory work is
++ * a call of the host (src/runtime_layer.c), named host_* here or bound by its own name.
++ * SPDX-License-Identifier: GPL-2.0-or-later */
++#include <stdarg.h>
++#include <stddef.h>
++#include <stdint.h>
++#define EXPORT __attribute__((visibility("default")))
++typedef struct HostFile HostFile;
++HostFile *stdout, *stderr;
++extern int host_format(char *out, size_t size, const char *format, const uint64_t *values, unsigned count);
++extern int host_scan(const char *text, const char *format, void **out);
++extern void host_write(HostFile *file, const char *text, size_t size);
++extern void host_trace(const char *text);
++extern void *malloc(size_t);
++extern void free(void *);
++extern int sched_yield(void);
++
++/* ---- memory and strings ---- */
++void *memcpy(void *restrict to, const void *restrict from, size_t n) {
++    void *d = to; __asm__ volatile("rep movsb" : "+D"(d), "+S"(from), "+c"(n) : : "memory"); return to;
++}
++void *memset(void *to, int c, size_t n) {
++    void *d = to; __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory"); return to;
++}
++void *memmove(void *to, const void *from, size_t n) {
++    unsigned char *d = to; const unsigned char *s = from;
++    if (d == s || !n) return to;
++    if (d < s || d >= s + n) return memcpy(to, from, n);
++    while (n >= 8) { n -= 8; uint64_t v; __builtin_memcpy(&v, s + n, 8); __builtin_memcpy(d + n, &v, 8); }
++    while (n) { --n; d[n] = s[n]; }
++    return to;
++}
++int memcmp(const void *a, const void *b, size_t n) {
++    const unsigned char *x = a, *y = b;
++    for (; n >= 8; n -= 8, x += 8, y += 8) { uint64_t p, q; __builtin_memcpy(&p, x, 8); __builtin_memcpy(&q, y, 8); if (p != q) break; }
++    for (; n; --n, ++x, ++y) if (*x != *y) return *x - *y;
++    return 0;
++}
++void *memchr(const void *a, int c, size_t n) {
++    for (const unsigned char *x = a; n; --n, ++x) if (*x == (unsigned char)c) return (void *)x;
++    return NULL;
++}
++size_t strlen(const char *s) { const char *p = s; while (*p) ++p; return (size_t)(p - s); }
++size_t strnlen(const char *s, size_t n) { size_t i = 0; while (i < n && s[i]) ++i; return i; }
++int strcmp(const char *a, const char *b) { while (*a && *a == *b) ++a, ++b; return (unsigned char)*a - (unsigned char)*b; }
++int strncmp(const char *a, const char *b, size_t n) {
++    for (; n; --n, ++a, ++b) if (*a != *b || !*a) return (unsigned char)*a - (unsigned char)*b;
++    return 0;
++}
++char *strchr(const char *s, int c) { for (;; ++s) { if (*s == (char)c) return (char *)s; if (!*s) return NULL; } }
++char *strrchr(const char *s, int c) { const char *r = NULL; for (;; ++s) { if (*s == (char)c) r = s; if (!*s) return (char *)r; } }
++char *strcpy(char *restrict to, const char *restrict from) { memcpy(to, from, strlen(from) + 1); return to; }
++
++/* ---- ctype (the C locale), as glibc's headers read it ---- */
++static unsigned short ctype_bits[384]; static int ctype_lower[384];
++static const unsigned short *ctype_bits_at = ctype_bits + 128; static const int *ctype_lower_at = ctype_lower + 128;
++const unsigned short **__ctype_b_loc(void) { return &ctype_bits_at; }
++const int **__ctype_tolower_loc(void) { return &ctype_lower_at; }
++static void ctype_start(void) {
++    enum { UPPER = 0x100, LOWER = 0x200, ALPHA = 0x400, DIGIT = 0x800, XDIGIT = 0x1000, SPACE = 0x2000, PRINT = 0x4000,
++           GRAPH = 0x8000, BLANK = 1, CNTRL = 2, PUNCT = 4, ALNUM = 8 };
++    for (int c = -128; c < 256; ++c) {
++        unsigned b = 0;
++        if (c >= 'A' && c <= 'Z') b |= UPPER | ALPHA | ALNUM;
++        if (c >= 'a' && c <= 'z') b |= LOWER | ALPHA | ALNUM;
++        if (c >= '0' && c <= '9') b |= DIGIT | XDIGIT | ALNUM;
++        if ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) b |= XDIGIT;
++        if (c == ' ' || (c >= 9 && c <= 13)) b |= SPACE;
++        if (c == ' ' || c == 9) b |= BLANK;
++        if (c >= 32 && c < 127) b |= PRINT;
++        if (c > 32 && c < 127) { b |= GRAPH; if (!(b & ALNUM)) b |= PUNCT; }
++        if ((c >= 0 && c < 32) || c == 127) b |= CNTRL;
++        ctype_bits[c + 128] = (unsigned short)b;
++        ctype_lower[c + 128] = c >= 'A' && c <= 'Z' ? c + 32 : c;
++    }
++}
++
++/* ---- text ---- */
++/* The host formats, so that numbers read as on every other port; the guest only takes the values off its own
++ * argument list: each conversion's kind decides from which registers. */
++static int format(char *out, size_t size, const char *f, va_list list) {
++    uint64_t values[64]; unsigned n = 0;
++    for (const char *p = f; *p; ++p) {
++        if (*p != '%') continue;
++        if (*++p == '%') continue;
++        while (*p && strchr("-+ #0", *p)) ++p;
++        for (;; ++p) { if (*p == '*') { if (n < 64) values[n++] = (uint64_t)(int64_t)va_arg(list, int); } else if (*p != '.' && !(*p >= '0' && *p <= '9')) break; }
++        int wide = 0;
++        for (; *p && strchr("hlzjt", *p); ++p) if (*p != 'h') wide = 1;
++        if (!*p || n >= 64) __builtin_trap();
++        if (strchr("eEfFgGaA", *p)) { double d = va_arg(list, double); __builtin_memcpy(&values[n++], &d, 8); }
++        else if (*p == 's' || *p == 'p' || wide) values[n++] = va_arg(list, uint64_t);
++        else if (*p == 'd' || *p == 'i' || *p == 'c') values[n++] = (uint64_t)(int64_t)va_arg(list, int);
++        else if (strchr("uxXo", *p)) values[n++] = va_arg(list, unsigned);
++        else __builtin_trap(); /* a conversion nobody taught it (%n, %Lf): stop where it is */
++    }
++    return host_format(out, size, f, values, n);
++}
++int vsnprintf(char *out, size_t size, const char *f, va_list list) { return format(out, size, f, list); }
++int snprintf(char *out, size_t size, const char *f, ...) { va_list l; va_start(l, f); int r = format(out, size, f, l); va_end(l); return r; }
++int sprintf(char *out, const char *f, ...) { va_list l; va_start(l, f); int r = format(out, 0x7fffffff, f, l); va_end(l); return r; }
++static int to_file(HostFile *file, const char *f, va_list list) {
++    char small[1024], *text = small; va_list again; va_copy(again, list);
++    int n = format(small, sizeof small, f, list);
++    if (n >= (int)sizeof small && (text = malloc((size_t)n + 1))) format(text, (size_t)n + 1, f, again);
++    else if (n >= (int)sizeof small) { text = small; n = sizeof small - 1; }
++    va_end(again);
++    if (n > 0) host_write(file, text, (size_t)n);
++    if (text != small) free(text);
++    return n;
++}
++int printf(const char *f, ...) { va_list l; va_start(l, f); int r = to_file(stdout, f, l); va_end(l); return r; }
++int fprintf(HostFile *file, const char *f, ...) { va_list l; va_start(l, f); int r = to_file(file, f, l); va_end(l); return r; }
++int putchar(int c) { char t = (char)c; host_write(stdout, &t, 1); return (unsigned char)c; }
++void runtime_net_trace(const char *f, ...) {
++    char text[1024]; va_list l; va_start(l, f); format(text, sizeof text, f, l); va_end(l); host_trace(text);
++}
++int sscanf(const char *text, const char *f, ...) {
++    void *out[8] = {0}; unsigned n = 0; va_list l; va_start(l, f);
++    for (const char *p = f; *p; ++p) {
++        if (*p != '%') continue;
++        if (*++p == '%') continue;
++        if (*p == '*') __builtin_trap();
++        while (*p >= '0' && *p <= '9') ++p;
++        if (*p == '[') { ++p; if (*p == '^') ++p; if (*p == ']') ++p; while (*p && *p != ']') ++p; }
++        if (!*p || n >= 8) __builtin_trap();
++        out[n++] = va_arg(l, void *);
++    }
++    va_end(l);
++    return host_scan(text, f, out);
++}
++int __isoc99_sscanf() __attribute__((alias("sscanf")));
++int __isoc23_sscanf() __attribute__((alias("sscanf")));
++
++/* ---- callbacks stay in the guest ---- */
++int pthread_once(int *once, void (*start)(void)) {
++    int fresh = 0;
++    if (__atomic_load_n(once, __ATOMIC_ACQUIRE) == 2) return 0;
++    if (__atomic_compare_exchange_n(once, &fresh, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
++        start(); __atomic_store_n(once, 2, __ATOMIC_RELEASE); return 0;
++    }
++    while (__atomic_load_n(once, __ATOMIC_ACQUIRE) != 2) sched_yield();
++    return 0;
++}
++/* Stable, as glibc's merge sort: equal entries keep their order on every port. */
++void qsort(void *base, size_t count, size_t size, int (*order)(const void *, const void *)) {
++    if (count < 2 || !size) return;
++    char *a = base, *b = malloc(count * size), *from = a, *to = b;
++    if (!b) __builtin_trap();
++    for (size_t run = 1; run < count; run *= 2) {
++        for (size_t at = 0; at < count; at += 2 * run) {
++            size_t i = at, middle = at + run < count ? at + run : count, j = middle, end = at + 2 * run < count ? at + 2 * run : count;
++            for (size_t k = at; k < end; ++k) {
++                int left = i < middle && (j >= end || order(from + i * size, from + j * size) <= 0);
++                memcpy(to + k * size, from + (left ? i++ : j++) * size, size);
++            }
++        }
++        char *swap = from; from = to; to = swap;
++    }
++    if (from != a) memcpy(a, from, count * size);
++    free(b);
++}
++
++/* ---- without a PC's extras ---- */
++/* The PC reads a race's archives ahead on spare processors (liblzma); the game's own reading is used here. */
++void runtime_lzma_ahead(const char *const *paths, int files) { (void)paths; (void)files; }
++void runtime_lzma_ahead_at(int file) { (void)file; }
++#ifndef LAYER_BANK
++short blower_bank[23808000 / 2]; /* src/bank.pcm is not public: silence, as in any build without it (src/bank.S) */
++const char crossworld_portal[1] = {0};
++extern const char crossworld_portal_end[1] __attribute__((alias("crossworld_portal")));
++#endif
++
++EXPORT void layer_init(HostFile *out, HostFile *err) { stdout = out; stderr = err; ctype_start(); }
++/* What the bridge has to get right, checked in the guest itself: 0, or the number of the first check that failed. */
++static __thread int per_thread = 41;
++extern void *host_test_thread(void *(*fn)(void *), void *arg);
++extern double pow(double, double); extern float atan2f(float, float); extern long lroundf(float);
++static void *test_thread(void *arg) { if (per_thread != 41) return NULL; per_thread += *(int *)arg; return (void *)(intptr_t)per_thread; }
++static int by_first(const void *a, const void *b) { return *(const char *)a - *(const char *)b; }
++EXPORT int layer_self_test(void) {
++    char t[128]; float a = 0, b = 0; int i = 0, m = 0; char w[16] = "", rest = 0; int seven = 7;
++    snprintf(t, sizeof t, "%s|%5d|%-4u|%02x|%.3f|%.*s|%llu|%c|%%|%zu", "kart", -42, 7u, 10u, 1.5, 3, "abcdef", 0xffffffffffffffffull, 'z', (size_t)9);
++    if (strcmp(t, "kart|  -42|7   |0a|1.500|abc|18446744073709551615|z|%|9")) return 1;
++    snprintf(t, sizeof t, "%d %d %d %d %d %d %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f", 1, 2, 3, 4, 5, 6, 1., 2., 3., 4., 5., 6., 7., 8., 9., 10.);
++    if (strcmp(t, "1 2 3 4 5 6 1.0 2.0 3.0 4.0 5.0 6.0 7.0 8.0 9.0 10.0")) return 2;
++    if (snprintf(t, 4, "%s", "longer") != 6 || strcmp(t, "lon")) return 3;
++    if (sscanf("hz=59.5 bw=2", "hz=%f bw=%f", &a, &b) != 2 || a != 59.5f || b != 2.f) return 4;
++    if (sscanf("mode race 12", "mode %15s %d %n%c", w, &i, &m, &rest) != 2 || strcmp(w, "race") || i != 12 || m != 12) return 5;
++    if (pow(2., 10.) != 1024.) return 6;
++    if (atan2f(1.f, 1.f) < 0.785f || atan2f(1.f, 1.f) > 0.786f) return 7;
++    if (lroundf(-2.5f) != -3) return 8;
++    if (per_thread != 41) return 9;
++    if (host_test_thread(test_thread, &seven) != (void *)48 || per_thread != 41) return 10;
++    char s[] = "c1a1b1a2c2b2"; qsort(s, 6, 2, by_first);
++    if (strcmp(s, "a1a2b1b2c1c2")) return 11;
++    memmove(s + 1, s, 8); if (memcmp(s, "aa1a2b1b2", 9)) return 12;
++    if (!((*__ctype_b_loc())['q'] & 0x200) || (*__ctype_tolower_loc())['Q'] != 'q') return 13;
++    return 0;
++}
+-- 
+2.43.0
+

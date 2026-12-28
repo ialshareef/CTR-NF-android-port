@@ -197,6 +197,14 @@ final class Game {
                 // Tests by adb only: "BB_ENV_NAME=value" also sets NAME (the CPU emulator's FEX_* or the driver's TU_DEBUG).
                 if (words[i].startsWith("BB_ENV_") && eq > 7) env.put(words[i].substring(7, eq), words[i].substring(eq + 1));
             }
+            // Tests by adb only: "LAYER=1" starts OCTR's own online layer beside the game (port/patches/0023). Never in a room, and with
+            // no server but one on this phone itself (RyuNet.allowed): what is not allowed stops the start here.
+            if (java.util.Arrays.asList(words).contains("LAYER=1")) {
+                String server = env.get("BB_ONLINE_SERVER");
+                if (wifi || env.containsKey("BB_ONLINE_LAYER") || server != null && !RyuNet.allowed(server)) throw new java.io.IOException("the online layer is not open yet");
+                env.put("BB_ONLINE_LAYER", asset(c, files, "online_layer.so"));
+                if (!env.containsKey("BB_MEMORY_EXTRA_MB")) env.put("BB_MEMORY_EXTRA_MB", "0"); // the PC's 3200 MB more: not tried on a phone
+            } else env.remove("BB_ONLINE_LAYER");
             if (wifi) env.putAll(room); // last: nothing leads out of the room
             // Optional game patches (off unless asked): "PATCHES=name" passes boot/patches-name.bin, compiled on the PC by
             // OCTR's scripts/patches.py from the user's own executable (analysis/CTR_GAME_PATCHES_TEST.md).
