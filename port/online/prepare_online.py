@@ -16,6 +16,7 @@ import io
 import json
 import os
 import runpy
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -78,6 +79,10 @@ def run(octr, game, out, title, given, items, say):
         finally:
             print(f'{name}: {time.monotonic() - started:.2f} s', flush=True)
 
+    # The ghosts depend on nothing else here: made beside the rest, by a process of its own as run.py does.
+    ghosts = subprocess.Popen([sys.executable or os.readlink('/proc/self/exe'), '-B', '-s', '-X', 'utf8', tt_reference.__file__, str(game),
+                               '--out', str(out / 'tt-reference')], stdin=subprocess.DEVNULL)
+
     step('playlist', lambda: script(online_playlist, game, '--out', out), False)
     base = {}
     playlist = out / 'online_playlist.bbpatch'
@@ -106,7 +111,7 @@ def run(octr, game, out, title, given, items, say):
     if server_id == 'none' or (server_id and items and archives != before):
         result['BB_ITEM_RULES_ID'] = server_id
 
-    if step('time trial ghosts', lambda: script(tt_reference, game, '--out', out / 'tt-reference'), False) \
+    if step('time trial ghosts', ghosts.wait, 1) == 0 \
             and (out / 'tt-reference/reference.bin').is_file():
         result['BB_TT_REFERENCE'] = str((out / 'tt-reference/reference.bin').resolve())
     if title not in SUPPORTED:

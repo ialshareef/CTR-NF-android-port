@@ -17,3 +17,7 @@ every file and value that an online start gets (menus, playlist, Pack Tacho, ite
 EBOOT_ELF is what OCTR's `scripts/prepare.py` writes. The cases `plain`, `season` and `rules` can run at the same time, each with
 about 170 MB of memory and half a minute. `OnlinePrepRun.java` does the same through the app's `OnlinePrep.java`.
 `port/online/bundle.py` makes the folder of OCTR files that this needs; files in the game's formats are only listed.
+
+On a phone: `port/online/prepare-python.sh` makes the small Python from python.org's Android package. Push it, the folder of
+`bundle.py --all` and `eboot.elf` to a folder under `/data/local/tmp`, set `PYTHONHOME`, run `prepare_online.py` with a request, and
+compare the files with the computer's. Files with paths or times in them (`*.cache-key`, `cup-files.map`, stamps) differ.
