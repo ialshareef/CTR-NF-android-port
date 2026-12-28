@@ -136,6 +136,12 @@ final class ModRacers {
         private void set64(int o, long v) { at().putLong(o, v); }
         private void set32(int o, int v) { at().putInt(o, v); }
         int ref(int o) { return (int) (u64(o) & MASK); }
+        byte octet(int o) { return data[o]; }
+        /** How long the objects' section is in the file. */
+        int length() { return used; }
+        /** Where the entries of a kind are; none when the file has no such list. */
+        TreeSet<Integer> sites(String tag) { return sites.getOrDefault(tag, new TreeSet<>()); }
+        int sizeOf(String type) { return sizes[types.lastIndexOf(type)]; }
         String stringAt(int o) { return strings.get((int) u64(o)); }
         private int size(int o) { return sizes[(int) u64(o)]; }
         List<Integer> items(int list) {

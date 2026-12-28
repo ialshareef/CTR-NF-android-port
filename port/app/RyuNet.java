@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -149,6 +150,9 @@ final class RyuNet {
     }
 
     // ---- before a game ----
+    /** What the server gave with the last prepare(), for ItemRules. */
+    Map<String, Object> items = new TreeMap<>();
+
     /** Everything for one start: the names and values the loader reads (run.py's environment). NOTES gets what to tell the player. */
     Map<String, String> prepare(String name, String content, List<String> notes) throws IOException {
         if (!nameOk(name)) throw new IOException("not a name for online");
@@ -200,8 +204,8 @@ final class RyuNet {
         Object end = said.get("end_race_timeout");
         if (end instanceof Double && (Double) end >= 10 && (Double) end <= 120) e.put("BB_END_RACE_TIMEOUT", MiniJson.text(said, "end_race_timeout"));
         if (whole(said.get("gp_end"), 1, 1L << 52)) e.put("BB_GP_END", MiniJson.text(said, "gp_end"));
-        // The rules for items come only from the server. They are not applied on Android yet, so this must stop an online start.
-        boolean rules = !MiniJson.object(said.get("items")).isEmpty();
+        // The rules for items come only from the server. Mods.itemRules puts them into the start; without that it must not say it has them.
+        boolean rules = !(items = MiniJson.object(said.get("items"))).isEmpty();
         String id = MiniJson.text(said, "items_id");
         e.put("BB_ITEM_RULES_SERVER_ID", !id.matches("[A-Za-z0-9]+") ? "" : rules ? id : "none");
         if (rules) notes.add("item rules " + id);

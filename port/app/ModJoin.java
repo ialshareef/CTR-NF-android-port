@@ -182,6 +182,20 @@ final class ModJoin {
         }
         Files.write(new File(fresh, "files.bin").toPath(), out.toByteArray());
     }
+    /** The list of files that the loader gets, read again: where in the game -> the file. */
+    static Map<String, File> read(File list) throws IOException {
+        ByteBuffer b = ByteBuffer.wrap(Files.readAllBytes(list.toPath())).order(ByteOrder.LITTLE_ENDIAN);
+        Map<String, File> out = new TreeMap<>();
+        try {
+            b.position(8);
+            for (int n = b.getInt(); n > 0; --n) {
+                byte[] where = new byte[b.getInt()], file = new byte[b.getInt()];
+                b.get(where).get(file);
+                out.put(new String(where, StandardCharsets.UTF_8), new File(new String(file, StandardCharsets.UTF_8)));
+            }
+        } catch (RuntimeException e) { throw new IOException("the list of files is damaged"); }
+        return out;
+    }
     static boolean there(ModBuild.Game game, String path) throws IOException { try (FileInputStream in = game.open(path)) { return in != null; } }
 
     /** The game's own list of racers and its texts: the newest copy of each, with what other mods change in it. */

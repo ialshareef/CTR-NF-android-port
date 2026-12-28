@@ -91,6 +91,7 @@ final class Mods {
         final Map<String, String> env = new LinkedHashMap<>();
         File patches;
         final List<String> applied = new ArrayList<>();
+        final Map<String, File> code = new TreeMap<>(); // the files its patches of the game's code come from, for OnlineContent
         final Map<String, String> brought = new TreeMap<>(); // the archives of the mods of this start (lower case) -> the mod's name
     }
 
@@ -779,6 +780,37 @@ final class Mods {
         p.env.put("BB_VBLANK_HZ", "60");
     }
 
+    private static List<File> archivePatches(Plan p) {
+        List<File> out = new ArrayList<>();
+        String now = p.env.get("BB_ARCHIVE_PATCHES");
+        if (now != null) for (String f : now.split("\\|")) out.add(new File(f));
+        return out;
+    }
+    private static Map<String, File> broughtFiles(Plan p) throws Exception {
+        String map = p.env.get("BB_MOD_FILE_MAP");
+        return map == null ? new TreeMap<>() : ModJoin.read(new File(map));
+    }
+    /** What this start would play online with (OnlineContent). A plan that could not be made is not a clean one. */
+    static String content(Context c, Plan p, Consumer<String> log) {
+        if (p.applied.contains("none (error)")) return OnlineContent.MODIFIED;
+        try {
+            OnlineContent k = OnlineContent.of(game(c), archives(c), p.code, archivePatches(p), broughtFiles(p));
+            log.accept("A| online: played with " + k.kind + " files" + (k.reasons.isEmpty() ? "" : ": " + String.join("; ", k.reasons)));
+            return k.kind;
+        } catch (Exception e) { log.accept("A| online: the files could not be looked at (" + e + ")"); return OnlineContent.MODIFIED; }
+    }
+    /** Puts the server's rules for item boxes into this start, over the mods'. Only then does the start say that it has them. */
+    static void itemRules(Context c, Plan p, Map<String, Object> rules, String id, Consumer<String> log) {
+        p.env.remove("BB_ITEM_RULES_ID");
+        try {
+            List<String> notes = new ArrayList<>(), files = new ArrayList<>();
+            for (File f : ItemRules.prepare(game(c), archives(c), broughtFiles(p), archivePatches(p), rules, new File(c.getFilesDir(), "item-rules"), notes)) files.add(f.getPath());
+            if (!files.isEmpty()) p.env.put("BB_ARCHIVE_PATCHES", String.join("|", files));
+            if (id.equals("none") || !id.isEmpty() && !rules.isEmpty()) p.env.put("BB_ITEM_RULES_ID", id);
+            for (String n : notes) log.accept("A| item rules: " + n);
+        } catch (Exception e) { log.accept("A| item rules: " + e.getMessage() + "; the game's own odds"); }
+    }
+
     /** The environment and patch file for a start, from the stored choices. Never throws: what fails is left out. */
     /** Set before a start in a Wi-Fi room: no mods and the game's own 30 pictures a second, so that all play the same game. */
     static volatile boolean room;
@@ -798,6 +830,7 @@ final class Mods {
                 writesBase = base;
                 for (Write w : r) w.owner = "graphics " + res + "p";
                 writes.addAll(r);
+                p.code.put("graphics " + res + "p", new File(new File(root(c), graphicsFolder(GameInfo.read(c).title)), "render-" + (res.equals("900") ? "720" : res) + ".bin"));
                 p.env.put("BB_NEO", "1"); // the game's PS4 Pro path takes the render scale (docs/sacredfire/13-resolution.md)
                 if (res.equals("2160")) p.env.put("BB_DMEM_MB", "7168"); // the larger GPU heap of native 4K
             }
@@ -843,7 +876,7 @@ final class Mods {
                     if (ini.containsKey(e.getKey()) && !ini.get(e.getKey()).equals(e.getValue())) why = e.getKey() + " set otherwise by " + iniOwner.get(e.getKey());
                 if (why != null && made && members.contains(m.brings)) throw new Exception("mod " + m.id + " cannot be left out by itself: " + why);
                 if (why != null) { log.accept("A| mod " + m.id + " left out: " + why); continue; }
-                if (mw != null) { writesBase = base; writes.addAll(mw); }
+                if (mw != null) { writesBase = base; writes.addAll(mw); p.code.put("mod " + m.id, m.patch); }
                 for (Map.Entry<String, String> e : m.settings.entrySet()) { ini.put(e.getKey(), e.getValue()); iniOwner.put(e.getKey(), m.id); }
                 p.env.putAll(m.env);
                 if (m.save.equals("separate")) separateIds.add(m.id);

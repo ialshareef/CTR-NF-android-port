@@ -179,10 +179,11 @@ final class Game {
                 monitor = new Monitor(c, perfName, perfMs);
                 env.put("BB_FRAME_LOG", monitor.frameLog().getPath());
             }
+            Mods.Plan asked = new Mods.Plan();
             // The user's mods and graphics settings (Mods.java; nothing with the defaults). "MODS=0" leaves them out.
             if (!java.util.Arrays.asList(words).contains("MODS=0")) {
                 Mods.room = wifi;
-                Mods.Plan plan = Mods.plan(c, this::line);
+                Mods.Plan plan = asked = Mods.plan(c, this::line);
                 env.putAll(plan.env);
                 fpsLimit = plan.fpsLimit;
                 modsApplied = plan.applied;
@@ -202,6 +203,9 @@ final class Game {
             if (java.util.Arrays.asList(words).contains("LAYER=1")) {
                 String server = env.get("BB_ONLINE_SERVER");
                 if (wifi || env.containsKey("BB_ONLINE_LAYER") || server != null && !RyuNet.allowed(server)) throw new java.io.IOException("the online layer is not open yet");
+                boolean changed = false; // a test's own patches are not looked at
+                for (String w : words) changed |= w.startsWith("PATCHES=") || w.startsWith("BB_ARCHIVE_PATCHES=") || w.startsWith("BB_MOD_FILE_MAP=") || w.startsWith("BB_CONFIG=");
+                env.put("BB_ONLINE_CONTENT", changed ? OnlineContent.MODIFIED : Mods.content(c, asked, this::line));
                 env.put("BB_ONLINE_LAYER", asset(c, files, "online_layer.so"));
                 if (!env.containsKey("BB_MEMORY_EXTRA_MB")) env.put("BB_MEMORY_EXTRA_MB", "0"); // the PC's 3200 MB more: not tried on a phone
             } else env.remove("BB_ONLINE_LAYER");

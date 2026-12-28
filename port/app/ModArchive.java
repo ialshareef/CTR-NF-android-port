@@ -32,13 +32,18 @@ final class ModArchive {
 
     final long size;
     final int count;
-    private final FileChannel in;
+    private final FileChannel in; // or else ALL
+    private final byte[] all;
     private final long sector, namesAt, namesSize;
     private final int[] tableSizes = new int[3];
 
-    ModArchive(FileChannel in) throws IOException {
+    ModArchive(FileChannel in) throws IOException { this(in, null); }
+    /** An archive that is itself an entry of another. */
+    ModArchive(byte[] all) throws IOException { this(null, all); }
+    private ModArchive(FileChannel in, byte[] all) throws IOException {
         this.in = in;
-        size = in.size();
+        this.all = all;
+        size = in == null ? all.length : in.size();
         ByteBuffer h = read(0, 0x38);
         if (h.getInt(0) != MAGIC || h.getInt(4) != 13) throw new IOException("not a game archive of the known kind");
         count = h.getInt(12);
@@ -51,7 +56,8 @@ final class ModArchive {
     }
 
     private ByteBuffer read(long at, int n) throws IOException {
-        if (at < 0 || n < 0 || at + n > in.size()) throw new EOFException("the archive is cut short");
+        if (at < 0 || n < 0 || at + n > (in == null ? all.length : in.size())) throw new EOFException("the archive is cut short");
+        if (in == null) return ByteBuffer.wrap(java.util.Arrays.copyOfRange(all, (int) at, (int) at + n)).order(ByteOrder.LITTLE_ENDIAN);
         ByteBuffer b = ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN);
         while (b.hasRemaining()) { int r = in.read(b, at + b.position()); if (r <= 0) throw new EOFException("the archive is cut short"); }
         b.flip();
@@ -308,6 +314,28 @@ final class ModArchive {
         }
     }
 
+    /** The archive that a patch is for, as the game names it. */
+    static String guest(File patch) throws IOException {
+        try (FileChannel c = FileChannel.open(patch.toPath())) { return new String(whole(c, 20, whole(c, 0, 20).getInt(16)).array(), StandardCharsets.UTF_8); }
+    }
+    /** The entries that a patch of this archive replaces. */
+    List<Integer> changes(File patch) throws IOException {
+        List<Integer> out = new ArrayList<>();
+        try (FileChannel c = FileChannel.open(patch.toPath())) {
+            ByteBuffer h = whole(c, 0, 20);
+            if (h.getLong(8) != size) throw new IOException("a patch of another archive");
+            long at = 20L + h.getInt(16);
+            int half = whole(c, at, 4).getInt(0) / 2;
+            ByteBuffer records = whole(c, at + 4, 28 * half);
+            for (int k = 0; k < half; ++k) {
+                long i = records.getLong(28 * k) - recordAt(0);
+                if (i < 0 || i % 16 != 0 || i / 16 >= count) throw new IOException("a patch of another kind");
+                out.add((int) (i / 16));
+            }
+        }
+        return out;
+    }
+
     /** What a patch of this archive puts in the place of an entry, or null. */
     byte[] changed(File patch, int index) throws IOException {
         try (FileChannel c = FileChannel.open(patch.toPath())) {
@@ -322,7 +350,10 @@ final class ModArchive {
     }
 
     /** Patches of the same archive as one. No entry may be in two of them. */
-    static void combine(File to, List<File> patches) throws IOException {
+    static void combine(File to, List<File> patches) throws IOException { combine(to, patches, false); }
+    /** Two patches as one, where the second one counts for an entry that both replace. */
+    static void over(File to, File first, File second) throws IOException { combine(to, java.util.Arrays.asList(first, second), true); }
+    private static void combine(File to, List<File> patches, boolean later) throws IOException {
         byte[] name = null;
         long size = 0;
         TreeMap<Long, long[]> entries = new TreeMap<>(); // where the record is -> {file, where its content is in it, its length, bits kept of the record}
@@ -340,7 +371,7 @@ final class ModArchive {
                 at += 28L * half;
                 for (int k = 0; k < half; ++k) { // the contents follow in the same order
                     int length = records.getInt(28 * k + 20);
-                    if (entries.put(records.getLong(28 * k), new long[] {i, at + 12, length, records.getInt(28 * k + 16) & 0xffffff00}) != null) throw new IOException("an entry changed twice");
+                    if (entries.put(records.getLong(28 * k), new long[] {i, at + 12, length, records.getInt(28 * k + 16) & 0xffffff00}) != null && !later) throw new IOException("an entry changed twice");
                     at += 12L + length;
                 }
             }
