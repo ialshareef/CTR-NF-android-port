@@ -32,7 +32,8 @@ Play with whoever is online, also people you do not know.
 2. You are put in a room with the others and see their names. Nobody there? Your phone opens a room, and whoever comes next joins you.
 3. Press **Open the game**, then **Online → Matchmaking → Go to Lobby → Confirm**. All in the room who do so meet in one lobby. The race starts by itself from two players on.
 
-- Whoever comes during a race waits on the search screen and joins after it.
+- Whoever comes during a race waits on the search screen and joins after it. After two and a half minutes the app opens a lobby for them, which is meant to join the others'
+  when their race ends.
 - A room holds 8. When it is full, the next player opens another one; the page lists the rooms.
 - The first phone hosts the room. **When it leaves, the room ends for everyone**: press **Enter the public server** again.
 - Only players with the same region of the game and the same app version meet.
@@ -53,8 +54,10 @@ The ping stands next to the FPS with four signal bars: the time to the farthest 
 - **Green, below 150 ms:** good. **Above 250 ms:** karts may jump.
 - The phones try to reach each other **directly**. Where a router does not allow that, the race goes through the relay, and the ping is higher. The app
   chooses by itself, and changes over when a way fails.
+- **Everyone's ping by name:** swipe in from the right edge while playing. The list stands in the quick settings, best connection first. It also appears over the
+  game for some seconds when a player joins, and on the room page.
 - Under it stand, as long as another player is there, **JITTER** (how much the ping changes), **LOSS** (what did not arrive in the last 20 seconds) and
-  **Direct** or **Relay**. A warning names what is wrong: no connection, data getting lost, unstable connection or high ping.
+  **Direct** or **Relay**. A warning names what is wrong (no connection, data getting lost, unstable connection or high ping) and, among several players, whose it is.
 - Each of these can be turned off: **Graphics → Readings over the game (overlay)**, or while playing in the quick settings.
 
 ## Privacy and safety

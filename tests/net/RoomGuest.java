@@ -15,7 +15,7 @@ public final class RoomGuest {
         if (l == null || l.secret == null) { say("no internet room's code in the picture"); System.exit(1); }
         RelayLink r = new RelayLink(new URI(l.service == null ? a[0] : "wss://" + l.service), l.secret, false, new int[] {l.port, LanServer.LOBBY}, RoomGuest::say);
         Path d = Paths.get(a[2]);
-        PcWays[] w3 = {null}; PingWindow.show(() -> w3[0] == null ? r.health() : r.health().named(w3[0].names()));
+        PcWays[] w3 = {null}; PingWindow.show(() -> w3[0] == null ? r.health() : r.health().named(w3[0].ways));
         if (!Files.exists(d.resolve("key.pem"))) { // kept: back in the same room, also after its race has begun
         WifiClient c = WifiClient.join(l, Socket::new, "key_check", a.length > 4 ? "CUSA14876" : "CUSA13795", "net-1"); c.leave(); // only for the host's key
         java.security.PublicKey k = java.security.KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.RSAPublicKeySpec(new java.math.BigInteger(1, c.modulus), java.math.BigInteger.valueOf(65537)));

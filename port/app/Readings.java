@@ -22,7 +22,7 @@ final class Readings {
         switch (key) {
             case "fps": return L.t("الإطارات في الثانية (FPS)", "Frames per second (FPS)");
             case "ping": return L.t("البنق وعلامة الإشارة", "Ping and signal bars");
-            case "people": return L.t("بنق كل لاعب باسمه", "Ping of each player by name");
+            case "people": return L.t("إظهار اللاعبين لثوانٍ عند دخول أحد", "Show the players for some seconds when one joins");
             case "jitter": return L.t("التذبذب (Jitter)", "Jitter");
             case "loss": return L.t("فقد البيانات", "Packet loss");
             case "route": return L.t("نوع الاتصال: مباشر أو عبر الخدمة", "Connection type: direct or relay");

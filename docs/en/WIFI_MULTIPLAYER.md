@@ -30,6 +30,10 @@ The first time, the game may show its own agreements and an empty save: a room h
 **Matchmaking works too** (from 1.4.0-beta.3): everyone in the room chooses **Online → Matchmaking → Go to Lobby → Confirm** and meets in one lobby.
 In 1.4.0-beta.2 only Private Match works.
 
+**The ping** (from 1.4.0-beta.3) stands next to the FPS. For everyone's ping by name swipe in from the right edge; the list also appears for some seconds when a
+player joins, and on the room page. The host measures it: guests see their own way to the host, and how
+the other guests reach the host. Turn it off under **Graphics → Readings over the game (overlay)**.
+
 **Tip:** when the first racer finishes, the game gives everyone else 20 seconds. If that is too short, the host can choose
 **Game Settings → Difficulty → No AI** in the lobby.
 

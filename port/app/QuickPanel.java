@@ -26,6 +26,7 @@ final class QuickPanel {
         void indicators(boolean on);
         boolean reading(String key);
         void reading(String key, boolean on);
+        Quality.Health room(); // the room and its players; null: no room
         PerfOverlay overlay(); // null: the game was started without the measurement panel
         float volume();
         void volume(float v);
@@ -113,11 +114,46 @@ final class QuickPanel {
         show(box);
     }
 
+    /** In a room: everyone else in it with the signal bars and the ping, best first, kept current while the panel is open. */
+    private void players(LinearLayout box) {
+        if (host.room() == null) return;
+        label(box, L.t("اللاعبون والبنق", "Players and ping"), 14);
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        box.addView(list);
+        list(list);
+        Runnable[] again = {null};
+        again[0] = () -> { if (panel == null || box.getParent() != panel) return; list(list); list.postDelayed(again[0], 1000); };
+        list.postDelayed(again[0], 1000);
+    }
+    private void list(LinearLayout list) {
+        list.removeAllViews();
+        Quality.Health h = host.room();
+        if (h == null || h.lost()) { label(list, "⚠ " + L.t("لا يوجد اتصال", "No connection"), 13); return; }
+        if (h.ways.isEmpty()) { label(list, L.t("بانتظار لاعب آخر.", "Waiting for another player."), 13); return; }
+        for (Quality.Way w : h.sorted()) {
+            LinearLayout row = new LinearLayout(context);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); // names and numbers are Latin
+            row.setPadding(dp(12), dp(5), dp(12), dp(5));
+            TextView name = new TextView(context), ping = new TextView(context);
+            name.setText(w.name);
+            name.setTextColor(w.playing ? 0xffffffff : 0xff9aa7b5); // grey: in the room, not in the game yet
+            name.setTextSize(14);
+            name.setSingleLine(true);
+            ping.setText(Indicators.way(h, w, dp(11)));
+            ping.setTextSize(14);
+            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            row.addView(ping);
+            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
     void open() {
         LinearLayout box = begin();
         if (box == null) return;
         label(box, L.t("القائمة السريعة", "Quick settings"), 16);
         button(box, L.t("إغلاق", "Close"), () -> {});
+        players(box);
         label(box, L.t("مستوى صوت اللعبة", "Game volume"), 14);
         SeekBar volume = new SeekBar(context);
         volume.setMax(100);

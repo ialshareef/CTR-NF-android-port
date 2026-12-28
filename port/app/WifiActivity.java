@@ -428,7 +428,7 @@ public final class WifiActivity extends Activity {
             String line = (game ? "🏁 " : s.open ? "● " : ready ? "✔ " : "… ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
                 + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : s.open ? "" : ready ? L.t(" · جاهز", " · ready") : L.t(" · ليس جاهزًا بعد", " · not ready yet"));
             words.put(name, line);
-            rows.put(name, text(line, 15, s.open || game || ready ? Look.WHITE : Look.GREY));
+            rows.put(name, text(line, 15, !s.open && (game || ready) ? Look.GOOD : Look.WHITE));
         }
     }
     private void code(WifiSession s) {

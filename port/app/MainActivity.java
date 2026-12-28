@@ -57,6 +57,7 @@ public final class MainActivity extends Activity {
             saveSetting(Readings.setting(key), on ? "1" : "0");
             if (indicators != null) { indicators.chosen = Readings.chosen(Mods.load(Launcher.appState(MainActivity.this))); if (bar != null) bar.refresh(); }
         }
+        @Override public Quality.Health room() { return Game.current != null && Game.current.wifi ? WifiSession.health() : null; }
         @Override public PerfOverlay overlay() { return overlay; }
         @Override public float volume() { return Game.current == null ? 1 : Game.current.volume(); }
         @Override public void volume(float v) { if (Game.current != null) Game.current.volume(v); }

@@ -100,6 +100,7 @@ final class WifiClient {
             if (!MiniJson.text(m, "name").matches("[A-Za-z0-9_-]{3,16}") || all.size() == LanRoom.MAX) continue;
             Quality.Way w = new Quality.Way(MiniJson.text(m, "name"), (int) MiniJson.number(m, "at", 0));
             w.ping = (int) MiniJson.number(m, "ping", -1); w.jitter = (int) MiniJson.number(m, "jitter", -1);
+            w.playing = Boolean.TRUE.equals(m.get("playing"));
             all.add(w);
         }
         return all;

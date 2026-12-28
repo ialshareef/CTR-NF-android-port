@@ -401,6 +401,7 @@ public class TouchPathTest {
             @Override public void toggleTouch() { c.setTouchHidden(!c.touchHidden()); }
             @Override public boolean indicators() { return false; }
             @Override public boolean reading(String key) { return true; } public void reading(String key, boolean on) { } public void indicators(boolean on) { }
+            @Override public Quality.Health room() { return null; }
             @Override public PerfOverlay overlay() { return null; }
             @Override public float volume() { return 1; }
             @Override public void volume(float v) { }

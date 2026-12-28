@@ -63,9 +63,20 @@ public class QualityTest {
         check(host.ways.get(1).text().equals("300ms JITTER 40") && ann.ways.get(0).text().equals("12ms"), "in words, what is wrong is added");
         Quality.Trouble whose = new Quality.Trouble(); whose.look(host, t); check(whose.kind == Quality.Trouble.JITTER || whose.kind == Quality.Trouble.PING, "Ben's line is poor"); check(whose.who.equals("Ben"), "and the warning names Ben: " + whose.who);
         check(Quality.Health.wifi(all, "Ann", false, false).lost(), "the Wi-Fi gone: no connection");
-        java.util.Map<Integer, String> named = new java.util.HashMap<>(); named.put(3, "Cat");
+        java.util.List<Quality.Way> named = new java.util.ArrayList<>(); named.add(new Quality.Way("Cat", 3)); named.get(0).playing = true;
         Quality.Health far = health(90, 5, 0); far.ways.add(new Quality.Way("Player 2", 2)); far.ways.add(new Quality.Way("Player 3", 3)); far.named(named);
-        check(far.ways.get(0).name.equals("Player 2") && far.ways.get(1).name.equals("Cat"), "names by their place in an internet room");
+        check(far.ways.get(0).name.equals("Player 2") && far.ways.get(1).name.equals("Cat") && far.ways.get(1).playing && !far.ways.get(0).playing, "names by their place in an internet room");
+
+        Quality.Way unknown = new Quality.Way("Dan", 0); host.ways.add(0, unknown); java.util.Collections.swap(host.ways, 1, 2);
+        check(host.sorted().get(0).name.equals("Ann") && host.sorted().get(1).name.equals("Ben") && host.sorted().get(2) == unknown, "the list: the best first, the unknown last");
+        Quality.Came came = new Quality.Came();
+        check(!came.look(null, t) && !came.look(host, t), "nobody in the game yet: no list over it");
+        host.ways.get(0).playing = true;
+        check(came.look(host, t) && came.look(host, t + 7 * S) && !came.look(host, t + 9 * S), "one comes in: some seconds, then it goes");
+        host.ways.get(1).playing = true;
+        check(came.look(host, t + 60 * S) && !came.look(host, t + 69 * S), "the next one: again");
+        host.ways.get(1).playing = false; check(!came.look(host, t + 70 * S), "one leaves: nothing");
+        host.ways.get(1).playing = true; check(came.look(host, t + 80 * S), "and comes back: again");
 
         Properties p = new Properties();
         check(Readings.chosen(p).size() == Readings.count() && Readings.count() == 14, "never chosen: all are on: " + Readings.count());

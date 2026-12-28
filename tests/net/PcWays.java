@@ -24,7 +24,6 @@ final class PcWays {
         h.setRequestProperty("X-RyuNET-Proof", "1." + time + "." + nonce + "." + LanWire.proof(hash.getBytes(StandardCharsets.US_ASCII), time, nonce, "GET", target));
         try (java.io.InputStream in = h.getInputStream()) { return WifiClient.ways(MiniJson.object(MiniJson.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)))); }
     }
-    Map<Integer, String> names() { Map<Integer, String> m = new HashMap<>(); for (Quality.Way w : ways) m.put(w.at, w.name); return m; }
     Quality.Health wifi(String me) { return Quality.Health.wifi(ways, me, false, System.nanoTime() - heard < 8_000_000_000L); }
 
     public static void main(String[] a) throws Exception {

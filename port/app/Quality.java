@@ -50,7 +50,7 @@ final class Quality {
     }
     /** One other player's connection. */
     static final class Way {
-        String name; final int at; int ping = -1, jitter = -1, loss = -1; boolean near;
+        String name; final int at; int ping = -1, jitter = -1, loss = -1; boolean near, playing;
         Way(String name, int at) { this.name = name; this.at = at; }
         int bars() { return Quality.bars(ping, jitter, loss); }
         /** The ping, and what else is wrong with it. */
@@ -79,7 +79,7 @@ final class Quality {
             for (Way w : all) if (w.name.equals(me)) mine = w;
             for (Way w : all) if (w != mine) {
                 Way of = !host && w.at == 1 && mine != null ? mine : w, v = new Way(w.name, w.at);
-                v.ping = of.ping; v.jitter = of.jitter; v.near = true;
+                v.ping = of.ping; v.jitter = of.jitter; v.near = true; v.playing = w.playing;
                 h.ways.add(v);
                 h.players++;
                 if (host || of == mine) { h.ping = Math.max(h.ping, v.ping); h.jitter = Math.max(h.jitter, v.jitter); }
@@ -88,8 +88,32 @@ final class Quality {
             return h;
         }
         /** The players' names by their place in the internet room; who has none yet stands as "Player 3". */
-        Health named(java.util.Map<Integer, String> names) { for (Way w : ways) w.name = names.getOrDefault(w.at, w.name); return this; }
+        Health named(java.util.List<Way> room) {
+            for (Way w : ways) for (Way x : room) if (x.at == w.at) { w.name = x.name; w.playing = x.playing; }
+            return this;
+        }
+        /** The players, the best connection first, those not known yet last. */
+        java.util.List<Way> sorted() {
+            java.util.List<Way> all = new java.util.ArrayList<>(ways);
+            all.sort((a, b) -> a.ping < 0 || b.ping < 0 ? Integer.compare(b.ping < 0 ? 0 : 1, a.ping < 0 ? 0 : 1) : Integer.compare(a.ping, b.ping));
+            return all;
+        }
         boolean lost() { return !connected && near == 0; }
+    }
+
+    /** The list of players stands over the game only for some seconds, when somebody has come into the game. */
+    static final class Came {
+        static final long SHOW = 8_000_000_000L;
+        private final java.util.Set<String> in = new java.util.HashSet<>();
+        private long until;
+        private boolean any;
+        boolean look(Health h, long now) {
+            java.util.Set<String> here = new java.util.HashSet<>();
+            if (h != null) for (Way w : h.ways) if (w.playing) here.add(w.name);
+            for (String s : here) if (!in.contains(s)) { until = now + SHOW; any = true; }
+            in.clear(); in.addAll(here);
+            return any && !here.isEmpty() && now - until < 0;
+        }
     }
 
     /** What is wrong, in one word or two. A sign once shown stays for some seconds, so that it can be read. */

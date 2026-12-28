@@ -155,6 +155,7 @@ final class LanRoom {
         List<Quality.Way> all = new ArrayList<>();
         for (Player p : players.values()) if (!p.asked) {
             Quality.Way w = new Quality.Way(p.name, p.host ? 1 : p.address.matches("127\\.77\\.0\\.[2-8]") ? p.address.charAt(9) - '0' : 0);
+            w.playing = p.playing;
             if (p.tripped > 0 && clock.getAsLong() - p.pinged < 15_000) { w.ping = p.ping; w.jitter = p.tripped < 3 ? -1 : (int) Math.round(p.jitter); }
             all.add(w);
         }
@@ -166,7 +167,7 @@ final class LanRoom {
         b.setLength(b.length() - 1);
         b.append(",\"ways\":[");
         String comma = "";
-        for (Quality.Way w : ways()) { b.append(comma).append("{\"name\":").append(LanWire.json(w.name)).append(",\"at\":").append(w.at).append(",\"ping\":").append(w.ping).append(",\"jitter\":").append(w.jitter).append('}'); comma = ","; }
+        for (Quality.Way w : ways()) { b.append(comma).append("{\"name\":").append(LanWire.json(w.name)).append(",\"at\":").append(w.at).append(",\"ping\":").append(w.ping).append(",\"jitter\":").append(w.jitter).append(",\"playing\":").append(w.playing).append('}'); comma = ","; }
         return b.append("]}").toString();
     }
     synchronized void start(boolean on) { started = on; changed.run(); }

@@ -494,11 +494,7 @@ final class WifiSession {
     static Quality.Health health() { WifiSession s = current; return s == null || !s.over.isEmpty() ? null : s.ways(); }
     private Quality.Health ways() {
         List<Quality.Way> all = host() ? room.ways() : client.ways;
-        if (relay != null) {
-            Map<Integer, String> names = new LinkedHashMap<>();
-            for (Quality.Way w : all) names.put(w.at, w.name);
-            return relay.health().named(names);
-        }
+        if (relay != null) return relay.health().named(all);
         return Quality.Health.wifi(all, name, host(), lostSince == 0);
     }
     /** What the game screen says over the game; null: nothing. */

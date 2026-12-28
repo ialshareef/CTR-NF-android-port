@@ -70,6 +70,8 @@ final class Indicators {
     /** The connection of an internet room; null: not in one. */
     volatile Quality.Health health;
     final Quality.Trouble trouble = new Quality.Trouble();
+    private final Quality.Came came = new Quality.Came();
+    volatile boolean crowd;
     /** The readings the player wants (Readings.java). */
     volatile java.util.Set<String> chosen;
     volatile int thermalStatus = -1;
@@ -210,6 +212,7 @@ final class Indicators {
             number(loss, h.loss, "%");
         }
         trouble.look(h, System.nanoTime());
+        crowd = came.look(h, System.nanoTime());
         health = h;
     }
     private void again() {
@@ -319,9 +322,19 @@ final class Indicators {
         @Override public void setColorFilter(android.graphics.ColorFilter f) { }
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
+    private static boolean relayed(Quality.Health h, Quality.Way w) { return !h.wifi && !w.near; }
+    /** One player's signal bars and ping, in the colour of the bars. */
+    static CharSequence way(Quality.Health h, Quality.Way w, int size) {
+        int bars = w.bars(), color = bars < 0 ? WHITE : barColor(bars);
+        android.text.SpannableString s = new android.text.SpannableString((bars < 0 ? "" : "# ") + w.text() + (relayed(h, w) ? " · " + L.t("عبر الخدمة", "Relay") : ""));
+        if (bars >= 0) s.setSpan(new android.text.style.ImageSpan(new Bars(bars, color, size), android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, 0);
+        s.setSpan(new android.text.style.ForegroundColorSpan(color), 0, s.length(), 0);
+        return s;
+    }
     static int barColor(int bars) { return bars >= 3 ? GREEN : bars == 2 ? ORANGE : RED; }
 
-    /** The chips in one row, under it in a room the connection, and then each other player's own; tap for what the colours mean. */
+    /** The chips in one row, under it in a room the connection, and for some seconds, when one
+     *  has joined, each other player's own (always in the quick panel); tap for what the colours mean. */
     static final class Bar extends LinearLayout {
         private final Indicators in;
         private final String[] keys = {"fps", "skin", "battery", "cpu", "gpu", "ram", "game", "thermal"};
@@ -427,7 +440,7 @@ final class Indicators {
             }
             seen(row, any);
             connection(on, h);
-            people(on.contains("people") ? h : null);
+            people(in.crowd && on.contains("people") ? h : null);
         }
 
         /** FPS and ping in one chip, each in its own colour, the signal bars between them. */
@@ -456,15 +469,12 @@ final class Indicators {
                 seen(people[i], i < n);
                 if (i >= n) continue;
                 Quality.Way w = h.ways.get(i);
-                int bars = w.bars(), color = bars < 0 ? WHITE : barColor(bars);
-                String now = w.name + (bars < 0 ? " " : " # ") + w.text() + (h.wifi || w.near || h.near == 0 ? "" : " · " + L.t("عبر الخدمة", "Relay")), key = now + bars;
+                int bars = w.bars();
+                String key = w.name + w.text() + bars + relayed(h, w);
                 if (key.equals(said[i])) continue;
                 said[i] = key;
-                android.text.SpannableString s = new android.text.SpannableString(now);
-                if (bars >= 0) s.setSpan(new android.text.style.ImageSpan(new Bars(bars, color, dp(9)), android.text.style.ImageSpan.ALIGN_BASELINE), w.name.length() + 1, w.name.length() + 2, 0);
-                s.setSpan(new android.text.style.ForegroundColorSpan(color), w.name.length(), now.length(), 0);
                 people[i].setTextColor(WHITE);
-                people[i].setText(s);
+                people[i].setText(android.text.TextUtils.concat(w.name + " ", way(h, w, dp(9))));
             }
             for (int i = 0; i < crowd.length; ++i) seen(crowd[i], n > i * 4);
         }
