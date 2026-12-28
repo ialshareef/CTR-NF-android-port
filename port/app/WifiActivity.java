@@ -315,7 +315,7 @@ public final class WifiActivity extends Activity {
         page.setPadding(dp(20), dp(12), dp(20), dp(20));
         scroll.addView(page);
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        TextView head = text((s != null && s.open ? L.t("الخادم العام", "Public server") : s != null && s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
+        TextView head = text((s == null ? L.t("اللعب الجماعي", "Multiplayer") : s.open ? L.t("الخادم العام", "Public server") : s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
         Look.title(head);
         if (!said.isEmpty()) text(said, 14, Look.WARN);
         if (working) text(L.t("لحظة…", "One moment…"), 14, Look.SKY);
@@ -324,7 +324,6 @@ public final class WifiActivity extends Activity {
     private void first() {
         GameInfo g = GameInfo.read(this);
         panel(() -> {
-            text(L.t("سباق مع أصدقاء على شبكة الواي فاي نفسها، دون إنترنت ودون خادم عام.", "Race friends on the same Wi-Fi, without the internet and without a public server."), 14, Look.WHITE);
             if (g.ready()) text(L.t("اسمك: ", "Your name: ") + L.ltr(WifiSession.playerName(this)) + "  ·  " + GameInfo.regionArabic(g.region) + " " + L.ltr(g.version), 13, Look.GREY);
             else text(g.problem, 14, Look.WARN);
         });
@@ -334,12 +333,13 @@ public final class WifiActivity extends Activity {
             others(g, null);
             big(L.t("ادخل الخادم العام", "Enter the public server"), v -> enter(null)).setEnabled(g.ready() && !working);
         });
+        text(L.t("سباق مع أصدقاء على شبكة الواي فاي نفسها، دون إنترنت ودون خادم عام.", "Race friends on the same Wi-Fi, without the internet and without a public server."), 14, Look.WHITE);
         Button a = big(L.t("إنشاء غرفة", "Create room"), v -> open()), b = big(L.t("الانضمام بمسح الرمز", "Join: scan the code"), v -> scan(true));
         a.setEnabled(g.ready() && !working); b.setEnabled(g.ready() && !working);
         Button c = button(L.t("لصق رمز منسوخ", "Paste a copied code"), v -> paste());
         c.setEnabled(g.ready() && !working);
-        text(L.t("على كل لاعب نسخته من اللعبة، من المنطقة نفسها. لغرف الواي فاي حفظ منفصل: حفظك الأصلي لا يُقرأ ولا يُغيَّر. المودات متوقفة في الغرفة.",
-            "Every player needs their own copy of the game, of the same region. Wi-Fi rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room."), 12, Look.GREY);
+        text(L.t("على كل لاعب نسخته من اللعبة، من المنطقة نفسها. للغرف حفظ منفصل: حفظك الأصلي لا يُقرأ ولا يُغيَّر. المودات متوقفة في الغرفة.",
+            "Every player needs their own copy of the game, of the same region. Rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room."), 12, Look.GREY);
         panel(() -> {
             text(L.t("عبر الإنترنت (تجربة)", "Over the internet (trial)"), 17, Look.GOLD);
             text(L.t("لأصدقاء في مكان آخر. أنشئ غرفة وانسخ رمزها وأرسله لهم، فيلصقونه هنا. البيانات مشفّرة. تتصل الهواتف مباشرة إن أمكن، فيمكن للاعبي الغرفة معرفة عنوان الإنترنت (IP) لبعضهم، وإلا فعبر خدمة وسيطة لا تستطيع قراءتها.",

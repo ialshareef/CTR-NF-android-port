@@ -6,7 +6,7 @@ Race friends who are somewhere else, each on their own phone. One opens an inter
 app is needed. From **1.4.0-beta.3**.
 
 > **This is an experiment.** It was tried with one phone and one computer **in the same home** only, never between two homes. That is what we need you for.
-> Friends in the same place: the [Wi-Fi race](WIFI_MULTIPLAYER.md) needs no internet.
+> Friends in the same place: [Multiplayer on the same Wi-Fi](WIFI_MULTIPLAYER.md) needs no internet.
 
 ## What you need
 - **The same app version** on every phone.
@@ -15,20 +15,20 @@ app is needed. From **1.4.0-beta.3**.
 
 ## Start a race
 **The host**
-1. Main menu → **Wi-Fi race** → **Create internet room** → **Copy the code**, and send it to your friends privately. It is valid for 10 minutes.
+1. Main menu → **Multiplayer** → **Create internet room** → **Copy the code**, and send it to your friends privately. It is valid for 10 minutes.
 2. When everyone is in and ready, press **Start race**.
 3. In the game: **Online → Private Match → Go to Lobby**. Wait there until the others have joined, then start.
 
 **Everyone else**
-1. Copy the code, then main menu → **Wi-Fi race** → **Paste a copied code**.
+1. Copy the code, then main menu → **Multiplayer** → **Paste a copied code**.
 2. Press **Ready** and wait. The game opens by itself when the host starts.
 3. In the game: **Online**, then the **friends list**, the host's name, **Join**.
 
-The save, mods, 30 FPS and the missing pause are as in a [Wi-Fi race](WIFI_MULTIPLAYER.md#good-to-know).
+The save, mods, 30 FPS and the missing pause are as in [Multiplayer on the same Wi-Fi](WIFI_MULTIPLAYER.md#good-to-know).
 
 ## The public server: no code (trial)
 Play with whoever is online, also people you do not know.
-1. Main menu → **Wi-Fi race**. Under **Public server** you see who is online now. Press **Enter the public server**.
+1. Main menu → **Multiplayer**. Under **Public server** you see who is online now. Press **Enter the public server**.
 2. You are put in a room with the others and see their names. Nobody there? Your phone opens a room, and whoever comes next joins you.
 3. Press **Open the game**, then **Online → Matchmaking → Go to Lobby → Confirm**. All in the room who do so meet in one lobby. The race starts by itself from two players on.
 
@@ -43,7 +43,7 @@ Play with whoever is online, also people you do not know.
 Nobody needs this to play. A player who does not want to depend on the shared daily share can run the small relay in their own free Cloudflare account and
 use it for the rooms they open:
 1. Set it up as described in [`relay/README.md`](../../relay/README.md). This needs a computer and a Cloudflare account; only the host does it.
-2. **Wi-Fi race → Over the internet → Service → My own service…**, and type its address, for example `ctr-rooms.name.workers.dev`. The app asks it once whether it is
+2. **Multiplayer → Over the internet → Service → My own service…**, and type its address, for example `ctr-rooms.name.workers.dev`. The app asks it once whether it is
    such a relay before saving. **Service** switches back to the app's own at any time.
 
 **Friends set nothing:** the address is in the room's code. The app shows it to them and asks before it connects. Whoever runs a relay can see the IP addresses that

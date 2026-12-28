@@ -21,9 +21,9 @@ public final class WifiService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         L.init(this);
         NotificationManager m = getSystemService(NotificationManager.class);
-        m.createNotificationChannel(new NotificationChannel(CHANNEL, L.t("غرفة الواي فاي", "Wi-Fi room"), NotificationManager.IMPORTANCE_LOW));
+        m.createNotificationChannel(new NotificationChannel(CHANNEL, L.t("اللعب الجماعي", "Multiplayer"), NotificationManager.IMPORTANCE_LOW));
         Notification n = new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.stat_sys_data_bluetooth) // a system picture: the app's icon stays as it is
-            .setContentTitle(L.t("غرفة الواي فاي مفتوحة", "The Wi-Fi room is open"))
+            .setContentTitle(L.t("الغرفة مفتوحة", "The room is open"))
             .setContentText(L.t("إن تركت اللعبة أكثر من 3 دقائق تُغلق.", "Away from the game for more than 3 minutes, it is closed."))
             .setContentIntent(PendingIntent.getActivity(this, 0, getPackageManager().getLaunchIntentForPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE)) // the app as it was left
             .addAction(new Notification.Action.Builder(null, L.t("مغادرة الغرفة", "Leave the room"),

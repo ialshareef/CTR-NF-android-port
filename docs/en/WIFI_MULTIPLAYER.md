@@ -1,9 +1,9 @@
-# Wi-Fi race (beta)
+# Multiplayer on the same Wi-Fi (beta)
 
 **English** · [العربية](../ar/WIFI_MULTIPLAYER.md)
 
 Race friends in the same place, each on their own phone. One phone opens a room and the others scan its code. It needs no
-internet, no account and no public server. From **1.4.0-beta.2**.
+internet, no account and no public server. From **1.4.0-beta.2**, where the menu calls it "Wi-Fi race"; since 1.4.0-beta.3 it is **Multiplayer**.
 
 > **This is a first test.** What was tried, and what was not, is listed below. Please [tell us how it went](#send-us-your-notes).
 
@@ -15,12 +15,12 @@ internet, no account and no public server. From **1.4.0-beta.2**.
 
 ## Start a race
 **The host**
-1. Main menu → **Wi-Fi race** → **Create room**. A code appears.
+1. Main menu → **Multiplayer** → **Create room**. A code appears.
 2. When everyone is in and ready, press **Start race**. The game opens on every phone.
 3. In the game: **Online → Private Match → Go to Lobby**. Wait there until the others have joined, then start.
 
 **Everyone else**
-1. Main menu → **Wi-Fi race** → **Join: scan the code**, and point the camera at the host's screen. Without a camera, use
+1. Main menu → **Multiplayer** → **Join: scan the code**, and point the camera at the host's screen. Without a camera, use
    **Paste a copied code**.
 2. Press **Ready** and wait. The game opens by itself when the host starts.
 3. In the game: **Online**, then the **friends list**, the host's name, **Join**.
@@ -70,7 +70,7 @@ this tried the connection, not the driving.
 
 ## Next: play over the internet
 An experiment with it is in 1.4.0-beta.3: [Race over the internet](INTERNET_ROOMS.md). The rest is a plan, **not a promise, and has no date**.
-1. **Now:** make Wi-Fi races dependable with your reports, first of all between two phones.
+1. **Now:** make races on the same Wi-Fi dependable with your reports, first of all between two phones.
 2. **Then:** more players, other modes, and coming back after a lost connection.
 3. **Internet rooms:** dependable between two homes, with a low ping, on a small service of our own. We have also asked one community project for
    permission to use its service and will not connect to it without a yes.

@@ -958,7 +958,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         boolean wide = wide();
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(LinearLayout.VERTICAL);
-        String race = L.t("سباق واي فاي", "Wi-Fi race"); // first: a screen of its own, not a page
+        String race = L.t("اللعب الجماعي", "Multiplayer"); // first: a screen of its own, not a page
         View wifi = tile("wifi", race, race, L.t("تجريبي", "Beta"), wide);
         wifi.setOnClickListener(v -> { if (steady()) startActivity(new Intent(this, WifiActivity.class)); });
         LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-1, -2);

@@ -337,7 +337,7 @@ public final class MainActivity extends Activity {
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
         final int[] chosen = {0};
-        new Popup(this).setTitle(wifi() ? L.t("اللعبة مستمرة: لا إيقاف في غرفة الواي فاي", "The game goes on: no pause in a Wi-Fi room") : L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
+        new Popup(this).setTitle(wifi() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
             .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
                 if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
                 if (chosen[0] == 2) { confirmExit(); return; }
@@ -426,7 +426,7 @@ public final class MainActivity extends Activity {
 
     private void showEnd() {
         Game g = Game.current;
-        if (room != null && room.ended.equals("away")) { showEnd(L.t("أُغلقت لعبة الواي فاي لأنك ابتعدت عنها 3 دقائق. حفظ الغرفة سليم.", "The Wi-Fi game was closed: you were away for 3 minutes. The room's save was written first."), g.shownLog()); return; }
+        if (room != null && room.ended.equals("away")) { showEnd(L.t("أُغلقت اللعبة لأنك ابتعدت عنها 3 دقائق. حفظ الغرفة سليم.", "The game was closed: you were away for 3 minutes. The room's save was written first."), g.shownLog()); return; }
         showEnd((g.driverNote != null ? g.driverNote + "\n" : "") + g.meaning() + " (" + g.code + ")", g.shownLog());
     }
     private void showEnd(String title, String log) {
