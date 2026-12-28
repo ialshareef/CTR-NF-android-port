@@ -2,6 +2,23 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.0-beta.4 (2026-12-29)
+
+**This is a beta.** It installs over 1.4.0-beta.3 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
+your saves first. In a room everybody needs the same version.
+
+- **The part that runs the game now stands on OCTR 0.9.14,** the newest version of the PC project this port is based on. It brings OCTR's own corrections since the version used
+  until now. In short races on the test phone the speed was the same as before (30 FPS). OCTR's online service is not part of this app.
+- **A room with a computer no longer crashes the phone's game** when the vote falls on a track that only the PC version has. The phone goes back to its lobby instead, without a
+  message that says why. Phones cannot play those tracks.
+- **Matchmaking with a computer:** the computer waits up to two and a half minutes for a phone to open the lobby, so that the vote shows tracks everybody has.
+- **Pictures that stay half loaded:** the app now looks at freshly loaded pictures a second time and loads them again if they changed. This is meant for a red square seen once in a
+  track's preview online. It has not been seen since, but it was rare, so we cannot say that it is gone.
+
+**Not tested:** a whole race to the finish with this version, long sessions, and the USA edition on the phone.
+
+**Known:** if two separate lobbies open in one room, they do not merge. One of the players leaves and searches again.
+
 ## 1.4.0-beta.3 (2026-12-28)
 
 **This is a beta.** It installs over 1.4.0-beta.2 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export

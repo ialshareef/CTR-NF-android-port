@@ -30,6 +30,9 @@ The first time, the game may show its own agreements and an empty save: a room h
 **Matchmaking works too** (from 1.4.0-beta.3): everyone in the room chooses **Online → Matchmaking → Go to Lobby → Confirm** and meets in one lobby.
 In 1.4.0-beta.2 only Private Match works.
 
+**With a computer in the room** (from 1.4.0-beta.4): OCTR's PC version has tracks of its own that no phone has. If one of them is chosen, the phone goes back to its lobby, without a message.
+Meet again and take another track. If nobody finds you in Matchmaking, leave it and search again: two lobbies in one room do not merge.
+
 **The ping** (from 1.4.0-beta.3) stands next to the FPS. For everyone's ping by name swipe in from the right edge; the list also appears for some seconds when a
 player joins, and on the room page. The host measures it: guests see their own way to the host, and how
 the other guests reach the host. Turn it off under **Graphics → Readings over the game (overlay)**.
@@ -65,6 +68,9 @@ this tried the connection, not the driving.
 - A three-lap race on Crash Cove: the player on the phone finished first. The computer's kart was driven by a script and did not finish.
 - An incoming app call in the middle of that race: 39 seconds away, and the race went on.
 - Wi-Fi lost for about 15 seconds in a race: no crash, but the players were separated.
+
+**In a test build of 1.4.0-beta.4, European edition:** the computer waited in Matchmaking until the phone opened the lobby, and a race began on both. When the computer chose
+a track that only the PC version has, the phone went back to its lobby and nothing crashed.
 
 **Not tried:** two phones with each other, more than two players, a phone's hotspot, a phone call, other phones, cups, battles, and long sessions.
 
