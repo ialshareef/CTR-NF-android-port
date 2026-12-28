@@ -9,7 +9,7 @@ Graphics: pictures uploaded from the game's memory are looked at again (texture_
 Applies with git apply after the other graphics patches beside this one. Test: tests/image-recheck/.
 
 diff --git a/gpu/shadps4/video_core/texture_cache/texture_cache.cpp b/gpu/shadps4/video_core/texture_cache/texture_cache.cpp
-index 2a3f991..ce5b14c 100644
+index 2a3f991..84927b9 100644
 --- a/gpu/shadps4/video_core/texture_cache/texture_cache.cpp
 +++ b/gpu/shadps4/video_core/texture_cache/texture_cache.cpp
 @@ -3,6 +3,7 @@
@@ -45,25 +45,27 @@ index 2a3f991..ce5b14c 100644
  TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler& scheduler_,
                             Vulkan::Runtime& runtime_, AmdGpu::Liverpool* liverpool_,
                             BufferCache& buffer_cache_, PageManager& tracker_)
-@@ -996,6 +1015,17 @@ void TextureCache::RefreshImage(Image& image) {
+@@ -996,6 +1015,19 @@ void TextureCache::RefreshImage(Image& image) {
          return;
      }
  
 +    // CTR-NF port: before the memory is copied, so that whatever changes from now on is seen later.
 +    if (ImageRecheckOn()) {
-+        if (!is_gpu_modified && !is_gpu_dirty &&
++        // Not by GpuDirty: every image starts with it. The region says where the contents come from.
++        if (!is_gpu_modified &&
 +            !buffer_cache.IsRegionGpuModified(image.info.guest_address, image.info.guest_size)) {
 +            image_recheck.Note(image.image_uid, image.info.guest_address, image.info.guest_size,
 +                               SteadyMs());
 +        } else {
 +            image_recheck.Forget(image.image_uid);
++            ++image_recheck.stats.from_gpu;
 +        }
 +    }
 +
      scheduler.EndRendering();
  
      const auto [in_buffer, in_offset] =
-@@ -1396,10 +1426,70 @@ void TextureCache::RunGarbageCollector() {
+@@ -1396,10 +1428,71 @@ void TextureCache::RunGarbageCollector() {
          ++gc_tick;
      };
  
@@ -123,10 +125,11 @@ index 2a3f991..ce5b14c 100644
 +        reported = now;
 +        const auto& s = image_recheck.stats;
 +        std::printf("Image recheck: %llu uploads noted, %llu looks, %llu unnoticed changes, %llu not "
-+                    "readable, %llu passed over as video, %zu waiting\n",
++                    "readable, %llu passed over as video, %llu as written by the GPU, %zu waiting\n",
 +                    (unsigned long long)s.noted, (unsigned long long)s.looks,
 +                    (unsigned long long)s.missed, (unsigned long long)s.unreadable,
-+                    (unsigned long long)s.busy, image_recheck.Count());
++                    (unsigned long long)s.busy, (unsigned long long)s.from_gpu,
++                    image_recheck.Count());
 +        std::fflush(stdout);
 +    }
 +}
@@ -148,7 +151,7 @@ index e1c1b23..ac9bf60 100644
  
 diff --git b/gpu/shim/bbport_image_recheck.h b/gpu/shim/bbport_image_recheck.h
 new file mode 100755
-index 0000000..0876274
+index 0000000..2fbbed8
 --- /dev/null
 +++ b/gpu/shim/bbport_image_recheck.h
 @@ -0,0 +1,160 @@
@@ -209,7 +212,7 @@ index 0000000..0876274
 +}
 +
 +struct Stats {
-+    u64 noted = 0, looks = 0, missed = 0, unreadable = 0, busy = 0;
++    u64 noted = 0, looks = 0, missed = 0, unreadable = 0, busy = 0, from_gpu = 0;
 +};
 +
 +class Recheck {
