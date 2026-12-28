@@ -1,8 +1,9 @@
-"""What prepare_online.py needs of OCTR, and nothing else.   bundle.py OCTR_CHECKOUT INTO_FOLDER
+"""What prepare_online.py needs of OCTR, and nothing else.   bundle.py OCTR_CHECKOUT INTO_FOLDER COMMIT
 
 INTO/octr      OCTR's scripts, texts, pictures and code changes, as they are: for the app
-INTO/fetch.txt files in the game's own formats (sha256, bytes, path in OCTR): NOT for the app. It would take them from
-               OCTR's own release, by their hashes, when a player turns online on.
+INTO/fetch.txt files in the game's own formats (sha256, bytes, path in OCTR): NOT for the app. It takes them from OCTR's
+               own repository, by their hashes, when a player turns online on (OnlineParts.java). COMMIT: the release's
+               commit there (40 digits), whose files the checkout's must equal.
 Written every time from the checkout; --all puts the second kind into octr too (for tests)."""
 import ast
 import hashlib
@@ -32,11 +33,14 @@ def modules(octr):
 
 def main():
     octr, into, everything = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), '--all' in sys.argv
+    commit = sys.argv[3] if len(sys.argv) > 3 else ''
+    if len(commit) != 40 or set(commit) - set('0123456789abcdef'):
+        raise SystemExit('COMMIT: 40 digits')
     files = modules(octr) + [f for d in FOLDERS for f in sorted((octr / d).rglob('*')) if f.is_file()] + [octr / 'LICENSE']
     target = into / 'octr'
     if target.exists():
         raise SystemExit(f'{target} is there already')
-    fetch, size = [], 0
+    fetch, size = [f'# https://raw.githubusercontent.com/Ryu7w7/OCTR-NitroFueled-PC/{commit}/\n'], 0
     for f in files:
         name = f.relative_to(octr).as_posix()
         if f.suffix not in CODE and f.name != 'LICENSE':
@@ -48,7 +52,7 @@ def main():
         shutil.copyfile(f, target / name)
         size += f.stat().st_size
     (into / 'fetch.txt').write_text(''.join(fetch), encoding='utf-8', newline='\n')
-    print(f'{size} bytes in octr; {len(fetch)} files to fetch, {sum(int(l.split()[1]) for l in fetch)} bytes')
+    print(f'{size} bytes in octr; {len(fetch) - 1} files to fetch, {sum(int(l.split()[1]) for l in fetch[1:])} bytes')
 
 
 if __name__ == '__main__':

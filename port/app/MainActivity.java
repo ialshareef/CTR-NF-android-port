@@ -264,12 +264,12 @@ public final class MainActivity extends Activity {
         TextView head = new TextView(this), note = new TextView(this);
         head.setTextSize(20); head.setTextColor(0xffffffff); head.setGravity(Gravity.CENTER);
         note.setTextSize(14); note.setTextColor(0xffb0b8c0); note.setGravity(Gravity.CENTER);
-        note.setText(L.ar() ? "المرة الأولى تستغرق نحو دقيقتين، ثم ثوانٍ." : "The first time takes about two minutes, later a few seconds.");
+        note.setText(L.t("المرة الأولى تستغرق نحو دقيقتين، ثم ثوانٍ.", "The first time takes about two minutes, later a few seconds."));
         android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         java.util.function.IntConsumer show = n -> {
             bar.setProgress(n);
-            head.setText((L.ar() ? "تجهيز ملفات اللعب عبر الشبكة: " : "Preparing the online files: ") + n + "%");
+            head.setText(L.t("تجهيز ملفات الأونلاين: ", "Preparing the online files: ") + n + "%");
         };
         show.accept(0);
         LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(dp(360), -2);
@@ -292,7 +292,7 @@ public final class MainActivity extends Activity {
                 if (failed[0] == null) { start(mode); return; }
                 String log;
                 synchronized (said) { log = String.join("\n", said); }
-                showEnd((L.ar() ? "تعذّر تجهيز ملفات اللعب عبر الشبكة: " : "The online files could not be made: ") + failed[0].getMessage(), log);
+                showEnd(L.t("تعذّر تجهيز ملفات الأونلاين: ", "The online files could not be made: ") + failed[0].getMessage(), log);
             });
         }, "online-files").start();
     }

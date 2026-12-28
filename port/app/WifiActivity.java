@@ -71,7 +71,7 @@ public final class WifiActivity extends Activity {
         if (WifiSession.current != null && !isFinishing()) try { WifiService.start(this); } catch (RuntimeException e) { WifiSession.log("no service: " + e.getClass().getSimpleName()); }
     }
     @Override protected void onPause() { super.onPause(); front = false; ui.removeCallbacks(second); if (camera != null) camera.stop(); }
-    @Override protected void onDestroy() { super.onDestroy(); follow(null); }
+    @Override protected void onDestroy() { super.onDestroy(); stop.set(true); follow(null); }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
     @Override public boolean dispatchKeyEvent(KeyEvent e) { return super.dispatchKeyEvent(PadFocus.translate(e)); }
     @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); drawn = ""; refresh(); }
@@ -318,7 +318,8 @@ public final class WifiActivity extends Activity {
         TextView head = text((s == null ? L.t("اللعب الجماعي", "Multiplayer") : s.open ? L.t("الخادم العام", "Public server") : s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
         Look.title(head);
         if (!said.isEmpty()) text(said, 14, Look.WARN);
-        if (working) text(L.t("لحظة…", "One moment…"), 14, Look.SKY);
+        doingLine = null;
+        if (working) { TextView t = text(doing.isEmpty() ? L.t("لحظة…", "One moment…") : doing, 14, Look.SKY); if (!doing.isEmpty()) doingLine = t; }
         if (scanning) scanner(); else if (s == null) first(); else room(s);
     }
     private void first() {
@@ -348,7 +349,59 @@ public final class WifiActivity extends Activity {
             far.setEnabled(g.ready() && !working && WifiSession.relay(this, WifiSession.service(this)) != null);
             button(L.t("الخدمة: ", "Service: ") + serviceName(), v -> chooseService()).setEnabled(!working);
         });
+        if (OnlineStart.here(this)) panel(this::ryunet);
         a.requestFocus();
+    }
+    // ---- RyuNET: turned on by the player, not open yet ----
+    private String doing = "";
+    private TextView doingLine;
+    private final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+    private void ryunet() {
+        text(L.t("RyuNET (لم يُفتح بعد)", "RyuNET (not open yet)"), 17, Look.GOLD);
+        text(L.t("أونلاين اللعبة نفسه مع لاعبي الكمبيوتر. لا يمكن اللعب به بعد: لن يتصل التطبيق به قبل أن يفتحه صاحب الخادم لأندرويد.",
+            "The game's own online play, with players on computers. You cannot play on it yet: the app will not connect before the server's owner opens it for Android."), 13, Look.GREY);
+        boolean on = OnlineStart.on(this), all = false;
+        try { all = on && OnlineStart.parts(this).missing(OnlineStart.fetched(this)).isEmpty(); } catch (java.io.IOException e) { text(e.getMessage(), 13, Look.WARN); return; }
+        if (all) text(L.t("✓ مجهّز على هذا الهاتف، وينتظر فتح الخادم.", "✓ Set up on this phone, waiting for the server to open."), 14, Look.WHITE);
+        else button(on ? L.t("تنزيل الملفات الناقصة", "Download the missing files") : L.t("تجهيز الأونلاين", "Set up online play"), v -> { if (on) fetch(); else agree(); }).setEnabled(!working);
+        if (on || OnlineStart.kept(this)) button(L.t("إيقاف الأونلاين وحذف ملفاته", "Turn off online play and delete its files"), v -> turnOff()).setEnabled(!working);
+    }
+    /** What RyuNET is, before anything of it is on the phone. */
+    private void agree() {
+        String size;
+        try { size = Saves.human(OnlineStart.parts(this).bytes()); } catch (java.io.IOException e) { said = e.getMessage(); refresh(); return; }
+        new Popup(this).setTitle(L.t("أونلاين RyuNET", "RyuNET online play")).setMessage(
+            "• " + L.t("غير رسمي: لا علاقة له ولا لهذا التطبيق بشركتي Activision وSony.", "Unofficial: neither it nor this app has anything to do with Activision or Sony.")
+            + "\n\n• " + L.t("الخادم وكود اللعب عبره من عمل Ryu7w7 ومشروع OCTR. شكرًا لهم!", "The server and the code to play on it are the work of Ryu7w7 and the OCTR project. Thank you!")
+            + "\n\n• " + L.t("عند الإبلاغ عن مشكلة اذكر دائمًا أنك تلعب على أندرويد.", "When you report a problem, always say that you play on Android.")
+            + "\n\n• " + L.t("تُنزَّل الآن ملفات من صفحة OCTR على GitHub: ", "Files are now downloaded from OCTR's page on GitHub: ") + L.ltr(size)
+            + "\n\n• " + L.t("بعد أول تشغيل تأخذ ملفاته نحو 400 MB من مساحة الهاتف.", "After the first start its files take about 400 MB of the phone's storage.")
+            + "\n\n• " + L.t("لا يُرسَل شيء إلى الخادم الآن، ويمكنك إيقافه من هنا في أي وقت.", "Nothing is sent to the server now, and you can turn it off here at any time."))
+            .setPositiveButton(L.t("موافق، نزّل الملفات", "I agree, download"), (d, w) -> {
+                try { OnlineStart.turnOn(this); } catch (Exception e) { said = e.getMessage() == null ? e.toString() : e.getMessage(); refresh(); return; }
+                fetch();
+            }).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    private void fetch() {
+        doing = L.t("تنزيل ملفات الأونلاين: ", "Downloading the online files: ");
+        work(() -> {
+            int[] shown = {-1};
+            try {
+                OnlineStart.parts(this).fetch(OnlineStart.fetched(this), DriverSources.GITHUB, (done, total) -> {
+                    int n = (int) (100 * done / total);
+                    if (n == shown[0]) return;
+                    shown[0] = n;
+                    ui.post(() -> { if (doingLine != null) doingLine.setText(doing + n + "%"); });
+                }, stop);
+            } finally { ui.post(() -> doing = ""); }
+        });
+    }
+    private void turnOff() {
+        if (Game.current != null && Game.current.running()) { said = L.t("اللعبة مفتوحة. أغلقها أولًا.", "The game is open. Close it first."); refresh(); return; }
+        new Popup(this).setTitle(L.t("إيقاف الأونلاين وحذف ملفاته", "Turn off online play and delete its files"))
+            .setMessage(L.t("تُحذف ملفات الأونلاين التي صنعها التطبيق ونزّلها فقط. لا تتأثر لعبتك ولا حفظك ولا موداتك. يمكنك تجهيزه من جديد متى شئت.",
+                "Only the online files that the app made and downloaded are deleted. Your game, saves and mods are not touched. You can set it up again whenever you like."))
+            .setPositiveButton(L.t("أوقف واحذف", "Turn off and delete"), (d, w) -> work(() -> OnlineStart.turnOff(this))).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
     }
     /** The rooms of the public server, with the people in them. but: the one this player is in. */
     private void others(GameInfo g, WifiSession in) {

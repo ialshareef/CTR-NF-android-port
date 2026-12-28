@@ -38,6 +38,7 @@ if [ -n "${ONLINE_PARTS:-}" ]; then
     cp "$ONLINE_PARTS/python/lib/python314.zip" "$work/assets/online/"
     cp "$ONLINE_PARTS/python/LICENSE.txt" "$work/assets/licenses/third-party/Python-LICENSE.txt"
     rm -rf "$work/online"; cp -r "$ONLINE_PARTS/scripts" "$work/online"; cp "$here"/../online/{prepare_online,app0_files}.py "$work/online/"
+    mv "$work/online/fetch.txt" "$work/assets/online/"
     (cd "$work/online" && find . -type f -exec touch -d '2026-02-03 00:00:00 UTC' {} + && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$work/assets/online/scripts.zip")
 fi
 # The interface translations beyond Arabic and English (L.java), and the launcher icon (res/, drawn by icon/tools/MakeIcon.java, which is kept outside the repository)

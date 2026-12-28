@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -22,11 +21,35 @@ import java.util.function.IntConsumer;
 
 /** Makes the files of an online start on the phone (OnlinePrep) before the game starts with them: a small Python in the APK
  *  runs OCTR's own scripts. Only test builds have these parts (build.sh, ONLINE_PARTS), and only the words of a test by adb
- *  ask for it ("game ONLINEFILES=1 ..."). It uses no network. */
+ *  ask for it ("game ONLINEFILES=1 ..."). That uses no network; only the player's own choice to turn online play on
+ *  (WifiActivity) fetches the few files that the app does not bring (OnlineParts). */
 final class OnlineStart {
     private OnlineStart() { }
     private static final String WORD = "ONLINEFILES=1", START = "libpystart.so", PART = "libpy_";
     private static final int LONGEST = 900; // seconds; the first time takes about two minutes
+
+    private static final String ON = "ryunet";
+    private static final long ROOM = 700L << 20; // the files made are about 400 MB
+
+    /** Whether this build can make online files at all. */
+    static boolean here(Context c) { return new File(c.getApplicationInfo().nativeLibraryDir, START).isFile(); }
+    /** The player turned it on, having read what it is. */
+    static boolean on(Context c) { return Mods.load(Launcher.appState(c)).getProperty(ON, "0").equals("1"); }
+    static OnlineParts parts(Context c) throws IOException {
+        try (InputStream in = c.getAssets().open("online/fetch.txt")) { return new OnlineParts(Arrays.asList(new String(DriverStore.read(in, 1 << 16), StandardCharsets.UTF_8).split("\n"))); }
+    }
+    static File fetched(Context c) { return new File(home(c), "parts"); }
+    private static File home(Context c) { return new File(c.getFilesDir(), "online"); }
+    /** Whether there is something of it on this phone. */
+    static boolean kept(Context c) { return home(c).exists(); }
+    static void turnOn(Context c) throws Exception { set(c, "1"); }
+    /** Deletes only what this class made and fetched, in the app's own storage. */
+    static void turnOff(Context c) throws Exception { set(c, "0"); Saves.deleteTree(home(c)); }
+    private static void set(Context c, String to) throws Exception {
+        java.util.Properties p = Mods.load(Launcher.appState(c));
+        p.setProperty(ON, to);
+        Mods.store(Launcher.appState(c), p);
+    }
 
     static boolean asked(String mode) { return mode != null && Arrays.asList(mode.trim().split("\\s+")).contains(WORD); }
 
@@ -45,13 +68,17 @@ final class OnlineStart {
         java.util.function.Consumer<String> log = l -> { synchronized (said) { said.add(l); } };
         long began = android.os.SystemClock.elapsedRealtime();
         String library = c.getApplicationInfo().nativeLibraryDir;
-        if (!new File(library, START).isFile()) throw new IOException("this build has no parts for online files");
+        if (!here(c)) throw new IOException("this build has no parts for online files");
         GameLocator.Result where = GameInfo.locate(c);
         if (where.game == null || !GameFolder.known(where.game.title)) throw new IOException("no known game");
         String title = where.game.title;
-        File home = new File(c.getFilesDir(), "online"), app = new File(home, "app");
+        File home = home(c), app = new File(home, "app");
         unpack(c, library, app);
-        game(c, app);
+        OnlineParts parts = parts(c);
+        if (!on(c) || !parts.missing(fetched(c)).isEmpty()) throw new IOException("online play is not set up on this phone");
+        parts.copy(fetched(c), new File(app, "octr"));
+        if (!new File(home, title + "/result.json").isFile() && home.getUsableSpace() < ROOM)
+            throw new IOException(L.t("المساحة الحرة لا تكفي: يلزم نحو ", "Not enough free space: about ") + Saves.human(ROOM) + L.t(" مؤقتًا", " is needed for a moment"));
         Map<String, String> env = new LinkedHashMap<>();
         String name = PlayerName.of(Mods.load(Launcher.appState(c)));
         env.put("BB_ONLINE", "1"); env.put("BB_ONLINE_NAME", name); env.put("BB_USER_NAME", name);
@@ -123,22 +150,5 @@ final class OnlineStart {
             }
         }
         Files.write(mark.toPath(), of.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /** The files of OCTR in the game's own formats are not in the app (bundle.py). A test puts them into files/online-parts;
-     *  each is taken only with the hash that fetch.txt names. */
-    private static void game(Context c, File app) throws Exception {
-        File from = new File(c.getExternalFilesDir(null), "online-parts");
-        for (String line : Files.readAllLines(new File(app, "fetch.txt").toPath(), StandardCharsets.UTF_8)) {
-            String[] w = line.split(" ", 3);
-            File to = new File(app, "octr/" + w[2]), part = new File(to.getPath() + ".part");
-            if (to.isFile() && to.length() == Long.parseLong(w[1])) continue;
-            File in = new File(from, w[2]);
-            if (!in.isFile()) throw new IOException("a part of OCTR is missing: " + w[2]);
-            to.getParentFile().mkdirs();
-            Files.copy(in.toPath(), part.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            if (!Importer.sha256(part).equals(w[0])) { part.delete(); throw new IOException("a part of OCTR is not the right one: " + w[2]); }
-            if (!part.renameTo(to)) throw new IOException("rename " + w[2]);
-        }
     }
 }
