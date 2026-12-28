@@ -41,6 +41,11 @@ public final class WifiActivity extends Activity {
     private String drawn = "", said = "";
     private boolean front, scanning, working, answered;
     private final Set<String> asking = new HashSet<>();
+    /** The public rooms as last heard; null: not yet. */
+    private java.util.List<PublicRooms.Room> rooms;
+    private String roomsWhy = "", roomsKey = "";
+    private boolean looking;
+    private long looked = -60_000;
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private boolean wide() { return getResources().getConfiguration().screenWidthDp >= 600; }
@@ -98,7 +103,27 @@ public final class WifiActivity extends Activity {
             left.setText(ms > 0 ? L.t("ينتهي الرمز بعد ", "The code runs out in ") + L.ltr(ms / 60_000 + ":" + String.format(java.util.Locale.US, "%02d", ms / 1000 % 60)) : L.t("انتهى الرمز. اصنع رمزًا جديدًا.", "The code has run out. Make a new one."));
             if (ms == 0 && !drawn.contains("|out")) refresh();
         }
+        look(s);
         ui.postDelayed(second, 1000);
+    }
+    /** Who is on the public server, every ten seconds while it can be seen here. */
+    private void look(WifiSession s) {
+        long at = android.os.SystemClock.elapsedRealtime();
+        if (looking || working || scanning || s != null && (!s.open || !s.over.isEmpty()) || at - looked < 10_000 || WifiSession.relay(this, null) == null) return;
+        looking = true; looked = at;
+        new Thread(() -> {
+            java.util.List<PublicRooms.Room> all = null; String why = "";
+            try { all = WifiSession.publicRooms(this); } catch (java.io.IOException e) { why = String.valueOf(e.getMessage()); }
+            final java.util.List<PublicRooms.Room> now = all; final String say = why;
+            ui.post(() -> {
+                looking = false;
+                rooms = now; roomsWhy = say;
+                StringBuilder k = new StringBuilder(say);
+                if (now != null) for (PublicRooms.Room r : now) k.append(r.code, 7, 15).append(r.edition).append(r.playing).append(r.players);
+                roomsKey = k.toString();
+                refresh();
+            });
+        }, "public-list").start();
     }
     private void refresh() {
         if (isFinishing() || isDestroyed()) return;
@@ -116,7 +141,7 @@ public final class WifiActivity extends Activity {
             else if (!answered && !s.busy() && s.lostSince == 0) { answered = true; play(s); }
             if (s.host()) for (LanRoom.Player p : s.room.players()) if (p.asked && asking.add(p.name)) computer(s, p.name);
         }
-        String now = (s == null ? "none" : s.json() + s.over + (s.lostSince != 0) + s.busy() + (s.host() ? s.room.computers() + s.room.code().substring(0, 4) + (s.room.codeLeft() == 0 ? "|out" : "") : "")) + scanning + working + said;
+        String now = (s == null ? "none" : s.json() + s.over + (s.lostSince != 0) + s.busy() + (s.host() ? s.room.computers() + s.room.code().substring(0, 4) + (s.room.codeLeft() == 0 ? "|out" : "") : "")) + scanning + working + said + (s == null || s.open ? roomsKey : "");
         if (now.equals(drawn) || !front) return;
         drawn = now;
         build(s);
@@ -175,6 +200,18 @@ public final class WifiActivity extends Activity {
             requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, NOTICE); // the room works without it too
     }
     private void open() { notice(); work(() -> WifiSession.open(this)); }
+    /** Into the public server; before the first time, what that means. room: that one; null: wherever there are people. */
+    private void enter(PublicRooms.Room room) {
+        Work go = room == null ? () -> WifiSession.enter(this) : () -> WifiSession.enter(this, room);
+        Runnable in = () -> { notice(); looked = -60_000; work(go); };
+        if (WifiSession.publicOk(this)) { in.run(); return; }
+        new Popup(this).setTitle(L.t("الخادم العام", "Public server"))
+            .setMessage(L.t("ستلعب مع أشخاص لا تعرفهم. يظهر اسمك لكل من يفتح هذه الصفحة. تتصل الأجهزة مباشرة ببعضها، فيمكن لمن معك في الغرفة معرفة عنوان الإنترنت (IP) الخاص بك. لا تستعمل اسمك الحقيقي.",
+                "You will play with people you do not know. Your name is shown to everyone who opens this page. The devices connect directly to each other, so those in your room can learn your internet address (IP). Do not use your real name.")
+                + "\n\n" + L.t("اسمك: ", "Your name: ") + L.ltr(WifiSession.playerName(this)))
+            .setPositiveButton(L.t("موافق، أدخلني", "I understand, enter"), (d, w) -> { try { WifiSession.publicAgreed(this); } catch (Exception e) { WifiSession.log("not remembered: " + e.getClass().getSimpleName()); } in.run(); })
+            .setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
     private void openFar() { notice(); work(() -> WifiSession.openFar(this)); }
     private void join(String text) {
         WifiClient.Link l = WifiClient.Link.of(text);
@@ -274,7 +311,7 @@ public final class WifiActivity extends Activity {
         page.setPadding(dp(20), dp(12), dp(20), dp(20));
         scroll.addView(page);
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        TextView head = text((s != null && s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
+        TextView head = text((s != null && s.open ? L.t("الخادم العام", "Public server") : s != null && s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
         Look.title(head);
         if (!said.isEmpty()) text(said, 14, Look.WARN);
         if (working) text(L.t("لحظة…", "One moment…"), 14, Look.SKY);
@@ -286,6 +323,12 @@ public final class WifiActivity extends Activity {
             text(L.t("سباق مع أصدقاء على شبكة الواي فاي نفسها، دون إنترنت ودون خادم عام.", "Race friends on the same Wi-Fi, without the internet and without a public server."), 14, Look.WHITE);
             if (g.ready()) text(L.t("اسمك: ", "Your name: ") + L.ltr(WifiSession.playerName(this)) + "  ·  " + GameInfo.regionArabic(g.region) + " " + L.ltr(g.version), 13, Look.GREY);
             else text(g.problem, 14, Look.WARN);
+        });
+        if (WifiSession.relay(this, null) != null) panel(() -> {
+            text(L.t("الخادم العام (تجربة)", "Public server (trial)"), 17, Look.GOLD);
+            text(L.t("العب مع أي شخص متصل، دون رمز.", "Play with anyone who is online, without a code."), 13, Look.GREY);
+            others(g, null);
+            big(L.t("ادخل الخادم العام", "Enter the public server"), v -> enter(null)).setEnabled(g.ready() && !working);
         });
         Button a = big(L.t("إنشاء غرفة", "Create room"), v -> open()), b = big(L.t("الانضمام بمسح الرمز", "Join: scan the code"), v -> scan(true));
         a.setEnabled(g.ready() && !working); b.setEnabled(g.ready() && !working);
@@ -303,6 +346,20 @@ public final class WifiActivity extends Activity {
         });
         a.requestFocus();
     }
+    /** The rooms of the public server, with the people in them. but: the one this player is in. */
+    private void others(GameInfo g, WifiSession in) {
+        java.util.List<PublicRooms.Room> some = new java.util.ArrayList<>();
+        if (rooms != null) for (PublicRooms.Room r : rooms) if (r.edition.equals(g.title) && r.build.equals(WifiSession.FAR_BUILD) && (in == null || !r.link.sameRoom(in.secret))) some.add(r);
+        if (in == null) {
+            if (rooms == null) text(roomsWhy.isEmpty() ? L.t("نبحث عن المتصلين…", "Looking for people…") : roomsWhy, 14, roomsWhy.isEmpty() ? Look.GREY : Look.WARN);
+            else text(some.isEmpty() ? L.t("لا يوجد أحد الآن. ادخل وانتظر، وسيراك من يأتي بعدك.", "Nobody is here now. Enter and wait: whoever comes next will see you.")
+                : L.t("المتصلون الآن: ", "Online now: ") + L.ltr("" + PublicRooms.people(rooms, g.title, WifiSession.FAR_BUILD)), 15, some.isEmpty() ? Look.GREY : Look.WHITE);
+        }
+        for (PublicRooms.Room r : some) {
+            text((r.playing ? "🏁 " : "● ") + L.ltr(r.players.size() + "/" + LanRoom.MAX) + "  " + L.ltr(String.join(", ", r.players)) + (r.playing ? L.t(" · في اللعبة", " · in the game") : ""), 14, Look.WHITE);
+            if (some.size() > 1 || in != null) button(L.t("انضم إليهم", "Join them"), v -> enter(r)).setEnabled(!working && r.players.size() < LanRoom.MAX && (in == null || !in.host() || in.room.players().size() == 1)); // a host would close its room on the others
+        }
+    }
     private void scanner() {
         text(L.t("وجّه الكاميرا إلى الرمز على شاشة المضيف.", "Point the camera at the code on the host's screen."), 14, Look.WHITE);
         camera = new WifiCamera(this, t -> { if (scanning) join(t); }, () -> { scanning = false; said = L.t("تعذر فتح الكاميرا.", "The camera could not be opened."); refresh(); });
@@ -314,6 +371,7 @@ public final class WifiActivity extends Activity {
     private void room(WifiSession s) {
         if (!s.over.isEmpty()) {
             panel(() -> text(WifiSession.why(s.over), 16, Look.WARN));
+            if (s.open) big(L.t("ادخل الخادم العام", "Enter the public server"), v -> enter(null)).setEnabled(!working);
             big(L.t("حسنًا", "OK"), v -> leave()).requestFocus();
             return;
         }
@@ -330,18 +388,40 @@ public final class WifiActivity extends Activity {
         Map<String, Object> room = MiniJson.object(MiniJson.parse(s.json()));
         boolean started = MiniJson.text(room, "state").equals("started");
         page = s.host() ? then : first;
-        panel(() -> players(room, s.name));
+        panel(() -> players(room, s));
+        if (s.open) { everyone(s, first, then); page = outer; return; }
         if (s.host()) { page = first; if (!started) panel(() -> code(s)); else panel(this::steps); page = then; hostButtons(s, room, started); }
         else { page = then; if (started) panel(this::steps); guestButtons(s, room, started); }
         page = outer;
     }
-    private void players(Map<String, Object> room, String me) {
+    /** A public room: no code, nobody to wait for. */
+    private void everyone(WifiSession s, LinearLayout first, LinearLayout then) {
+        page = then;
+        again(s);
+        panel(() -> {
+            text(L.t("داخل اللعبة", "In the game"), 17, Look.GOLD);
+            text(L.t("Online ← Matchmaking، ثم اختر نوع السباق و Confirm. كل من يفعل ذلك في هذه الغرفة يلتقي في ردهة واحدة، ويبدأ السباق وحده من لاعبين فأكثر.", "Online → Matchmaking, then choose the kind of race and Confirm. All in this room who do so meet in one lobby, and the race starts by itself from two players on."), 14, Look.WHITE);
+            text(L.t("إن كان الآخرون في سباق فانتظر في شاشة البحث: تنضم إليهم بعده.", "If the others are racing, stay on the search screen: you join them afterwards."), 13, Look.GREY);
+        });
+        if (s.host()) {
+            text(L.t("هاتفك يستضيف هذه الغرفة: إن غادرتها انتهت عند الجميع.", "Your phone hosts this room: if you leave, it ends for everyone."), 13, Look.GREY);
+            button(L.t("الحواسيب: ", "Computers: ") + computers(s.room.computers()), v -> chooseComputers(s));
+        }
+        button(L.t("مغادرة الغرفة", "Leave the room"), v -> onBackPressed());
+        if (rooms == null || rooms.size() < 2) return;
+        page = first;
+        panel(() -> { text(L.t("غرف أخرى", "Other rooms"), 17, Look.GOLD); others(GameInfo.read(this), s); });
+    }
+    private void players(Map<String, Object> room, WifiSession s) {
+        String me = s.name;
         java.util.List<Object> all = MiniJson.array(room.get("players"));
         text(L.t("اللاعبون ", "Players ") + L.ltr(all.size() + "/" + LanRoom.MAX), 17, Look.GOLD);
         for (Object x : all) {
             Map<String, Object> p = MiniJson.object(x);
             String name = MiniJson.text(p, "name");
             boolean ready = Boolean.TRUE.equals(p.get("ready")), game = Boolean.TRUE.equals(p.get("playing"));
+            if (s.open) { text((game ? "🏁 " : "● ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
+                + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : ""), 15, Look.WHITE); continue; }
             text((game ? "🏁 " : ready ? "✔ " : "… ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
                 + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : ready ? L.t(" · جاهز", " · ready") : L.t(" · ليس جاهزًا بعد", " · not ready yet")), 15, game || ready ? Look.GOOD : Look.WHITE);
         }

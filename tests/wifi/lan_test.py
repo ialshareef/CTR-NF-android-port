@@ -108,7 +108,7 @@ class Player:
             if not n: continue
             f = s.recv(n); assert sha1(s.sm, h + f[:-8])[:8] == f[-8:], 'bad server MAC'
             pt = aes(s.sa, f[6:22], f[22:-8], 0); ln, = struct.unpack('<I', pt[:4])
-            if pt[4] != 1: s.pushed = getattr(s, 'pushed', []) + [pt[4]]; continue
+            if pt[4] != 1: s.pushed = getattr(s, 'pushed', []) + [pt[5:5 + ln]]; continue
             r = pt[5:5 + ln]; err, = struct.unpack('<I', r[10:14])
             return err, r[14:]
     def udp(s):
@@ -188,5 +188,24 @@ r = carried(A, 194, b'http://abtesting/v2/users/psn-1/enrollments/?c=1'); check(
 r = carried(A, 193, b'https://objectstore/v1/x'); check('no such online file: 404', b'\x10\x94\x03\x1a' in r)
 st, r = web('GET', '/ryunet/friends?name=mp_test_a', A.key); check('friends: the others in this Wi-Fi room', st == 200 and ' mp_test_b\n' in r and 'mp_test_a' not in r, r.strip().replace('\n', ' | '))
 st, r = web('GET', '/ryunet/friends?name=mp_test_a'); check('friends: not without proof', st == 403)
+# --- the game's Matchmaking: whoever searches first opens a lobby, the next one is sent to it; what the server says by itself comes as kind 2
+import re
+def told(p, wait=.6):
+    time.sleep(wait); p.pushed = []; p.task(12, 6); return [(struct.unpack('<I', x[x.index(b'\x08') + 1:][:4])[0], x) for x in p.pushed]
+def search(p):
+    listen = json.dumps({'listen_server': {'local_address': 'QUJD', 'security_id': 'aWQ=', 'security_key': 'a2V5', 'nat': 1}})
+    e1, _ = p.task(145, 2, Buf().str(listen).b); e2, r = p.task(145, 3); q = json.dumps({'members': [p.id], 'tokens': [p.id], 'ruleset_payload': {'filter': {'matchmaking_version': 200, 'playlist_id': 0}}})
+    e3, s = p.task(145, 18, Buf().str(q).b); return e1 == e2 == e3 == 0 and struct.pack('<Q', p.id) in r, s[-8:]
+def front(opened): return json.dumps({'update_id': 1, 'lobby_open': opened, 'player_state': {str(A.id): 2}, 'listen_server': {'host_address': 'QUJD', 'host_player_id': A.id}})
+lobby_of = lambda x: struct.unpack('<Q', x[x.index(b'\x0a', x.index(b'\x0a') + 9) + 1:][:8])[0]
+good, mine = search(A); t = told(A); check('matchmaking: the first one opens a lobby', good and [e for e, _ in t] == [2005] and mine in t[0][1] and str(A.id).encode() in t[0][1], [e for e, _ in t])
+L = lobby_of(t[0][1]); good, his = search(B); check('the next one waits until the lobby stands', good and told(B) == [])
+A.task(145, 15, Buf().u64(L).u64(1).str(front(True)).b); t = told(B); check('then joins it, with the host\'s address and keys', [e for e, _ in t] == [2001] and lobby_of(t[0][1]) == L and b'QUJD' in t[0][1] and b'a2V5' in t[0][1] and str(B.id).encode() in t[0][1], [e for e, _ in t])
+t = told(A, .1); check('the host hears of it', t and t[-1][0] == 2006 and str(B.id).encode() in t[-1][1], [e for e, _ in t])
+B.task(145, 15, Buf().u64(L).u64(1).str(front(False)).b); B.task(145, 10, Buf().u64(L).b); search(B); t = told(B); check('only the host may close its lobby', [e for e, _ in t][-1:] == [2001], [e for e, _ in t])
+B.task(145, 10, Buf().u64(L).b); A.task(145, 15, Buf().u64(L).u64(2).str(front(False)).b); time.sleep(.3); told(B, .1); search(B); check('who comes during a race waits', told(B) == [])
+A.task(145, 15, Buf().u64(L).u64(3).str(front(True)).b); t = told(B); check('and joins after it', [e for e, _ in t] == [2001] and lobby_of(t[0][1]) == L, [e for e, _ in t])
+A.task(145, 10, Buf().u64(L).b); t = told(B); check('the host gone: its lobby is over', [e for e, _ in t][-1:] == [2007], [e for e, _ in t])
+search(B); t = told(B); check('and the other opens one', [e for e, _ in t][-1:] == [2005], [e for e, _ in t]); B.task(145, 8, Buf().u64(1).b)
 for p in (A, B): p.n.runtime_net_socket_close(p.fd); p.n.runtime_net_socket_close(p.u)
 bad = [n for n, ok in results if not ok]; print(f'{len(results) - len(bad)} of {len(results)} checks passed'); sys.exit(bool(bad))

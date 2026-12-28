@@ -48,12 +48,16 @@ final class LanRoom {
     void whenChanged(Runnable r) { changed = r; }
     private static String id(String name) { return name.toLowerCase(Locale.ROOT); }
 
+    private boolean everyone;
+    /** A public room: its code does not run out, and one may join at any time, also while others race. */
+    synchronized void everyone() { everyone = true; }
+    synchronized boolean forEveryone() { return everyone; }
     synchronized String newCode() { code = LanWire.random(16); codeUntil = clock.getAsLong() + JOIN_MS; return LanWire.hex(code); }
     synchronized String code() { return LanWire.hex(code); }
     synchronized long codeLeft() { return closed ? 0 : Math.max(0, codeUntil - clock.getAsLong()); }
     synchronized byte[] codeKey() throws Refused {
         if (closed) throw new Refused("closed");
-        if (clock.getAsLong() >= codeUntil) throw new Refused("expired");
+        if (!everyone && clock.getAsLong() >= codeUntil) throw new Refused("expired");
         return code.clone();
     }
     /** true once for each word of a proof: the same request sent again by someone who listened is refused. */
@@ -83,7 +87,7 @@ final class LanRoom {
         byte[] k = codeKey();
         if (!this.edition.equals(edition)) throw new Refused("edition");
         if (!this.build.equals(build)) throw new Refused("version");
-        if (started) throw new Refused("started");
+        if (started && !everyone) throw new Refused("started");
         sweep();
         if (players.size() >= MAX) throw new Refused("full");
         String name = free(gameName(wanted));

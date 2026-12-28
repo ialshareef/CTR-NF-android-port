@@ -30,6 +30,7 @@ final class WifiClient {
         @Override public String toString() {
             return (secret == null ? MARK : FAR) + Base64.getUrlEncoder().withoutPadding().encodeToString(LanWire.join(secret == null ? host.getAddress() : secret, new byte[] {(byte) (port >> 8), (byte) port}, code, print)) + (service == null ? "" : "@" + service);
         }
+        boolean sameRoom(byte[] other) { return secret != null && Arrays.equals(secret, other); }
         /** null: no code of this app's rooms, or one that leads off the private network. */
         static Link of(String text) {
             text = text == null ? "" : text.trim();

@@ -398,10 +398,12 @@ final class LanServer implements AutoCloseable {
                     byte[] m = LanWire.open(keys.clientMac, keys.clientKey, ++got, frame());
                     room.seen(player, null);
                     if ((m[0] & 0xff) != 0x86 || m.length < 2) continue;
+                    synchronized (this) { // a message of the server's own must not come between an answer and its number
                     byte[] a;
                     try { a = task(m[1] & 0xff, java.util.Arrays.copyOfRange(m, 2, m.length)); }
                     catch (IllegalArgumentException e) { log.line("service " + (m[1] & 0xff) + ": " + e.getMessage() + (trace ? " in " + LanWire.hex(java.util.Arrays.copyOfRange(m, 2, m.length)) : "")); a = result(0, 0, 0); }
                     write(LanWire.seal(keys.serverMac, keys.serverKey, ++sent, 1, a));
+                    }
                 }
             } catch (java.io.EOFException | java.net.SocketException e) { if (!stopped) log.line("left the game: " + player.name); }
             finally {
@@ -409,6 +411,7 @@ final class LanServer implements AutoCloseable {
                     room.seen(player, null); // first: who has just left the game is not one that went silent
                     room.playing(player, false);
                     synchronized (rooms) { rooms.values().removeIf(x -> x.owner == player.account); }
+                    matched.gone(this, true);
                 }
             }
         }
@@ -434,6 +437,7 @@ final class LanServer implements AutoCloseable {
                 return result(task, 0, found.size(), found.toArray(new byte[0][]));
             }
             if (service == 138) return matches(task, a);
+            if (service == 145) return search(task, a);
             if (args.length > 7 && args[2] == 23) return carried(service, task, java.util.Arrays.copyOfRange(args, 8, args.length));
             if (trace) log.line("service " + service + " task " + task + ": " + LanWire.hex(a.rest()));
             return result(task, 0, 0);
@@ -467,6 +471,28 @@ final class LanServer implements AutoCloseable {
                 at += n;
             }
             return "?";
+        }
+
+        private synchronized void push(int event, LanWire.Out fields) {
+            try { write(LanWire.seal(keys.serverMac, keys.serverKey, ++sent, 2, LanWire.join(new LanWire.Out().u32(event).bytes(), fields.bytes()))); }
+            catch (Exception e) { log.line("not told: " + player.name + ": " + e); }
+        }
+        /** The game's Matchmaking: it leaves its own address (2), takes a word for itself (3) and searches (18). Whom it plays with
+         *  is told later, in a message of its own (Match). */
+        private byte[] search(int task, LanWire.In a) {
+            if (task == 2) { matched.about(this, a.text()); return result(task, 0, 0); }
+            if (task == 3) return result(task, 0, 1, new LanWire.Out().u64(player.account).bytes());
+            if (task == 18) return result(task, 0, 1, new LanWire.Out().u64(matched.search(this, a.text())).bytes());
+            if (task == 15) {
+                long id = a.u64(), version = a.u64();
+                String front = a.text();
+                if (trace) log.line("lobby of " + player.name + ": " + id + " " + version + " " + front + " then " + LanWire.hex(a.rest()));
+                matched.described(this, id, front);
+                return result(task, 0, 1, new LanWire.Out().u64(1).bytes());
+            }
+            if (task == 8 || task == 10) { long id = a.u64(); if (trace) log.line((task == 8 ? "search ended by " : "lobby left by ") + player.name + " " + id); matched.gone(this, task == 10); return result(task, 0, 0); }
+            if (trace) log.line("search " + task + " of " + player.name + ": " + LanWire.hex(a.rest()));
+            return result(task, 0, 0);
         }
 
         /** The game's list of rooms: it reserves an id, describes its room, renews the number of players, closes it, and looks
@@ -515,6 +541,111 @@ final class LanServer implements AutoCloseable {
     }
     /** Also logs what the game asks for and does not get. For tests: the fields may hold names. */
     volatile boolean trace;
+
+    private final Match matched = new Match();
+    /** Who plays with whom in the game's Matchmaking: whoever searches first opens a lobby, the next ones are sent to it. */
+    private final class Match {
+        private final class Lobby {
+            final long id = 1 + (java.nio.ByteBuffer.wrap(LanWire.random(8)).getLong() >>> 12), since = System.currentTimeMillis() / 1000;
+            final Map<Long, Long> members = new java.util.LinkedHashMap<>(); // account -> its search
+            long host, version = 1, playlist; String front; boolean open = true;
+        }
+        private final Map<Long, Map<String, Object>> about = new HashMap<>();
+        private final Map<Long, Lobby> lobbies = new java.util.LinkedHashMap<>();
+        private final Map<Long, long[]> waiting = new java.util.LinkedHashMap<>(); // account -> search, playlist
+
+        synchronized void about(Link l, String text) { about.put(l.player.account, MiniJson.object(MiniJson.parse(text))); }
+        private Map<String, Object> listen(long account) { return MiniJson.object(about.getOrDefault(account, new HashMap<>()).get("listen_server")); }
+
+        synchronized long search(Link l, String text) {
+            if (trace) log.line("search of " + l.player.name + ": " + text);
+            Map<String, Object> q = MiniJson.object(MiniJson.parse(text));
+            long id = 1 + (java.nio.ByteBuffer.wrap(LanWire.random(8)).getLong() >>> 12);
+            List<Runnable> say = leave(l.player.account);
+            waiting.put(l.player.account, new long[] {id, MiniJson.number(MiniJson.object(MiniJson.object(q.get("ruleset_payload")).get("filter")), "playlist_id", 0)});
+            threads.execute(() -> { for (Runnable r : say) r.run(); pair(); });
+            return id;
+        }
+        private void pair() {
+            List<Runnable> say = new ArrayList<>();
+            synchronized (this) {
+                for (java.util.Iterator<Map.Entry<Long, long[]>> i = waiting.entrySet().iterator(); i.hasNext(); ) {
+                    Map.Entry<Long, long[]> w = i.next();
+                    long who = w.getKey(), search = w.getValue()[0], playlist = w.getValue()[1];
+                    Link l = links.get(who);
+                    if (l == null) { i.remove(); continue; }
+                    Lobby to = null; boolean opening = false, racing = false;
+                    for (Lobby x : lobbies.values()) if (x.playlist == playlist && x.members.size() < LanRoom.MAX) { if (!x.open) racing = true; else if (x.front == null) opening = true; else { to = x; break; } }
+                    // its host is just opening it, or all others race and one alone would wait in a lobby of its own: described() and gone() pair again
+                    if (to == null && (opening || racing && waiting.size() == 1)) continue;
+                    i.remove();
+                    if (to == null) {
+                        Lobby n = new Lobby();
+                        n.host = who; n.playlist = playlist; n.members.put(who, search);
+                        lobbies.put(n.id, n);
+                        String front = first(n), back = back(n);
+                        say.add(() -> { log.line("matchmaking: " + l.player.name + " opens a lobby"); l.push(2005, new LanWire.Out().u64(search).u64(n.id).u64(n.version).text(front).text(back)); });
+                    } else {
+                        to.members.put(who, search); ++to.version;
+                        long id = to.id; String front = to.front, back = back(to);
+                        say.add(() -> { log.line("matchmaking: " + l.player.name + " joins a lobby"); l.push(2001, new LanWire.Out().u64(search).u64(id).text(front).text(back)); });
+                        tell(to, who, say);
+                    }
+                }
+            }
+            for (Runnable r : say) r.run();
+        }
+        /** Everyone else in the lobby hears how it is now. */
+        private void tell(Lobby x, long but, List<Runnable> say) {
+            String front = x.front == null ? first(x) : x.front, back = back(x);
+            long version = x.version;
+            for (long m : x.members.keySet()) { Link l = links.get(m); if (m != but && l != null) say.add(() -> l.push(2006, new LanWire.Out().u64(x.id).u64(version).text(front).text(back))); }
+        }
+        void described(Link l, long id, String front) {
+            synchronized (this) {
+                Lobby x = lobbies.get(id);
+                if (x == null || x.host != l.player.account) return;
+                x.front = front;
+                x.open = !Boolean.FALSE.equals(MiniJson.object(MiniJson.parse(front)).get("lobby_open"));
+            }
+            threads.execute(() -> { List<Runnable> say = new ArrayList<>(); synchronized (this) { Lobby x = lobbies.get(id); if (x != null) { ++x.version; tell(x, l.player.account, say); } } for (Runnable r : say) r.run(); pair(); });
+        }
+        void gone(Link l, boolean left) {
+            List<Runnable> say = new ArrayList<>();
+            synchronized (this) { waiting.remove(l.player.account); if (left) say = leave(l.player.account); }
+            List<Runnable> all = say;
+            if (!stopped) threads.execute(() -> { for (Runnable r : all) r.run(); pair(); });
+        }
+        private List<Runnable> leave(long who) {
+            List<Runnable> say = new ArrayList<>();
+            for (java.util.Iterator<Lobby> i = lobbies.values().iterator(); i.hasNext(); ) {
+                Lobby x = i.next();
+                if (x.members.remove(who) == null) continue;
+                ++x.version;
+                if (x.members.isEmpty() || x.host == who) {
+                    for (long m : x.members.keySet()) { Link l = links.get(m); if (l != null) say.add(() -> l.push(2007, new LanWire.Out().u64(x.id).text("host left"))); }
+                    i.remove();
+                } else tell(x, who, say);
+            }
+            return say;
+        }
+
+        private String first(Lobby x) {
+            StringBuilder p = new StringBuilder();
+            for (long m : x.members.keySet()) p.append(p.length() == 0 ? "" : ",").append('"').append(m).append("\":0");
+            return "{\"update_time\":" + x.since + ",\"update_id\":" + x.version + ",\"lobby_open\":true,\"lobby_open_for_pres_join\":true,\"player_state\":{" + p
+                + "},\"listen_server\":{\"host_address\":" + LanWire.json(MiniJson.text(listen(x.host), "local_address")) + ",\"host_player_id\":" + x.host
+                + "},\"team_balance\":{\"can_change_teams\":false},\"ruleset_payload\":{\"is_merge_src\":false,\"is_merge_dst\":false}}";
+        }
+        private String back(Lobby x) {
+            StringBuilder p = new StringBuilder();
+            for (long m : x.members.keySet()) p.append(p.length() == 0 ? "" : ",").append('"').append(m).append("\":\"expected\"");
+            Map<String, Object> h = listen(x.host);
+            return "{\"update_id\":" + x.version + ",\"update_time\":" + System.currentTimeMillis() / 1000 + ",\"lobby_id\":" + x.id + ",\"create_time\":" + x.since + ",\"players\":{" + p
+                + "},\"dtls\":{\"security_id\":" + LanWire.json(MiniJson.text(h, "security_id")) + ",\"security_key\":" + LanWire.json(MiniJson.text(h, "security_key"))
+                + "},\"ruleset_payload\":{\"filter\":{\"playlist_id\":" + x.playlist + "}}}";
+        }
+    }
 
     // ---- which address am I seen at, and the introduction ----
     private void introductions() {

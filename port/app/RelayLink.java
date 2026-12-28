@@ -157,6 +157,10 @@ final class RelayLink implements AutoCloseable {
     private static void run(String name, Runnable r) { Thread t = new Thread(r, name); t.setDaemon(true); t.start(); }
     private static void shut(java.io.Closeable c) { if (c != null) try { c.close(); } catch (IOException ignored) { } }
     boolean connected() { return out != null; }
+    /** How often the relay was reached: what it was told before the last time, it has forgotten. */
+    volatile int lines;
+    /** The host's word to the relay itself (a public room). Not on the UI thread. */
+    void say(String text) throws IOException { OutputStream o = out; if (o == null) throw new IOException("not connected"); frame(o, 1, text.getBytes(StandardCharsets.US_ASCII)); }
     /** Given up: a minute without the relay, or it no longer knows the room. */
     boolean over() { return stopped; }
 
@@ -212,7 +216,7 @@ final class RelayLink implements AutoCloseable {
             int k = text && w.length == 2 && w[0].equals("me") && w[1].matches("[1-8]") ? Integer.parseInt(w[1]) : 0;
             if (k == 0 || host != (k == 1) || had != 0 && k != had) throw new IOException("the relay gave no place");
             s.setSoTimeout(45_000); // a ping goes out every 15 seconds, so silence means the line is dead
-            line = s; out = s.getOutputStream(); had = k;
+            line = s; out = s.getOutputStream(); had = k; lines++;
             if (stopped) throw new IOException("closed");
             return k;
         } catch (IOException | RuntimeException e) { shut(s); throw e; }

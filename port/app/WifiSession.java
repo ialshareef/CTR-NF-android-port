@@ -49,6 +49,9 @@ final class WifiSession {
     /** The relay's address where it is not the app's own; it goes into the room's code. */
     String service;
     private long told;
+    /** A public room: on the relay's list, joined without a code, and everyone opens the game when they like. */
+    boolean open;
+    private String card = ""; private long carded; private int line;
     /** Why the room is over ("" while it is not): closed, gone, lost, moved, error. */
     volatile String over = "";
     /** Since when the host (or, for the host, the Wi-Fi) is out of reach; 0: it is not. uptime ms. */
@@ -152,11 +155,62 @@ final class WifiSession {
         catch (java.net.BindException e) { throw new IOException(L.t("يوجد تطبيق آخر يستعمل منافذ الغرفة على هذا الهاتف. أغلقه وحاول مجددًا.", "Another app on this phone uses the room's ports. Close it and try again.")); }
         catch (IOException e) { log("relay: " + e); throw new IOException(L.t("تعذر الوصول إلى الخدمة. تحقق من الإنترنت.", "The service could not be reached. Check the internet connection.")); }
     }
-    static synchronized WifiSession openFar(Context c) throws Exception {
+    // ---- the public server ----
+    private static final String PUBLIC_OK = "public_ok"; // the player was told what a public room means
+    static boolean publicOk(Context c) { return Mods.load(Launcher.appState(c)).getProperty(PUBLIC_OK, "0").equals("1"); }
+    static void publicAgreed(Context c) throws Exception { Properties p = Mods.load(Launcher.appState(c)); p.setProperty(PUBLIC_OK, "1"); Mods.store(Launcher.appState(c), p); }
+    /** The public rooms now, always at the app's own relay. */
+    static List<PublicRooms.Room> publicRooms(Context c) throws IOException {
+        java.net.URI at = relay(c, null);
+        if (at == null) throw new IOException(L.t("لا تدعم هذه النسخة غرف الإنترنت.", "This version has no internet rooms."));
+        try { return PublicRooms.fetch(at); }
+        catch (PublicRooms.Busy e) { throw new IOException(L.t("الخدمة مزدحمة أو انتهت حصتها اليوم. حاول لاحقًا، أو العبوا على الواي فاي نفسه.", "The service is busy or its share for today is used up. Try again later, or race on the same Wi-Fi.")); }
+        catch (IOException e) { log("public list: " + e); throw new IOException(L.t("تعذر الوصول إلى الخدمة. تحقق من الإنترنت.", "The service could not be reached. Check the internet connection.")); }
+    }
+    /** To the others: into the fullest public room with a free place, or into a new one that is then listed. */
+    static synchronized WifiSession enter(Context c) throws Exception {
+        leave();
+        String title = GameInfo.read(c).title;
+        int tries = 0;
+        for (PublicRooms.Room r : PublicRooms.fitting(publicRooms(c), title, FAR_BUILD)) {
+            if (++tries > 3) break;
+            try { return joinFar(c, r.link, true); } catch (WifiClient.No | IOException e) { log("public room " + tries + ": " + e.getMessage()); } // full or closed meanwhile
+        }
+        WifiSession mine = openFar(c, true);
+        String code = mine.code();
+        for (int i = 0; i < 4; i++) { // did somebody else open one at the same moment?
+            SystemClock.sleep(700);
+            List<PublicRooms.Room> all;
+            try { all = publicRooms(c); } catch (IOException e) { break; }
+            if (!PublicRooms.lists(all, code)) continue;
+            PublicRooms.Room r = PublicRooms.older(all, code, title, FAR_BUILD);
+            if (r == null || mine.room.players().size() > 1) return mine;
+            leave();
+            try { return joinFar(c, r.link, true); } catch (WifiClient.No | IOException e) { log("the older public room: " + e.getMessage()); return openFar(c, true); }
+        }
+        return mine;
+    }
+    static synchronized WifiSession enter(Context c, PublicRooms.Room r) throws Exception { leave(); return joinFar(c, r.link, true); }
+    private String code() throws LanRoom.Refused { return new WifiClient.Link(place.address, server.httpPort, room.codeKey(), WifiClient.print(server.modulus()), secret, service).toString(); }
+    /** The host's: keeps the relay's list true. */
+    private void list() {
+        if (!open || !host() || !relay.connected()) return;
+        try {
+            String now = PublicRooms.card(room, code());
+            long at = SystemClock.elapsedRealtime();
+            if (now.equals(card) && line == relay.lines && at - carded < 60_000) return;
+            relay.say(now);
+            card = now; line = relay.lines; carded = at;
+        } catch (IOException | LanRoom.Refused e) { log("not listed: " + e.getMessage()); }
+    }
+
+    static synchronized WifiSession openFar(Context c) throws Exception { return openFar(c, false); }
+    private static WifiSession openFar(Context c, boolean open) throws Exception {
         leave();
         String title = GameInfo.read(c).title;
         LanRoom r = new LanRoom(playerName(c), title, FAR_BUILD, SystemClock::elapsedRealtime);
         r.computers(computers(c));
+        if (open) r.everyone();
         java.security.KeyPair k = LanWire.newKey();
         Place p = far();
         LanServer s;
@@ -164,13 +218,15 @@ final class WifiSession {
         catch (java.net.BindException e) { s = new LanServer(r, p.address, p.prefix, 0, LanServer.LOBBY, k, WifiSession::log); }
         byte[] secret = LanWire.random(16);
         RelayLink l;
-        String service = service(c);
+        String service = open ? null : service(c);
         try { l = reach(c, service, secret, true, s.httpPort); } catch (IOException e) { s.close(); throw e; }
         WifiSession far = new WifiSession(c, p, title, r.host().name, r, s, null, l, secret);
         far.service = service;
+        far.open = open;
+        far.list();
         return far.begin();
     }
-    private static WifiSession joinFar(Context c, WifiClient.Link to) throws Exception {
+    private static WifiSession joinFar(Context c, WifiClient.Link to, boolean open) throws Exception {
         String title = GameInfo.read(c).title;
         RelayLink l = reach(c, to.service, to.secret, false, to.port);
         try {
@@ -178,12 +234,13 @@ final class WifiSession {
             WifiSession s = new WifiSession(c, far(), title, w.name, null, null, w, l, to.secret);
             s.shown = w.room;
             s.service = to.service;
+            s.open = open;
             return s.begin();
         } catch (Exception e) { l.close(); throw e; }
     }
     static synchronized WifiSession join(Context c, WifiClient.Link l) throws Exception {
         leave();
-        if (l.secret != null) return joinFar(c, l);
+        if (l.secret != null) return joinFar(c, l, false);
         Place p = place(c);
         if (p == null) throw new IOException(L.t("لا توجد شبكة واي فاي. اتصل بالشبكة نفسها التي عليها المضيف.", "No Wi-Fi. Connect to the same network as the host."));
         String title = GameInfo.read(c).title;
@@ -277,6 +334,7 @@ final class WifiSession {
         if (host()) {
             room.sweep();
             room.playing(room.host(), game);
+            list();
             reached = here();
             Place now = reached || relay != null ? null : place(app);
             if (now != null && !now.address.equals(place.address)) why = "moved"; // the code and every guest have the old address
@@ -425,7 +483,7 @@ final class WifiSession {
             case "full": return L.t("الغرفة ممتلئة (8 لاعبين).", "The room is full (8 players).");
             case "started": return L.t("بدأ السباق. انتظر حتى يعود المضيف إلى الغرفة.", "The race has begun. Wait until the host is back in the room.");
             case "closed": return L.t("أغلق المضيف الغرفة.", "The host closed the room.");
-            case "gone": return L.t("لم تعد في الغرفة. امسح الرمز مرة أخرى.", "You are no longer in the room. Scan the code again.");
+            case "gone": if (current != null && current.open) return L.t("لم تعد في هذه الغرفة. ادخل الخادم العام مرة أخرى.", "You are no longer in this room. Enter the public server again."); return L.t("لم تعد في الغرفة. امسح الرمز مرة أخرى.", "You are no longer in the room. Scan the code again.");
             case "lost": return L.t("انقطع الاتصال أكثر من دقيقتين.", "The connection was lost for more than two minutes.");
             case "moved": return L.t("تغيّرت شبكة الواي فاي. افتح غرفة جديدة.", "The Wi-Fi has changed. Open a new room.");
             default: return L.t("رد غير متوقع من المضيف.", "An unexpected answer from the host.");
