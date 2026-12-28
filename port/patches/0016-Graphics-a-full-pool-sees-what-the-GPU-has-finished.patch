@@ -9,8 +9,6 @@ for as long as frames were shown: about 60 MiB of memory in ten minutes at 60 fr
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_resource_pool.cpp
 index 157d282..d7cf16d 100644
@@ -25,3 +23,5 @@ index 157d282..d7cf16d 100644
                                           std::size_t end) -> std::optional<std::size_t> {
          for (std::size_t iterator = begin; iterator < end; ++iterator) {
              if (gpu_tick >= ticks[iterator]) {
+-- 
+2.43.0

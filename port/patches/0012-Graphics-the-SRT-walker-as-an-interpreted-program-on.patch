@@ -5,10 +5,6 @@ Subject: [PATCH] Graphics: the SRT walker as an interpreted program on ARM64
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- .../passes/flatten_extended_userdata_pass.cpp | 387 +++++++++++++++---
- gpu/shadps4/shader_recompiler/ir/passes/srt.h |  23 ++
- .../vk_pipeline_serialization.cpp             |  17 +-
- 3 files changed, 377 insertions(+), 50 deletions(-)
 
 diff --git a/gpu/shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp b/gpu/shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp
 index 67d361a..4ef6bfe 100644
@@ -533,3 +529,5 @@ index c76bec3..4d0907b 100644
      }
  
      return true;
+-- 
+2.43.0

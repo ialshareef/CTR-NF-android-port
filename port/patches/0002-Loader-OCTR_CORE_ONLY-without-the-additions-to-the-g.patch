@@ -2,22 +2,13 @@ From e77d48567249b415e7e1a393145de418c092b464 Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:00:10 +0300
 Subject: [PATCH] Loader: OCTR_CORE_ONLY, without the additions to the game
-
 ---
- src/probe.c              |  4 +++
- src/runtime_core_stubs.c | 67 ++++++++++++++++++++++++++++++++++++++++
- tests/core/build.sh      | 33 ++++++++++++++++++++
- tests/core/gpu_none.c    | 22 +++++++++++++
- 4 files changed, 126 insertions(+)
- create mode 100755 src/runtime_core_stubs.c
- create mode 100755 tests/core/build.sh
- create mode 100755 tests/core/gpu_none.c
 
 diff --git a/src/probe.c b/src/probe.c
-index e67cb76..133819f 100644
+index c09671e..0e32243 100644
 --- a/src/probe.c
 +++ b/src/probe.c
-@@ -1372,7 +1372,9 @@ int main(int argc, char **argv) {
+@@ -1449,7 +1449,9 @@ int main(int argc, char **argv) {
          runtime_set_report_hook(isa_report_hook);
          protect(stubs, stub_area, 5);
      }
@@ -27,7 +18,7 @@ index e67cb76..133819f 100644
      protect(traps, round_page((import_count + 1) * 32), 5);
      protect(image, round_page(size), 0);
      int executable_entry = 0;
-@@ -1409,6 +1411,7 @@ int main(int argc, char **argv) {
+@@ -1488,6 +1490,7 @@ int main(int argc, char **argv) {
              if (result) fail("module initializer failed");
          }
      }
@@ -35,10 +26,10 @@ index e67cb76..133819f 100644
      runtime_cinematic_start(image);
      runtime_frontend_start(image);
      if (!runtime_friends_native_start(image, size)) fail("native Friends refresh callback could not be installed");
-@@ -1427,6 +1430,7 @@ int main(int argc, char **argv) {
-     /* After the replays: N.Sane chains through their item-box hook (runtime_nsane.c). */
-     if (!runtime_nsane_start(image, size)) fail("native N.Sane item callbacks could not be installed");
-     if (!runtime_hero_guard_start(image, size)) fail("start screen racer guard could not be installed");
+@@ -1520,6 +1523,7 @@ int main(int argc, char **argv) {
+         fflush(NULL);
+         _exit(0);
+     }
 +#endif
      printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
      entered_game=1;
@@ -183,3 +174,5 @@ index 0000000..c42d63b
 +unsigned bbgpu_symbol_count(void) { return 0; }
 +int vulkan_smoke(void);
 +int vulkan_smoke(void) { return 1; }
+-- 
+2.43.0

@@ -1,10 +1,15 @@
-Graphics diagnostics added after 0.8.3-beta, all off unless their variable is set:
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Mon, 28 Dec 2026 12:00:00 +0300
+Subject: [PATCH] Graphics diagnostics added after 0.8.3-beta, all off unless their variable is set:
+
 - BB_PASS_BREAK_TRACE=1: every 5 s, the barriers that end an open render pass, by caller and kind (vk_runtime).
 - BB_ENV_<NAME>=value: sets <NAME> for the Vulkan driver before it loads, e.g. BB_ENV_TU_DEBUG=sysmem (vk_driver_loader).
 Applies with git apply on top of 0019. Shipped in libbbgpu.so from 0.9.0-beta (with the slow-frame dump fix beside it).
+---
 
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
-index 1ae00e3..3eed713 100644
+index 434054b..466dcdf 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
 @@ -2,6 +2,9 @@
@@ -17,7 +22,7 @@ index 1ae00e3..3eed713 100644
  #include "bbport_toggles.h"
  #include "video_core/buffer_cache/buffer.h"
  #include "video_core/renderer_vulkan/liverpool_to_vk.h"
-@@ -931,6 +934,19 @@ void Runtime::FlushBarriers() {
+@@ -937,6 +940,19 @@ void Runtime::FlushBarriers() {
          return;
      }
  
@@ -37,7 +42,7 @@ index 1ae00e3..3eed713 100644
      scheduler.EndRendering();
      // bbport: a breadcrumb naming the images transitioned (a layout change writes them).
      Breadcrumbs::Crumb crumb{.kind = Breadcrumbs::Kind::Barrier, .name = "barriers"};
-@@ -973,4 +989,62 @@ void Runtime::FlushBarriers() {
+@@ -979,4 +995,62 @@ void Runtime::FlushBarriers() {
      ++access_epoch;
  }
  
@@ -149,3 +154,5 @@ index 897dd34..2df1f38 100644
      const char* driver = std::getenv("BB_VULKAN_DRIVER");
      if (!driver || !*driver) {
  #ifdef __ANDROID__
+-- 
+2.43.0

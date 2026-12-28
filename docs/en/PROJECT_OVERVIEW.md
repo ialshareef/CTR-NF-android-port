@@ -17,7 +17,7 @@ Android app (Java: launcher, touch/gamepad, settings)
        └─ libbbpresent.so  frames → the app's surface (with frame pacing); sound through a pipe; pad state from a file
 ```
 
-- [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) is the PC loader this port is based on (`309417b`, with this
+- [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) is the PC loader this port is based on (0.9.14, `ba02756`, with this
   repo's `port/patches`).
 - BBA 1.2.0 and FEX 2609.1 provide the CPU bridge and the Android presentation path.
 - Game patches (resolutions, motion blur, mods) are compiled against the exact bytes of your `eboot.bin` and are

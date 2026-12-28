@@ -1,0 +1,101 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Mon, 28 Dec 2026 12:00:00 +0300
+Subject: [PATCH] Android and the core build on OCTR 0.9.14
+
+- The core has empty functions for what 0.9.14 added around the game (a track per lap and its sounds, public matches, the
+  save's items online, larger memory pools).
+- The game's memory keeps the console's size: 0.9.14 maps 3 GiB more by default on a PC, which a phone may not have.
+- runtime_park.h: the pause of a spinning thread on ARM64.
+- The Android swapchain takes the frame's ID (for low latency drivers) and leaves it; the empty overlay counts no frames.
+---
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
+index 25360a3..13ff73d 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
+@@ -405,7 +405,7 @@ int Swapchain::ExportPresentReady() {
+     return fd; // -1 is possible too: the semaphore was already signaled
+ }
+ 
+-bool Swapchain::Present() {
++bool Swapchain::Present([[maybe_unused]] u64 present_id) {
+     const int fence_fd = ExportPresentReady();
+     ++frame_counter;
+     if (client.Connected()) {
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.h b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.h
+index 70f71ec..779070a 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.h
+@@ -48,7 +48,7 @@ public:
+     /// Takes the next free buffer; false when the buffers must be recreated (0x0 size).
+     bool AcquireNextImage();
+     /// Hands the current buffer to the app.
+-    bool Present();
++    bool Present(u64 present_id = 0); // the ID is for drivers with a low latency mode: none here
+ 
+     vk::Image Image() const { return buffers[image_index].image; }
+     vk::ImageView ImageView() const { return buffers[image_index].view; }
+diff --git a/gpu/shim/bbport_arm64_off.cpp b/gpu/shim/bbport_arm64_off.cpp
+index d97caa7..0395132 100644
+--- a/gpu/shim/bbport_arm64_off.cpp
++++ b/gpu/shim/bbport_arm64_off.cpp
+@@ -40,6 +40,7 @@ void Watch(std::uint64_t, std::uint64_t, bool) {}
+ namespace BbOverlay {
+ void Init(const Vulkan::Instance&, vk::Format, u32) {}
+ bool Visible() { return false; }
++void NotePlainPresent() {} // its frame times are for the PC's performance report
+ void Render(vk::CommandBuffer, vk::ImageView, vk::Extent2D) {}
+ bool CapturesInput() { return false; }
+ bool TakePadRescan() { return false; }
+diff --git a/src/runtime_core_stubs.c b/src/runtime_core_stubs.c
+index b3d354b..85a2aed 100755
+--- a/src/runtime_core_stubs.c
++++ b/src/runtime_core_stubs.c
+@@ -66,6 +66,14 @@ size_t runtime_elimination_net_send(const char *peer, uint8_t *out, uint64_t now
+ int runtime_elimination_net_receive(const char *peer, const uint8_t *in, size_t len, uint64_t now) {
+     (void)peer; (void)in; (void)len; (void)now; return 0;
+ }
++
++/* 0.9.14: a track per lap (Crossworld) and its sounds, public matches, the save's items online, larger memory pools. */
++int runtime_public_match_active(void) { return 0; }
++int runtime_save_inventory_merge(void) { return 0; }
++void blower_render(float *out, unsigned frames);
++void blower_render(float *out, unsigned frames) { (void)out; (void)frames; } /* adds to silence: the caller's buffer stays 0 */
++void runtime_crossworld_sound(float *out, unsigned frames) { (void)out; (void)frames; }
++void runtime_memory_pools_start(unsigned char *image, size_t size, int pro) { (void)image; (void)size; (void)pro; }
+ #else
+ typedef int runtime_core_stubs_unused;
+ #endif
+diff --git a/src/runtime_memory.c b/src/runtime_memory.c
+index 6f06499..4be91ca 100644
+--- a/src/runtime_memory.c
++++ b/src/runtime_memory.c
+@@ -38,6 +38,9 @@ uint64_t runtime_crossworld_memory(int tracks) {
+     return (tracks ? mb && *mb ? strtoull(mb, NULL, 10) : UINT64_C(2304) : UINT64_C(192)) << 20;
+ }
+ uint64_t runtime_memory_extra(void) {
++#ifdef OCTR_CORE_ONLY
++    return 0; /* the pools keep the console's sizes (runtime_core_stubs.c), so the block does too */
++#endif
+     const char *env = getenv("BB_MEMORY_EXTRA_MB");
+     if (!env || !*env)
+         return RUNTIME_MEMORY_LEVEL_EXTRA + RUNTIME_MEMORY_CROSSWORLD + RUNTIME_MEMORY_TRACKS + RUNTIME_MEMORY_TEXTS + RUNTIME_MEMORY_TEMPORARY;
+diff --git a/src/runtime_park.h b/src/runtime_park.h
+index 6a10947..23b04e5 100644
+--- a/src/runtime_park.h
++++ b/src/runtime_park.h
+@@ -47,7 +47,11 @@ static inline void runtime_unpark(uint32_t *word) {
+ static inline void runtime_lock_brief(pthread_mutex_t *lock) {
+     for (int i=0;i<64;++i) {
+         if (!pthread_mutex_trylock(lock)) return;
++#if defined(__x86_64__)
+         __builtin_ia32_pause();
++#elif defined(__aarch64__)
++        __asm__ volatile("yield");
++#endif
+     }
+     pthread_mutex_lock(lock);
+ }
+-- 
+2.43.0

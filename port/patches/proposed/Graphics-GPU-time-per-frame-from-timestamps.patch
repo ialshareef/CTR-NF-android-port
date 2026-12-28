@@ -1,11 +1,18 @@
-Graphics: the time the GPU worked on each frame, from its own timestamps. Off unless BB_GPU_TIME=1 is set (vk_scheduler).
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Mon, 28 Dec 2026 12:00:00 +0300
+Subject: [PATCH] Graphics: the time the GPU worked on each frame, from its own timestamps. Off unless BB_GPU_TIME=1 is set (vk_scheduler).
+
 - Every submission gets a small command buffer before and one after its own, each writing one timestamp. Results are
   read when the GPU has them; nothing waits. Work of two submissions at the same time counts once.
 - Printed once a second: "GPU time| FRAME:MS FRAME:MS ...". A frame of which a submission could not be timed is left out;
   no value is ever estimated. Without timestamps or host query reset it says so and stays off.
 Read by the app's measurement panel (port/app/Monitor.java). Applies with git apply on top of 0019 and the two other
 graphics patches beside this one.
+---
 
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
+index b760e0d..4a14ce6 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
 @@ -1,6 +1,7 @@
@@ -16,7 +23,7 @@ graphics patches beside this one.
  #include <thread>
  #include <algorithm>
  #include <chrono>
-@@ -916,6 +917,132 @@
+@@ -917,6 +918,132 @@ struct SegmentTimer {
      }
  } segment_timer;
  
@@ -149,7 +156,7 @@ graphics patches beside this one.
  void NoteSubmit(const void* scheduler, vk::Device device, const vk::SubmitInfo& si,
                  const vk::TimelineSemaphoreSubmitInfo& ti, vk::Semaphore own_timeline,
                  u32 ts_base = ~0u) {
-@@ -1265,6 +1392,18 @@
+@@ -1274,6 +1401,18 @@ void Scheduler::SubmitAsync(SubmitInfo& info) {
                  timed_info.commandBufferCount = k;
                  timed_info.pCommandBuffers = timed.data();
              }
@@ -168,3 +175,5 @@ graphics patches beside this one.
              NoteSubmit(this, instance.GetDevice(), submit_info, timeline_si, work_semaphore.Handle(), ts_base);
              const auto submit_start = std::chrono::steady_clock::now();
              const auto result = instance.GetGraphicsQueue().submit(timed_info, info.fence);
+-- 
+2.43.0

@@ -5,10 +5,6 @@ Subject: [PATCH] Graphics: the game's registers at a memory fault on ARM64
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- gpu/shadps4/common/signal_context.cpp   | 35 ++++++++++++++++++++++++
- gpu/shadps4/video_core/page_manager.cpp | 36 ++++++++++++++++++-------
- gpu/shim/bbport_clobber.cpp             | 12 ++++++++-
- 3 files changed, 73 insertions(+), 10 deletions(-)
 
 diff --git a/gpu/shadps4/common/signal_context.cpp b/gpu/shadps4/common/signal_context.cpp
 index de6461b..9bc9e6b 100644
@@ -201,3 +197,5 @@ index 2924d31..197b99f 100644
              if (n > 0) {
                  const ssize_t written = write(2, line, std::min<std::size_t>(n, sizeof(line) - 1));
                  (void)written;
+-- 
+2.43.0

@@ -9,14 +9,12 @@ its inode, analog triggers (l2= r2=) are read, and BB_PAD_QUIET leaves the chang
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/runtime_pad.c | 28 +++++++++++++++++++++-------
- 1 file changed, 21 insertions(+), 7 deletions(-)
 
 diff --git a/src/runtime_pad.c b/src/runtime_pad.c
-index 4ad686e..e3d2d6b 100644
+index 770c716..7621fb0 100644
 --- a/src/runtime_pad.c
 +++ b/src/runtime_pad.c
-@@ -946,9 +946,17 @@ static void sample_port(PadData *d, int p) { sample_host_from(d,p); }
+@@ -948,9 +948,17 @@ static void sample_port(PadData *d, int p) { sample_host_from(d,p); }
  /* BB_PAD_FILE=<file>: scripted input for automated runs. The file holds whitespace-separated
   * tokens, re-read when it changes: button names (cross circle square triangle l1 r1 l2 r2 l3 r3
   * options touchpad touchpad_left touchpad_right up down left right) are held while listed;
@@ -37,7 +35,7 @@ index 4ad686e..e3d2d6b 100644
  static int replay_armed;      /* 1 while a BB_PAD_REPLAY recording plays, 2 once it ended */
  static uint64_t replay_start; /* 0: (re)start at the next sample */
  static void read_inject(void) {
-@@ -956,7 +964,7 @@ static void read_inject(void) {
+@@ -958,7 +966,7 @@ static void read_inject(void) {
      if (!checked) { path=getenv("BB_PAD_FILE"); checked=1; }
      if (!path || !*path) return;
      uint64_t now=now_us();
@@ -46,7 +44,7 @@ index 4ad686e..e3d2d6b 100644
      last_check=now;
      struct stat st;
      if (stat(path,&st)!=0) return;
-@@ -965,8 +973,9 @@ static void read_inject(void) {
+@@ -967,8 +975,9 @@ static void read_inject(void) {
      if (st.st_mtime==mtime.tv_sec && st.st_size==mtime.tv_nsec) return;
      mtime=(struct timespec){st.st_mtime,(long)st.st_size};
  #else
@@ -58,7 +56,7 @@ index 4ad686e..e3d2d6b 100644
  #endif
      FILE *f=fopen(path,"r");
      if (!f) return;
-@@ -980,6 +989,7 @@ static void read_inject(void) {
+@@ -982,6 +991,7 @@ static void read_inject(void) {
      injected.buttons=0;
      injected.touch_side=-1;
      for (int i=0;i<4;++i) injected.stick[i]=-1;
@@ -66,7 +64,7 @@ index 4ad686e..e3d2d6b 100644
      char token[64];
      while (fscanf(f,"%63s",token)==1) {
          if (!strcmp(token,"replay") && replay_armed!=1) { replay_armed=1; replay_start=0; } /* BB_PAD_REPLAY */
-@@ -989,9 +999,11 @@ static void read_inject(void) {
+@@ -991,9 +1001,11 @@ static void read_inject(void) {
          }
          for (size_t i=0;i<sizeof(names)/sizeof(*names);++i) if (!strcmp(token,names[i].name)) injected.buttons|=names[i].ps;
          for (int i=0;i<4;++i) if (!strncmp(token,sticks[i],3)) { int v=atoi(token+3); injected.stick[i]=v<0 ? 0 : v>255 ? 255 : v; }
@@ -79,7 +77,7 @@ index 4ad686e..e3d2d6b 100644
             injected.stick[0],injected.stick[1],injected.stick[2],injected.stick[3]);
  }
  /* BB_PAD_RECORD=<file>: F9 starts and stops recording the pad state (gamepad or keyboard) with
-@@ -1088,6 +1100,8 @@ static void sample(PadData *d) {
+@@ -1092,6 +1104,8 @@ static void sample(PadData *d) {
      else if ((d->buttons & BTN_TOUCHPAD) && !d->touch_count) touch_click(d,0);
      if (injected.buttons & BTN_L2) d->l2=255;
      if (injected.buttons & BTN_R2) d->r2=255;
@@ -88,3 +86,5 @@ index 4ad686e..e3d2d6b 100644
      uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
      for (int i=0;i<4;++i) if (injected.stick[i]>=0) *axes[i]=(uint8_t)injected.stick[i];
      touch_ids(d);
+-- 
+2.43.0

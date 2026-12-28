@@ -2,11 +2,7 @@ From 8072c05b2d852aecf3a41e03d3638ab977fc0f65 Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:38:15 +0300
 Subject: [PATCH] Tests: replaced code, and the sound through a pipe
-
 ---
- tests/core/guest.c | 11 +++++++++++
- tests/core/run.sh  | 18 ++++++++----------
- 2 files changed, 19 insertions(+), 10 deletions(-)
 
 diff --git a/tests/core/guest.c b/tests/core/guest.c
 index 0498a8a..610210e 100755
@@ -66,3 +62,5 @@ index 9b44131..9b630a4 100755
            # 0.25 of full scale is 0x1fff: one 0xff byte per sample, two per frame
            echo "sound: $(($(tr -cd '\377' < played | wc -c) / 2)) frames arrived"
        fi
+-- 
+2.43.0

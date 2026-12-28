@@ -5,43 +5,9 @@ Subject: [PATCH] Graphics: Android build, with frames as AHardwareBuffers
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- gpu/CMakeLists.txt                            |  52 ++-
- .../renderer_vulkan/vk_instance.cpp           |  13 +
- .../renderer_vulkan/vk_platform.cpp           |  23 +-
- .../video_core/renderer_vulkan/vk_platform.h  |   2 +
- .../renderer_vulkan/vk_presenter.cpp          |  29 +-
- .../video_core/renderer_vulkan/vk_swapchain.h |  23 +
- .../renderer_vulkan/vk_swapchain_ahb.cpp      | 416 ++++++++++++++++++
- .../renderer_vulkan/vk_swapchain_ahb.h        | 130 ++++++
- gpu/shim/bb_present_client.cpp                | 267 +++++++++++
- gpu/shim/bb_present_client.h                  |  70 +++
- gpu/shim/bb_present_proto.h                   | 197 +++++++++
- gpu/shim/bbgpu.cpp                            |  13 +
- gpu/shim/bbport_arm64_off.cpp                 |  78 ++++
- gpu/shim/bbport_free_check.cpp                |   2 +-
- gpu/shim/bbport_gnm_hooks.cpp                 |   2 +-
- gpu/shim/bbport_guest_hooks.cpp               |   2 +-
- gpu/shim/sdl_window.h                         |  27 ++
- gpu/shim/vk_driver_loader.cpp                 | 232 ++++++++++
- gpu/shim/vk_driver_loader.h                   |  18 +
- gpu/shim/vk_forwarders.cpp                    | 159 +++++++
- gpu/shim/window_android.cpp                   |  51 +++
- tools/gen_vk_forwarders.py                    |  35 ++
- 22 files changed, 1821 insertions(+), 20 deletions(-)
- create mode 100644 gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.cpp
- create mode 100644 gpu/shadps4/video_core/renderer_vulkan/vk_swapchain_ahb.h
- create mode 100644 gpu/shim/bb_present_client.cpp
- create mode 100644 gpu/shim/bb_present_client.h
- create mode 100644 gpu/shim/bb_present_proto.h
- create mode 100644 gpu/shim/bbport_arm64_off.cpp
- create mode 100644 gpu/shim/vk_driver_loader.cpp
- create mode 100644 gpu/shim/vk_driver_loader.h
- create mode 100644 gpu/shim/vk_forwarders.cpp
- create mode 100644 gpu/shim/window_android.cpp
- create mode 100644 tools/gen_vk_forwarders.py
 
 diff --git a/gpu/CMakeLists.txt b/gpu/CMakeLists.txt
-index bb0548a..68e9b8e 100644
+index f7f7bc7..d109ae5 100644
 --- a/gpu/CMakeLists.txt
 +++ b/gpu/CMakeLists.txt
 @@ -46,7 +46,15 @@ elseif (BB_PGO STREQUAL "use")
@@ -130,10 +96,10 @@ index bb0548a..68e9b8e 100644
  target_link_libraries(bbgpu PUBLIC Vulkan::Headers fmt::fmt Boost::headers magic_enum::magic_enum
      tsl::robin_map GPUOpen::VulkanMemoryAllocator PkgConfig::XXHASH PkgConfig::SDL3 ${BB_FFMPEG} PkgConfig::OPUS miniz::miniz Zydis::Zydis sirit)
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
-index 82e0b65..4f9492a 100644
+index 9608353..fb04f84 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
-@@ -334,8 +334,21 @@ bool Instance::CreateDevice() {
+@@ -335,8 +335,21 @@ bool Instance::CreateDevice() {
      };
  
      // Required
@@ -236,10 +202,10 @@ index ac62b4a..13efbc5 100644
  vk::UniqueInstance CreateInstance(Frontend::WindowSystemType window_type, bool enable_validation,
                                    bool enable_crash_diagnostic);
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
-index 312318e..08654e0 100644
+index 4fde9ba..eb05bcb 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
-@@ -833,14 +833,19 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -836,14 +836,19 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
              .baseArrayLayer = 0,
              .layerCount = VK_REMAINING_ARRAY_LAYERS,
          };
@@ -261,7 +227,7 @@ index 312318e..08654e0 100644
                  .image = swapchain_image,
                  .subresourceRange = color_range,
              },
-@@ -879,10 +884,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -887,10 +892,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
                                                 vk::AccessFlagBits::eColorAttachmentWrite
                                           : vk::AccessFlagBits::eNone,
                  .oldLayout = vk::ImageLayout::eTransferDstOptimal,
@@ -275,7 +241,7 @@ index 312318e..08654e0 100644
                  .image = swapchain_image,
                  .subresourceRange = color_range,
              },
-@@ -906,9 +910,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -914,9 +918,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
                  .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
                  .dstAccessMask = vk::AccessFlagBits::eNone,
                  .oldLayout = vk::ImageLayout::eColorAttachmentOptimal,
@@ -288,7 +254,7 @@ index 312318e..08654e0 100644
                  .image = swapchain_image,
                  .subresourceRange = color_range,
              };
-@@ -932,11 +936,16 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -940,13 +944,18 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
          draw_scheduler.WaitSubmitted(frame->ready_tick);
      }
      SubmitInfo info{};
@@ -299,6 +265,8 @@ index 312318e..08654e0 100644
      info.AddWait(frame->ready_semaphore, frame->ready_tick);
      info.AddSignal(swapchain.GetPresentReadySemaphore());
      info.AddSignal(frame->present_done);
+     const u64 present_id = is_reusing_frame ? 0 : frame->present_id;
+     info.present_id = present_id;
      scheduler.Flush(info);
 +    if constexpr (Swapchain::NeedsSubmittedBeforePresent()) {
 +        scheduler.WaitSubmitted(scheduler.CurrentTick() - 1);
@@ -307,10 +275,10 @@ index 312318e..08654e0 100644
  
      // Present to swapchain.
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.h b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.h
-index 6350f75..2a97937 100644
+index e898780..338be36 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.h
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.h
-@@ -3,7 +3,13 @@
+@@ -3,8 +3,14 @@
  
  #pragma once
  
@@ -319,12 +287,13 @@ index 6350f75..2a97937 100644
 +#include "video_core/renderer_vulkan/vk_swapchain_ahb.h"
 +#else
 +
+ #include <chrono>
  #include <mutex>
 +#include <utility>
  #include <vector>
  #include "common/types.h"
  #include "video_core/renderer_vulkan/vk_common.h"
-@@ -98,6 +104,21 @@ public:
+@@ -99,6 +105,21 @@ public:
  
      void SetHDR(bool hdr);
  
@@ -346,7 +315,7 @@ index 6350f75..2a97937 100644
      bool GetHDR() const {
          return needs_hdr;
      }
-@@ -148,3 +169,5 @@ private:
+@@ -166,3 +187,5 @@ private:
  };
  
  } // namespace Vulkan
@@ -2209,3 +2178,5 @@ index 0000000..fcd2ffa
 +    out.append('    %s%s;' % ('' if ret == 'void' else 'return ', call))
 +    out.append('}')
 +print('\n'.join(out))
+-- 
+2.43.0

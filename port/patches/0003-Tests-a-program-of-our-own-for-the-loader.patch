@@ -2,17 +2,7 @@ From bc80296b90993d4ba89809e7dbc080e64e60340b Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:00:10 +0300
 Subject: [PATCH] Tests: a program of our own for the loader
-
 ---
- tests/core/build-guest.sh |  11 ++
- tests/core/guest.c        | 253 ++++++++++++++++++++++++++++++++++++++
- tests/core/mkboot.py      | 102 +++++++++++++++
- tests/core/run.sh         |  21 ++++
- 4 files changed, 387 insertions(+)
- create mode 100755 tests/core/build-guest.sh
- create mode 100755 tests/core/guest.c
- create mode 100755 tests/core/mkboot.py
- create mode 100755 tests/core/run.sh
 
 diff --git a/tests/core/build-guest.sh b/tests/core/build-guest.sh
 new file mode 100755
@@ -425,3 +415,5 @@ index 0000000..d963fdd
 +      echo "exit code $code"; } > "$result/$mode.txt"
 +    echo "$mode: exit code $code, $(grep -c '^T| ok' "$result/$mode.txt") ok, $(grep -c '^T| FAIL' "$result/$mode.txt" || true) failed"
 +done
+-- 
+2.43.0

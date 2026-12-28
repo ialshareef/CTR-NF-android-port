@@ -1,4 +1,7 @@
-Graphics: Adreno diagnostics, Dynamic State Re-emission, synchronization experiments and performance counters
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Mon, 28 Dec 2026 12:00:00 +0300
+Subject: [PATCH] Graphics: Adreno diagnostics, Dynamic State Re-emission, synchronization experiments and performance counters
 
 Working state of the graphics library on top of 0018 (not a commit in the work copy: exported with
 `git diff` plus the new file gpu/shim/bb_perf_hooks.h; apply with `git apply` after 0018).
@@ -16,9 +19,10 @@ Every addition is optional and off unless its BB_* word is set, so without them 
   "Perf|" line a second); the BB_FRAME_LOG per-frame CSV is now written by its own thread.
 Analysis of each experiment: analysis/ADRENO_*.md, analysis/TURNIP_DRIVER_TEST.md,
 analysis/CTR_PERFORMANCE_MONITORING_REPORT.md.
+---
 
 diff --git a/gpu/shadps4/core/libraries/videoout/driver.cpp b/gpu/shadps4/core/libraries/videoout/driver.cpp
-index 48999c4..ee8f633 100644
+index 4e8b081..07ddeb0 100644
 --- a/gpu/shadps4/core/libraries/videoout/driver.cpp
 +++ b/gpu/shadps4/core/libraries/videoout/driver.cpp
 @@ -1,9 +1,13 @@
@@ -35,7 +39,7 @@ index 48999c4..ee8f633 100644
  #include <chrono>
  #include <cstdio>
  #include <time.h>
-@@ -311,6 +315,10 @@ int VideoOutDriver::ChangeBufferAttribute(VideoOutPort* port, s32 attributeIndex
+@@ -312,6 +316,10 @@ int VideoOutDriver::ChangeBufferAttribute(VideoOutPort* port, s32 attributeIndex
  
  /// bbport: memory per statistics window: the kernel's count for the game (VRAM and GTT of its
  /// DRM clients, RSS) and the parts we know of. GTT holds the game's direct memory (fixed).
@@ -46,7 +50,7 @@ index 48999c4..ee8f633 100644
  static void PrintMemory() {
      u64 vram_kib = 0, gtt_kib = 0;
      std::vector<u64> clients;
-@@ -452,6 +460,31 @@ void VideoOutDriver::Flip(const Request& req) {
+@@ -455,6 +463,31 @@ void VideoOutDriver::Flip(const Request& req) {
          const u64 images = BbStats::images_registered.load();
          const u64 image_bytes = BbStats::image_upload_bytes.load();
          const u64 buffer_bytes = BbStats::buffer_upload_bytes.load();
@@ -78,7 +82,7 @@ index 48999c4..ee8f633 100644
          if (frame_ms > 40.0 && last_gpu_ns != 0) {
              std::printf("Stall: %.1f ms frame; GPU thread on CPU %.1f ms; %llu images registered, "
                          "%.1f MB image uploads, %.1f MB buffer uploads\n",
-@@ -502,6 +535,20 @@ void VideoOutDriver::Flip(const Request& req) {
+@@ -505,6 +538,20 @@ void VideoOutDriver::Flip(const Request& req) {
              const char* path = std::getenv("BB_FRAME_LOG");
              FILE* file = path && *path ? std::fopen(path, "w") : nullptr;
              if (file) {
@@ -99,7 +103,7 @@ index 48999c4..ee8f633 100644
                  std::fprintf(file, "t_s,frame_ms,present_wait_ms,tick_wait_ms,stage_a_cpu_ms,"
                                     "images,image_mb,buffer_mb,protect_ms,resident_ms,create_ms,"
                                     "refresh_ms,write_fault_ms,read_faults,guest_copy_mb,draws,"
-@@ -522,7 +569,8 @@ void VideoOutDriver::Flip(const Request& req) {
+@@ -525,7 +572,8 @@ void VideoOutDriver::Flip(const Request& req) {
                  last_value = now_value;
                  return d;
              };
@@ -109,7 +113,7 @@ index 48999c4..ee8f633 100644
                           "%.4f,%.2f,%.2f,%.2f,%.2f,%llu,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%llu,"
                           "%.2f,%llu,%llu,%llu,%llu,%.2f,%.2f,%.1f,%.1f\n",
                           std::chrono::duration<double>(now - log_start).count(), frame_ms,
-@@ -543,10 +591,10 @@ void VideoOutDriver::Flip(const Request& req) {
+@@ -546,10 +594,10 @@ void VideoOutDriver::Flip(const Request& req) {
                           last_gpu_ns ? (sys_us - last_sys) / 1e3 : 0.0,
                           delta(BbStats::device_alloc_bytes.load(), log_alloc) / 1e6,
                           delta(BbStats::device_free_bytes.load(), log_free) / 1e6);
@@ -1050,7 +1054,7 @@ index d4cbac1..4b3aee6 100644
  /// report and the statistics show them), ~0u when off. CopyArgs is recorded before the dispatch.
  u32 ArgsSlot();
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
-index 4f9492a..47bf0d1 100644
+index fb04f84..6ef0b77 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.cpp
 @@ -14,6 +14,7 @@
@@ -1061,7 +1065,7 @@ index 4f9492a..47bf0d1 100644
  #include "video_core/renderer_vulkan/vk_dlss_ngx.h"
  #include "video_core/renderer_vulkan/vk_instance.h"
  #include "video_core/renderer_vulkan/vk_platform.h"
-@@ -392,7 +393,15 @@ bool Instance::CreateDevice() {
+@@ -403,7 +404,15 @@ bool Instance::CreateDevice() {
      custom_border_color = add_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME);
      depth_clip_control = add_extension(VK_EXT_DEPTH_CLIP_CONTROL_EXTENSION_NAME);
      depth_clip_enable = add_extension(VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME);
@@ -1078,9 +1082,9 @@ index 4f9492a..47bf0d1 100644
      list_restart = add_extension(VK_EXT_PRIMITIVE_TOPOLOGY_LIST_RESTART_EXTENSION_NAME);
      if (list_restart) {
          list_restart_features =
-@@ -830,6 +839,34 @@ bool Instance::CreateDevice() {
-     if (!device_fault) {
-         device_chain.unlink<vk::PhysicalDeviceFaultFeaturesEXT>();
+@@ -853,6 +862,34 @@ bool Instance::CreateDevice() {
+     if (!anti_lag) {
+         device_chain.unlink<vk::PhysicalDeviceAntiLagFeaturesAMD>();
      }
 +    // bbport (lab) BB_IMAGE_COMPRESSION=1: VK_EXT_image_compression_control enabled (only then),
 +    // to read the compression of images and, with BB_NO_COMPRESS_ADDR, turn it off for one.
@@ -1113,7 +1117,7 @@ index 4f9492a..47bf0d1 100644
      auto [device_result, dev] = physical_device.createDeviceUnique(device_chain.get());
      if (device_result != vk::Result::eSuccess) {
          LOG_CRITICAL(Render_Vulkan, "Failed to create device: {}", vk::to_string(device_result));
-@@ -838,6 +875,9 @@ bool Instance::CreateDevice() {
+@@ -861,6 +898,9 @@ bool Instance::CreateDevice() {
      device = std::move(dev);
  
      VULKAN_HPP_DEFAULT_DISPATCHER.init(*device);
@@ -1124,10 +1128,10 @@ index 4f9492a..47bf0d1 100644
          dlss->Initialize(*instance, physical_device, *device);
      }
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h
-index 9f17200..c6f26af 100644
+index af415ff..48cf800 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_instance.h
-@@ -172,6 +172,10 @@ public:
+@@ -180,6 +180,10 @@ public:
      }
  
      /// Returns true if VK_EXT_attachment_feedback_loop_layout is supported
@@ -1138,10 +1142,10 @@ index 9f17200..c6f26af 100644
      bool IsAttachmentFeedbackLoopLayoutSupported() const {
          return attachment_feedback_loop;
      }
-@@ -627,6 +631,7 @@ private:
-     bool maintenance_8{};
-     bool buffer_marker{};
+@@ -637,6 +641,7 @@ private:
      bool device_fault{};
+     bool low_latency{};
+     bool anti_lag{};
 +    bool bb_image_compression_control{}; ///< bbport (lab) BB_IMAGE_COMPRESSION=1
      bool attachment_feedback_loop{};
      bool feedback_loop_layout{}; // bbport: VK_EXT_attachment_feedback_loop_layout alone
@@ -1230,10 +1234,10 @@ index 6f6f7a4..bde1d54 100644
      } else if (const auto hud = BbHud::ForModule(info.pgm_hash, perm_idx, spv, false)) {
          module = CompileSPV(*hud, instance.GetDevice()); // the cache keeps the shader as it is
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
-index 08654e0..0906f1c 100644
+index eb05bcb..7edb15c 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp
-@@ -575,7 +575,21 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup&
+@@ -578,7 +578,21 @@ Frame* Presenter::PrepareFrame(const Libraries::VideoOut::BufferAttributeGroup&
              recent_frame_ticks.pop_front();
              if (recent_frame_ticks.size() == frames_ahead) {
                  BbStats::WaitTimer timer{BbStats::present_wait_ns};
@@ -1255,7 +1259,7 @@ index 08654e0..0906f1c 100644
              }
          }
      }
-@@ -785,8 +799,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -788,8 +802,9 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
      }
  
      auto section = std::chrono::steady_clock::now(); // bbport: timed sections (PresentStats)
@@ -1266,7 +1270,7 @@ index 08654e0..0906f1c 100644
      if (!acquired_first) {
          bool acquired;
          {
-@@ -925,7 +940,7 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -933,7 +948,7 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
          cmdbuf.endDebugUtilsLabelEXT();
      }
  
@@ -1275,7 +1279,7 @@ index 08654e0..0906f1c 100644
      section = std::chrono::steady_clock::now();
  
      // Flush vulkan commands.
-@@ -946,19 +961,23 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+@@ -956,7 +971,7 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
      if constexpr (Swapchain::NeedsSubmittedBeforePresent()) {
          scheduler.WaitSubmitted(scheduler.CurrentTick() - 1);
      }
@@ -1284,9 +1288,10 @@ index 08654e0..0906f1c 100644
  
      // Present to swapchain.
      {
-         std::scoped_lock submit_lock{Scheduler::submit_mutex};
-         section = std::chrono::steady_clock::now();
-         const bool presented = swapchain.Present();
+@@ -965,12 +980,16 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
+         BbLatency::PresentStart(present_id);
+         const bool presented = swapchain.Present(present_id);
+         BbLatency::PresentEnd(present_id);
 -        present_stats.present_ns.fetch_add(NsSince(section), std::memory_order_relaxed);
 +        one_ns[3] = NsSince(section); present_stats.present_ns.fetch_add(one_ns[3], std::memory_order_relaxed);
          if (!presented && window.GetWidth() != 0 && window.GetHeight() != 0) {
@@ -1301,7 +1306,7 @@ index 08654e0..0906f1c 100644
      ReportPresentStats(swapchain.GetImageCount(), swapchain.GetPresentMode());
  
      free_frame();
-@@ -992,6 +1011,7 @@ Frame* Presenter::GetRenderFrame() {
+@@ -1004,6 +1023,7 @@ Frame* Presenter::GetRenderFrame() {
          return result;
      };
  
@@ -1309,7 +1314,7 @@ index 08654e0..0906f1c 100644
      // Wait for the presentation to be finished so all frame resources are free
      while (wait() != vk::Result::eSuccess) {
          if (result == vk::Result::eErrorDeviceLost) {
-@@ -1006,6 +1026,10 @@ Frame* Presenter::GetRenderFrame() {
+@@ -1018,6 +1038,10 @@ Frame* Presenter::GetRenderFrame() {
      }
  
      present_stats.frame_wait_ns.fetch_add(NsSince(wait_start), std::memory_order_relaxed);
@@ -2091,10 +2096,10 @@ index 5b89f86..cc54410 100644
  
      /// bbport: draw preparation workers (vk_draw_prep.h), fed and consumed by Liverpool.
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
-index c48c986..1ae00e3 100644
+index 43ffadb..434054b 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
-@@ -936,13 +936,21 @@ void Runtime::FlushBarriers() {
+@@ -942,13 +942,21 @@ void Runtime::FlushBarriers() {
      Breadcrumbs::Crumb crumb{.kind = Breadcrumbs::Kind::Barrier, .name = "barriers"};
      crumb.size = image_barriers.size();
      crumb.count[2] = dep_info.memoryBarrierCount;
@@ -2133,10 +2138,10 @@ index 2341133..2540aec 100644
      /// bbport: runs before this thread changes image state (layouts, pending image
      /// barriers): the rasterizer joins its texture binding helper there (BindHelper).
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
-index 8129038..8823c33 100644
+index ea3d93f..b568061 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
-@@ -181,6 +181,9 @@ Scheduler::~Scheduler() {
+@@ -182,6 +182,9 @@ Scheduler::~Scheduler() {
  #endif
  }
  
@@ -2146,7 +2151,7 @@ index 8129038..8823c33 100644
  void Scheduler::BeginRendering(const RenderState& new_state) {
      if (is_rendering && render_state == new_state) {
          return;
-@@ -203,13 +206,15 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
+@@ -204,13 +207,15 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
          color_attachments[i] = vk::RenderingAttachmentInfo{
              .imageView = cb.image_view,
              .imageLayout = cb.image_layout,
@@ -2164,7 +2169,7 @@ index 8129038..8823c33 100644
      const auto& db = render_state.depth_stencil_attachment;
      const vk::RenderingAttachmentInfo depth_attachment = {
          .imageView = db.image_view,
-@@ -260,7 +265,7 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
+@@ -261,7 +266,7 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
          }
          current_cmdbuf.beginRendering(rendering_info);
          if (id) {
@@ -2173,7 +2178,7 @@ index 8129038..8823c33 100644
          }
          CarryResume(true);
          return;
-@@ -276,7 +281,7 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
+@@ -277,7 +282,7 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
              info.pStencilAttachment = &stencil_attachment;
          }
          cmdbuf.beginRendering(info);
@@ -2182,7 +2187,7 @@ index 8129038..8823c33 100644
      CarryResume(true);
  }
  
-@@ -849,6 +854,128 @@ void Scheduler::Finish() {
+@@ -850,6 +855,128 @@ void Scheduler::Finish() {
      Wait(presubmit_tick);
  }
  
@@ -2311,7 +2316,7 @@ index 8129038..8823c33 100644
  void Scheduler::Wait(u64 tick) {
      if (tick >= work_semaphore.CurrentTick()) {
          // Make sure we are not waiting for the current tick without signalling
-@@ -1015,7 +1142,13 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
+@@ -1022,7 +1149,13 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
          operation();
      }
      ImGui::Core::TextureManager::Submit();
@@ -2325,7 +2330,7 @@ index 8129038..8823c33 100644
      if (submit_result == vk::Result::eErrorDeviceLost) {
          Breadcrumbs::ReportDeviceLost("submit");
      }
-@@ -1097,7 +1230,34 @@ void Scheduler::SubmitAsync(SubmitInfo& info) {
+@@ -1106,7 +1239,34 @@ void Scheduler::SubmitAsync(SubmitInfo& info) {
              for (auto& operation : info.before_submit) {
                  operation();
              }
@@ -2362,7 +2367,7 @@ index 8129038..8823c33 100644
                  Breadcrumbs::ReportDeviceLost("submit");
              }
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h
-index 51c4ee2..fee17f1 100644
+index 97770b4..4da333c 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.h
 @@ -34,6 +34,7 @@ class VkCtxScope;
@@ -2373,7 +2378,7 @@ index 51c4ee2..fee17f1 100644
  
  class Instance;
  
-@@ -824,18 +825,20 @@ public:
+@@ -827,18 +828,20 @@ public:
  
      /// bbport: Record() for a draw, dispatch or pass that runs shaders, between GPU breadcrumbs
      /// (vk_breadcrumbs.h): on a GPU hang they say which one never finished.
@@ -2399,7 +2404,7 @@ index 51c4ee2..fee17f1 100644
          });
      }
  
-@@ -850,6 +853,11 @@ public:
+@@ -853,6 +856,11 @@ public:
          }
      }
  
@@ -2556,42 +2561,6 @@ index cb8325c..597e354 100644
  
      Vulkan::SetObjectName(instance.GetDevice(), GetImage(),
                            "Image {}x{}x{} {} {} {:#x}:{:#x} L:{} M:{} S:{}", info.size.width,
-diff --git a/gpu/shim/common/assert.cpp b/gpu/shim/common/assert.cpp
-index cc28501..5b6d701 100644
---- a/gpu/shim/common/assert.cpp
-+++ b/gpu/shim/common/assert.cpp
-@@ -7,6 +7,7 @@
- #include "common/assert.h"
- #include "common/logging/log.h"
- #include <unistd.h>
-+#include "bbport_backtrace.h"
- 
- // bb-probe (probe.c): set while the port restarts itself through run.sh. The device fd is closed
- // before exec; Vulkan calls failing then are not errors: this thread waits for the exec instead.
-@@ -25,6 +26,10 @@ void assert_fail_impl() {
-     }
-     std::fflush(stdout);
-     std::fputs("STOP: GPU library assertion failed (see GPU log above)\n", stderr);
-+    // Where it failed: the GPU log names the Vulkan result, not the call.
-+    void* frames[24];
-+    std::fputs("GPU assertion stack:\n", stderr);
-+    bb_backtrace_symbols_fd(frames, bb_backtrace(frames, 24), 2);
-     std::_Exit(23);
- }
- 
-diff --git a/gpu/shim/core/emulator_settings.h b/gpu/shim/core/emulator_settings.h
-index 9649dd8..63d287d 100644
---- a/gpu/shim/core/emulator_settings.h
-+++ b/gpu/shim/core/emulator_settings.h
-@@ -59,7 +59,7 @@ public:
-     bool IsFsrEnabled() { static const auto value = Flag("BB_FSR1", false); return value; }
-     bool IsHdrAllowed() { static const auto value = Flag("BB_HDR", false); return value; }
-     bool IsNullGPU() { static const auto value = Flag("BB_NULL_GPU", false); return value; }
--    bool IsPatchShaders() { return false; }
-+    bool IsPatchShaders() { static const auto value = Flag("BB_PATCH_SHADERS", false); return value; } // bbport (lab)
-     bool IsPipelineCacheArchived() { return false; }
-     bool IsPipelineCacheEnabled() { static const auto value = Flag("BB_PIPELINE_CACHE", true); return value; }
-     bool IsRcasEnabled() { static const auto value = Flag("BB_RCAS", true); return value; }
 diff --git a/gpu/shim/bb_perf_hooks.h b/gpu/shim/bb_perf_hooks.h
 new file mode 100755
 index 0000000..fd62b4f
@@ -2871,3 +2840,41 @@ index 0000000..fd62b4f
 +    }).detach();
 +}
 +} // namespace BbPerf
+diff --git a/gpu/shim/common/assert.cpp b/gpu/shim/common/assert.cpp
+index cc28501..5b6d701 100644
+--- a/gpu/shim/common/assert.cpp
++++ b/gpu/shim/common/assert.cpp
+@@ -7,6 +7,7 @@
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+ #include <unistd.h>
++#include "bbport_backtrace.h"
+ 
+ // bb-probe (probe.c): set while the port restarts itself through run.sh. The device fd is closed
+ // before exec; Vulkan calls failing then are not errors: this thread waits for the exec instead.
+@@ -25,6 +26,10 @@ void assert_fail_impl() {
+     }
+     std::fflush(stdout);
+     std::fputs("STOP: GPU library assertion failed (see GPU log above)\n", stderr);
++    // Where it failed: the GPU log names the Vulkan result, not the call.
++    void* frames[24];
++    std::fputs("GPU assertion stack:\n", stderr);
++    bb_backtrace_symbols_fd(frames, bb_backtrace(frames, 24), 2);
+     std::_Exit(23);
+ }
+ 
+diff --git a/gpu/shim/core/emulator_settings.h b/gpu/shim/core/emulator_settings.h
+index 9649dd8..63d287d 100644
+--- a/gpu/shim/core/emulator_settings.h
++++ b/gpu/shim/core/emulator_settings.h
+@@ -59,7 +59,7 @@ public:
+     bool IsFsrEnabled() { static const auto value = Flag("BB_FSR1", false); return value; }
+     bool IsHdrAllowed() { static const auto value = Flag("BB_HDR", false); return value; }
+     bool IsNullGPU() { static const auto value = Flag("BB_NULL_GPU", false); return value; }
+-    bool IsPatchShaders() { return false; }
++    bool IsPatchShaders() { static const auto value = Flag("BB_PATCH_SHADERS", false); return value; } // bbport (lab)
+     bool IsPipelineCacheArchived() { return false; }
+     bool IsPipelineCacheEnabled() { static const auto value = Flag("BB_PIPELINE_CACHE", true); return value; }
+     bool IsRcasEnabled() { static const auto value = Flag("BB_RCAS", true); return value; }
+-- 
+2.43.0

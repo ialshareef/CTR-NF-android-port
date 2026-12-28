@@ -3,16 +3,13 @@ From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:38:15 +0300
 Subject: [PATCH] Loader: tell the guest CPU about memory the game makes
  executable
-
 ---
- src/runtime_memory.c | 33 +++++++++++++++++++++++++++++++--
- 1 file changed, 31 insertions(+), 2 deletions(-)
 
 diff --git a/src/runtime_memory.c b/src/runtime_memory.c
-index f75a4bc..16ea940 100644
+index 61241e8..6f06499 100644
 --- a/src/runtime_memory.c
 +++ b/src/runtime_memory.c
-@@ -454,15 +454,44 @@ static void zero_phys(uint64_t phys, uint64_t size) {
+@@ -535,15 +535,44 @@ static void zero_phys(uint64_t phys, uint64_t size) {
      }
  }
  void runtime_memory_reserve(void) {}
@@ -59,3 +56,5 @@ index f75a4bc..16ea940 100644
  static void host_discard(uint64_t phys, uint64_t size) { zero_phys(phys,size); }
  #endif
  static void queue_hook(int kind, uintptr_t address, uint64_t size) {
+-- 
+2.43.0

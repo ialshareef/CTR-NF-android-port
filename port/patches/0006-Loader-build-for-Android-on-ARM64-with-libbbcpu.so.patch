@@ -2,17 +2,10 @@ From d1b7cd28fae938a7866b3f346e8a62820f42d28c Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:32:13 +0300
 Subject: [PATCH] Loader: build for Android on ARM64 with libbbcpu.so
-
 ---
- src/probe.c          | 161 +++++++++++++++++++++++++++++++++++++++++--
- src/runtime.h        |   6 ++
- src/runtime_kernel.c |  21 ++++--
- src/runtime_thread.c |  20 +++++-
- tests/core/build.sh  |  17 +++--
- 5 files changed, 208 insertions(+), 17 deletions(-)
 
 diff --git a/src/probe.c b/src/probe.c
-index fc25e53..a6833c2 100644
+index 63abc34..994845a 100644
 --- a/src/probe.c
 +++ b/src/probe.c
 @@ -5,12 +5,17 @@
@@ -95,15 +88,15 @@ index fc25e53..a6833c2 100644
  /* The game's allocators: USA 1.21, or EU 1.21 0x10 earlier, -1 in any other executable. */
  static long allocators_shift(void) {
      static const unsigned char free_entry[] = {0x48,0x85,0xf6,0x0f,0x84,0xd6,0,0,0,0x41,0x57,0x41,0x56,0x53};
-@@ -142,6 +173,7 @@ static long allocators_shift(void) {
-     }
-     return shift;
+@@ -159,6 +190,7 @@ static uintptr_t skip_lost_command_list(uintptr_t rip, uintptr_t rbp, uintptr_t
+     memcpy(&caller, (const void *)(rbp + 8), sizeof caller);   /* its own stack frame */
+     return caller == (uintptr_t)base + 0x13c563d ? (uintptr_t)base + 0x13c706e : 0;
  }
 +#endif
  #ifdef _WIN32
  static void describe_address(char *out, size_t size, uintptr_t address) {
      HMODULE module=NULL;
-@@ -696,10 +728,11 @@ static ssize_t read_self_memory(void *out, uintptr_t address, size_t size) {
+@@ -728,10 +760,11 @@ static ssize_t read_self_memory(void *out, uintptr_t address, size_t size) {
      close(fd);
      return n;
  }
@@ -116,7 +109,7 @@ index fc25e53..a6833c2 100644
  static void fault(int sig, siginfo_t *info, void *context) {
      if (sig == SIGTRAP && isa_table) {
          /* An int3 ISA site (RIP is past the CC byte); any other trap ends in the report below. */
-@@ -898,6 +931,93 @@ static void fault(int sig, siginfo_t *info, void *context) {
+@@ -940,6 +973,93 @@ static void fault(int sig, siginfo_t *info, void *context) {
      if (isa_table) { isa_rewrite_report(isa_table, stderr); fflush(stderr); }
      _exit(128 + sig);
  }
@@ -210,7 +203,7 @@ index fc25e53..a6833c2 100644
  #endif
  #ifndef _WIN32
  /* Watchdog: dump RIP and the rbp frame chain of every thread (guest offsets
-@@ -909,11 +1029,19 @@ static void write_hex(char *out, uint64_t v) {
+@@ -951,11 +1071,19 @@ static void write_hex(char *out, uint64_t v) {
  }
  static void dump_frames(ucontext_t *uc) {
      char line[] = "  tid=0000000000000000 rip=0000000000000000 image-relative=0000000000000000 host-relative=0000000000000000\n";
@@ -232,7 +225,7 @@ index fc25e53..a6833c2 100644
      { ssize_t written_=write(2,arg,sizeof(arg)-1); (void)written_; }
      for (int depth=0; depth<24; ++depth) {
          write_hex(line+6,tid); write_hex(line+27,rip); write_hex(line+59,rip-(uintptr_t)image); write_hex(line+90,rip-exe_base);
-@@ -1050,8 +1178,15 @@ void runtime_restart(void) {
+@@ -1127,8 +1255,15 @@ void runtime_restart(void) {
      TerminateProcess(GetCurrentProcess(),0);
  #else
      puts("Runtime: restarting through run.sh");
@@ -248,7 +241,7 @@ index fc25e53..a6833c2 100644
      perror("runtime_restart: exec");
      _exit(1);
  #endif
-@@ -1063,7 +1198,11 @@ int main(int argc, char **argv) {
+@@ -1140,7 +1275,11 @@ int main(int argc, char **argv) {
          puts("{\"file_overlays\":1}");
          return 0;
      }
@@ -261,7 +254,7 @@ index fc25e53..a6833c2 100644
      /* Keep host heap objects handed to the guest (thread handles, TLS) in the
         non-PIE brk heap, i.e. below 1 TiB: the guest packs pointers into 40 bits. */
      mallopt(M_ARENA_MAX,1);
-@@ -1109,6 +1248,9 @@ int main(int argc, char **argv) {
+@@ -1186,6 +1325,9 @@ int main(int argc, char **argv) {
      if (cpu_missing_sets) printf("CPU: missing %s\n", missing);
      /* BB_ISA_REWRITE=0 never rewrites, =1 rewrites every site; by default the sets the CPU lacks. */
      const char *policy = getenv("BB_ISA_REWRITE");
@@ -271,7 +264,7 @@ index fc25e53..a6833c2 100644
      unsigned isa_sets = policy && !strcmp(policy, "1") ? 0xffffffffu : policy && !strcmp(policy, "0") ? 0 : cpu_missing_sets;
      if (cpu_missing_sets && !isa_sets) {
          printf("STOP: this CPU lacks %s and the rewrite is disabled (BB_ISA_REWRITE=0)\n", missing);
-@@ -1173,9 +1315,14 @@ int main(int argc, char **argv) {
+@@ -1250,9 +1392,14 @@ int main(int argc, char **argv) {
  #else
      page_size = (size_t)sysconf(_SC_PAGESIZE);
      struct sigaction sa = {0}; sa.sa_sigaction = fault; sa.sa_flags = SA_SIGINFO;
@@ -287,7 +280,7 @@ index fc25e53..a6833c2 100644
      if (dladdr((void *)main,&self_info)) exe_base=(uintptr_t)self_info.dli_fbase;
      struct sigaction dump = {0}; dump.sa_sigaction = thread_dump; dump.sa_flags = SA_SIGINFO|SA_RESTART;
 diff --git a/src/runtime.h b/src/runtime.h
-index 74fcd70..8135187 100644
+index 226becc..c959a61 100644
 --- a/src/runtime.h
 +++ b/src/runtime.h
 @@ -17,7 +17,13 @@ typedef bb_jmp_buf sigjmp_buf;
@@ -355,13 +348,19 @@ index f1a2f8e..6b07016 100644
          for (ssize_t i=0;i<got/8;++i) if (stack[i]>=text_lo && stack[i]<text_hi) { caller=stack[i]-text_lo; break; }
      }
 diff --git a/src/runtime_thread.c b/src/runtime_thread.c
-index 755b350..a5d73fd 100644
+index ec5d723..a5d73fd 100644
 --- a/src/runtime_thread.c
 +++ b/src/runtime_thread.c
-@@ -104,8 +104,26 @@ static void attach(GuestThread *t) {
+@@ -104,15 +104,26 @@ static void attach(GuestThread *t) {
      set_gs(tcb);
      current=t;
  }
+-static GuestThread *new_thread(void) {
+-    /* PS4 code may pack scePthreadSelf() into 40 bits (its hybrid locks do): a record from a worker's malloc
+-     * arena lies higher on Linux, the thread then fails its own owner check and sleeps for good (from bbport).
+-     * Records live until the process ends. Windows' heap is low (no high-entropy ASLR, as for the stacks). */
+-#ifdef _WIN32
+-    GuestThread *t=calloc(1,sizeof(*t));
 +#ifndef GUEST_CPU_NATIVE
 +/* A thread's record is its ScePthread handle, and the game packs handles into 40-bit fields. The heap gives no such
 + * promise here, so records are cut from low memory, zeroed and never freed, as they never were (after BBA 1.2.0). */
@@ -377,11 +376,11 @@ index 755b350..a5d73fd 100644
 +    pthread_mutex_unlock(&pool_lock);
 +    return record;
 +}
-+#else
+ #else
+-    GuestThread *t=runtime_low_map(sizeof(*t),PROT_READ|PROT_WRITE);
 +static GuestThread *low_record(void) { return calloc(1,sizeof(GuestThread)); }
-+#endif
- static GuestThread *new_thread(void) {
--    GuestThread *t=calloc(1,sizeof(*t));
+ #endif
++static GuestThread *new_thread(void) {
 +    GuestThread *t=low_record();
      if (!t) return NULL;
      t->attr=(ThreadAttr){.magic=ATTR_MAGIC,.policy=1,.prio=DEFAULT_PRIO,.stack=DEFAULT_STACK,.affinity=0x7f};
@@ -432,3 +431,5 @@ index 1dc7395..7339e05 100755
 -"$cc" -pthread -no-pie -rdynamic "${objects[@]}" "$out/libatrac9.a" -lm -ldl -o "$out/bb-core-test"
 +"$cc" "${objects[@]}" "$out/libatrac9.a" "${target[@]}" -lm -ldl -o "$out/bb-core-test"
  echo "Built $out/bb-core-test"
+-- 
+2.43.0

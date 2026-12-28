@@ -3,25 +3,7 @@ From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:02:22 +0300
 Subject: [PATCH] Loader: the game's code is entered and left through
  guest_cpu.h only
-
 ---
- src/guest_cpu.h           | 97 +++++++++++++++++++++++++++++++++++++++
- src/probe.c               | 36 +++++++++------
- src/runtime.c             | 14 +++---
- src/runtime.h             |  5 +-
- src/runtime_cpu.c         | 69 ++++++++++++++++++++++++++++
- src/runtime_json2.c       | 15 ++++--
- src/runtime_kernel.c      | 38 +++++----------
- src/runtime_net.c         |  8 ++--
- src/runtime_np_online.c   | 18 ++++----
- src/runtime_services.c    |  7 ++-
- src/runtime_thread.c      | 24 +++++++---
- tests/core/build.sh       |  2 +-
- tests/core/check-calls.sh | 12 +++++
- 13 files changed, 266 insertions(+), 79 deletions(-)
- create mode 100644 src/guest_cpu.h
- create mode 100644 src/runtime_cpu.c
- create mode 100755 tests/core/check-calls.sh
 
 diff --git a/src/guest_cpu.h b/src/guest_cpu.h
 new file mode 100644
@@ -127,7 +109,7 @@ index 0000000..ca94795
 +#endif
 +#endif
 diff --git a/src/probe.c b/src/probe.c
-index 133819f..fc25e53 100644
+index 0e32243..63abc34 100644
 --- a/src/probe.c
 +++ b/src/probe.c
 @@ -108,11 +108,11 @@ static void protect(void *p, size_t size, unsigned flags) {
@@ -153,7 +135,7 @@ index 133819f..fc25e53 100644
  /* enter_on_stack(entry, arg0, arg1, stack_top): call entry(arg0,arg1) on a new stack. */
  void enter_on_stack(void *entry, void *arg0, void *arg1, void *top);
  __asm__(".text\n.globl enter_on_stack\nenter_on_stack:\n"
-@@ -1069,6 +1069,7 @@ int main(int argc, char **argv) {
+@@ -1146,6 +1146,7 @@ int main(int argc, char **argv) {
      mallopt(M_ARENA_MAX,1);
      mallopt(M_MMAP_THRESHOLD,32*1024*1024);
  #endif
@@ -161,7 +143,7 @@ index 133819f..fc25e53 100644
      if (argc == 2 && !strcmp(argv[1], "--vulkan-only")) return vulkan_smoke();
      char missing[128];
      if (argc == 2 && !strcmp(argv[1], "--cpu-features")) {
-@@ -1314,11 +1315,13 @@ int main(int argc, char **argv) {
+@@ -1391,11 +1392,13 @@ int main(int argc, char **argv) {
      unsigned char *traps = allocate(round_page((import_count + 1) * 32));
      unsigned char *data_traps = allocate((import_count + 1) * page_size);
      protect(data_traps, (import_count + 1) * page_size, 0);
@@ -176,7 +158,7 @@ index 133819f..fc25e53 100644
          t[0] = 0x48; t[1] = 0x89; t[2] = 0xfe; /* mov rsi,rdi: preserve arg0 */
          t[3] = 0xbf; memcpy(t + 4, &index, 4);
          t[8] = 0x48; t[9] = 0xb8; memcpy(t + 10, &handler, 8);
-@@ -1333,6 +1336,8 @@ int main(int argc, char **argv) {
+@@ -1410,6 +1413,8 @@ int main(int argc, char **argv) {
                          : (uintptr_t)image + relocs[i].value;
          if (relocs[i].kind) {
              uintptr_t resolved = runtime_resolve(names[relocs[i].value], relocs[i].kind == 2);
@@ -185,10 +167,10 @@ index 133819f..fc25e53 100644
              if (resolved) { value = resolved + relocs[i].addend; outcome[relocs[i].value] = 1; }
              else if (native_libc && bindings[relocs[i].value]) {
                  uint64_t address=bindings[relocs[i].value];
-@@ -1390,6 +1395,13 @@ int main(int argc, char **argv) {
-     }
-     if (!executable_entry) fail("entry is not executable");
+@@ -1469,6 +1474,13 @@ int main(int argc, char **argv) {
      printf("Mapped %" PRIu64 " bytes, %" PRIu64 " segments; applied %" PRIu64 " relocations\n", size, ns, nr);
+     const char *neo = getenv("BB_NEO");
+     runtime_memory_pools_start(image, size, neo && neo[0] == '1'); /* before the modules: libc takes the game's memory */
 +#ifndef _WIN32
 +    /* The guest main thread runs on a stack below 1 TiB like PS4 stacks. */
 +    enum { MAIN_STACK=8*1024*1024 };
@@ -199,7 +181,7 @@ index 133819f..fc25e53 100644
      if (native_libc) {
          for (uint64_t m=0;m<module_count;++m) {
              int init_executable=0;
-@@ -1405,8 +1417,7 @@ int main(int argc, char **argv) {
+@@ -1484,8 +1496,7 @@ int main(int argc, char **argv) {
          /* Dependencies start in link order (libc first), as the PS4 dynamic linker does. */
          for (uint64_t m=0;m<module_count;++m) {
              printf("Starting linked module %" PRIu64 " at image offset 0x%" PRIx64 "; native bindings=%" PRIu64 "\n",m,modules[m].init,nb);
@@ -209,7 +191,7 @@ index 133819f..fc25e53 100644
              printf("Module %" PRIu64 " initializer returned %d\n",m,result);
              if (result) fail("module initializer failed");
          }
-@@ -1433,16 +1444,11 @@ int main(int argc, char **argv) {
+@@ -1526,16 +1537,11 @@ int main(int argc, char **argv) {
  #endif
      printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
      entered_game=1;
@@ -275,7 +257,7 @@ index e0a8c8f..87bf294 100644
  }
  static ABI void guest_finalize(void *dso) { runtime_finalize(dso); }
 diff --git a/src/runtime.h b/src/runtime.h
-index ff52419..74fcd70 100644
+index e5b42a5..226becc 100644
 --- a/src/runtime.h
 +++ b/src/runtime.h
 @@ -18,7 +18,10 @@ extern __thread sigjmp_buf *runtime_fault_recover;
@@ -499,10 +481,10 @@ index 7af49f8..f1a2f8e 100644
  /* __pthread_cxa_finalize(dso): run the __cxa_atexit handlers registered for a module (libc's
   * module_stop). The runtime owns the handler list (runtime_finalize). */
 diff --git a/src/runtime_net.c b/src/runtime_net.c
-index cd2902b..6a4fbb3 100644
+index 03ad2d9..e66cd0f 100644
 --- a/src/runtime_net.c
 +++ b/src/runtime_net.c
-@@ -1534,10 +1534,10 @@ int32_t runtime_net_resolver_abort(int rid, int flags) {
+@@ -1615,10 +1615,10 @@ int32_t runtime_net_resolver_abort(int rid, int flags) {
  
  /* NetCtl implementation */
  static int g_netctl_initialized = 0;
@@ -515,7 +497,7 @@ index cd2902b..6a4fbb3 100644
      void *arg;
      int active;
      int notified;
-@@ -1635,7 +1635,7 @@ int32_t runtime_netctl_register(void *cb, void *arg, int32_t *cid) {
+@@ -1716,7 +1716,7 @@ int32_t runtime_netctl_register(void *cb, void *arg, int32_t *cid) {
      if (!cid) return NET_CTL_INVALID_ADDR;
      for (int i = 0; i < 8; i++) {
          if (!netctl_cbs[i].active) {
@@ -524,7 +506,7 @@ index cd2902b..6a4fbb3 100644
              netctl_cbs[i].arg = arg;
              netctl_cbs[i].active = 1;
              netctl_cbs[i].notified = 0;
-@@ -1664,7 +1664,7 @@ int32_t runtime_netctl_check(void) {
+@@ -1745,7 +1745,7 @@ int32_t runtime_netctl_check(void) {
              if (netctl_cbs[i].active && !netctl_cbs[i].notified && netctl_cbs[i].cb) {
                  netctl_cbs[i].notified = 1;
                  runtime_net_trace("sceNetCtlCheckCallback -> notifying netctl cb slot %d: IPOBTAINED (3)", i);
@@ -639,7 +621,7 @@ index ae6d3ff..debfe55 100644
      return 0;
  }
 diff --git a/src/runtime_thread.c b/src/runtime_thread.c
-index bd4cf6d..755b350 100644
+index 0ae6aec..ec5d723 100644
 --- a/src/runtime_thread.c
 +++ b/src/runtime_thread.c
 @@ -20,7 +20,6 @@
@@ -678,7 +660,7 @@ index bd4cf6d..755b350 100644
  #define tls_block_alloc(size) aligned_alloc(64,size)
  #endif
  /* Build TCB/static TLS for the calling host thread and point GS at it. */
-@@ -188,6 +186,11 @@ static ABI int32_t attr_get(void *thread,ThreadAttr **out) {
+@@ -195,6 +193,11 @@ static ABI int32_t attr_get(void *thread,ThreadAttr **out) {
      *a=t->attr; a->magic=ATTR_MAGIC; a->next=next;
      a->detached=t->detached;
  #ifndef _WIN32
@@ -690,7 +672,7 @@ index bd4cf6d..755b350 100644
      /* A running thread's stack: the top a->stack bytes of its host stack (the margin is below). */
      pthread_attr_t host;
      if (!pthread_getattr_np(t->host,&host)) {
-@@ -300,9 +303,12 @@ static void *host_start(void *p) {
+@@ -307,9 +310,12 @@ static void *host_start(void *p) {
      attach(t);
      set_host_name(t->name);
      if (runtime_thread_started_hook) runtime_thread_started_hook(t->name);
@@ -704,7 +686,7 @@ index bd4cf6d..755b350 100644
      pthread_mutex_lock(&lock); t->finished=1; ++exited; pthread_mutex_unlock(&lock);
      return t->result;
  }
-@@ -328,6 +334,12 @@ static int32_t create(GuestThread **out,ThreadAttr **attr_slot,GuestEntry entry,
+@@ -335,6 +341,12 @@ static int32_t create(GuestThread **out,ThreadAttr **attr_slot,GuestEntry entry,
      void *stack_memory=runtime_low_map(stack_bytes,PROT_READ|PROT_WRITE);
      if (stack_memory) pthread_attr_setstack(&host,stack_memory,stack_bytes);
      else pthread_attr_setstacksize(&host,stack_bytes);
@@ -748,3 +730,5 @@ index 0000000..6716a36
 +    echo 'FAIL: the lines above declare a directly callable guest function' >&2; exit 1
 +fi
 +echo "ok: ${#files[@]} files declare no directly callable guest function"
+-- 
+2.43.0

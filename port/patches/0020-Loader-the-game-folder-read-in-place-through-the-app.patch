@@ -1,4 +1,7 @@
-Loader: the game folder read in place, through the app (Storage Access Framework), without a copy
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Mon, 28 Dec 2026 12:00:00 +0300
+Subject: [PATCH] Loader: the game folder read in place, through the app (Storage Access Framework), without a copy
 
 On top of 0019 (applies with `git apply`; touches src/ and tests/core/build.sh only).
 
@@ -19,8 +22,10 @@ still open; it is printed for the first open, every 100 up to 1000, every 1000 a
 "..": refused, as translate() already did for every guest path. Tested on a computer with tests/broker (a fake
 app server, synthetic files): same file twice, seeks, EOF, empty and UTF-8 names, refused writes, a missing file
 never served from elsewhere, failures of the app's side, 8 threads at once, signals during opens, no leaks.
+---
+
 diff --git a/src/probe.c b/src/probe.c
-index a6833c2..f1b5ddc 100644
+index 994845a..a55ed9f 100644
 --- a/src/probe.c
 +++ b/src/probe.c
 @@ -6,6 +6,7 @@
@@ -31,7 +36,7 @@ index a6833c2..f1b5ddc 100644
  #ifdef GUEST_CPU_NATIVE
  #include <cpuid.h>
  #endif
-@@ -1075,7 +1076,7 @@ static void watchdog(int sig, siginfo_t *info, void *context) {
+@@ -1117,7 +1118,7 @@ static void watchdog(int sig, siginfo_t *info, void *context) {
  #endif
  /* param.sfo lookup: string or integer value of key, 0 when absent. */
  static int sfo_value(const char *path, const char *key, char *text, size_t text_size, uint32_t *number) {
@@ -383,7 +388,7 @@ index 0000000..ac3d900
 +
 +#endif
 diff --git a/src/runtime_file.c b/src/runtime_file.c
-index 0a34eca..7151367 100644
+index 0ca9a7d..ecb9a4f 100644
 --- a/src/runtime_file.c
 +++ b/src/runtime_file.c
 @@ -38,6 +38,7 @@ typedef struct stat HostStat;
@@ -448,7 +453,7 @@ index 0a34eca..7151367 100644
      const char *relative=mod_relative(guest);
      if (l && relative) {
          pthread_once(&mod_files_once,load_mod_files);
-@@ -872,8 +882,14 @@ static int64_t do_open(const char *guest,int flags,int mode) {
+@@ -876,8 +886,14 @@ static int64_t do_open(const char *guest,int flags,int mode) {
          if (host_fstat(host,&s)) memset(&s,0,sizeof(s));
      }
  #else
@@ -465,7 +470,7 @@ index 0a34eca..7151367 100644
          host=open_for_commit(path,current,flags,mode,&commit,&temp);
          if (host<0) { errno=-host; host=-1; }
      } else {
-@@ -885,20 +901,22 @@ static int64_t do_open(const char *guest,int flags,int mode) {
+@@ -889,20 +905,22 @@ static int64_t do_open(const char *guest,int flags,int mode) {
      }
      if (save_trace() && save_path(guest))
          printf("Save trace: open(%s, flags 0x%x) -> host %d%s%s\n",guest,flags,host,temp ? ", copy " : "",temp ? temp : "");
@@ -491,7 +496,7 @@ index 0a34eca..7151367 100644
              printf("Runtime: open(%s) -> encrypted, this build cannot read it\n",guest);
              return -EACCES;
          }
-@@ -908,11 +926,11 @@ static int64_t do_open(const char *guest,int flags,int mode) {
+@@ -912,11 +930,11 @@ static int64_t do_open(const char *guest,int flags,int mode) {
      int fd=-1;
      for (int i=3;i<MAX_FILES;++i) if (!files[i].used) { fd=i; break; }
      if (fd<0) {
@@ -505,7 +510,7 @@ index 0a34eca..7151367 100644
      snprintf(files[fd].path,sizeof(files[fd].path),"%s",guest);
      if (host>=0 && !dir && !(flags&3)) files[fd].patch=archive_patch_for(guest,(uint64_t)s.st_size);
      /* A full-screen Bink video (ultrawide: shown at 16:9 while one is open, runtime_cinematic.c).
-@@ -948,7 +966,7 @@ static int64_t do_close(int fd) {
+@@ -952,7 +970,7 @@ static int64_t do_close(int fd) {
      free_listing(closed.dir);
      int result=0;
      if (closed.temp) result=commit_file(&closed);
@@ -514,7 +519,7 @@ index 0a34eca..7151367 100644
      if (save_trace() && save_path(closed.path))
          printf("Save trace: close(fd %d, %s)%s -> %d\n",fd,closed.path,closed.temp ? closed.dirty ? " commit" : " unwritten" : "",result);
      free(closed.commit); free(closed.temp);
-@@ -1186,7 +1204,13 @@ static int64_t do_fstat(int fd,GuestStat *out) {
+@@ -1190,7 +1208,13 @@ static int64_t do_fstat(int fd,GuestStat *out) {
          convert_stat(&s,out); return 0;
      }
  #else
@@ -529,7 +534,7 @@ index 0a34eca..7151367 100644
  #endif
      if (!out) return -EFAULT;
      if (host_fstat(h,&s)) return -errno;
-@@ -1202,8 +1226,8 @@ static int64_t do_stat(const char *guest,GuestStat *out) {
+@@ -1206,8 +1230,8 @@ static int64_t do_stat(const char *guest,GuestStat *out) {
      if (e) return -e;
      if (save_path(guest)) current_copy(path,sizeof(path),0);
      if (!out) return -EFAULT;
@@ -540,7 +545,7 @@ index 0a34eca..7151367 100644
      if (save_trace() && save_path(guest)) printf("Save trace: stat(%s) -> %d, %lld bytes\n",guest,r,r ? -1LL : (long long)s.st_size);
      if (r) return r;
      if (S_ISREG(s.st_mode) && content_host_path(path)) {   /* an encrypted content file: its own size */
-@@ -1251,6 +1275,7 @@ static int64_t path_op(const char *guest,int op,int mode) {
+@@ -1255,6 +1279,7 @@ static int64_t path_op(const char *guest,int op,int mode) {
      char path[1024];
      int e=translate(guest,path,sizeof(path));
      if (e) return -e;
@@ -548,7 +553,7 @@ index 0a34eca..7151367 100644
      int r= op==0 ? mkdir(path,mode ? mode : 0755) : op==1 ? rmdir(path) : unlink(path);
      r=r ? -errno : 0;
      if (save_trace() && save_path(guest)) printf("Save trace: %s(%s) -> %d\n",op==0 ? "mkdir" : op==1 ? "rmdir" : "unlink",guest,r);
-@@ -1262,6 +1287,7 @@ static int64_t do_rename(const char *from,const char *to) {
+@@ -1266,6 +1291,7 @@ static int64_t do_rename(const char *from,const char *to) {
      int e=translate(from,a,sizeof(a));
      if (!e) e=translate(to,b,sizeof(b));
      if (e) return -e;
@@ -556,7 +561,7 @@ index 0a34eca..7151367 100644
  #ifdef _WIN32
      /* POSIX rename replaces an existing target; the CRT's fails. */
      int r=MoveFileExA(a,b,MOVEFILE_REPLACE_EXISTING) ? 0 : -compat_errno_from_win32(GetLastError());
-@@ -1285,6 +1311,7 @@ static int64_t do_truncate(const char *guest,int64_t length) {
+@@ -1289,6 +1315,7 @@ static int64_t do_truncate(const char *guest,int64_t length) {
      char path[1024];
      int e=translate(guest,path,sizeof(path));
      if (e) return -e;
@@ -564,7 +569,7 @@ index 0a34eca..7151367 100644
      if (save_path(guest)) current_copy(path,sizeof(path),1);
      if (save_trace() && save_path(guest)) printf("Save trace: truncate(%s, %lld)\n",guest,(long long)length);
  #ifdef _WIN32
-@@ -1306,6 +1333,7 @@ static int64_t do_access(const char *guest,int mode) {
+@@ -1310,6 +1337,7 @@ static int64_t do_access(const char *guest,int mode) {
  #ifdef _WIN32
      return access(path,mode&6) ? -errno : 0; /* X_OK is invalid for the CRT */
  #else
@@ -585,3 +590,5 @@ index 41d4110..a0b003e 100755
        net_overrides net_ping net_tunnel np_online pad rtc rwlock savedata sema services text thread time)
  gpu=(); program=bb-core-test
  if [[ -n ${BBGPU_DIR:-} ]]; then gpu=(-L"$BBGPU_DIR" -lbbgpu -Wl,--allow-shlib-undefined); program=bb-gfx-test; else no_gpu=tests/core/gpu_none.c; fi
+-- 
+2.43.0

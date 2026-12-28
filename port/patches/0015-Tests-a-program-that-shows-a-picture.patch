@@ -8,17 +8,6 @@ and two shaders of ours (gfx_shaders.s, assembled by clang's AMDGPU target).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- tests/core/build-guest.sh   |  10 +-
- tests/core/build-shaders.sh |  33 +++++++
- tests/core/gfx_shaders.inc  |  12 +++
- tests/core/gfx_shaders.s    |  37 +++++++
- tests/core/guest_gfx.c      | 190 ++++++++++++++++++++++++++++++++++++
- tests/core/mkboot.py        |   5 +-
- 6 files changed, 283 insertions(+), 4 deletions(-)
- create mode 100755 tests/core/build-shaders.sh
- create mode 100644 tests/core/gfx_shaders.inc
- create mode 100644 tests/core/gfx_shaders.s
- create mode 100644 tests/core/guest_gfx.c
 
 diff --git a/tests/core/build-guest.sh b/tests/core/build-guest.sh
 index b2e4406..f038597 100755
@@ -361,3 +350,5 @@ index 5139a51..4fb718a 100755
      for nid, name in re.findall(r'\{"([^"#]{11})[^"]*","([^"]+)"\}', open(inc, encoding='utf-8').read()):
          known.setdefault(name, nid)
      entry, phoff, shoff = struct.unpack_from('<3Q', raw, 24)
+-- 
+2.43.0

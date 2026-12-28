@@ -9,8 +9,6 @@ TRIANGLE to end or crash it. A flip wait that times out while the process is sto
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- tests/core/guest_gfx.c | 177 +++++++++++++++++++++++++++++++----------
- 1 file changed, 135 insertions(+), 42 deletions(-)
 
 diff --git a/tests/core/guest_gfx.c b/tests/core/guest_gfx.c
 index d8d56e8..52926c6 100644
@@ -242,3 +240,5 @@ index d8d56e8..52926c6 100644
      Line l; l.n = 0; put(&l, "I| "); put_n(&l, submitted); put(&l, " frames, "); put_n(&l, event_errors); put(&l, " late events\n"); sceKernelWrite(1, l.text, l.n);
      say("failures", failures); exit(failures ? 1 : 7);
  }
+-- 
+2.43.0

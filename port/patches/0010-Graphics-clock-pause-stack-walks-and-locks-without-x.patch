@@ -6,20 +6,6 @@ Subject: [PATCH] Graphics: clock, pause, stack walks and locks without x86 or
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- gpu/shadps4/video_core/amdgpu/liverpool.cpp   |  3 +-
- .../video_core/buffer_cache/buffer_cache.cpp  |  4 +-
- .../video_core/buffer_cache/region_manager.h  |  3 +-
- .../renderer_vulkan/vk_bind_helper.h          | 14 ++---
- .../video_core/renderer_vulkan/vk_draw_pipe.h | 22 +++----
- .../renderer_vulkan/vk_rasterizer.cpp         |  8 +--
- .../renderer_vulkan/vk_scheduler.cpp          |  9 +--
- gpu/shim/bbport_backtrace.h                   | 60 +++++++++++++++++++
- gpu/shim/bbport_cpu_time.h                    | 36 +++++++++++
- gpu/shim/bbport_sections.h                    |  6 +-
- gpu/shim/bbport_wait_trace.cpp                |  4 +-
- 11 files changed, 133 insertions(+), 36 deletions(-)
- create mode 100644 gpu/shim/bbport_backtrace.h
- create mode 100644 gpu/shim/bbport_cpu_time.h
 
 diff --git a/gpu/shadps4/video_core/amdgpu/liverpool.cpp b/gpu/shadps4/video_core/amdgpu/liverpool.cpp
 index 1690021..3acf75b 100644
@@ -246,10 +232,10 @@ index 94d98c4..911ff8c 100644
      const u64 busy = draw_pipe->busy_cycles.load(std::memory_order_relaxed);
      std::printf("Draw pipe: %.0f draws/s pipelined, %.0f drains/s that waited, stage A waited "
 diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
-index 518d35b..8129038 100644
+index 3f4dbf1..ea3d93f 100644
 --- a/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
 +++ b/gpu/shadps4/video_core/renderer_vulkan/vk_scheduler.cpp
-@@ -10,13 +10,14 @@
+@@ -10,14 +10,15 @@
  #include <cstring>
  #include <string>
  #ifndef _WIN32
@@ -260,12 +246,13 @@ index 518d35b..8129038 100644
  #endif
  #include <functional>
  
+ #include "bbport_low_latency.h"
  #include "bbport_copy.h"
 +#include "bbport_cpu_time.h"
  #include "video_core/renderer_vulkan/vk_gpu_profiler.h"
  #include "bbport_toggles.h"
  #include "bbport_wait_trace.h"
-@@ -66,8 +67,8 @@ void ReportProducer(const char* what, u32 other, const char* other_where, const
+@@ -67,8 +68,8 @@ void ReportProducer(const char* what, u32 other, const char* other_where, const
                   other_where ? other_where : "?");
  #ifndef _WIN32
      void* frames[24];
@@ -276,7 +263,7 @@ index 518d35b..8129038 100644
  #endif
  }
  } // namespace
-@@ -764,7 +765,7 @@ void Scheduler::RecorderThread(std::stop_token stoken, u32 index) {
+@@ -765,7 +766,7 @@ void Scheduler::RecorderThread(std::stop_token stoken, u32 index) {
              for (u32 spins = 1; worker.queued.load(std::memory_order_acquire) == 0 &&
                                  ordered_queued.load(std::memory_order_acquire) == 0;
                   ++spins) {
@@ -441,3 +428,5 @@ index 66fc4f1..f826ae8 100644
  }
  
  std::string Describe(void* address) {
+-- 
+2.43.0

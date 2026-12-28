@@ -9,11 +9,6 @@ of them locks a destroyed mutex.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/runtime.c            | 8 ++++++++
- src/runtime_core_stubs.c | 4 ++++
- tests/core/build.sh      | 9 ++++++---
- tests/core/gpu_none.c    | 2 --
- 4 files changed, 18 insertions(+), 5 deletions(-)
 
 diff --git a/src/runtime.c b/src/runtime.c
 index 87bf294..7b0c59f 100644
@@ -105,3 +100,5 @@ index c42d63b..757a621 100755
  unsigned bbgpu_symbol_count(void) { return 0; }
 -int vulkan_smoke(void);
 -int vulkan_smoke(void) { return 1; }
+-- 
+2.43.0

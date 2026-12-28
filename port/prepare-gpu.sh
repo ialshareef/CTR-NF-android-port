@@ -7,7 +7,7 @@ set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 octr=$(realpath "$1"); work=$(realpath "$2")
 third=$work/octr/gpu/third_party
-# The submodules of OCTR 309417b that its graphics library builds from source.
+# The submodules of OCTR 0.9.14 that its graphics library builds from source.
 while read -r name commit; do
     [[ -n $(ls -A "$third/$name" 2>/dev/null) ]] && continue
     mkdir -p "$third/$name"

@@ -2,12 +2,7 @@ From 4302fd7be23fda429efe511a9074c2963c6f9ef2 Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Sun, 13 Dec 2026 02:32:13 +0300
 Subject: [PATCH] Loader: sound through a FIFO in builds without SDL
-
 ---
- src/runtime_audio_fifo.c | 112 +++++++++++++++++++++++++++++++++++++++
- src/sdl_none.h           |  25 +++++----
- 2 files changed, 124 insertions(+), 13 deletions(-)
- create mode 100644 src/runtime_audio_fifo.c
 
 diff --git a/src/runtime_audio_fifo.c b/src/runtime_audio_fifo.c
 new file mode 100644
@@ -180,3 +175,5 @@ index 2794e9b..a8fec33 100755
  
  /* Gamepads: none. */
  typedef struct SDL_Gamepad SDL_Gamepad;
+-- 
+2.43.0
