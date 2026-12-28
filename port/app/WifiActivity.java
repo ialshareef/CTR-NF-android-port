@@ -375,7 +375,7 @@ public final class WifiActivity extends Activity {
             + "\n\n• " + L.t("الخادم وكود اللعب عبره من عمل Ryu7w7 ومشروع OCTR. شكرًا لهم!", "The server and the code to play on it are the work of Ryu7w7 and the OCTR project. Thank you!")
             + "\n\n• " + L.t("عند الإبلاغ عن مشكلة اذكر دائمًا أنك تلعب على أندرويد.", "When you report a problem, always say that you play on Android.")
             + "\n\n• " + L.t("تُنزَّل الآن ملفات من صفحة OCTR على GitHub: ", "Files are now downloaded from OCTR's page on GitHub: ") + L.ltr(size)
-            + "\n\n• " + L.t("بعد أول تشغيل تأخذ ملفاته نحو 400 MB من مساحة الهاتف.", "After the first start its files take about 400 MB of the phone's storage.")
+            + "\n\n• " + L.t("بعد أول تشغيل تأخذ ملفاته نحو 400 ميغابايت من مساحة الهاتف.", "After the first start its files take about 400 MB of the phone's storage.")
             + "\n\n• " + L.t("لا يُرسَل شيء إلى الخادم الآن، ويمكنك إيقافه من هنا في أي وقت.", "Nothing is sent to the server now, and you can turn it off here at any time."))
             .setPositiveButton(L.t("موافق، نزّل الملفات", "I agree, download"), (d, w) -> {
                 try { OnlineStart.turnOn(this); } catch (Exception e) { said = e.getMessage() == null ? e.toString() : e.getMessage(); refresh(); return; }
@@ -393,6 +393,7 @@ public final class WifiActivity extends Activity {
                     shown[0] = n;
                     ui.post(() -> { if (doingLine != null) doingLine.setText(doing + n + "%"); });
                 }, stop);
+                ui.post(() -> { if (!isDestroyed()) Toast.makeText(this, L.t("✓ مجهّز على هذا الهاتف، وينتظر فتح الخادم.", "✓ Set up on this phone, waiting for the server to open."), Toast.LENGTH_LONG).show(); });
             } finally { ui.post(() -> doing = ""); }
         });
     }
