@@ -12,7 +12,7 @@ outputs, no game files, no keys).
 | `LibAtrac9/` | the ATRAC9 audio decoder in `liboctr.so` (`ATRAC9_DIR`) | LibAtrac9 (MIT), as OCTR uses it |
 | `ctr-nf-android-port/` | the app (`port/app`), frame pacing patch, build and test scripts, these documents | this repository at the release commit |
 
-Left out because nothing in the APK is built from them: the game art and Windows packaging images in OCTR, and screenshots in the documentation.
+Left out because nothing in the APK is built from them: OCTR's art, packaging and picture folders' images, its interface files and archives that come from the game's own files, its shader recipe, and screenshots in the documentation.
 
 Not in the archive (permissive licences, public and unmodified):
 - Mesa `mesa-26.3.2` (MIT): `ctr-nf-android-port/tests/gpu/build-turnip.sh` downloads and builds it.

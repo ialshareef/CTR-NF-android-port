@@ -90,6 +90,7 @@ One phone (REDMAGIC 9 Pro, Android 16) and one computer running OCTR's PC versio
 - **Public server, on 2026-12-28:** the phone entered it, a computer in the same home found it there without a code, and both met through Matchmaking and began a race. 3-9 ms, 30 FPS.
   The same worked with the **European edition** in the published 1.4.0-beta.3. The race was ended after its start both times.
 - **A short break of the line:** in the first try the service's line broke for a second and the game lost its connection. That is corrected and passes an automated test that breaks the lines on purpose; it was not seen again with the game itself.
+- **In test builds of 1.4.0-beta.4, on 2026-12-28, European edition:** a short race each in an internet room with a code and on the public server, phone and computer in the same home, about 5 ms, close to 30 FPS.
 
 **Not tried:** the public server with strangers, two homes, two phones, more than two players over the internet, mobile data, and a whole race with the direct connection.
 
