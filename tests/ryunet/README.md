@@ -16,7 +16,7 @@ CLASSES: the app's classes with `ContentRun.java`, and `android.jar`.
 every file and value that an online start gets (menus, playlist, Pack Tacho, item rules, Time Trial ghosts, code changes).
 EBOOT_ELF is what OCTR's `scripts/prepare.py` writes. The cases `plain`, `season` and `rules` can run at the same time, each with
 about 170 MB of memory and half a minute. `OnlinePrepRun.java` does the same through the app's `OnlinePrep.java`. The case
-`picked` of `prep_test.py` reads the game as on a phone, where only the app may open the picked folder (`app0_files.py`).
+`picked` of `prep_test.py` reads the game as on a phone, where only the app may open the picked folder (`app0_files.py`); `app0_test.py` asks that file and the real functions the same questions, on any Python.
 
 On a phone: a test build made with `ONLINE_PARTS` (`port/app/build.sh`), the files of `fetch.txt` in the app's `files/online-parts`,
 and the start words `game ONLINEFILES=1 LAYER=1 BB_PROGRESS_DIR=...` make the files on the phone (`OnlineStart.java`) and start the game with

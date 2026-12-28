@@ -148,6 +148,6 @@ def install(root, index, broker):
 
     os.stat, os.lstat, os.readlink, os.access, os.open, os.listdir, os.scandir = stat_, lstat, readlink, access, open_fd, listdir, scandir
     io.open = builtins.open = open_
-    for holder in (getattr(glob, '_StringGlobber', None), getattr(glob, '_Globber', None)):  # they keep the functions they were made with
-        if holder is not None and 'scandir' in vars(holder): holder.scandir = staticmethod(scandir)
+    for holder in (getattr(glob, '_StringGlobber', None), getattr(glob, '_Globber', None)):  # some versions keep the function itself
+        if getattr(holder, 'scandir', None) is real['scandir']: holder.scandir = staticmethod(scandir)
     return tree
