@@ -83,13 +83,15 @@ final class RelayLink implements AutoCloseable {
     /** The farthest player of those here, ms there and back; -1: nobody here, or no answer in the last ten seconds. */
     int trip() {
         int most = -1;
-        DirectPath p = direct;
-        for (int k = 1; k <= MOST; k++) {
-            int ms = p == null ? -1 : p.trip(k);
-            if (ms < 0 && out != null) synchronized (trip) { if (here[k] && answered[k] != 0 && System.nanoTime() - answered[k] < 10_000_000_000L) ms = trip[k]; }
-            most = Math.max(most, ms);
-        }
+        for (int k = 1; k <= MOST; k++) most = Math.max(most, trip(k));
         return most;
+    }
+    /** The same for one player. */
+    int trip(int k) {
+        DirectPath p = direct;
+        int ms = p == null ? -1 : p.trip(k);
+        if (ms < 0 && out != null) synchronized (trip) { if (here[k] && answered[k] != 0 && System.nanoTime() - answered[k] < 10_000_000_000L) ms = trip[k]; }
+        return ms;
     }
     /** Ping, jitter and loss, each of the player where it is worst. */
     Quality.Health health() {
@@ -104,8 +106,12 @@ final class RelayLink implements AutoCloseable {
             else if (here[k]) q = quality[k];
             else continue;
             h.players++;
-            h.jitter = Math.max(h.jitter, q.jitter());
-            h.loss = Math.max(h.loss, q.loss(now));
+            Quality.Way w = new Quality.Way("Player " + k, k);
+            w.near = p != null && p.quality(k) != null;
+            w.ping = trip(k); w.jitter = q.jitter(); w.loss = q.loss(now);
+            h.ways.add(w);
+            h.jitter = Math.max(h.jitter, w.jitter);
+            h.loss = Math.max(h.loss, w.loss);
         }
         return h;
     }

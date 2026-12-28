@@ -69,6 +69,8 @@ final class WifiClient {
 
     final Link link; final String name, host, key; final byte[] modulus; final int lobby;
     volatile String room; // the last LanRoom.json
+    /** Everyone's way to the host, as the host last said. */
+    volatile java.util.List<Quality.Way> ways = new java.util.ArrayList<>();
     private final Dial dial;
 
     private WifiClient(Link link, Dial dial, String name, String host, String key, byte[] modulus, int lobby, String room) {
@@ -90,7 +92,18 @@ final class WifiClient {
     private WifiClient room(Map<String, Object> a) { room = write(a.get("room")); return this; }
 
     /** The room now; also says that this player is still here. */
-    String state(boolean playing) throws IOException, No { return room = write(ask("/wifi/state?playing=" + (playing ? 1 : 0))); }
+    String state(boolean playing) throws IOException, No { Map<String, Object> a = ask("/wifi/state?playing=" + (playing ? 1 : 0)); ways = ways(a); return room = write(a); }
+    static java.util.List<Quality.Way> ways(Map<String, Object> a) {
+        java.util.List<Quality.Way> all = new java.util.ArrayList<>();
+        for (Object x : MiniJson.array(a.get("ways"))) {
+            Map<String, Object> m = MiniJson.object(x);
+            if (!MiniJson.text(m, "name").matches("[A-Za-z0-9_-]{3,16}") || all.size() == LanRoom.MAX) continue;
+            Quality.Way w = new Quality.Way(MiniJson.text(m, "name"), (int) MiniJson.number(m, "at", 0));
+            w.ping = (int) MiniJson.number(m, "ping", -1); w.jitter = (int) MiniJson.number(m, "jitter", -1);
+            all.add(w);
+        }
+        return all;
+    }
     void ready(boolean on) throws IOException, No { room = write(ask("/wifi/ready?on=" + (on ? 1 : 0))); }
     void leave() throws IOException, No { ask("/wifi/leave"); }
     private Map<String, Object> ask(String path) throws IOException, No { return ask(link, dial, key.getBytes(StandardCharsets.US_ASCII), LanWire.hex(LanWire.random(16)), name, path, ""); }

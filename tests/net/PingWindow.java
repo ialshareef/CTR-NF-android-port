@@ -1,12 +1,12 @@
 package dev.ctrnf.testapp;
 import java.awt.*; import java.awt.event.*; import java.util.function.Supplier; import javax.swing.*;
-/** A small window over the game on a computer: ping with signal bars, jitter, loss, the way, and what is wrong, with the same limits as on the
+/** A small window over the game on a computer: ping with signal bars, jitter, loss, the way, each player's own ping, and what is wrong, with the same limits as on the
  *  phone. It stays in front without taking the keyboard; drag it to another place, double-click to hide it. */
 final class PingWindow extends JPanel {
     static final Color GOOD = new Color(0x5BE36B), MIDDLE = new Color(0xFFC83D), BAD = new Color(0xFF5B4D), GREY = new Color(0xB8C4D6);
     private final Quality.Trouble trouble = new Quality.Trouble();
     private Quality.Health h = new Quality.Health();
-    PingWindow() { setPreferredSize(new Dimension(252, 76)); setOpaque(false); }
+    PingWindow() { setPreferredSize(new Dimension(252, 76 + 18 * 7)); setOpaque(false); }
 
     static void show(Supplier<Quality.Health> health) {
         if (GraphicsEnvironment.isHeadless()) return;
@@ -32,10 +32,10 @@ final class PingWindow extends JPanel {
     static String second(Quality.Health h) {
         if (h.lost()) return "";
         if (h.players == 0) return "Waiting for players";
-        return "JITTER " + (h.jitter < 0 ? "--" : h.jitter + " ms") + "   LOSS " + (h.loss < 0 ? "--" : h.loss + "%") + "   " + (h.near == h.players ? "Direct" : "Relay");
+        return "JITTER " + (h.jitter < 0 ? "--" : h.jitter + " ms") + (h.wifi ? "   Wi-Fi" : "   LOSS " + (h.loss < 0 ? "--" : h.loss + "%") + "   " + (h.near == h.players ? "Direct" : "Relay"));
     }
     static String warning(Quality.Trouble t) {
-        switch (t.kind) {
+        switch (t.kind) { // whose it is stands behind
             case Quality.Trouble.GONE: return "No connection";
             case Quality.Trouble.LOSS: return "Data is getting lost";
             case Quality.Trouble.JITTER: return "Unstable connection";
@@ -47,7 +47,7 @@ final class PingWindow extends JPanel {
         Graphics2D g = (Graphics2D) old;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setColor(new Color(10, 16, 28, 205)); g.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
+        g.setColor(new Color(10, 16, 28, 205)); g.fillRoundRect(0, 0, getWidth(), 76 + (h.lost() ? 0 : 18 * h.ways.size()), 18, 18);
         int bars = h.bars();
         Color c = bars < 0 ? GREY : bars >= 3 ? GOOD : bars == 2 ? MIDDLE : BAD;
         for (int i = 0; i < 4; i++) { g.setColor(i < bars ? c : new Color(255, 255, 255, 60)); g.fillRoundRect(14 + i * 8, 28 - i * 5, 6, 8 + i * 5, 3, 3); }
@@ -55,6 +55,11 @@ final class PingWindow extends JPanel {
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 20)); g.setColor(c); g.drawString(ping(h), 94, 34);
         String w = warning(trouble);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12)); g.setColor(Color.WHITE); g.drawString(second(h), 14, 54);
-        if (!w.isEmpty()) { g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12)); g.setColor(trouble.bad ? BAD : MIDDLE); g.drawString("\u26A0 " + w, 14, 70); }
+        if (!w.isEmpty()) { g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12)); g.setColor(trouble.bad ? BAD : MIDDLE); g.drawString("\u26A0 " + w + (trouble.who.isEmpty() ? "" : ": " + trouble.who), 14, 70); }
+        if (!h.lost()) for (int k = 0; k < h.ways.size(); ++k) {
+            Quality.Way p = h.ways.get(k); int n = p.bars(), y = 88 + 18 * k;
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12)); g.setColor(Color.WHITE); g.drawString(p.name, 14, y);
+            g.setColor(n < 0 ? GREY : n >= 3 ? GOOD : n == 2 ? MIDDLE : BAD); g.drawString(p.text() + (h.wifi || p.near ? "" : " (relay)"), 126, y);
+        }
     }
 }

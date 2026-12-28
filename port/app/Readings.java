@@ -7,13 +7,13 @@ import java.util.Set;
 /** The readings over the game that the player can turn on and off one by one. Kept as "show_" + key in the app's settings; what
  *  was never chosen is on. The whole overlay has its own switch ("stats"). */
 final class Readings {
-    static final String[] GAME = {"fps"}, NET = {"ping", "jitter", "loss", "route", "trouble"}, HEAT = {"skin", "battery", "cpu", "gpu", "thermal"}, MEMORY = {"ram", "game"};
+    static final String[] GAME = {"fps"}, NET = {"ping", "people", "jitter", "loss", "route", "trouble"}, HEAT = {"skin", "battery", "cpu", "gpu", "thermal"}, MEMORY = {"ram", "game"};
     static final String[][] GROUPS = {GAME, NET, HEAT, MEMORY};
 
     static String title(int group) {
         switch (group) {
             case 0: return L.t("السرعة", "Speed");
-            case 1: return L.t("الاتصال (في غرف الإنترنت)", "Connection (in internet rooms)");
+            case 1: return L.t("الاتصال (في الغرف)", "Connection (in rooms)");
             case 2: return L.t("الحرارة", "Temperature");
             default: return L.t("الذاكرة", "Memory");
         }
@@ -22,6 +22,7 @@ final class Readings {
         switch (key) {
             case "fps": return L.t("الإطارات في الثانية (FPS)", "Frames per second (FPS)");
             case "ping": return L.t("البنق وعلامة الإشارة", "Ping and signal bars");
+            case "people": return L.t("بنق كل لاعب باسمه", "Ping of each player by name");
             case "jitter": return L.t("التذبذب (Jitter)", "Jitter");
             case "loss": return L.t("فقد البيانات", "Packet loss");
             case "route": return L.t("نوع الاتصال: مباشر أو عبر الخدمة", "Connection type: direct or relay");

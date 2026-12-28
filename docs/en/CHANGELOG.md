@@ -10,6 +10,9 @@ your saves first.
 - **Internet rooms (experiment):** race friends who are somewhere else, with a room code. No account and no other app. The phones connect directly where
   their routers allow it, otherwise through a relay that cannot read what it passes on. **The players of a room can learn each other's IP address.** It was
   tried with one phone and one computer in the same home only. How it works and its limits: [Race over the internet](INTERNET_ROOMS.md).
+- **Public server (trial):** play with whoever is online, without a code. The page shows who is there, the app puts you in a room with them, and the game's own
+  Matchmaking brings you together. **Strangers in your room can learn your IP address.** Not yet tried with real players.
+- **Matchmaking works in every room,** also on the same Wi-Fi. Tried with a phone and two computers in one race.
 - **The app's service or your own:** internet rooms work without any setup. Whoever does not want to share the free daily limit can enter the address of a relay they
   run themselves; it travels in the room's code, so friends set nothing.
 - **Computers in your rooms:** when you host, choose Ask me first, Always allowed or Not allowed. The app remembers it. (There is no ready-made program for the PC yet.)

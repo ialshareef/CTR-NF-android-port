@@ -23,6 +23,7 @@ final class LanRoom {
         boolean host, ready, playing, asked; // asked: a computer that waits for the host's yes
         String address = "";
         long seen;
+        private final int[] trips = new int[5]; private int tripped, ping = -1; private double jitter = -1; private long pinged;
         Player(String name, String kind, String key) { this.name = name; this.kind = kind; this.key = key; account = LanWire.account(name); }
     }
     static final class Refused extends Exception { Refused(String why) { super(why); } }
@@ -139,6 +140,34 @@ final class LanRoom {
     synchronized void sweep() {
         long now = clock.getAsLong();
         if (players.values().removeIf(p -> !p.host && !p.playing && now - p.seen > GONE_MS)) changed.run();
+    }
+    /** How long the host's answer took to this player and the word that it arrived back, in ms. */
+    synchronized void trip(Player p, int ms) {
+        if (p.tripped > 0) { double d = Math.abs(ms - p.trips[(p.tripped - 1) % 5]); p.jitter = p.jitter < 0 ? d : p.jitter + (d - p.jitter) / 6; }
+        p.trips[p.tripped++ % 5] = ms;
+        int[] some = java.util.Arrays.copyOf(p.trips, Math.min(p.tripped, 5));
+        java.util.Arrays.sort(some);
+        p.ping = some[some.length / 2]; // one slow answer is the program's, not the way's
+        p.pinged = clock.getAsLong();
+    }
+    /** Everyone's way to the host, and the place in an internet room (the last number of 127.77.0.x). For all to see. */
+    synchronized List<Quality.Way> ways() {
+        List<Quality.Way> all = new ArrayList<>();
+        for (Player p : players.values()) if (!p.asked) {
+            Quality.Way w = new Quality.Way(p.name, p.host ? 1 : p.address.matches("127\\.77\\.0\\.[2-8]") ? p.address.charAt(9) - '0' : 0);
+            if (p.tripped > 0 && clock.getAsLong() - p.pinged < 15_000) { w.ping = p.ping; w.jitter = p.tripped < 3 ? -1 : (int) Math.round(p.jitter); }
+            all.add(w);
+        }
+        return all;
+    }
+    /** json() and the ways, for the room's players. */
+    synchronized String jsonWithWays() {
+        StringBuilder b = new StringBuilder(json());
+        b.setLength(b.length() - 1);
+        b.append(",\"ways\":[");
+        String comma = "";
+        for (Quality.Way w : ways()) { b.append(comma).append("{\"name\":").append(LanWire.json(w.name)).append(",\"at\":").append(w.at).append(",\"ping\":").append(w.ping).append(",\"jitter\":").append(w.jitter).append('}'); comma = ","; }
+        return b.append("]}").toString();
     }
     synchronized void start(boolean on) { started = on; changed.run(); }
     synchronized boolean started() { return started; }

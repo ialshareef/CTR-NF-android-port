@@ -490,8 +490,17 @@ final class WifiSession {
         }
     }
     private static String steady(Quality.Health h) { return "jitter " + h.jitter + " ms, loss " + h.loss + "%, "; }
-    /** An internet room's connection, for the readings over the game; null: no such room. */
-    static Quality.Health health() { WifiSession s = current; return s == null || s.relay == null || !s.over.isEmpty() ? null : s.relay.health(); }
+    /** The room's connection, of all and of each player, for the readings over the game; null: no room. */
+    static Quality.Health health() { WifiSession s = current; return s == null || !s.over.isEmpty() ? null : s.ways(); }
+    private Quality.Health ways() {
+        List<Quality.Way> all = host() ? room.ways() : client.ways;
+        if (relay != null) {
+            Map<Integer, String> names = new LinkedHashMap<>();
+            for (Quality.Way w : all) names.put(w.at, w.name);
+            return relay.health().named(names);
+        }
+        return Quality.Health.wifi(all, name, host(), lostSince == 0);
+    }
     /** What the game screen says over the game; null: nothing. */
     String banner() {
         if (!over.isEmpty()) return why(over) + " " + L.t("يمكنك الخروج من اللعبة.", "You can leave the game.");

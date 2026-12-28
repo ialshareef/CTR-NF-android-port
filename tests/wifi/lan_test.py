@@ -188,8 +188,12 @@ r = carried(A, 194, b'http://abtesting/v2/users/psn-1/enrollments/?c=1'); check(
 r = carried(A, 193, b'https://objectstore/v1/x'); check('no such online file: 404', b'\x10\x94\x03\x1a' in r)
 st, r = web('GET', '/ryunet/friends?name=mp_test_a', A.key); check('friends: the others in this Wi-Fi room', st == 200 and ' mp_test_b\n' in r and 'mp_test_a' not in r, r.strip().replace('\n', ' | '))
 st, r = web('GET', '/ryunet/friends?name=mp_test_a'); check('friends: not without proof', st == 403)
+st, r = web('GET', '/ryunet/ways?name=mp_test_a', A.key); time.sleep(.2); st, r = web('GET', '/ryunet/ways?name=mp_test_a', A.key); W = {w['name']: w for w in json.loads(r)['ways']} if st == 200 else {}
+check('each player\'s own ping, by name', {'mp_test_a', 'mp_test_b'} <= set(W) and (HOST.startswith('127.77.') or 0 <= W['mp_test_a']['ping'] < 1000), r) # an internet room's phones measure among themselves
+st, r = web('GET', '/ryunet/ways?name=mp_test_a'); check('not without proof', st == 403)
 # --- the game's Matchmaking: whoever searches first opens a lobby, the next one is sent to it; what the server says by itself comes as kind 2
-import re
+import re, os
+WAITS = float(os.environ.get('LAN_HOLD', '0')) # seconds the server under test holds a search (-Dlan.hold)
 def told(p, wait=.6):
     time.sleep(wait); p.pushed = []; p.task(12, 6); return [(struct.unpack('<I', x[x.index(b'\x08') + 1:][:4])[0], x) for x in p.pushed]
 def search(p):
@@ -206,6 +210,15 @@ B.task(145, 15, Buf().u64(L).u64(1).str(front(False)).b); B.task(145, 10, Buf().
 B.task(145, 10, Buf().u64(L).b); A.task(145, 15, Buf().u64(L).u64(2).str(front(False)).b); time.sleep(.3); told(B, .1); search(B); check('who comes during a race waits', told(B) == [])
 A.task(145, 15, Buf().u64(L).u64(3).str(front(True)).b); t = told(B); check('and joins after it', [e for e, _ in t] == [2001] and lobby_of(t[0][1]) == L, [e for e, _ in t])
 A.task(145, 10, Buf().u64(L).b); t = told(B); check('the host gone: its lobby is over', [e for e, _ in t][-1:] == [2007], [e for e, _ in t])
-search(B); t = told(B); check('and the other opens one', [e for e, _ in t][-1:] == [2005], [e for e, _ in t]); B.task(145, 8, Buf().u64(1).b)
+search(B); t = told(B); check('and the other opens one', [e for e, _ in t][-1:] == [2005], [e for e, _ in t])
+# two lobbies, as after a long wait during a race: when both are open and both games agree they become one
+def both(opened, host): return json.dumps({'update_id': 1, 'lobby_open': opened, 'player_state': {}, 'listen_server': {'host_address': 'QUJD', 'host_player_id': host.id}, 'ruleset_payload': {'is_merge_src': True, 'is_merge_dst': True}})
+LB = lobby_of(t[-1][1]); B.task(145, 15, Buf().u64(LB).u64(1).str(both(False, B)).b); told(A, .1)
+if WAITS:
+    search(A); check('one alone waits while the other races', told(A) == []); t = told(A, WAITS + 1); check('but not for ever: then it opens a lobby', [e for e, _ in t] == [2005], [e for e, _ in t]); LA = lobby_of(t[-1][1])
+    A.task(145, 15, Buf().u64(LA).u64(1).str(both(True, A)).b); check('nothing happens during the race', told(A) == [] and told(B, .1) == [])
+    B.task(145, 15, Buf().u64(LB).u64(2).str(both(True, B)).b); t = told(A); check('after it the younger lobby goes over to the older', [e for e, _ in t] == [2008] and struct.pack('<Q', LA) in t[0][1] and struct.pack('<Q', LB) in t[0][1], [e for e, _ in t])
+    t = told(B, .1); check('whose player hears of it', t and t[-1][0] == 2006 and str(A.id).encode() in t[-1][1], [e for e, _ in t])
+B.task(145, 8, Buf().u64(1).b)
 for p in (A, B): p.n.runtime_net_socket_close(p.fd); p.n.runtime_net_socket_close(p.u)
 bad = [n for n, ok in results if not ok]; print(f'{len(results) - len(bad)} of {len(results)} checks passed'); sys.exit(bool(bad))

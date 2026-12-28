@@ -37,6 +37,8 @@ public final class WifiActivity extends Activity {
     private LinearLayout page;
     private WifiCamera camera;
     private TextView left;
+    /** Each player's line on this page, to which the ping is added every second. */
+    private final Map<String, TextView> rows = new java.util.HashMap<>(); private final Map<String, String> words = new java.util.HashMap<>();
     private WifiSession on;
     private String drawn = "", said = "";
     private boolean front, scanning, working, answered;
@@ -104,6 +106,8 @@ public final class WifiActivity extends Activity {
             if (ms == 0 && !drawn.contains("|out")) refresh();
         }
         look(s);
+        Quality.Health h = s == null || rows.isEmpty() ? null : WifiSession.health();
+        if (h != null) for (Quality.Way w : h.ways) { TextView t = rows.get(w.name); String now = words.get(w.name) + (w.ping < 0 ? "" : " · " + L.ltr(w.text())); if (t != null && !now.contentEquals(t.getText())) t.setText(now); }
         ui.postDelayed(second, 1000);
     }
     /** Who is on the public server, every ten seconds while it can be seen here. */
@@ -414,6 +418,7 @@ public final class WifiActivity extends Activity {
     }
     private void players(Map<String, Object> room, WifiSession s) {
         String me = s.name;
+        rows.clear(); words.clear();
         java.util.List<Object> all = MiniJson.array(room.get("players"));
         text(L.t("اللاعبون ", "Players ") + L.ltr(all.size() + "/" + LanRoom.MAX), 17, Look.GOLD);
         for (Object x : all) {

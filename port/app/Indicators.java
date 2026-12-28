@@ -321,7 +321,7 @@ final class Indicators {
     }
     static int barColor(int bars) { return bars >= 3 ? GREEN : bars == 2 ? ORANGE : RED; }
 
-    /** The chips in one row, and under it, in an internet room, the connection; tap for what the colours mean. */
+    /** The chips in one row, under it in a room the connection, and then each other player's own; tap for what the colours mean. */
     static final class Bar extends LinearLayout {
         private final Indicators in;
         private final String[] keys = {"fps", "skin", "battery", "cpu", "gpu", "ram", "game", "thermal"};
@@ -329,6 +329,9 @@ final class Indicators {
         private final LinearLayout[] chips = new LinearLayout[8];
         private final Gauge[] gauges;
         private final LinearLayout row, net;
+        private final LinearLayout[] crowd = new LinearLayout[2]; // four players in a line
+        private final TextView[] people = new TextView[LanRoom.MAX - 1];
+        private final String[] said = new String[LanRoom.MAX - 1];
         private final TextView jitter, loss, route, trouble;
         private TextView first; // the name over the FPS
         private String both = "";
@@ -365,7 +368,9 @@ final class Indicators {
                 chips[i] = chip;
                 values[i] = value;
             }
-            jitter = small(c); loss = small(c); route = small(c); trouble = small(c);
+            jitter = small(c, net); loss = small(c, net); route = small(c, net); trouble = small(c, net);
+            for (int i = 0; i < crowd.length; ++i) crowd[i] = line(c, 3);
+            for (int i = 0; i < people.length; ++i) people[i] = small(c, crowd[i / 4]);
             setOnClickListener(v -> legend());
             refresh();
         }
@@ -388,13 +393,13 @@ final class Indicators {
             bg.setCornerRadius(dp(9));
             return bg;
         }
-        private TextView small(Context c) {
+        private TextView small(Context c, LinearLayout in) {
             TextView t = new TextView(c);
             t.setTextSize(10.5f);
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setPadding(dp(6), dp(1), dp(6), dp(2));
             t.setBackground(back(0x8c000000));
-            add(net, t);
+            add(in, t);
             return t;
         }
         private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
@@ -422,6 +427,7 @@ final class Indicators {
             }
             seen(row, any);
             connection(on, h);
+            people(on.contains("people") ? h : null);
         }
 
         /** FPS and ping in one chip, each in its own colour, the signal bars between them. */
@@ -443,12 +449,32 @@ final class Indicators {
             values[0].setText(s);
         }
 
+        /** Name, signal bars and ping of each other player, in the colour of its bars. */
+        private void people(Quality.Health h) {
+            int n = h == null || h.lost() ? 0 : Math.min(people.length, h.ways.size());
+            for (int i = 0; i < people.length; ++i) {
+                seen(people[i], i < n);
+                if (i >= n) continue;
+                Quality.Way w = h.ways.get(i);
+                int bars = w.bars(), color = bars < 0 ? WHITE : barColor(bars);
+                String now = w.name + (bars < 0 ? " " : " # ") + w.text() + (h.wifi || w.near || h.near == 0 ? "" : " · " + L.t("عبر الخدمة", "Relay")), key = now + bars;
+                if (key.equals(said[i])) continue;
+                said[i] = key;
+                android.text.SpannableString s = new android.text.SpannableString(now);
+                if (bars >= 0) s.setSpan(new android.text.style.ImageSpan(new Bars(bars, color, dp(9)), android.text.style.ImageSpan.ALIGN_BASELINE), w.name.length() + 1, w.name.length() + 2, 0);
+                s.setSpan(new android.text.style.ForegroundColorSpan(color), w.name.length(), now.length(), 0);
+                people[i].setTextColor(WHITE);
+                people[i].setText(s);
+            }
+            for (int i = 0; i < crowd.length; ++i) seen(crowd[i], n > i * 4);
+        }
+
         private void connection(java.util.Set<String> on, Quality.Health h) {
             boolean others = h != null && h.players > 0;
             Quality.Trouble t = in.trouble;
             seen(jitter, others && on.contains("jitter"));
-            seen(loss, others && on.contains("loss"));
-            seen(route, others && on.contains("route"));
+            seen(loss, others && !h.wifi && on.contains("loss"));
+            seen(route, others && !h.wifi && on.contains("route"));
             seen(trouble, h != null && t.kind != Quality.Trouble.NONE && on.contains("trouble"));
             seen(net, jitter.getVisibility() == VISIBLE || loss.getVisibility() == VISIBLE || route.getVisibility() == VISIBLE || trouble.getVisibility() == VISIBLE);
             if (h == null) return;
@@ -458,7 +484,7 @@ final class Indicators {
             if (t.kind == Quality.Trouble.NONE) return;
             String what = t.kind == Quality.Trouble.GONE ? L.t("لا يوجد اتصال", "No connection") : t.kind == Quality.Trouble.LOSS ? L.t("بيانات مفقودة", "Data is getting lost")
                 : t.kind == Quality.Trouble.JITTER ? L.t("اتصال غير مستقر", "Unstable connection") : L.t("بنق مرتفع", "High ping");
-            put(trouble, "⚠ " + what, t.bad ? RED : ORANGE);
+            put(trouble, "⚠ " + what + (t.who.isEmpty() ? "" : ": " + t.who), t.bad ? RED : ORANGE);
         }
 
         private void legend() {

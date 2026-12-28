@@ -3,7 +3,8 @@ import java.net.*; import java.nio.file.*;
 /** RoomGuest RELAY_URL SCREENSHOT.png FOLDER SECONDS : a computer's way into an internet room, for a game started beside it with the server
  *  127.77.0.1 and BB_ONLINE_PORT of the printed place. Reads the code from a picture of the host's screen and never prints it; the host's key goes
  *  to FOLDER/key.pem. Ends after SECONDS or when FOLDER/ctl appears.
- *  A small window over the game shows the connection (PingWindow). */
+ *  A small window over the game shows the connection (PingWindow), with the players' names when -Dname and -Dkey (the PC version's
+ *  ryunet_online.key) are given. */
 public final class RoomGuest {
     static void say(String x) { System.out.println(java.time.LocalTime.now().withNano(0) + " " + x); }
     public static void main(String[] a) throws Exception {
@@ -14,13 +15,14 @@ public final class RoomGuest {
         if (l == null || l.secret == null) { say("no internet room's code in the picture"); System.exit(1); }
         RelayLink r = new RelayLink(new URI(l.service == null ? a[0] : "wss://" + l.service), l.secret, false, new int[] {l.port, LanServer.LOBBY}, RoomGuest::say);
         Path d = Paths.get(a[2]);
-        PingWindow.show(r::health);
+        PcWays[] w3 = {null}; PingWindow.show(() -> w3[0] == null ? r.health() : r.health().named(w3[0].names()));
         if (!Files.exists(d.resolve("key.pem"))) { // kept: back in the same room, also after its race has begun
         WifiClient c = WifiClient.join(l, Socket::new, "key_check", a.length > 4 ? "CUSA14876" : "CUSA13795", "net-1"); c.leave(); // only for the host's key
         java.security.PublicKey k = java.security.KeyFactory.getInstance("RSA").generatePublic(new java.security.spec.RSAPublicKeySpec(new java.math.BigInteger(1, c.modulus), java.math.BigInteger.valueOf(65537)));
         Files.write(d.resolve("key.pem"), ("-----BEGIN PUBLIC KEY-----\n" + java.util.Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(k.getEncoded()) + "\n-----END PUBLIC KEY-----\n").getBytes());
         }
         say("place " + r.me + ", port " + RelayLink.gamePort(r.me));
+        if (System.getProperty("key") != null) w3[0] = new PcWays("127.77.0.1", l.port, System.getProperty("name"), PcWays.hash(new String(Files.readAllBytes(Paths.get(System.getProperty("key")))).trim().toLowerCase(), "127.77.0.1"));
         long end = System.currentTimeMillis() + 1000L * Integer.parseInt(a[3]), m = 0;
         while (System.currentTimeMillis() < end && !r.over() && !Files.exists(d.resolve("ctl"))) {
             Thread.sleep(10_000); long n = r.messagesOut;

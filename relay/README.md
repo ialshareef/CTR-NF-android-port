@@ -12,6 +12,8 @@ another port for everyone (symmetric), but the next one each time, is guessed; t
 2. `npx wrangler deploy` in this folder. It prints the relay's address, `https://ctr-rooms.<name>.workers.dev`.
 
 `<name>` is public, in the app too. By itself Cloudflare may take it from the owner's e-mail address: choose a neutral one before the first deploy.
+**Public rooms:** a host may ask for its room to be listed (`public {json}` over its own line); `GET /public` answers with the rooms, their codes and players' names. A room leaves the
+list with its host, or after 150 seconds of silence. The app uses only its own relay for these. `tests/net/PublicTest.java URL` tries it (`npx wrangler dev`, or on Cloudflare).
 **Your own relay with the published app:** after the deploy, choose Wi-Fi race → Over the internet → Service → My own service… and type the address without `https://`.
 It goes into the codes of the rooms you open, so your friends set nothing. The app checks that `GET /` answers 404 with "CTR port relay"; do not change that answer.
 

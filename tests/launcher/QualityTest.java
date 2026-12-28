@@ -53,13 +53,27 @@ public class QualityTest {
         w.look(health(60, 35, 0), t); w.look(null, t); check(w.kind == Quality.Trouble.NONE, "the room is over: nothing stays");
         w.look(health(-1, -1, -1), t); check(w.kind == Quality.Trouble.NONE, "alone in the room: nothing is wrong");
 
+        java.util.List<Quality.Way> all = new java.util.ArrayList<>();
+        int[][] ways = {{1, -1, -1}, {0, 12, 2}, {0, 300, 40}};
+        String[] who = {"Host", "Ann", "Ben"};
+        for (int i = 0; i < 3; i++) { Quality.Way v = new Quality.Way(who[i], ways[i][0]); v.ping = ways[i][1]; v.jitter = ways[i][2]; all.add(v); }
+        Quality.Health host = Quality.Health.wifi(all, "Host", true, true), ann = Quality.Health.wifi(all, "Ann", false, true);
+        check(host.players == 2 && host.ping == 300 && host.ways.get(0).name.equals("Ann") && host.ways.get(0).ping == 12 && host.ways.get(1).bars() == 1, "the host sees each guest's own ping");
+        check(ann.ways.get(0).name.equals("Host") && ann.ways.get(0).ping == 12 && ann.ways.get(1).ping == 300 && ann.ping == 12, "a guest sees its own way to the host, and how the other reaches it");
+        check(host.ways.get(1).text().equals("300ms JITTER 40") && ann.ways.get(0).text().equals("12ms"), "in words, what is wrong is added");
+        Quality.Trouble whose = new Quality.Trouble(); whose.look(host, t); check(whose.kind == Quality.Trouble.JITTER || whose.kind == Quality.Trouble.PING, "Ben's line is poor"); check(whose.who.equals("Ben"), "and the warning names Ben: " + whose.who);
+        check(Quality.Health.wifi(all, "Ann", false, false).lost(), "the Wi-Fi gone: no connection");
+        java.util.Map<Integer, String> named = new java.util.HashMap<>(); named.put(3, "Cat");
+        Quality.Health far = health(90, 5, 0); far.ways.add(new Quality.Way("Player 2", 2)); far.ways.add(new Quality.Way("Player 3", 3)); far.named(named);
+        check(far.ways.get(0).name.equals("Player 2") && far.ways.get(1).name.equals("Cat"), "names by their place in an internet room");
+
         Properties p = new Properties();
-        check(Readings.chosen(p).size() == Readings.count() && Readings.count() == 13, "never chosen: all are on: " + Readings.count());
+        check(Readings.chosen(p).size() == Readings.count() && Readings.count() == 14, "never chosen: all are on: " + Readings.count());
         p.setProperty(Readings.setting("ping"), "0"); p.setProperty(Readings.setting("cpu"), "0"); p.setProperty(Readings.setting("fps"), "1");
-        check(!Readings.chosen(p).contains("ping") && !Readings.chosen(p).contains("cpu") && Readings.chosen(p).contains("fps") && Readings.chosen(p).size() == 11, "two turned off");
+        check(!Readings.chosen(p).contains("ping") && !Readings.chosen(p).contains("cpu") && Readings.chosen(p).contains("fps") && Readings.chosen(p).size() == 12, "two turned off");
         java.util.Set<String> names = new java.util.HashSet<>();
         for (String[] g : Readings.GROUPS) for (String k : g) names.add(Readings.name(k));
-        check(names.size() == 13, "each has a name of its own");
+        check(names.size() == 14, "each has a name of its own");
         System.out.println("QualityTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

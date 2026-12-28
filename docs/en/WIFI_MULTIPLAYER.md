@@ -27,7 +27,8 @@ internet, no account and no public server. From **1.4.0-beta.2**.
 
 The first time, the game may show its own agreements and an empty save: a room has a save of its own.
 
-**Use Private Match, not Matchmaking:** players in Matchmaking were not seen to find each other.
+**Matchmaking works too** (from 1.4.0-beta.3): everyone in the room chooses **Online → Matchmaking → Go to Lobby → Confirm** and meets in one lobby.
+In 1.4.0-beta.2 only Private Match works.
 
 **Tip:** when the first racer finishes, the game gives everyone else 20 seconds. If that is too short, the host can choose
 **Game Settings → Difficulty → No AI** in the lobby.

@@ -184,7 +184,8 @@ final class LanServer implements AutoCloseable {
     }
     private void web(Socket s) throws IOException {
         s.setSoTimeout(8000);
-        Request r = read(new java.io.BufferedInputStream(s.getInputStream()));
+        InputStream in = new java.io.BufferedInputStream(s.getInputStream());
+        Request r = read(in);
         Reply a;
         try { a = answer(r, from(s.getInetAddress()).getHostAddress()); }
         catch (RuntimeException | GeneralSecurityException e) { log.line("bad request " + r.path + ": " + e); a = new Reply(400, JSON, "{}"); }
@@ -192,9 +193,16 @@ final class LanServer implements AutoCloseable {
         String stamp = r.header("X-RyuNET-Clock"); // the loader sets its clock for the proofs by this answer
         if (stamp.matches("[0-9a-fA-F]{1,64}")) h.append("X-RyuNET-Time: ").append(System.currentTimeMillis() / 1000).append(' ').append(stamp).append("\r\n");
         for (String x : a.headers) h.append(x).append("\r\n");
+        LanRoom.Player p = relayed(address) ? null : room.known(r.header("X-Wifi-Name").isEmpty() ? r.asked("name") : r.header("X-Wifi-Name"));
+        long at = System.nanoTime();
         s.getOutputStream().write(LanWire.join(h.append("\r\n").toString().getBytes(StandardCharsets.ISO_8859_1), a.body));
         s.getOutputStream().flush();
         s.shutdownOutput();
+        // Its ping: the other side closes when it has the whole answer. Any program does that, so a computer needs nothing of ours.
+        if (p == null || p.host || p.asked || !p.address.equals(s.getInetAddress().getHostAddress())) return;
+        s.setSoTimeout(2000);
+        try { for (int n = 0; in.read() >= 0; ) if (++n > 4096) return; } catch (IOException e) { return; }
+        room.trip(p, (int) ((System.nanoTime() - at) / 1_000_000));
     }
 
     private Reply answer(Request r, String from) throws GeneralSecurityException {
@@ -206,6 +214,7 @@ final class LanServer implements AutoCloseable {
         if (p.equals("/ryunet/nick")) { LanRoom.Player x = room.known(r.asked("name")); return new Reply(200, JSON, "{\"status\":\"" + (x == null ? "free" : proved(r, x) ? "yours" : "taken") + "\"}"); }
         if (p.equals("/ryunet/nick/claim")) return claim(r, from);
         if (p.equals("/ryunet/room-mode")) return kind(r);
+        if (p.equals("/ryunet/ways")) { LanRoom.Player x = room.get(r.asked("name")); return x != null && proved(r, x) ? new Reply(200, JSON, room.jsonWithWays()) : new Reply(403, JSON, "{}"); }
         if (p.equals("/ryunet/friends") && r.method.equals("GET")) return friends(r);
         if (trace && !p.startsWith("/ryunet/ranked-")) log.line("no answer for " + r.method + " " + r.target);
         return new Reply(404, JSON, "{}");
@@ -332,7 +341,7 @@ final class LanServer implements AutoCloseable {
             case "/wifi/leave": room.leave(p.name); break;
             default: return new Reply(404, JSON, "{}");
         }
-        return sealed(with, x[0], 200, room.json());
+        return sealed(with, x[0], 200, r.path.equals("/wifi/state") ? room.jsonWithWays() : room.json());
     }
 
     // ---- the lobby connection ----
@@ -549,10 +558,13 @@ final class LanServer implements AutoCloseable {
             final long id = 1 + (java.nio.ByteBuffer.wrap(LanWire.random(8)).getLong() >>> 12), since = System.currentTimeMillis() / 1000;
             final Map<Long, Long> members = new java.util.LinkedHashMap<>(); // account -> its search
             long host, version = 1, playlist; String front; boolean open = true;
+            boolean may(String what) { return front != null && Boolean.TRUE.equals(MiniJson.object(MiniJson.object(MiniJson.parse(front)).get("ruleset_payload")).get(what)); }
         }
         private final Map<Long, Map<String, Object>> about = new HashMap<>();
         private final Map<Long, Lobby> lobbies = new java.util.LinkedHashMap<>();
-        private final Map<Long, long[]> waiting = new java.util.LinkedHashMap<>(); // account -> search, playlist
+        private final Map<Long, long[]> waiting = new java.util.LinkedHashMap<>(); // account -> search, playlist, since
+        /** The game itself gives up a search without an answer after three minutes and some. */
+        private final long HOLD_MS = Long.getLong("lan.hold", 150_000); // shorter in the tests
 
         synchronized void about(Link l, String text) { about.put(l.player.account, MiniJson.object(MiniJson.parse(text))); }
         private Map<String, Object> listen(long account) { return MiniJson.object(about.getOrDefault(account, new HashMap<>()).get("listen_server")); }
@@ -562,10 +574,13 @@ final class LanServer implements AutoCloseable {
             Map<String, Object> q = MiniJson.object(MiniJson.parse(text));
             long id = 1 + (java.nio.ByteBuffer.wrap(LanWire.random(8)).getLong() >>> 12);
             List<Runnable> say = leave(l.player.account);
-            waiting.put(l.player.account, new long[] {id, MiniJson.number(MiniJson.object(MiniJson.object(q.get("ruleset_payload")).get("filter")), "playlist_id", 0)});
+            long[] mine = {id, MiniJson.number(MiniJson.object(MiniJson.object(q.get("ruleset_payload")).get("filter")), "playlist_id", 0), System.nanoTime()};
+            waiting.put(l.player.account, mine);
             threads.execute(() -> { for (Runnable r : say) r.run(); pair(); });
+            threads.execute(() -> { try { Thread.sleep(HOLD_MS + 500); } catch (InterruptedException e) { return; } if (waits(l.player.account, mine)) pair(); });
             return id;
         }
+        private synchronized boolean waits(long who, long[] as) { return waiting.get(who) == as; }
         private void pair() {
             List<Runnable> say = new ArrayList<>();
             synchronized (this) {
@@ -577,7 +592,7 @@ final class LanServer implements AutoCloseable {
                     Lobby to = null; boolean opening = false, racing = false;
                     for (Lobby x : lobbies.values()) if (x.playlist == playlist && x.members.size() < LanRoom.MAX) { if (!x.open) racing = true; else if (x.front == null) opening = true; else { to = x; break; } }
                     // its host is just opening it, or all others race and one alone would wait in a lobby of its own: described() and gone() pair again
-                    if (to == null && (opening || racing && waiting.size() == 1)) continue;
+                    if (to == null && (opening || racing && waiting.size() == 1 && System.nanoTime() - w.getValue()[2] < HOLD_MS * 1_000_000)) continue;
                     i.remove();
                     if (to == null) {
                         Lobby n = new Lobby();
@@ -592,9 +607,28 @@ final class LanServer implements AutoCloseable {
                         tell(to, who, say);
                     }
                 }
+                merge(say);
             }
             for (Runnable r : say) r.run();
         }
+        /** Two open lobbies whose games both agree become one: the smaller goes over to the larger, the younger to the older. */
+        private void merge(List<Runnable> say) {
+            for (Lobby from : new ArrayList<>(lobbies.values())) for (Lobby to : lobbies.values()) {
+                if (from == to || from.playlist != to.playlist || !from.open || !to.open || !from.may("is_merge_src") || !to.may("is_merge_dst")) continue;
+                int a = from.members.size(), b = to.members.size();
+                if (a + b > LanRoom.MAX || a > b || a == b && from.id != younger(from, to).id) continue;
+                lobbies.remove(from.id);
+                List<Long> old = new ArrayList<>(to.members.keySet());
+                to.members.putAll(from.members); ++to.version;
+                String front = to.front, back = back(to);
+                log.line("matchmaking: two lobbies become one");
+                from.members.forEach((m, search) -> { Link l = links.get(m); if (l != null) say.add(() -> l.push(2008, new LanWire.Out().u64(search).u64(from.id).u64(to.id).text(front).text(back))); });
+                long version = to.version;
+                for (long m : old) { Link l = links.get(m); if (l != null) say.add(() -> l.push(2006, new LanWire.Out().u64(to.id).u64(version).text(front).text(back))); }
+                return;
+            }
+        }
+        private Lobby younger(Lobby a, Lobby b) { for (Lobby x : lobbies.values()) if (x == a) return b; else if (x == b) return a; return a; }
         /** Everyone else in the lobby hears how it is now. */
         private void tell(Lobby x, long but, List<Runnable> say) {
             String front = x.front == null ? first(x) : x.front, back = back(x);
