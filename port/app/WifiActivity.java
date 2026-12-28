@@ -425,10 +425,10 @@ public final class WifiActivity extends Activity {
             Map<String, Object> p = MiniJson.object(x);
             String name = MiniJson.text(p, "name");
             boolean ready = Boolean.TRUE.equals(p.get("ready")), game = Boolean.TRUE.equals(p.get("playing"));
-            if (s.open) { text((game ? "🏁 " : "● ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
-                + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : ""), 15, Look.WHITE); continue; }
-            text((game ? "🏁 " : ready ? "✔ " : "… ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
-                + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : ready ? L.t(" · جاهز", " · ready") : L.t(" · ليس جاهزًا بعد", " · not ready yet")), 15, game || ready ? Look.GOOD : Look.WHITE);
+            String line = (game ? "🏁 " : s.open ? "● " : ready ? "✔ " : "… ") + L.ltr(name) + (Boolean.TRUE.equals(p.get("host")) ? L.t(" · المضيف", " · host") : "") + (MiniJson.text(p, "kind").equals(LanRoom.PC) ? L.t(" · حاسوب", " · computer") : "")
+                + (name.equals(me) ? L.t(" · أنت", " · you") : "") + (game ? L.t(" · في اللعبة", " · in the game") : s.open ? "" : ready ? L.t(" · جاهز", " · ready") : L.t(" · ليس جاهزًا بعد", " · not ready yet"));
+            words.put(name, line);
+            rows.put(name, text(line, 15, s.open || game || ready ? Look.WHITE : Look.GREY));
         }
     }
     private void code(WifiSession s) {
