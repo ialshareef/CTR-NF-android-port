@@ -1,0 +1,68 @@
+From 1f178491332e0bbf8dd6715076d351a6b046ef2b Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Tue, 29 Dec 2026 20:59:37 +0300
+Subject: [PATCH 27/27] Loader: tilt= in the pad file is the left stick in a race
+
+The app writes it for steering by tilting the phone. As hold=, it counts only while the player races and never outlives a race.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/runtime_pad.c | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/src/runtime_pad.c b/src/runtime_pad.c
+index 0703f04..298012a 100644
+--- a/src/runtime_pad.c
++++ b/src/runtime_pad.c
+@@ -952,11 +952,12 @@ static void sample_port(PadData *d, int p) { sample_host_from(d,p); }
+  * touchpad defaults to a left-side click; lx= ly= rx= ry= l2= r2= (0..255) override
+  * the sticks and triggers. hold=<button> is a button the app keeps pressed without a finger on it: it counts
+  * only while the player is racing (runtime_race_state.c), and never outlives a race: one that was held when the
+- * race stopped is gone also when it goes on, until the file says it again. An empty file releases everything. Without SDL it is the player's own
++ * race stopped is gone also when it goes on, until the file says it again. tilt= (0..255) is the left stick's
++ * left and right by the tilt of the phone: the same rule, so that a menu never feels it. An empty file releases everything. Without SDL it is the player's own
+  * input, replaced (rename) by the app for every change: looked at for every read of the pad, a new
+  * file is also told by its number (two within one clock tick have the same time), and changes are
+  * not printed when BB_PAD_QUIET is set. */
+-static struct { uint32_t buttons; int stick[4]; int touch_side; int triggers[2]; uint32_t held; } injected={0,{-1,-1,-1,-1},-1,{-1,-1},0};
++static struct { uint32_t buttons; int stick[4]; int touch_side; int triggers[2]; uint32_t held; int tilt; } injected={0,{-1,-1,-1,-1},-1,{-1,-1},0,-1};
+ #ifdef BB_NO_SDL
+ enum { PAD_FILE_US=1000 };
+ #else
+@@ -991,7 +992,7 @@ static void read_inject(void) {
+         {"up",BTN_UP}, {"down",BTN_DOWN}, {"left",BTN_LEFT}, {"right",BTN_RIGHT},
+     };
+     static const char *sticks[]={"lx=","ly=","rx=","ry="};
+-    injected.buttons=injected.held=0;
++    injected.buttons=injected.held=0; injected.tilt=-1;
+     injected.touch_side=-1;
+     for (int i=0;i<4;++i) injected.stick[i]=-1;
+     injected.triggers[0]=injected.triggers[1]=-1;
+@@ -1005,6 +1006,7 @@ static void read_inject(void) {
+         for (size_t i=0;i<sizeof(names)/sizeof(*names);++i) if (!strcmp(token,names[i].name)) injected.buttons|=names[i].ps;
+             else if (!strncmp(token,"hold=",5) && !strcmp(token+5,names[i].name)) injected.held|=names[i].ps;
+         for (int i=0;i<4;++i) if (!strncmp(token,sticks[i],3)) { int v=atoi(token+3); injected.stick[i]=v<0 ? 0 : v>255 ? 255 : v; }
++        if (!strncmp(token,"tilt=",5)) { int v=atoi(token+5); injected.tilt=v<0 ? 0 : v>255 ? 255 : v; }
+         for (int i=0;i<2;++i) if (!strncmp(token,i ? "r2=" : "l2=",3)) { int v=atoi(token+3); injected.triggers[i]=v<0 ? 0 : v>255 ? 255 : v; }
+     }
+     fclose(f);
+@@ -1098,7 +1100,7 @@ static void touch_ids(PadData *d) {
+ static void sample(PadData *d) {
+     static int was_racing;
+     const int racing=runtime_race_state_look(); /* first: the race may have ended since the last read */
+-    if (racing!=was_racing) { injected.held=0; was_racing=racing; }
++    if (racing!=was_racing) { injected.held=0; injected.tilt=-1; was_racing=racing; }
+     sample_host(d);
+     static int lab=-1;           /* its races by themselves go on with the menu open */
+     if (lab<0) { const char *on=getenv("BB_CROSSWORLD_LAB"); lab=on && *on; }
+@@ -1116,6 +1118,7 @@ static void sample(PadData *d) {
+     if (injected.triggers[1]>=0) d->r2=(uint8_t)injected.triggers[1];
+     uint8_t *axes[4]={&d->left_x,&d->left_y,&d->right_x,&d->right_y};
+     for (int i=0;i<4;++i) if (injected.stick[i]>=0) *axes[i]=(uint8_t)injected.stick[i];
++    if (racing && injected.tilt>=0) d->left_x=(uint8_t)injected.tilt;
+     touch_ids(d);
+ }
+ 
+-- 
+2.43.0
+

@@ -81,6 +81,17 @@ is no Sticky Hold.
 **Layouts from earlier versions** keep every place, size and opacity. Buttons chosen for Toggle Hold in 1.2.0-beta.2 are the chosen ones here
 too; in any other layout it is ✕ alone (in 1.2.0-beta.3 and beta.4 it was every button). **Button Toggle** (0.9.0 to 1.2.0-beta.1) is gone.
 
+## Steering by tilting the phone (in a race only)
+
+Turn it on under **Controls → Touch controls → Steer by tilting the phone**, or in a race: swipe in from the right edge. It is off until
+you do. Tilt the phone like a steering wheel, right side down to turn right. The further you tilt, the sharper the turn.
+
+- **Sensitivity:** full lock at about 30° (**Calm**), 20° (**Medium**) or 13° (**Fast**). Within about 1° of straight ahead the kart goes straight.
+- **Straight ahead** is level. If you hold the phone differently, open the quick settings in a race and touch **Make the phone's position now straight ahead**.
+- **What comes first:** a finger on the left stick, D-pad ◀ ▶, and a controller. The buttons, Sticky Hold and the right stick work beside it.
+- **Only in a race**, from GO to the finish line, like Sticky Hold: not in menus, battles or the adventure hub.
+- The phone needs a motion sensor. It is read only while the game is on the screen.
+
 ## Three fingers at once
 
 Some phones open a screenshot tool when three fingers land at the same moment, and take the touches away from the game.

@@ -14,6 +14,7 @@
 static int passed, failed;
 static void check(int ok, const char *what, const char *where) { if (ok) ++passed; else { ++failed; printf("FAIL %s: %s\n", where, what); } }
 
+void runtime_restart(void) { abort(); } /* the loader's main file has it; not linked here */
 enum { SIZE = 0x2f72000, CROSS = 0x4000, DOWN = 0x40, R1 = 0x800, L2 = 0x100, OPTIONS = 0x8 };
 static unsigned char *image;
 static char *heap; static size_t used;
@@ -150,11 +151,15 @@ int main(int argc, char **argv) {
         app("down hold=down"); check(pad() == DOWN, "D-pad down under a finger", s); app("hold=down"); check(pad() == (on ? DOWN : 0u), "a held D-pad down does not go on outside a race", s);
         app("cross options"); check(pad() == (CROSS | OPTIONS), "fingers work as always", s);
         /* a race with X held turns into this screen: gone at the game's first look, before the app has said anything */
+        app("tilt=200 lx=128"); pad(); check(data.sticks[0] == (on ? 200 : 128), "the phone's tilt steers only in a race", s);
+        app("tilt=900"); pad(); check(data.sticks[0] == (on ? 255 : 128), "never past the end", s);
+        app(""); pad();
         if (on) continue;
         show(RACE); app("r1"); pad(); app("hold=cross r1"); check(pad() == (CROSS | R1), "held in the race", s);
         show(i); check(pad() == R1, "gone at the first look, the finger's button stays", s);
         show(RACE); check(pad() == R1, "back in the race: not held again by itself", s);
         app("hold=cross hold=down"); check(pad() == (CROSS | DOWN), "held again when asked", s); app(""); check(pad() == 0, "let go", s);
+        app("tilt=10 lx=128"); pad(); check(data.sticks[0] == 10, "tilted in the race", s); show(i); pad(); check(data.sticks[0] == 128, "not at the first look after it", s); show(RACE); pad(); check(data.sticks[0] == 128, "nor back in it until told again", s); app(""); pad();
     }
     /* any order of screens and words */
     state = 20261223; int bad = 0, held = 0;

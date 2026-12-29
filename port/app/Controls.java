@@ -39,6 +39,7 @@ final class Controls extends View {
         new Control("menu", "☰", .30, .92, .045, false),
         new Control("toggle", "OFF", -.42, .09, .06, false), // the app's own too: Sticky Hold on or off (HoldToggle), never sent to the game
     };
+    static final int LEFT = 10, RIGHT = 11;
     static final int LSTICK = 16, RSTICK = 17, MENU = 18, SWITCH = 19;
     /** The control names, by index (the pad file's button names for 0..15). */
     static final String[] NAMES = new String[CONTROLS.length];
@@ -306,6 +307,20 @@ final class Controls extends View {
     /** A controller's words (Gamepad.java), after the touches'; while one is in use only the menu button is drawn. */
     private String pad = "";
     private boolean padMode;
+    /** Where tilting the phone puts the left stick (Tilt.java), or Tilt.NONE. A finger on the left stick, on the D-pad's ◀ or ▶, a controller
+     *  and a test's words come first. Written as a word of its own that the loader heeds in a race only, so the game's menus never feel it. */
+    private int tilt = Tilt.NONE;
+    private int drawn = 128;
+    void tilt(int to) {
+        if (to == tilt) return;
+        tilt = to;
+        write();
+        int now = steering() ? tilt : 128; // the drawn stick follows, in steps that can be seen
+        if (now != drawn && (Math.abs(now - drawn) >= 8 || now == 128)) { drawn = now; invalidate(); }
+    }
+    private boolean steering() {
+        return tilt != Tilt.NONE && hold.racing() && !padMode && !touched(STICK) && !touched(LEFT) && !touched(RIGHT) && !script.contains("lx=");
+    }
     /** Hidden by the button at the top (the player's choice): nothing is drawn and the screen presses nothing but ☰.
      *  A controller goes on working, since its words are written apart from the touches. */
     private boolean touchHidden;
@@ -486,7 +501,8 @@ final class Controls extends View {
         return false;
     }
 
-    private void publish() {
+    private void publish() { write(); invalidate(); }
+    private void write() {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < LSTICK; ++i) {
             if (touched(i)) text.append(CONTROLS[i].name).append(' ');
@@ -495,9 +511,9 @@ final class Controls extends View {
         text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]);
         if (!pad.isEmpty()) text.append(' ').append(pad);
         if (!script.isEmpty()) text.append(' ').append(script); // later words win in the loader
+        if (steering()) text.append(" tilt=").append(tilt);
         text.append('\n');
         put(text.toString());
-        invalidate();
     }
 
     /** A whole new file in the old one's place: the loader never reads half of a change. */
@@ -519,8 +535,9 @@ final class Controls extends View {
             if (CONTROLS[i].stick) {
                 int s = i - LSTICK;
                 circle(canvas, x, y, r, false, a, ring, hidden);
-                float kx = (axes[s * 2] - 128) / 128f * r, ky = (axes[s * 2 + 1] - 128) / 128f * r;
-                circle(canvas, x + kx, y + ky, r * .42f, axes[s * 2] != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
+                int across = s == 0 && steering() ? tilt : axes[s * 2];
+                float kx = (across - 128) / 128f * r, ky = (axes[s * 2 + 1] - 128) / 128f * r;
+                circle(canvas, x + kx, y + ky, r * .42f, across != 128 || axes[s * 2 + 1] != 128, a, ring, hidden);
                 continue;
             }
             // The switch says its state by its word, its colour and its lock; while it is on the buttons it works on have a lock, and the

@@ -55,7 +55,7 @@ public class TouchPathTest {
         for (String t : text.trim().split("\\s+")) {
             if (names.contains(t)) check(now.add(t), "a button is named once in the pad file: " + text.trim());
             else if (t.startsWith("hold=") && names.contains(t.substring(5))) check(hold.add(t.substring(5)), "a held button is named once: " + text.trim());
-            else check(t.matches("(lx|ly|rx|ry|l2|r2)=\\d+"), "a word the game knows: " + t);
+            else check(t.matches("(lx|ly|rx|ry|l2|r2|tilt)=\\d+"), "a word the game knows: " + t);
         }
         check(!hold.contains("options"), "OPTIONS is never held");
         dropped.retainAll(hold);
@@ -157,7 +157,7 @@ public class TouchPathTest {
         switchAlwaysAnswers();
         releases();
         lifecycle();
-        drawing();
+        tilt(); drawing();
         chosen();
         editorPicks();
         random(false);
@@ -403,6 +403,10 @@ public class TouchPathTest {
             @Override public boolean reading(String key) { return true; } public void reading(String key, boolean on) { } public void indicators(boolean on) { }
             @Override public Quality.Health room() { return null; }
             @Override public PerfOverlay overlay() { return null; }
+            @Override public Properties settings() { return new Properties(); }
+            @Override public boolean canTilt() { return false; }
+            @Override public void tilt(String key, String value) { }
+            @Override public float tiltNow() { return Float.NaN; }
             @Override public float volume() { return 1; }
             @Override public void volume(float v) { }
         });
@@ -437,6 +441,25 @@ public class TouchPathTest {
         Canvas k = new Canvas(); c.draw(k);
         for (float[] p : k.amber) if (Math.hypot(p[0] - c.px(control), p[1] - c.py(control)) < 1) return true;
         return false;
+    }
+    /** The word for steering by tilt in the pad file now, "" without one. */
+    static String tilted() throws Exception { look(); for (String t : new String(Files.readAllBytes(pad.toPath()), "US-ASCII").trim().split("\\s+")) if (t.startsWith("tilt=")) return t; return ""; }
+    static void tilt() throws Exception {
+        int LEFT = Controls.LEFT, RIGHT = Controls.RIGHT, STICK = Controls.LSTICK;
+        same(Controls.NAMES[LEFT] + Controls.NAMES[RIGHT], "leftright", "their places");
+        menu(); c.tilt(200); same(tilted(), "", "no race: the tilt is not told");
+        race(true); same(tilted(), "tilt=200", "a race: it is"); check(file("lx=128"), "the stick itself stays centred");
+        c.tilt(90); same(tilted(), "tilt=90", "and follows");
+        down(0, CROSS); same(tilted(), "tilt=90", "buttons work beside it"); same(now(), "cross", "X"); down(1, DOWN); same(now(), "cross down", "and D-pad down"); up(1); up(0);
+        turn(); tap(0, CROSS); c.tilt(60); check(file("hold=cross") && file("tilt=60"), "Sticky Hold beside it"); turn();
+        down(0, STICK); same(tilted(), "", "a finger on the left stick comes first"); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(file("lx=255"), "it steers"); up(0); same(tilted(), "tilt=60", "lifted: the tilt again");
+        down(0, Controls.RSTICK); same(tilted(), "tilt=60", "the right stick is another matter"); up(0);
+        for (int b : new int[] {LEFT, RIGHT}) { down(0, b); same(tilted(), "", "so do the arrows"); up(0); same(tilted(), "tilt=60", "lifted"); }
+        c.gamepad("lx=10"); same(tilted(), "", "a controller comes first"); c.gamepad(""); same(tilted(), "", "also when its stick is let go"); tap(0, CROSS); same(tilted(), "tilt=60", "the screen touched: the tilt again");
+        c.hold("lx=0"); same(tilted(), "", "a test's word comes first"); c.hold("cross"); same(tilted(), "tilt=60", "without a stick it does not"); c.hold("");
+        c.setTouchHidden(true); same(tilted(), "tilt=60", "hidden buttons: it goes on"); c.setTouchHidden(false);
+        c.tilt(Tilt.NONE); same(tilted(), "", "off"); c.tilt(60); race(false); same(tilted(), "", "the race is over");
+        c.tilt(Tilt.NONE); log();
     }
     static void drawing() throws Exception {
         off(); Canvas k = new Canvas(); c.draw(k);

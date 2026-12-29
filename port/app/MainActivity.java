@@ -28,6 +28,7 @@ import ro.cobrabm.fexdroid.BbPresent;
 public final class MainActivity extends Activity {
     private Controls controls;
     private Gamepad gamepad;
+    private Tilt tilt;
     private FrameLayout root;
     private View ending;
     private boolean visible, focused, menu;
@@ -62,6 +63,10 @@ public final class MainActivity extends Activity {
         @Override public boolean choice(String key) { return Mods.load(Launcher.appState(MainActivity.this)).getProperty(key, "0").equals("1"); }
         @Override public void choice(String key, boolean on) { saveSetting(key, on ? "1" : "0"); }
         @Override public PerfOverlay overlay() { return overlay; }
+        @Override public java.util.Properties settings() { return Mods.load(Launcher.appState(MainActivity.this)); }
+        @Override public boolean canTilt() { return Tilt.possible(MainActivity.this); }
+        @Override public void tilt(String key, String value) { saveSetting(key, value); tilt.run(false); apply(); }
+        @Override public float tiltNow() { return tilt.now(); }
         @Override public float volume() { return Game.current == null ? 1 : Game.current.volume(); }
         @Override public void volume(float v) { if (Game.current != null) Game.current.volume(v); }
     }
@@ -110,6 +115,7 @@ public final class MainActivity extends Activity {
         SurfaceView view = surface = new SurfaceView(this);
         controls = new Controls(this, Game.pad(this));
         gamepad = new Gamepad(this);
+        tilt = new Tilt(this, () -> getDisplay() == null ? 1 : getDisplay().getRotation(), controls::tilt);
         controls.onMenu(this::showMenu);
         root.addView(view);
         root.addView(controls);
@@ -364,6 +370,7 @@ public final class MainActivity extends Activity {
         if (exiting) return; // the game runs on until it is ended
         final boolean away = !visible || !focused || menu;
         if (away) controls.release();
+        if (tilt != null) { tilt.load(Mods.load(Launcher.appState(this))); tilt.run(!away); }
         if (wifi() && WifiSession.current != null) WifiSession.current.away(!visible);
         if (Game.current != null) Game.current.pause(away && !(online() && visible), menu ? "a menu of the app is open" : !visible ? "the game screen left the front" : !focused ? "another window took the focus" : "the game screen is in front");
         if (indicators != null) indicators.paused();
@@ -375,7 +382,7 @@ public final class MainActivity extends Activity {
         if (editing) { editing = false; menu = false; }
         apply();
     }
-    @Override protected void onPause() { super.onPause(); visible = false; if (gamepad != null) gamepad.clear(); apply(); }
+    @Override protected void onPause() { super.onPause(); visible = false; if (tilt != null) tilt.run(false); if (gamepad != null) gamepad.clear(); apply(); }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         focused = focus;

@@ -31,6 +31,10 @@ final class QuickPanel {
         boolean choice(String key); // a setting of the app that is on or off
         void choice(String key, boolean on);
         PerfOverlay overlay(); // null: the game was started without the measurement panel
+        java.util.Properties settings(); // the app's
+        boolean canTilt(); // the phone has the sensor
+        void tilt(String key, String value); // a setting of Tilt.java, at once
+        float tiltNow(); // the angle now, NaN: not known
         float volume();
         void volume(float v);
     }
@@ -284,6 +288,7 @@ final class QuickPanel {
             @Override public void onStopTrackingTouch(SeekBar bar) { }
         });
         box.addView(volume);
+        tilt(box);
         button(box, controls.touchHidden() ? L.t("إظهار أزرار اللمس", "Show touch controls") : L.t("إخفاء أزرار اللمس", "Hide touch controls"), host::toggleTouch);
         boolean on = host.indicators();
         button(box, on ? L.t("إخفاء القراءات", "Hide the readings") : L.t("إظهار القراءات", "Show the readings"), () -> host.indicators(!on));
@@ -302,6 +307,39 @@ final class QuickPanel {
         label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة وحد الإطارات والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من التطبيق قبل تشغيل اللعبة.",
             "These change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver are changed in the app before starting the game."), 12);
         show(box);
+    }
+
+    /** Steering by tilting the phone (Tilt.java): on or off, how much, and which position is straight ahead. */
+    private void tilt(LinearLayout box) {
+        if (!host.canTilt()) return;
+        java.util.Properties app = host.settings();
+        android.widget.Switch s = new android.widget.Switch(context);
+        s.setText(L.t("التوجيه بميلان الهاتف", "Steer by tilting the phone"));
+        s.setTextColor(0xffffffff);
+        s.setPadding(dp(12), dp(8), dp(12), dp(8));
+        s.setChecked(Tilt.on(app));
+        LinearLayout more = new LinearLayout(context);
+        more.setOrientation(LinearLayout.VERTICAL);
+        more.setVisibility(Tilt.on(app) ? View.VISIBLE : View.GONE);
+        s.setOnCheckedChangeListener((v, to) -> { host.tilt(Tilt.ON, to ? "1" : "0"); more.setVisibility(to ? View.VISIBLE : View.GONE); });
+        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(more, new LinearLayout.LayoutParams(-1, -2));
+        Button feel = new Button(context);
+        feel.setAllCaps(false);
+        String title = L.t("حساسية الميلان: ", "Tilt sensitivity: ");
+        feel.setText(title + Tilt.feelName(Tilt.feel(app)));
+        feel.setOnClickListener(v -> {
+            int next = (Tilt.feel(host.settings()) + 1) % Tilt.FULL.length;
+            host.tilt(Tilt.FEEL, "" + next);
+            feel.setText(title + Tilt.feelName(next));
+        });
+        more.addView(feel);
+        stay(more, L.t("اجعل وضع الهاتف الآن هو الاتجاه المستقيم", "Make the phone's position now straight ahead"), () -> {
+            float now = host.tiltNow();
+            if (Float.isNaN(now)) return;
+            host.tilt(Tilt.CENTRE, "" + now);
+            android.widget.Toast.makeText(context, L.t("تم", "Done"), android.widget.Toast.LENGTH_SHORT).show();
+        });
     }
 
     /** An empty panel to fill, null: not now. */

@@ -2022,7 +2022,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void controlsPage() {
         int pads = Gamepad.connected().size();
         chips(new String[] {"touch", "gamepad"}, new String[] {"👆 " + L.t("أزرار اللمس", "Touch controls"), "🎮 " + L.t("يد التحكم", "Gamepad") + (pads > 0 ? " (" + pads + ")" : "")}, controlsTab, k -> controlsTab = k);
-        if (onGamepad()) gamepadPage(); else panel(this::controls);
+        if (onGamepad()) gamepadPage(); else { panel(this::tilt); panel(this::controls); }
     }
     private void gamepadPage() {
         List<InputDevice> pads = Gamepad.connected();
@@ -3241,6 +3241,28 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 () -> { Controls.reset(this, active); build(); }));
         text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره. ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. ")
              + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
+    }
+
+    // ---- steering by tilting the phone (Tilt.java) ----
+    private void tilt() {
+        head(L.t("التوجيه بميلان الهاتف", "Steer by tilting the phone"));
+        if (!Tilt.possible(this)) { text(L.t("لا يوجد في هذا الهاتف حساس حركة.", "This phone has no motion sensor."), 14, grey); return; }
+        Properties app = Mods.load(appState(this));
+        boolean on = Tilt.on(app);
+        toggleRow(L.t("أمِل الهاتف يمينًا أو يسارًا لتلف", "Tilt the phone right or left to turn"), on, true, to -> tilt(Tilt.ON, to ? "1" : "0"));
+        if (on) {
+            text(L.t("حساسية الميلان: ", "Tilt sensitivity: ").trim(), 14, white);
+            RadioGroup g = new RadioGroup(this);
+            for (int i = 0; i < Tilt.FULL.length; ++i) radio(g, 640 + i, Tilt.feelName(i), i == Tilt.feel(app));
+            g.setOnCheckedChangeListener((grp, id) -> tilt(Tilt.FEEL, "" + (id - 640)));
+            page.addView(g);
+            if (Tilt.centre(app) != 0) button(L.t("أعد الاتجاه المستقيم إلى الوضع الأفقي", "Make level straight ahead again"), v -> tilt(Tilt.CENTRE, "0"));
+        }
+        text(L.t("يعمل أثناء السباق فقط. كلما زاد الميل زادت حدة اللفة. الإصبع على العصا اليسرى ويد التحكم لهما الأولوية. أثناء السباق اسحب من الحافة اليمنى لتغييره أو لضبط الاتجاه المستقيم.",
+                 "Works during races only. The more you tilt, the sharper the turn. A finger on the left stick and a controller come first. In a race, swipe in from the right edge to change it or to set what is straight ahead."), 13, grey);
+    }
+    private void tilt(String key, String value) {
+        act(io(() -> { Properties a = Mods.load(appState(this)); a.setProperty(key, value); Mods.store(appState(this), a); build(); }));
     }
 
     // ---- Mods (Mods.java) ----

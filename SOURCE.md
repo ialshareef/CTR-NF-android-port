@@ -6,7 +6,7 @@ outputs, no game files, no keys).
 
 | Folder in the archive | Becomes | Origin |
 |---|---|---|
-| `octr-android/` | `liboctr.so`, `libbbgpu.so`, `assets/gfx.bin` | OCTR 0.9.14 (`ba02756`) with `ctr-nf-android-port/port/patches/0001…0026` applied, plus the four graphics patches in `port/patches/proposed/` (`port/prepare-core.sh` applies them all) |
+| `octr-android/` | `liboctr.so`, `libbbgpu.so`, `assets/gfx.bin` | OCTR 0.9.14 (`ba02756`) with `ctr-nf-android-port/port/patches/0001…0027` applied, plus the four graphics patches in `port/patches/proposed/` (`port/prepare-core.sh` applies them all) |
 | `bba/` (+ `gpu/third_party/fsr-vulkan`, `imgui`) | `libbbcpu.so` glue (`cpu/`), `libbbpresent.so` and `BbPresent.java` (`tools/android`), graphics parts | BBA `android-1.2.0` (`0ca25cb`) |
 | `FEX-2609.1/` | the JIT in `libbbcpu.so` | FEX `9fbdc00`, unmodified, with the submodules the build uses |
 | `LibAtrac9/` | the ATRAC9 audio decoder in `liboctr.so` (`ATRAC9_DIR`) | LibAtrac9 (MIT), as OCTR uses it |
