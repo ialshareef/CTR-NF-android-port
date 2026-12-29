@@ -13,4 +13,5 @@ public class Paint {
     public void setTextSize(float s) { }
     public float ascent() { return -1; }
     public float descent() { return 0; }
+    public float measureText(String s) { return s.length() * 10; }
 }

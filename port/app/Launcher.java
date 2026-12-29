@@ -3260,6 +3260,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         text(L.t("يعمل أثناء السباق فقط. كلما زاد الميل زادت حدة اللفة. الإصبع على العصا اليسرى ويد التحكم لهما الأولوية. أثناء السباق اسحب من الحافة اليمنى لتغييره أو لضبط الاتجاه المستقيم.",
                  "Works during races only. The more you tilt, the sharper the turn. A finger on the left stick and a controller come first. In a race, swipe in from the right edge to change it or to set what is straight ahead."), 13, grey);
+        if (on) text(L.t("زر «القيادة الآلية» يحل محل ON/OFF أثناء السباق: لمسة تُبقي ✕ مضغوطًا، ثم يختفي الزر بعد ثانيتين. لإيقافها المس مكانه ليعود، ثم المسه مرة أخرى. والفرامل توقف التسارع ما دمت تضغطها.",
+                         "The Auto-drive button takes the place of ON/OFF during a race: one touch keeps ✕ pressed, and the button goes away after two seconds. To stop it, touch its place to bring it back, then touch it again. The brake stops the gas for as long as you press it."), 13, grey);
     }
     /** What is on the screen during a race, and how it looks (Controls.java, PadArt.java). */
     private void driving() {

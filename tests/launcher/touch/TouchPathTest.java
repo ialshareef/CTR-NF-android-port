@@ -449,7 +449,7 @@ public class TouchPathTest {
         race(true); same(tilted(), "tilt=200", "a race: it is"); check(file("lx=128"), "the stick itself stays centred");
         c.tilt(90); same(tilted(), "tilt=90", "and follows");
         down(0, CROSS); same(tilted(), "tilt=90", "buttons work beside it"); same(now(), "cross", "X"); down(1, DOWN); same(now(), "cross down", "and D-pad down"); up(1); up(0);
-        turn(); tap(0, CROSS); c.tilt(60); check(file("hold=cross") && file("tilt=60"), "Sticky Hold beside it"); turn();
+        c.tilt(60); selfDrive(CROSS);
         down(0, STICK); same(tilted(), "", "a finger on the left stick comes first"); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(file("lx=255"), "it steers"); up(0); same(tilted(), "tilt=60", "lifted: the tilt again");
         down(0, Controls.RSTICK); same(tilted(), "tilt=60", "the right stick is another matter"); up(0);
         for (int b : new int[] {LEFT, RIGHT}) { down(0, b); same(tilted(), "", "so do the arrows"); up(0); same(tilted(), "tilt=60", "lifted"); }
@@ -458,6 +458,22 @@ public class TouchPathTest {
         c.view(Controls.NOTHING); same(tilted(), "tilt=60", "hidden buttons: it goes on"); c.view(Controls.ALL);
         c.tilt(Tilt.NONE); same(tilted(), "", "off"); c.tilt(60); race(false); same(tilted(), "", "the race is over");
         c.tilt(Tilt.NONE); log();
+    }
+    /** Auto-drive, in the place of ON/OFF while the phone steers: on, gone, back, off. */
+    static void selfDrive(int CROSS) throws Exception {
+        String AUTO = "Auto-drive"; look(); log();
+        check(drawn(AUTO) && !drawn("ON") && !drawn("OFF"), "auto-drive in the switch's place"); same(now(), "", "offered, not on");
+        tap(0, Controls.SWITCH); same(log(), "+cross", "one touch: the gas"); check(file("hold=cross") && file("tilt=60"), "beside the tilt, as a word that counts in a race only"); check(drawn(AUTO), "still seen");
+        c.vanish(); check(!drawn(AUTO), "then gone"); same(now(), "cross", "and the gas goes on");
+        down(0, SQUARE); same(log(), "+square -cross", "the brake"); up(0); same(log(), "+cross -square", "lifted"); tap(0, 1); same(log(), "+circle -circle", "the other buttons as always");
+        tap(0, Controls.SWITCH); same(log(), "", "its place touched: only back"); check(drawn(AUTO), "seen again"); c.vanish(); check(!drawn(AUTO), "left alone it goes again"); same(now(), "cross", "still on");
+        tap(0, Controls.SWITCH); tap(0, Controls.SWITCH); same(log(), "-cross", "touched while it is seen: off"); c.vanish(); check(drawn(AUTO), "off, it stays to be found");
+        tap(0, Controls.SWITCH); c.vanish(); c.view(Controls.NOTHING); same(now(), "cross", "the buttons hidden: it goes on"); c.auto(false); look(); same(now(), "cross", "whatever the driving view's setting"); c.auto(true); c.view(Controls.ALL);
+        race(false); same(now(), "", "a pause: no gas"); check(!drawn(AUTO), "and no button"); race(true); same(now(), "cross", "the race goes on: on again"); check(drawn(AUTO), "and seen for a moment");
+        c.tilt(Tilt.NONE); look(); same(now(), "", "no tilt, no auto-drive"); check(drawn("OFF"), "the switch is back"); turn(); tap(0, CROSS); c.tilt(60); look(); check(!c.hold.on() && drawn(AUTO), "and gives way with all it holds"); same(now(), "cross", "auto-drive as it was");
+        c.gamepad("circle"); look(); same(now(), "circle", "a controller has its own gas"); c.gamepad(""); tap(0, 1); same(now(), "cross", "the screen again");
+        c.vanish(); down(0, Controls.SWITCH); c.forget(0); same(now(), "cross", "a drag from its place turns nothing"); down(0, Controls.SWITCH); c.forget(0); look(); same(now(), "cross", "also while it is seen"); fingers.clear();
+        tap(0, Controls.SWITCH); same(now(), "", "off at the end"); log();
     }
     /** Fewer buttons in a race, or none: what stays pressed, what a finger can reach, and ✕ without a finger. */
     static void views() throws Exception {

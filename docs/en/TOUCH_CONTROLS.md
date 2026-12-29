@@ -110,8 +110,11 @@ Turn it on under **Controls → Touch controls → Steer by tilting the phone**,
 you do. Tilt the phone like a steering wheel, right side down to turn right. The further you tilt, the sharper the turn.
 
 - **Sensitivity:** full lock at about 25° (**Calm**), 16° (**Medium**) or 11° (**Fast**). Within about 1° of straight ahead the kart goes straight.
+- **Auto-drive:** in the view with all the buttons this button takes the place of the Sticky Hold switch during a race. One touch keeps ✕ pressed, and
+  the button goes away after two seconds. To stop it, touch its place (it comes back for two seconds), then touch it again. The brake stops the gas
+  while you press it. It lasts over pauses and further races, and is off again when you start the game anew.
 - **Straight ahead** is level. If you hold the phone differently, open the quick settings in a race and touch **Make the phone's position now straight ahead**.
-- **What comes first:** a finger on the left stick, D-pad ◀ ▶, and a controller. The buttons, Sticky Hold and the right stick work beside it.
+- **What comes first:** a finger on the left stick, D-pad ◀ ▶, and a controller. The buttons and the right stick work beside it.
 - **Only in a race**, from GO to the finish line, like Sticky Hold: not in menus, battles or the adventure hub.
 - The phone needs a motion sensor. It is read only while the game is on the screen.
 

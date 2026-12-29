@@ -262,7 +262,23 @@ final class Controls extends View {
     private boolean auto = true, front = true;
     void auto(boolean on) { if (on != auto) { auto = on; publish(); } }
     void front(boolean is) { if (is != front) { front = is; publish(); } }
-    private boolean gas() { return auto && front && hold.racing() && !padMode && (layout == driving || view == NOTHING && tilt != Tilt.NONE); }
+    private boolean gas() { return front && hold.racing() && !padMode && (selfDrive && tilt != Tilt.NONE || auto && (layout == driving || view == NOTHING && tilt != Tilt.NONE)); }
+
+    // ---- auto-drive: while the phone steers by tilting, the button in the switch's place ----
+    /** Touched once, ✕ stays pressed during races, and the button goes away after SEEN_MS. Its place still answers: a touch there brings it
+     *  back for as long, and a touch while it is seen turns auto-drive off. It lasts over pauses and races, until the game screen closes; at each start
+     *  of a race it is seen for a moment, so that nobody has to guess why the kart drives. */
+    static final long SEEN_MS = 2000;
+    private boolean selfDrive, seen, turned;
+    private final Runnable away = this::vanish;
+    void vanish() { seen = false; invalidate(); }
+    private void reveal() { seen = true; removeCallbacks(away); postDelayed(away, SEEN_MS); invalidate(); }
+    private boolean driveButton() { return tilt != Tilt.NONE && !editing; }
+    private void touchDrive() {
+        turned = !selfDrive || seen;
+        if (turned) selfDrive = !selfDrive;
+        reveal();
+    }
 
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
@@ -280,6 +296,7 @@ final class Controls extends View {
         for (int i = held.size() - 1; i >= 0; --i) if (held.valueAt(i) == SWITCH) held.remove(held.keyAt(i)); // its switch is gone
         ordinary();
         hold.racing(now);
+        if (now && selfDrive) reveal();
         arrange();
         publish();
     }
@@ -408,7 +425,8 @@ final class Controls extends View {
     private int drawn = 128;
     void tilt(int to) {
         if (to == tilt) return;
-        if ((to == Tilt.NONE) != (tilt == Tilt.NONE)) invalidate(); // the driving view's stick
+        if ((to == Tilt.NONE) != (tilt == Tilt.NONE)) invalidate(); // the driving view's stick, the auto-drive button
+        if (tilt == Tilt.NONE) holdOff(); // its switch gives its place to auto-drive: nothing may stay held without a way to let go
         tilt = to;
         write();
         int now = steering() ? tilt : 128; // the drawn stick follows, in steps that can be seen
@@ -523,12 +541,12 @@ final class Controls extends View {
         Integer was = held.get(finger);
         held.remove(finger);
         if (was != null && was >= TAPPED) hold.release(was - TAPPED); // it was a drag, no tap: it must not leave a button held
-        if (was != null && was == SWITCH) turn(); // nor Sticky Hold turned over
+        if (was != null && was == SWITCH) { if (!driveButton()) turn(); else if (turned) { selfDrive = !selfDrive; turned = false; } } // nor its switch turned over
         publish();
     }
     /** A finger lands on control c: returns what it holds. The switch and a held button change here, at once, and only here. */
     private int land(int c) {
-        if (c == SWITCH) turn();
+        if (c == SWITCH) { if (driveButton()) touchDrive(); else turn(); }
         if (c == HoldToggle.OPTIONS) holdOff(); // the game's own pause menu: not a moment of it with a button held
         if (!hold.on(c)) return c;
         hold.tap(c);
@@ -590,7 +608,7 @@ final class Controls extends View {
     private void publish() { write(); invalidate(); }
     private void write() {
         StringBuilder text = new StringBuilder();
-        boolean braking = view != ALL && touched(2); // □ against an ✕ that has no button here to let go of: the brake wins
+        boolean braking = touched(2) && (view != ALL || gas()); // □ against an ✕ that has no button here to let go of: the brake wins
         for (int i = 0; i < LSTICK; ++i) {
             if (touched(i)) text.append(CONTROLS[i].name).append(' ');
             if (i == 0 ? !braking && (hold.held(0) || gas()) : hold.held(i)) text.append("hold=").append(CONTROLS[i].name).append(' '); // the loader drops these the moment there is no race, before this app hears of it
@@ -617,6 +635,7 @@ final class Controls extends View {
             boolean hidden = layout.hidden[i];
             if (!shown(i) || padMode && !editing && i != MENU) continue;
             float x = px(i), y = py(i), r = pr(i), a = hidden ? .35f : layout.alpha[i];
+            if (i == SWITCH && driveButton()) { if (seen || !selfDrive) driveButton(canvas, x, y, r, Math.max(a, selfDrive ? ON_SEEN : .7f)); continue; }
             if (art && PadArt.has(i)) { picture(canvas, i, x, y, r, a); continue; }
             int ring = !editing ? 0xffffffff : i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0xffffffff;
             if (CONTROLS[i].stick) {
@@ -638,6 +657,17 @@ final class Controls extends View {
             circle(canvas, x, y, r, down(i), a, ring, hidden);
             letters(canvas, paint, CONTROLS[i].label, x, y, r * (CONTROLS[i].label.length() > 1 ? .7f : 1), scale(0xe0ffffff, a));
         }
+    }
+    private void driveButton(Canvas canvas, float x, float y, float r, float a) {
+        circle(canvas, x, y, r, false, 1, 0xffffffff, false);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(scale(selfDrive ? 0xf0f08a00 : 0xd01d3f7d, a));
+        canvas.drawCircle(x, y, r * .95f, paint);
+        String[] words = L.t("القيادة الآلية", "Auto-drive").split(" ", 2);
+        float size = r * .52f;
+        paint.setTextSize(size);
+        for (String w : words) size = Math.min(size, r * .52f * r * 1.65f / Math.max(1, paint.measureText(w)));
+        for (int k = 0; k < words.length; ++k) letters(canvas, paint, words[k], x, y + (words.length == 1 ? 0 : (k - .5f) * size * 1.15f), size, 0xffffffff);
     }
     // ---- the racing look (PadArt.java) ----
     /** Set by the screens from the player's choice; the plain look needs nothing. */
@@ -689,10 +719,10 @@ final class Controls extends View {
         }
         float half = r * PadArt.ROOM;
         at.set(x - half, y - half, x + half, y + half);
-        seen.setAlpha(Math.round(255 * a));
-        canvas.drawBitmap(b, null, at, seen);
+        over.setAlpha(Math.round(255 * a));
+        canvas.drawBitmap(b, null, at, over);
     }
-    private final Paint seen = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint over = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private float stroke() { return Math.max(2, getHeight() / (editing ? 250f : 400f)); }
 
