@@ -31,10 +31,10 @@ Choose it under **Controls → Touch controls → Buttons during a race**, with 
 
 ## In the game's menus
 
-Menus show only what they use: **large arrows** in the left stick's place, **✕ ○ △** with their signs, L1/L2/R1/R2 and OPT. The sticks, □ and PAD
+Menus show only what they use: **large arrows** in the left stick's place, **✕ ○ △** with their signs and L1/L2/R1/R2. The sticks, □, OPT and PAD
 are gone until you play. The pause menu, character and track selection and the results count as menus.
 
-- Battles and the adventure hub keep all the buttons, because you drive there.
+- Battles and the adventure hub keep all the buttons, because you drive there; so does the hub's own customise screen.
 - **□ is needed in a few places**, such as deleting an adventure save. Turn off **Controls → Touch controls → In the game's menus: only the arrows
   and the choice buttons** to have it there.
 

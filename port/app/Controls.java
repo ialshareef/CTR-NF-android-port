@@ -230,8 +230,14 @@ final class Controls extends View {
         if (layout != driving && layout != menus) chosen = layout;
         Layout now = editing ? chosen : view == DRIVE && hold.racing() ? driving : menu && few && !hold.racing() ? menus() : chosen;
         if (now == layout) return;
-        lift(); // the button under a finger is another one now
+        Layout was = layout;
         layout = now;
+        for (int k = held.size() - 1; k >= 0; --k) { // a finger stays on a button that stays in its place (✕ held from the start's pictures into the countdown), else lets go
+            int what = held.valueAt(k), i = what >= TAPPED ? what - TAPPED : what >= STICK ? what - STICK + LSTICK : what;
+            if (shown(i) && was.x[i] == now.x[i] && was.y[i] == now.y[i] && was.size[i] == now.size[i]) continue;
+            if (CONTROLS[i].stick) axes[(i - LSTICK) * 2] = axes[(i - LSTICK) * 2 + 1] = 128;
+            held.remove(held.keyAt(k));
+        }
         if (now == driving) for (int i = 0; i < HoldToggle.BUTTONS; ++i) if (shown(i)) hold.release(i); // it has its own button there, which a tap would not let go
     }
     /** In a menu of the game only the buttons that menus use (Layout.menus), if the player wants it so (the setting MENUS). */

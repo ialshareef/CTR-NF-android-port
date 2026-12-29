@@ -523,6 +523,8 @@ public class TouchPathTest {
         check(c.layout.hidden[STICK] && c.layout.hidden[STICK + 1], "nor the sticks"); log();
         tap(0, 8); tap(0, 9); tap(0, Controls.LEFT); tap(0, Controls.RIGHT); tap(0, CROSS); same(log(), "+up -up +down -down +left -left +right -right +cross -cross", "arrows and ✕ answer where they are drawn");
         down(0, 9); c.menu(false); look(); same(now(), "", "a finger that is down when the menu goes lets go"); up(0); check(c.layout == mine, "a battle or the hub: all the buttons"); log();
+        down(0, CROSS); c.menu(true); look(); same(now(), "cross", "✕ keeps its place, and the finger on it"); c.menu(false); look(); same(now(), "cross", "both ways"); up(0); same(now(), "", "until it is lifted"); log();
+        down(0, STICK); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(file("lx=255"), "steering"); c.menu(true); check(file("lx=128"), "the stick goes, and with it the steering"); up(0); c.menu(false); log();
         c.menu(true); race(true); check(c.layout == mine, "a race: all of them, whatever was said last"); c.view(DRIVE); check(drawn("R1") && !drawn("✕"), "or the driving view");
         race(false); c.menu(true); look(); check(drawn("▲") && drawn("✕") && !drawn("□"), "the pause menu after it"); race(true); check(!drawn("▲"), "and back"); race(false);
         c.view(NOTHING); check(!drawn("▲") && !drawn("✕") && drawn("☰"), "hidden stays hidden"); c.view(ALL);
