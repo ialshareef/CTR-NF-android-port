@@ -3,6 +3,9 @@
 On Android the player picks the game's folder and only the app may read it. For the loader the app opens each file and hands
 it over (Broker.java, runtime_broker.h); this does the same for Python: below ROOT, a folder that does not exist, the listing
 comes from the app's index and every open file from the app. Read only. The scripts see ordinary files and are unchanged.
+
+On a phone the app needs about 20 ms for each file, and the scripts open many of them again and again. So a file that was
+opened stays open here, and is given again once whoever had it has closed it: two at a time would share one position.
 """
 import builtins
 import errno
@@ -12,6 +15,9 @@ import os
 import socket
 import stat
 import threading
+import weakref
+
+KEEP = 600  # files kept open; a process may have 1024, and a whole start needs about 400
 
 
 class _Entry:
@@ -40,9 +46,20 @@ class _Listing(list):
     def __iter__(self): return self
 
 
+class _Kept:
+    """A file that stays open: its descriptor, and the file object that has a copy of it now, if any."""
+    def __init__(self, fd, lent): self.fd, self.user, self.lent = fd, None, lent
+
+    def free(self):
+        if self.lent: return False
+        user = self.user and self.user()
+        return user is None or user.closed
+
+
 class Tree:
     def __init__(self, root, index, broker):
         self.root, self.broker, self.link, self.lock = root.rstrip('/'), broker, None, threading.Lock()
+        self.kept, self.keeping, self.count, self.again = {}, threading.Lock(), 0, 0
         self.items, self.children = {'': (True, 0, 0)}, {'': []}
         with builtins.open(index, encoding='utf-8') as f:
             for line in f:
@@ -80,23 +97,81 @@ class Tree:
         return os.stat_result((mode, self.inode[rel], 0x41505030, 1, 0, 0, size, int(when), int(when), int(when)),
                               {'st_atime_ns': ns, 'st_mtime_ns': ns, 'st_ctime_ns': ns, 'st_atime': when, 'st_mtime': when, 'st_ctime': when})
 
-    def descriptor(self, path, rel):
-        """A file that the app opened."""
-        rel = self.find(path, rel)
-        if self.items[rel][0]: raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), os.fspath(path))
-        with self.lock:
-            if self.link is None:
-                link = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                link.connect('\0' + self.broker)
-                self.link = link
-            self.link.sendall(b'O ' + rel.encode('utf-8') + b'\n')
-            said, given, _flags, _from = socket.recv_fds(self.link, 1, 1)
+    def connect(self):
+        link = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        link.connect('\0' + self.broker)
+        return link
+
+    def ask(self, link, rel):
+        """A file that the app opens now."""
+        link.sendall(b'O ' + rel.encode('utf-8') + b'\n')
+        said, given, _flags, _from = socket.recv_fds(link, 1, 1)
         if said == b'\0' and given:
             os.set_inheritable(given[0], False)
             return given[0]
         for f in given: os.close(f)
         code = said[0] if said and said != b'\0' else errno.EIO
-        raise OSError(code, os.strerror(code), os.fspath(path))
+        raise OSError(code, os.strerror(code), rel)
+
+    def descriptor(self, path, rel):
+        rel = self.find(path, rel)
+        if self.items[rel][0]: raise IsADirectoryError(errno.EISDIR, os.strerror(errno.EISDIR), os.fspath(path))
+        with self.lock:
+            if self.link is None: self.link = self.connect()
+            try: return self.ask(self.link, rel)
+            except OSError as e: raise OSError(e.errno, e.strerror, os.fspath(path)) from None
+
+    def keep(self, rel, fd, lent):
+        """A second descriptor on what FD is, kept; None when there are enough."""
+        with self.keeping:
+            if self.count >= KEEP: return None
+            self.count += 1
+            kept = _Kept(os.dup(fd) if lent else fd, lent)
+            self.kept.setdefault(rel, []).append(kept)
+            return kept
+
+    def ahead(self, folder, end, links=3):
+        """Opens the files of FOLDER whose names end with END beside the work, several at a time: the scripts are about to go
+        through them. Only helps: what fails here is asked for again, and told, when a script opens it."""
+        names = iter(sorted(rel for rel in self.children.get(folder, ()) if rel.endswith(end)))
+        one = threading.Lock()
+
+        def work():
+            try:
+                with self.connect() as link:
+                    while True:
+                        with one: rel = next(names, None)
+                        if rel is None or self.count >= KEEP: return
+                        if rel in self.kept: continue
+                        fd = self.ask(link, rel)
+                        if not self.keep(rel, fd, False): os.close(fd)
+            except OSError:
+                pass
+        for _ in range(links): threading.Thread(target=work, daemon=True).start()
+
+    def file(self, path, rel, make):
+        """What MAKE(opener) returns: a file object on a file that the app opened, now or before."""
+        rel = self.find(path, rel)
+        with self.keeping:
+            kept = next((k for k in self.kept.get(rel, ()) if k.free()), None)
+            if kept:
+                kept.lent, self.again = True, self.again + 1
+                os.lseek(kept.fd, 0, os.SEEK_SET)
+                fd = os.dup(kept.fd)
+        if not kept:
+            fd = self.descriptor(path, rel)
+            kept = self.keep(rel, fd, True)
+        taken = []
+        try:
+            made = make(lambda *_: taken.append(fd) or fd)
+        except BaseException:
+            if not taken: os.close(fd)
+            if kept: kept.user, kept.lent = None, False
+            raise
+        if kept:
+            raw = getattr(made, 'buffer', made)
+            kept.user, kept.lent = weakref.ref(getattr(raw, 'raw', raw)), False
+        return made
 
 
 def install(root, index, broker):
@@ -144,7 +219,7 @@ def install(root, index, broker):
         if rel is None: return real_open(file, mode, buffering, encoding, errors, newline, closefd, opener)
         if set(mode) & set('wax+'): raise OSError(errno.EROFS, os.strerror(errno.EROFS), os.fspath(file))
         # with an opener, and not the descriptor itself: the file keeps its name, which the scripts open again
-        return real_open(file, mode, buffering, encoding, errors, newline, True, lambda *_: tree.descriptor(file, rel))
+        return tree.file(file, rel, lambda opener: real_open(file, mode, buffering, encoding, errors, newline, True, opener))
 
     os.stat, os.lstat, os.readlink, os.access, os.open, os.listdir, os.scandir = stat_, lstat, readlink, access, open_fd, listdir, scandir
     io.open = builtins.open = open_

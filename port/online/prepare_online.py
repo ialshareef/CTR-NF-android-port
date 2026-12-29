@@ -179,7 +179,9 @@ def main():
     if request.get('app0'):
         sys.path.append(str(Path(__file__).resolve().parent))
         import app0_files
-        app0_files.install(request['game'], request['app0']['index'], request['app0']['broker'])
+        tree = app0_files.install(request['game'], request['app0']['index'], request['app0']['broker'])
+        if sys.argv[1] != '--ghosts' and not (out / 'result.json').exists():
+            tree.ahead('archives', '.pak')  # the first time, the scripts read all of these
     if sys.argv[1] == '--ghosts':
         ghosts = octr / 'scripts/tt_reference.py'
         sys.argv = [str(ghosts), request['game'], '--out', str(out / 'tt-reference')]
