@@ -15,6 +15,11 @@ server first (`stand_in.py`), then the files, with and without item rules. About
 online layer, against `friends_server.py`: search, request, accept, invite, join, a closed room, appearing offline, a message from the
 server. The game's own code does not run (`friends_hold.c`, preloaded as HOLD.so). About 40 seconds.
 
+`game_session.py` runs the whole game for one or two players on this computer, without a picture (`gpu_null.c` answers for the graphics
+chip): the usage is at its top. Sign-in, friends, invitations, a private room and a race can be tried without a phone. It says nothing
+about pictures, speed, heat or the bridge to ARM. A virtual machine's clock that is set back every half a minute is a good test: before
+patch 0026 it threw the guest out of the room.
+
 `content_test.py OCTR CLASSES GAME_FOLDER [PATCH_FOLDER]` compares the item rules (`ItemRules.java`) and the look at the mods
 (`OnlineContent.java`) with OCTR's `item_rules.py` and `online_content.py`, on your own copy of the game, which is only read.
 CLASSES: the app's classes with `ContentRun.java`, and `android.jar`.
