@@ -46,7 +46,7 @@ Compiled into those Python files, with their texts in [`port/online/licenses/`](
 bzip2 1.0.8 (bzip2 licence), liblzma of XZ Utils 5.4.6 (public domain), Zstandard 1.5.7 (BSD-3-Clause), HACL* (MIT), mimalloc (MIT) and
 the smaller parts named in Python's own list. OpenSSL, SQLite and libmpdec are left out; zlib is Android's own.
 
-Some files that the online play needs are not in the APK: the app fetches them from OCTR's public repository when the player asks for it.
+OCTR's pictures and its files in the game's own formats are not in the APK: the app fetches them from OCTR's public repository when the player asks for it.
 
 ## Source code (GPL-2.0)
 

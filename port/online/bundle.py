@@ -1,7 +1,8 @@
 """What prepare_online.py needs of OCTR, and nothing else.   bundle.py OCTR_CHECKOUT INTO_FOLDER COMMIT
 
-INTO/octr      OCTR's scripts, texts, pictures and code changes, as they are: for the app
-INTO/fetch.txt files in the game's own formats (sha256, bytes, path in OCTR): NOT for the app. It takes them from OCTR's
+INTO/octr      OCTR's scripts, texts and code changes, as they are: for the app
+INTO/fetch.txt files in the game's own formats and all pictures, some of which show the game's characters and logo
+               (sha256, bytes, path in OCTR): NOT for the app. It takes them from OCTR's
                own repository, by their hashes, when a player turns online on (OnlineParts.java). COMMIT: the release's
                commit there (40 digits), whose files the checkout's must equal.
 Written every time from the checkout; --all puts the second kind into octr too (for tests)."""
@@ -13,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FOLDERS = ('scripts/assets', 'scripts/tacho_card', 'scripts/tacho_pack', 'lang', 'patches')
-CODE = {'.py', '.json', '.xml', '.txt', '.png'}
+CODE = {'.py', '.json', '.xml', '.txt'}
 
 
 def modules(octr):

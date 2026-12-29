@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** The few files of OCTR that are in the game's own formats: not in the app, but fetched from OCTR's own repository when the
+/** OCTR's pictures and its few files in the game's own formats: not in the app, but fetched from OCTR's own repository when the
  *  player turns online play on. bundle.py lists them (fetch.txt): the address of one exact version, then for each file its
  *  SHA-256, size and path. Plain Java (tests/launcher/OnlinePartsTest.java). */
 final class OnlineParts {

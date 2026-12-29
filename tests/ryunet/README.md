@@ -30,7 +30,7 @@ On a phone: a test build made with `ONLINE_PARTS` (`port/app/build.sh`), online 
 them. No server is reached.
 With `RYUNET=18353` too, the start first signs in to `stand_in.py` on the computer, over the cable (`adb reverse tcp:18353 tcp:18353`).
 `friends_server.py 18353` instead of `stand_in.py` adds a made-up friend, for the page Friends and room in the quick panel.
-`port/online/bundle.py` makes the folder of OCTR files that this needs; files in the game's formats are only listed.
+`port/online/bundle.py` makes the folder of OCTR files that this needs; pictures and files in the game's formats are only listed.
 
 On a phone: `port/online/prepare-python.sh` makes the small Python from python.org's Android package. Push it, the folder of
 `bundle.py --all` and `eboot.elf` to a folder under `/data/local/tmp`, set `PYTHONHOME`, run `prepare_online.py` with a request, and
