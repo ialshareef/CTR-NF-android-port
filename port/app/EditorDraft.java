@@ -28,7 +28,7 @@ final class EditorDraft {
         active = Controls.active(dir);
         Properties p = read(new File(dir, FILE));
         String was = p.getProperty("layout", "");
-        boolean known = java.util.Arrays.asList(Controls.LAYOUTS).contains(was);
+        boolean known = java.util.Arrays.asList(Controls.EDITED).contains(was);
         select(known ? was : active);
         if (known) layout = Controls.Layout.from(p, Controls.builtin(was));
         restored = known && dirty();
@@ -43,8 +43,10 @@ final class EditorDraft {
     Controls.Layout stored() { return stored; }
     /** Whether the layout on the screen differs from the stored one. */
     boolean edited() { return !same(layout, stored); }
+    /** The driving view's layout: used beside the chosen one, never in its place. */
+    boolean driving() { return id.equals(Controls.DRIVING); }
     /** Whether leaving now would lose something: a changed layout, or another layout chosen. */
-    boolean dirty() { return edited() || !id.equals(active); }
+    boolean dirty() { return edited() || !driving() && !id.equals(active); }
 
     /** Keeps the unsaved work, or removes the draft when there is none. */
     void keep() {
@@ -56,12 +58,11 @@ final class EditorDraft {
         catch (java.io.IOException e) { next.delete(); return; }
         if (!next.renameTo(f)) next.delete();
     }
-    /** Stores the layout and makes it the one used; one back in its original form is stored as "nothing changed". */
+    /** Stores the layout and makes it the one used (the driving view's is used anyway); one back in its original form is stored as "nothing changed". */
     void save() throws Exception {
         if (same(layout, Controls.builtin(id))) new File(dir, id + ".properties").delete();
         else Controls.save(dir, id, layout);
-        Controls.setActive(dir, id);
-        active = id;
+        if (!driving()) { Controls.setActive(dir, id); active = id; }
         stored = layout.copy();
         keep();
     }

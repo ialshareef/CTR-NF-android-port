@@ -157,7 +157,7 @@ public class TouchPathTest {
         switchAlwaysAnswers();
         releases();
         lifecycle();
-        tilt(); drawing();
+        tilt(); views(); drawing();
         chosen();
         editorPicks();
         random(false);
@@ -364,8 +364,6 @@ public class TouchPathTest {
         lets("window loses the focus", () -> c.dispatchWindowFocusChanged(false));
         lets("view hidden", () -> c.setVisibility(View.GONE)); c.setVisibility(View.VISIBLE);
         lets("view taken off the screen", () -> c.detach());
-        lets("touch controls hidden", () -> c.setTouchHidden(true));
-        turn(); tap(0, CROSS); same(now(), "", "hidden: a tap holds nothing"); check(!c.hold.on() && !drawn("OFF"), "and there is no switch"); c.setTouchHidden(false); look(); same(now(), "", "shown again: still nothing held");
         lets("reload", () -> c.reload());
         lets("another layout chosen", () -> { Controls.setActive(dir(), "compact"); c.reload(); });
         Controls.setActive(dir(), "default"); c.reload(); look(); same(now(), "", "back in the first layout: nothing held"); turn(); tap(0, CROSS); tap(0, CROSS); same(log(), "+cross -cross", "and Sticky Hold works again");
@@ -398,7 +396,7 @@ public class TouchPathTest {
         QuickPanel[] quick = new QuickPanel[1];
         quick[0] = new QuickPanel(a, root, c, new QuickPanel.Host() { @Override public Friends friends() { return null; } @Override public boolean choice(String k) { return false; } @Override public void choice(String k, boolean on) { }
             @Override public boolean ready() { return true; }
-            @Override public void toggleTouch() { c.setTouchHidden(!c.touchHidden()); }
+            @Override public void touchView(int v) { c.view(v); } @Override public void auto(boolean on) { c.auto(on); }
             @Override public boolean indicators() { return false; }
             @Override public boolean reading(String key) { return true; } public void reading(String key, boolean on) { } public void indicators(boolean on) { }
             @Override public Quality.Health room() { return null; }
@@ -457,9 +455,63 @@ public class TouchPathTest {
         for (int b : new int[] {LEFT, RIGHT}) { down(0, b); same(tilted(), "", "so do the arrows"); up(0); same(tilted(), "tilt=60", "lifted"); }
         c.gamepad("lx=10"); same(tilted(), "", "a controller comes first"); c.gamepad(""); same(tilted(), "", "also when its stick is let go"); tap(0, CROSS); same(tilted(), "tilt=60", "the screen touched: the tilt again");
         c.hold("lx=0"); same(tilted(), "", "a test's word comes first"); c.hold("cross"); same(tilted(), "tilt=60", "without a stick it does not"); c.hold("");
-        c.setTouchHidden(true); same(tilted(), "tilt=60", "hidden buttons: it goes on"); c.setTouchHidden(false);
+        c.view(Controls.NOTHING); same(tilted(), "tilt=60", "hidden buttons: it goes on"); c.view(Controls.ALL);
         c.tilt(Tilt.NONE); same(tilted(), "", "off"); c.tilt(60); race(false); same(tilted(), "", "the race is over");
         c.tilt(Tilt.NONE); log();
+    }
+    /** Fewer buttons in a race, or none: what stays pressed, what a finger can reach, and ✕ without a finger. */
+    static void views() throws Exception {
+        int ALL = Controls.ALL, DRIVE = Controls.DRIVE, NOTHING = Controls.NOTHING, CIRCLE = 1, L1 = 5, STICK = Controls.LSTICK;
+        Controls.Layout mine;
+        same(Controls.nextView(ALL) + " " + Controls.nextView(DRIVE) + " " + Controls.nextView(NOTHING), DRIVE + " " + NOTHING + " " + ALL, "the button goes round");
+        Properties app = new Properties(); same(Controls.view(app), ALL, "all at first"); check(Controls.auto(app), "auto-accelerate at first");
+        app.setProperty("touch_hidden", "1"); same(Controls.view(app), NOTHING, "hidden in an older version: still hidden"); app.setProperty("touch_hidden", "x"); same(Controls.view(app), ALL, "damaged"); app.setProperty(Controls.AUTO, "0"); check(!Controls.auto(app), "off");
+
+        // what the player asked for: a held ✕ outlives the hiding
+        off(); turn(); tap(0, CROSS); same(log(), "+cross", "X held");
+        c.view(NOTHING); look(); same(log(), "", "hidden: X goes on, without a gap"); check(!drawn("ON") && !drawn("✕") && drawn("☰"), "nothing to see but the menu");
+        tap(0, SQUARE); tap(0, CROSS); tap(0, Controls.SWITCH); same(log(), "", "and the screen presses nothing");
+        c.view(ALL); look(); same(log(), "", "shown again: still held"); tap(0, CROSS); same(log(), "-cross", "and a tap lets go");
+        tap(0, CROSS); c.view(NOTHING); race(false); same(now(), "", "not after the race"); race(true); same(now(), "", "nor in the next one"); c.view(ALL); log();
+        down(0, SQUARE); c.view(NOTHING); look(); same(log(), "+square -square", "a finger's button is let go"); up(0); c.view(ALL); same(log(), "", "once");
+
+        // hidden for a controller: no ✕ by itself; hidden for who tilts: there is
+        off(); c.view(NOTHING); look(); same(now(), "", "hidden without tilt: nothing by itself");
+        c.tilt(140); look(); same(now(), "cross", "with tilt: the gas"); check(file("hold=cross") && file("tilt=140"), "as a word that counts in a race only");
+        c.auto(false); look(); same(now(), "", "turned off"); c.auto(true); look(); same(now(), "cross", "and on");
+        c.gamepad("circle"); look(); same(now(), "circle", "a controller has its own gas"); c.gamepad(""); down(0, 5, 5); up(0); same(now(), "cross", "the screen touched: again");
+        c.front(false); look(); same(now(), "", "another screen in front: no gas"); c.front(true); look(); same(now(), "cross", "back"); c.release(); look(); same(now(), "cross", "Sticky Hold let go is another matter");
+        sees(false); same(now(), "", "the race stops: the game drops it at once"); sees(true); same(now(), "", "not before it is said anew"); c.racing(false); look(); c.racing(true); look(); same(now(), "cross", "then it is");
+        race(false); same(now(), "", "no race, no gas"); c.tilt(Tilt.NONE); log();
+
+        // the driving view
+        off(); mine = c.layout; c.view(DRIVE); look(); same(now(), "cross", "the driving view presses the gas");
+        for (String s : new String[] {"L1", "R1", "L2", "○", "□", "☰"}) check(drawn(s), s + " is there");
+        for (String s : new String[] {"✕", "△", "R2", "▲", "PAD", "OPT", "ON", "OFF"}) check(!drawn(s), s + " is not");
+        log(); tap(0, L1); tap(0, R1); tap(0, CIRCLE); tap(0, L2); same(log(), "+l1 -l1 +r1 -r1 +circle -circle +l2 -l2", "each its own button, the gas goes on");
+        down(0, R1); down(1, CIRCLE); same(now(), "circle cross r1", "together"); up(1); up(0); log();
+        down(0, SQUARE); same(log(), "+square -cross", "the brake stops the gas"); up(0); same(log(), "+cross -square", "until it is let go");
+        down(0, STICK); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(file("lx=255"), "without tilt the stick steers"); up(0);
+        c.tilt(128); down(0, STICK); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(!file("lx=255") && file("tilt=128"), "with tilt it is not in the way"); up(0);
+        c.auto(false); look(); same(now(), "", "without auto-accelerate nothing is pressed"); c.auto(true); look();
+        race(false); check(c.layout == mine && drawn("✕") && drawn("OPT") && !drawn("OFF"), "the race is over: all the buttons for the menus"); same(now(), "", "no gas"); log();
+        tap(0, CROSS); same(log(), "+cross -cross", "✕ chooses in a menu");
+        down(0, R1); race(true); same(now(), "cross", "a finger down when the race starts lets go"); up(0); check(!drawn("✕"), "and the driving view is back"); log();
+        c.tilt(Tilt.NONE); c.view(ALL); look(); check(c.layout == mine, "the player's layout again"); same(now(), "", "whose gas is a finger's");
+        turn(); tap(0, CROSS); tap(0, R1); log(); c.view(DRIVE); look(); same(log(), "-r1", "what has its own button there is let go, X goes on"); tap(0, R1); same(log(), "+r1 -r1", "and answers");
+        c.view(NOTHING); c.view(ALL); look(); same(now(), "cross", "and is still held at the end"); log();
+        c.view(DRIVE); c.reload(); check(c.layout != mine && drawn("R1") && !drawn("✕"), "after the editor: still the driving view"); c.view(ALL); check(drawn("✕"), "and the way back");
+
+        Controls.Layout d = Controls.Layout.driving();
+        for (int[] size : new int[][] {{2480, 1116}, {1920, 1080}, {1280, 720}, {1600, 1200}}) {
+            c.size(size[0], size[1]); c.editing = true; c.layout = d.copy();
+            same(c.overlaps().size(), 0, "its buttons are apart, " + size[0] + "x" + size[1]);
+            for (int i = 0; i < Controls.CONTROLS.length; ++i) if (!d.hidden[i]) check(c.px(i) - c.pr(i) >= 0 && c.px(i) + c.pr(i) <= size[0] && c.py(i) - c.pr(i) >= 0 && c.py(i) + c.pr(i) <= size[1], Controls.NAMES[i] + " is whole on the screen");
+        }
+        Controls.Layout again = Controls.Layout.from(d.toProperties(), Controls.builtin(Controls.DRIVING)); check(EditorDraft.same(d, again), "stored and read"); check(again.hidden[Controls.SWITCH] && !again.hidden[Controls.MENU], "no switch, but the menu");
+        EditorDraft draft = new EditorDraft(dir()); String in = Controls.active(dir()); draft.select(Controls.DRIVING); check(!draft.dirty(), "looked at: nothing to save"); draft.layout.x[R1] = -.3f; check(draft.dirty(), "moved"); draft.save();
+        same(Controls.active(dir()), in, "saving it does not make it the main layout"); check(!draft.dirty() && Controls.load(dir(), Controls.DRIVING).x[R1] == -.3f, "saved"); Controls.reset(dir(), Controls.DRIVING);
+        fingers.clear(); log();
     }
     static void drawing() throws Exception {
         off(); Canvas k = new Canvas(); c.draw(k);

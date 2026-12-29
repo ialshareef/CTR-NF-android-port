@@ -20,7 +20,7 @@ final class Tilt implements SensorEventListener {
     /** Settings of the app: "1" on; an index into FULL; the player's own straight-ahead angle in degrees. */
     static final String ON = "tilt", FEEL = "tilt_feel", CENTRE = "tilt_centre";
     /** The tilt in degrees that is the stick's full travel: calm, normal, fast. */
-    static final float[] FULL = {30, 20, 13};
+    static final float[] FULL = {25, 16, 11};
     static final int NORMAL = 1, NONE = -1, PERIOD_US = 5000; // faster than 200 a second needs a permission
     /** Below DEAD degrees the kart goes straight; the first step after it is FIRST of the travel, or the game would not feel it. */
     static final float DEAD = 1.2f, FIRST = .1f, FAR = 45;

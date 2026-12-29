@@ -2022,7 +2022,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void controlsPage() {
         int pads = Gamepad.connected().size();
         chips(new String[] {"touch", "gamepad"}, new String[] {"👆 " + L.t("أزرار اللمس", "Touch controls"), "🎮 " + L.t("يد التحكم", "Gamepad") + (pads > 0 ? " (" + pads + ")" : "")}, controlsTab, k -> controlsTab = k);
-        if (onGamepad()) gamepadPage(); else { panel(this::tilt); panel(this::controls); }
+        if (onGamepad()) gamepadPage(); else { panel(this::tilt); panel(this::driving); panel(this::controls); }
     }
     private void gamepadPage() {
         List<InputDevice> pads = Gamepad.connected();
@@ -3249,19 +3249,32 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (!Tilt.possible(this)) { text(L.t("لا يوجد في هذا الهاتف حساس حركة.", "This phone has no motion sensor."), 14, grey); return; }
         Properties app = Mods.load(appState(this));
         boolean on = Tilt.on(app);
-        toggleRow(L.t("أمِل الهاتف يمينًا أو يسارًا لتلف", "Tilt the phone right or left to turn"), on, true, to -> tilt(Tilt.ON, to ? "1" : "0"));
+        toggleRow(L.t("أمِل الهاتف يمينًا أو يسارًا لتلف", "Tilt the phone right or left to turn"), on, true, to -> set(Tilt.ON, to ? "1" : "0"));
         if (on) {
             text(L.t("حساسية الميلان: ", "Tilt sensitivity: ").trim(), 14, white);
             RadioGroup g = new RadioGroup(this);
             for (int i = 0; i < Tilt.FULL.length; ++i) radio(g, 640 + i, Tilt.feelName(i), i == Tilt.feel(app));
-            g.setOnCheckedChangeListener((grp, id) -> tilt(Tilt.FEEL, "" + (id - 640)));
+            g.setOnCheckedChangeListener((grp, id) -> set(Tilt.FEEL, "" + (id - 640)));
             page.addView(g);
-            if (Tilt.centre(app) != 0) button(L.t("أعد الاتجاه المستقيم إلى الوضع الأفقي", "Make level straight ahead again"), v -> tilt(Tilt.CENTRE, "0"));
+            if (Tilt.centre(app) != 0) button(L.t("أعد الاتجاه المستقيم إلى الوضع الأفقي", "Make level straight ahead again"), v -> set(Tilt.CENTRE, "0"));
         }
         text(L.t("يعمل أثناء السباق فقط. كلما زاد الميل زادت حدة اللفة. الإصبع على العصا اليسرى ويد التحكم لهما الأولوية. أثناء السباق اسحب من الحافة اليمنى لتغييره أو لضبط الاتجاه المستقيم.",
                  "Works during races only. The more you tilt, the sharper the turn. A finger on the left stick and a controller come first. In a race, swipe in from the right edge to change it or to set what is straight ahead."), 13, grey);
     }
-    private void tilt(String key, String value) {
+    /** What is on the screen during a race, and how it looks (Controls.java, PadArt.java). */
+    private void driving() {
+        head(L.t("الأزرار أثناء السباق", "Buttons during a race"));
+        Properties app = Mods.load(appState(this));
+        RadioGroup g = new RadioGroup(this);
+        for (int v : new int[] {Controls.ALL, Controls.DRIVE, Controls.NOTHING}) radio(g, 650 + v, Controls.viewName(v), v == Controls.view(app));
+        g.setOnCheckedChangeListener((grp, id) -> set(Controls.VIEW, "" + (id - 650)));
+        page.addView(g);
+        toggleRow(L.t("تسارع تلقائي", "Auto-accelerate"), Controls.auto(app), true, to -> set(Controls.AUTO, to ? "1" : "0"));
+        toggleRow(L.t("أزرار بأيقونات السباق", "Racing icons on the buttons"), PadArt.racing(app), true, to -> set(PadArt.LOOK, to ? "racing" : "plain"));
+        text(L.t("عرض القيادة: القفز في الزاويتين، والأسلحة والفرامل والكاميرا، والبقية مخفية. تعود كل الأزرار في القوائم. التسارع التلقائي يضغط ✕ عنك في عرض القيادة، ومن دون أزرار إن كان التوجيه بالميلان مفعّلًا، والفرامل توقفه ما دمت تضغطها. الزر الصغير أعلى الشاشة يبدّل العرض أثناء اللعب.",
+                 "Driving view: a jump in each corner, the weapon, the brake and the camera, and nothing else. In the menus all buttons are back. Auto-accelerate presses ✕ for you in the driving view, and with no buttons while steering by tilt is on; the brake stops it for as long as you press it. The small button at the top of the screen changes the view while you play."), 13, grey);
+    }
+    private void set(String key, String value) {
         act(io(() -> { Properties a = Mods.load(appState(this)); a.setProperty(key, value); Mods.store(appState(this), a); build(); }));
     }
 

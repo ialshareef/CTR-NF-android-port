@@ -21,7 +21,8 @@ import java.util.Collections;
 final class QuickPanel {
     interface Host {
         boolean ready(); // the game runs and no menu is open
-        void toggleTouch();
+        void touchView(int view); // Controls.ALL, DRIVE, NOTHING
+        void auto(boolean on); // auto-accelerate
         boolean indicators();
         void indicators(boolean on);
         boolean reading(String key);
@@ -289,7 +290,7 @@ final class QuickPanel {
         });
         box.addView(volume);
         tilt(box);
-        button(box, controls.touchHidden() ? L.t("إظهار أزرار اللمس", "Show touch controls") : L.t("إخفاء أزرار اللمس", "Hide touch controls"), host::toggleTouch);
+        touch(box);
         boolean on = host.indicators();
         button(box, on ? L.t("إخفاء القراءات", "Hide the readings") : L.t("إظهار القراءات", "Show the readings"), () -> host.indicators(!on));
         if (on) button(box, L.t("اختيار القراءات", "Choose the readings"), this::readings);
@@ -307,6 +308,23 @@ final class QuickPanel {
         label(box, L.t("هذه تتغير فورًا. أما الدقة وضبابية الحركة وحد الإطارات والمودات ووضع العرض وتعريف الرسوم فتُغيَّر من التطبيق قبل تشغيل اللعبة.",
             "These change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver are changed in the app before starting the game."), 12);
         show(box);
+    }
+
+    /** How much of the touch controls is shown, and whether ✕ is pressed without a finger (Controls.auto). */
+    private void touch(LinearLayout box) {
+        String title = L.t("أزرار اللمس: ", "Touch controls: ");
+        Button view = new Button(context);
+        view.setAllCaps(false);
+        view.setText(title + Controls.viewName(controls.view()));
+        view.setOnClickListener(v -> { host.touchView(Controls.nextView(controls.view())); view.setText(title + Controls.viewName(controls.view())); });
+        box.addView(view);
+        android.widget.Switch s = new android.widget.Switch(context);
+        s.setText(L.t("تسارع تلقائي", "Auto-accelerate"));
+        s.setTextColor(0xffffffff);
+        s.setPadding(dp(12), dp(8), dp(12), dp(8));
+        s.setChecked(Controls.auto(host.settings()));
+        s.setOnCheckedChangeListener((v, to) -> host.auto(to));
+        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
     }
 
     /** Steering by tilting the phone (Tilt.java): on or off, how much, and which position is straight ahead. */

@@ -53,6 +53,7 @@ public final class ControlsEditor extends Activity {
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         draft = new EditorDraft(Controls.layoutDir(this));
         pad = new Controls(this, null); // no pad file: nothing reaches the game from here
+        pad.art(PadArt.racing(Mods.load(Launcher.appState(this))));
         pad.editing = true;
         pad.onSelect = this::selected;
         pad.onMoved = this::changed;
@@ -125,7 +126,7 @@ public final class ControlsEditor extends Activity {
         }
         return true;
     }
-    private String layoutName() { return Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(draft.id)); }
+    private String layoutName() { return Controls.layoutName(java.util.Arrays.asList(Controls.EDITED).indexOf(draft.id)); }
 
     // ---- what the parts of the screen tell each other ----
     /** The draft's layout on the pad, and everything drawn again. */
@@ -447,7 +448,7 @@ public final class ControlsEditor extends Activity {
                 action(L.t("تقريب", "Closer together"), () -> space(1 / 1.06f));
                 action(L.t("إبعاد", "Further apart"), () -> space(1.06f));
             }
-            action(L.t("إظهار كل الأزرار المخفية", "Show all hidden buttons"), () -> { java.util.Arrays.fill(l.hidden, false); changed(); fill(); });
+            action(L.t("إظهار كل الأزرار المخفية", "Show all hidden buttons"), () -> { java.util.Arrays.fill(l.hidden, false); l.hidden[Controls.SWITCH] = draft.driving(); changed(); fill(); });
         });
     }
     private static int[] group(int i) {
@@ -468,6 +469,7 @@ public final class ControlsEditor extends Activity {
     /** As they lie on the pad: face buttons, D-pad, shoulders, the rest. OPTIONS is not among them (HoldToggle.can). */
     private static final int[][] CHOICE = {{0, 1, 2, 3}, {8, 9, 10, 11}, {5, 7, 4, 6}, {14, 15, 12}};
     private void sticky() {
+        if (draft.driving()) { card(() -> text(L.t("لا تثبيت باللمس في عرض القيادة: التسارع التلقائي يغني عنه. اختر تخطيطًا آخر لتعديله.", "There is no Sticky Hold in the driving view: auto-accelerate takes its place. Choose another layout to change it."), 13, GREY)); return; }
         card(() -> {
             head(L.t("أي الأزرار تبقى مضغوطة؟", "Which buttons stay pressed?"));
             for (int[] g : CHOICE) {
@@ -511,7 +513,7 @@ public final class ControlsEditor extends Activity {
     }
     /** From the list, or by a touch on the button itself in the picture. */
     private void pick(int i) {
-        if (!HoldToggle.can(i)) return;
+        if (!HoldToggle.can(i) || draft.driving()) return;
         draft.layout.sticky[i] = !draft.layout.sticky[i];
         changed();
         if (!full) fill();
@@ -527,10 +529,12 @@ public final class ControlsEditor extends Activity {
         card(() -> {
             head(L.t("التخطيط الذي تعدّله", "The layout you are editing"));
             RadioGroup g = new RadioGroup(this);
-            for (int i = 0; i < Controls.LAYOUTS.length; ++i) choice(g, 600 + i, Controls.layoutName(i), Controls.LAYOUTS[i].equals(draft.id));
-            g.setOnCheckedChangeListener((v, id) -> switchTo(Controls.LAYOUTS[id - 600]));
+            for (int i = 0; i < Controls.EDITED.length; ++i) choice(g, 600 + i, Controls.layoutName(i), Controls.EDITED[i].equals(draft.id));
+            g.setOnCheckedChangeListener((v, id) -> switchTo(Controls.EDITED[id - 600]));
             page.addView(g);
-            text(L.t("الحفظ يجعله تخطيط اللعب.", "Saving makes it the one used in the game."), 12, GREY);
+            if (draft.driving()) text(L.t("هذه أزرار عرض القيادة أثناء السباق. ما تخفيه هنا لا يظهر فيه، والأزرار الباهتة يمكنك إظهارها. العصا اليسرى تظهر فقط حين يكون التوجيه بالميلان مطفأ.",
+                "These are the buttons of the driving view during a race. What you hide here is not in it; the faint buttons can be shown. The left stick is there only while steering by tilt is off."), 12, GREY);
+            else text(L.t("الحفظ يجعله تخطيط اللعب.", "Saving makes it the one used in the game."), 12, GREY);
         });
         card(() -> {
             head(L.t("البدء من جديد", "Start over"));

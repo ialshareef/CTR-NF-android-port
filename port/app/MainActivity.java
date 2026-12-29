@@ -45,7 +45,8 @@ public final class MainActivity extends Activity {
     /** What the quick panel (QuickPanel.java) reads and changes while the game runs. */
     private final class QuickHost implements QuickPanel.Host {
         @Override public boolean ready() { return !menu && !exiting && ending == null && Game.current != null && Game.current.running(); }
-        @Override public void toggleTouch() { touchButton.performClick(); }
+        @Override public void touchView(int view) { MainActivity.this.touchView(view); }
+        @Override public void auto(boolean on) { saveSetting(Controls.AUTO, on ? "1" : "0"); controls.auto(on); }
         @Override public boolean indicators() { return indicators != null; }
         @Override public void indicators(boolean on) {
             saveSetting("stats", on ? "1" : "0");
@@ -240,14 +241,10 @@ public final class MainActivity extends Activity {
         pill.setStroke(Math.max(1, dp(1)), 0x66ffffff);
         pill.setCornerRadius(dp(14));
         touchButton.setBackground(pill);
-        touchButton.setOnClickListener(v -> {
-            controls.setTouchHidden(!controls.touchHidden());
-            showTouchButton();
-            java.util.Properties a = Mods.load(Launcher.appState(this));
-            a.setProperty("touch_hidden", controls.touchHidden() ? "1" : "0");
-            try { Mods.store(Launcher.appState(this), a); } catch (Exception ignored) { }
-        });
-        controls.setTouchHidden(app.getProperty("touch_hidden", "0").equals("1"));
+        touchButton.setOnClickListener(v -> touchView(Controls.nextView(controls.view())));
+        controls.view(Controls.view(app));
+        controls.auto(Controls.auto(app));
+        controls.art(PadArt.racing(app));
         showTouchButton();
         top.addView(touchButton, new LinearLayout.LayoutParams(-2, -2));
         if (!app.getProperty("stats", "1").equals("0")) {
@@ -262,10 +259,16 @@ public final class MainActivity extends Activity {
         lp.topMargin = dp(4);
         root.addView(top, root.indexOfChild(controls) + 1, lp); // under the measurement panel, also when it is made again
     }
+    private void touchView(int view) {
+        controls.view(view);
+        showTouchButton();
+        saveSetting(Controls.VIEW, "" + view);
+    }
+    /** It says what a touch on it does: all the buttons, the driving view, none, and around again. */
     private void showTouchButton() {
-        boolean hidden = controls.touchHidden();
-        touchButton.setText(hidden ? L.t("👆 إظهار الأزرار", "👆 Show controls") : L.t("👆 إخفاء الأزرار", "👆 Hide controls"));
-        touchButton.setAlpha(hidden ? 1f : .8f);
+        int next = Controls.nextView(controls.view());
+        touchButton.setText(next == Controls.ALL ? L.t("👆 إظهار الأزرار", "👆 Show controls") : next == Controls.DRIVE ? L.t("🏁 عرض القيادة", "🏁 Driving view") : L.t("👆 إخفاء الأزرار", "👆 Hide controls"));
+        touchButton.setAlpha(controls.view() == Controls.ALL ? .8f : .5f); // out of the way of the picture
         touchButton.setContentDescription(touchButton.getText());
     }
 
@@ -370,6 +373,7 @@ public final class MainActivity extends Activity {
         if (exiting) return; // the game runs on until it is ended
         final boolean away = !visible || !focused || menu;
         if (away) controls.release();
+        controls.front(!away);
         if (tilt != null) { tilt.load(Mods.load(Launcher.appState(this))); tilt.run(!away); }
         if (wifi() && WifiSession.current != null) WifiSession.current.away(!visible);
         if (Game.current != null) Game.current.pause(away && !(online() && visible), menu ? "a menu of the app is open" : !visible ? "the game screen left the front" : !focused ? "another window took the focus" : "the game screen is in front");

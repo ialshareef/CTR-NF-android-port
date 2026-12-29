@@ -78,6 +78,20 @@ final class Controls extends View {
             p.setProperty(STICKY, s.toString()); // empty: none was chosen, which is not the same as never asked
             return p;
         }
+        /** The driving view: what the hands reach for while the phone is tilted. A jump in each lower corner, the weapon and the brake over
+         *  them, the camera; ✕ is not needed (auto-accelerate). The left stick stands clear of them, for who does not tilt. */
+        static Layout driving() {
+            Layout l = new Layout();
+            java.util.Arrays.fill(l.hidden, true);
+            java.util.Arrays.fill(l.sticky, false); // its switch is not there
+            put(l, 5, .16f, .17f, 1.7f); put(l, 7, -.16f, .17f, 1.7f); // L1, R1
+            put(l, 1, -.14f, .44f, 1.25f); put(l, 2, .13f, .42f, 1); // the weapon, the brake
+            put(l, 4, .11f, .66f, 1); // the camera
+            put(l, LSTICK, .55f, .27f, 1);
+            l.hidden[MENU] = false;
+            return l;
+        }
+        private static void put(Layout l, int i, float x, float y, float size) { l.x[i] = x; l.y[i] = y; l.size[i] = size; l.hidden[i] = false; }
         static Layout from(Properties p, Layout base) {
             Layout l = base.copy();
             for (int i = 0; i < CONTROLS.length; ++i) {
@@ -87,7 +101,7 @@ final class Controls extends View {
                 try {
                     l.x[i] = Float.parseFloat(f[0]); l.y[i] = Float.parseFloat(f[1]);
                     l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
-                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
+                    l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH || i == SWITCH && base.hidden[i]; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
                 } catch (RuntimeException ignored) { }
             }
             String s = p.getProperty(STICKY);
@@ -111,8 +125,11 @@ final class Controls extends View {
 
     // ---- the stored layouts: settings/controls/<id>.properties, the chosen one in settings/controls/active ----
     static final String[] LAYOUTS = {"default", "compact", "custom1", "custom2"};
+    /** The driving view's own layout, used beside the chosen one; the editor changes it too (EDITED). */
+    static final String DRIVING = "driving";
+    static final String[] EDITED = {"default", "compact", "custom1", "custom2", DRIVING};
     static String layoutName(int i) {
-        return i == 0 ? L.t("الافتراضي", "Default") : i == 1 ? L.t("مدمج", "Compact") : L.t("مخصّص", "Custom") + " " + (i - 1);
+        return i == 0 ? L.t("الافتراضي", "Default") : i == 1 ? L.t("مدمج", "Compact") : i == 4 ? L.t("عرض القيادة", "Driving view") : L.t("مخصّص", "Custom") + " " + (i - 1);
     }
     static File layoutDir(Context c) { File d = new File(Mods.settingsDir(c), "controls"); d.mkdirs(); return d; }
     static String active(Context c) { return active(layoutDir(c)); }
@@ -127,7 +144,7 @@ final class Controls extends View {
         p.setProperty("layout", id);
         Mods.store(new File(dir, "active.properties"), p);
     }
-    static Layout builtin(String id) { return id.equals("compact") ? Layout.compact() : new Layout(); }
+    static Layout builtin(String id) { return id.equals("compact") ? Layout.compact() : id.equals(DRIVING) ? Layout.driving() : new Layout(); }
     static boolean changed(Context c, String id) { return new File(layoutDir(c), id + ".properties").isFile(); }
     static Layout load(Context c, String id) { return load(layoutDir(c), id); }
     static Layout load(File dir, String id) {
@@ -161,10 +178,67 @@ final class Controls extends View {
         next = file == null ? null : new File(file.getPath() + ".new");
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
         layout = load(context, active(context));
+        driving = load(context, DRIVING);
     }
     void onMenu(Runnable r) { onMenu = r; }
     /** The stored layout again (after the editor). */
-    void reload() { release(); layout = load(getContext(), active(getContext())); invalidate(); }
+    void reload() {
+        release();
+        layout = chosen = load(getContext(), active(getContext()));
+        driving = load(getContext(), DRIVING);
+        arrange();
+        invalidate();
+    }
+
+    // ---- how much of the touch controls is on the screen: the player's choice, by the button at the top ----
+    /** All of them; in a race only the few of the driving view (else all: menus, battles and the hub need them); none but ☰.
+     *  The numbers are those of the setting VIEW, where 1 has meant "hidden" since 0.8. */
+    static final int ALL = 0, NOTHING = 1, DRIVE = 2;
+    static final String VIEW = "touch_hidden", AUTO = "auto_gas";
+    static int view(Properties app) { String v = app.getProperty(VIEW, "0"); return v.equals("1") ? NOTHING : v.equals("2") ? DRIVE : ALL; }
+    static boolean auto(Properties app) { return !app.getProperty(AUTO, "1").equals("0"); }
+    static String viewName(int v) {
+        return v == DRIVE ? L.t("عرض القيادة: أزرار قليلة", "Driving view: a few buttons") : v == NOTHING ? L.t("بلا أزرار", "No buttons") : L.t("كل الأزرار", "All buttons");
+    }
+    static int nextView(int v) { return v == ALL ? DRIVE : v == DRIVE ? NOTHING : ALL; }
+    private int view = ALL;
+    private Layout chosen, driving; // chosen: kept while the driving view's is in use
+    int view() { return view; }
+    /** Another view. The fingers let go of their buttons (they may be gone), but what Sticky Hold keeps goes on where its button is no longer
+     *  shown: ✕ stays pressed when the buttons are hidden during a race. */
+    void view(int to) {
+        if (to == view) return;
+        view = to;
+        lift();
+        arrange();
+        publish();
+    }
+    private void lift() { held.clear(); axes[0] = axes[1] = axes[2] = axes[3] = 128; }
+    /** Puts the layout of the driving view in the chosen one's place, or back. */
+    private void arrange() {
+        boolean now = view == DRIVE && hold.racing() && !editing;
+        if (now == (layout == driving)) return;
+        lift(); // the button under a finger is another one now
+        if (now) {
+            chosen = layout;
+            layout = driving;
+            for (int i = 0; i < HoldToggle.BUTTONS; ++i) if (shown(i)) hold.release(i); // it has its own button there, which a tap would not let go
+        } else layout = chosen;
+    }
+    /** Whether control i is on the screen, for the eyes and for the fingers. */
+    private boolean shown(int i) {
+        if (editing) return i != SWITCH || !layout.hidden[i];
+        if (layout.hidden[i] || view == NOTHING && i != MENU) return false;
+        if (i == SWITCH) return hold.racing();
+        return i != LSTICK || layout != driving || tilt == Tilt.NONE; // the phone itself steers
+    }
+
+    /** Auto-accelerate: in a race the game has ✕ pressed without a finger, when the buttons are few or hidden. Hidden, only for who steers by
+     *  tilting: without that they are hidden for a controller, which has its own ✕. Never while the game screen is not in front. */
+    private boolean auto = true, front = true;
+    void auto(boolean on) { if (on != auto) { auto = on; publish(); } }
+    void front(boolean is) { if (is != front) { front = is; publish(); } }
+    private boolean gas() { return auto && front && hold.racing() && !padMode && (layout == driving || view == NOTHING && tilt != Tilt.NONE); }
 
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
@@ -182,6 +256,7 @@ final class Controls extends View {
         for (int i = held.size() - 1; i >= 0; --i) if (held.valueAt(i) == SWITCH) held.remove(held.keyAt(i)); // its switch is gone
         ordinary();
         hold.racing(now);
+        arrange();
         publish();
     }
     /** Sticky Hold off: lets go of the buttons it keeps pressed; the fingers on the screen go on. */
@@ -274,33 +349,29 @@ final class Controls extends View {
     List<float[]> circles() {
         List<float[]> out = new ArrayList<>();
         for (int i = 0; i < CONTROLS.length; ++i)
-            if (getHeight() > 0 && !layout.hidden[i] && (!touchHidden || i == MENU)) out.add(new float[] {px(i), py(i), pr(i)});
+            if (getHeight() > 0 && !layout.hidden[i] && (view != NOTHING || i == MENU)) out.add(new float[] {px(i), py(i), pr(i)});
         return out;
     }
     /** Whether a finger landing here would press a control. */
     boolean hits(float x, float y) { return find(x, y) != NONE; }
 
     private int find(float x, float y) {
-        if (touchHidden && !editing) return !layout.hidden[MENU] && Math.hypot(x - px(MENU), y - py(MENU)) < pr(MENU) * 1.25 ? MENU : NONE;
         // While Sticky Hold is on, its switch comes before whatever is over it on a screen without a free place (a stick would take the
         // touch): the way to let go must always answer.
-        if (!editing && hold.on() && Math.hypot(x - px(SWITCH), y - py(SWITCH)) < pr(SWITCH)) return SWITCH;
+        if (!editing && hold.on() && shown(SWITCH) && Math.hypot(x - px(SWITCH), y - py(SWITCH)) < pr(SWITCH)) return SWITCH;
         for (int s = 0; s < 2; ++s) {
             int i = LSTICK + s;
-            if (!layout.hidden[i] && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
+            if (shown(i) && Math.hypot(x - px(i), y - py(i)) < pr(i) * 1.15) return STICK + s;
         }
         int best = NONE;
         double nearest = 1.25; // a little beyond the drawn edge still counts
         for (int i = 0; i < CONTROLS.length; ++i) {
-            if (CONTROLS[i].stick || layout.hidden[i] || i == SWITCH && !switchShown()) continue;
+            if (CONTROLS[i].stick || !shown(i)) continue;
             double d = Math.hypot(x - px(i), y - py(i)) / pr(i);
             if (d < nearest) { nearest = d; best = i; }
         }
         return best;
     }
-
-    /** The switch is there in a race, and in the editor to be moved. */
-    private boolean switchShown() { return editing || hold.racing(); }
 
     // ---- edit mode (ControlsEditor) ----
     boolean editing;
@@ -313,6 +384,7 @@ final class Controls extends View {
     private int drawn = 128;
     void tilt(int to) {
         if (to == tilt) return;
+        if ((to == Tilt.NONE) != (tilt == Tilt.NONE)) invalidate(); // the driving view's stick
         tilt = to;
         write();
         int now = steering() ? tilt : 128; // the drawn stick follows, in steps that can be seen
@@ -320,17 +392,6 @@ final class Controls extends View {
     }
     private boolean steering() {
         return tilt != Tilt.NONE && hold.racing() && !padMode && !touched(STICK) && !touched(LEFT) && !touched(RIGHT) && !script.contains("lx=");
-    }
-    /** Hidden by the button at the top (the player's choice): nothing is drawn and the screen presses nothing but ☰.
-     *  A controller goes on working, since its words are written apart from the touches. */
-    private boolean touchHidden;
-    boolean touchHidden() { return touchHidden; }
-    void setTouchHidden(boolean hide) {
-        touchHidden = hide;
-        held.clear();
-        hold.off();
-        axes[0] = axes[1] = axes[2] = axes[3] = 128;
-        publish();
     }
     void gamepad(String words) {
         if (!padMode) { padMode = true; holdOff(); invalidate(); } // the touch buttons are not drawn now: none may stay held unseen
@@ -367,6 +428,7 @@ final class Controls extends View {
                 int best = NONE;
                 double nearest = 1.3;
                 for (int i = 0; i < CONTROLS.length; ++i) {
+                    if (!shown(i)) continue;
                     double d = Math.hypot(x - px(i), y - py(i)) / Math.max(pr(i), Math.max(getHeight() * .04f, dp(16)));
                     if (d < nearest) { nearest = d; best = i; }
                 }
@@ -504,9 +566,10 @@ final class Controls extends View {
     private void publish() { write(); invalidate(); }
     private void write() {
         StringBuilder text = new StringBuilder();
+        boolean braking = view != ALL && touched(2); // □ against an ✕ that has no button here to let go of: the brake wins
         for (int i = 0; i < LSTICK; ++i) {
             if (touched(i)) text.append(CONTROLS[i].name).append(' ');
-            if (hold.held(i)) text.append("hold=").append(CONTROLS[i].name).append(' '); // the loader drops these the moment there is no race, before this app hears of it
+            if (i == 0 ? !braking && (hold.held(0) || gas()) : hold.held(i)) text.append("hold=").append(CONTROLS[i].name).append(' '); // the loader drops these the moment there is no race, before this app hears of it
         }
         text.append("lx=").append(axes[0]).append(" ly=").append(axes[1]).append(" rx=").append(axes[2]).append(" ry=").append(axes[3]);
         if (!pad.isEmpty()) text.append(' ').append(pad);
@@ -528,9 +591,9 @@ final class Controls extends View {
     @Override protected void onDraw(Canvas canvas) {
         for (int i = 0; i < CONTROLS.length; ++i) {
             boolean hidden = layout.hidden[i];
-            if (hidden && !editing) continue;
-            if ((padMode || touchHidden) && !editing && i != MENU || i == SWITCH && !switchShown()) continue;
+            if (!shown(i) || padMode && !editing && i != MENU) continue;
             float x = px(i), y = py(i), r = pr(i), a = hidden ? .35f : layout.alpha[i];
+            if (art && PadArt.has(i)) { picture(canvas, i, x, y, r, a); continue; }
             int ring = !editing ? 0xffffffff : i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0xffffffff;
             if (CONTROLS[i].stick) {
                 int s = i - LSTICK;
@@ -552,6 +615,60 @@ final class Controls extends View {
             letters(canvas, paint, CONTROLS[i].label, x, y, r * (CONTROLS[i].label.length() > 1 ? .7f : 1), scale(0xe0ffffff, a));
         }
     }
+    // ---- the racing look (PadArt.java) ----
+    /** Set by the screens from the player's choice; the plain look needs nothing. */
+    private boolean art;
+    void art(boolean on) { if (on != art) { art = on; pictures = null; invalidate(); } }
+    /** Per control its picture, drawn once for its size; then the two knobs. */
+    private android.graphics.Bitmap[] pictures;
+    private android.graphics.RectF at;
+    private void picture(Canvas canvas, int i, float x, float y, float r, float a) {
+        int s = i - LSTICK;
+        if (CONTROLS[i].stick) {
+            put(canvas, i, i, x, y, r, a * .85f);
+            int across = s == 0 && steering() ? tilt : axes[s * 2];
+            float kx = (across - 128) / 128f * r, ky = (axes[s * 2 + 1] - 128) / 128f * r, turned = s == 0 ? (across - 128) / 128f * 80 : 0; // the wheel turns
+            canvas.save();
+            canvas.rotate(turned, x + kx * .55f, y + ky * .55f);
+            put(canvas, CONTROLS.length + s, i, x + kx * .55f, y + ky * .55f, r * .5f, across != 128 || axes[s * 2 + 1] != 128 ? a : a * .85f);
+            canvas.restore();
+        } else {
+            boolean down = down(i), kept = hold.held(i);
+            put(canvas, i, i, x, y, down && !kept ? r * .92f : r, down ? a : a * .8f);
+            if (down) { paint.setStyle(Paint.Style.FILL); paint.setPathEffect(null); paint.setColor(scale(kept ? 0x50ffa000 : 0x40ffffff, a)); canvas.drawCircle(x, y, r * .82f, paint); }
+            if (hold.on(i) || editing && i < HoldToggle.BUTTONS && layout.sticky[i]) {
+                if (kept) { ring(canvas, x, y, r * 1.06f, stroke() * 2.4f, scale(0xffffb020, Math.max(a, ON_SEEN))); }
+                lock(canvas, paint, x - r * .62f, y - r * .72f, r * .19f, kept, a);
+            }
+        }
+        if (editing) ring(canvas, x, y, r * 1.04f, stroke(), i == selected ? 0xffffd54a : overlapping(i) ? 0xffff5050 : 0x60ffffff);
+    }
+    private void ring(Canvas canvas, float x, float y, float r, float width, int color) {
+        paint.setPathEffect(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(width);
+        paint.setColor(color);
+        canvas.drawCircle(x, y, r, paint);
+    }
+    private void put(Canvas canvas, int which, int i, float x, float y, float r, float a) {
+        if (pictures == null) { pictures = new android.graphics.Bitmap[CONTROLS.length + 2]; at = new android.graphics.RectF(); }
+        float whole = pr(i) * (which >= CONTROLS.length ? .5f : 1);
+        int side = Math.max(8, Math.round(whole * 2 * PadArt.ROOM));
+        android.graphics.Bitmap b = pictures[which];
+        if (b == null || Math.abs(b.getWidth() - side) > (editing ? side / 5 : 0)) { // in the editor a slider changes the size many times a second
+            b = pictures[which] = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.scale(side / 2f / PadArt.ROOM, side / 2f / PadArt.ROOM);
+            c.translate(PadArt.ROOM, PadArt.ROOM);
+            if (which >= CONTROLS.length) PadArt.knob(c, i == LSTICK); else if (CONTROLS[i].stick) PadArt.ring(c, i == LSTICK); else PadArt.button(c, i, CONTROLS[i].label);
+        }
+        float half = r * PadArt.ROOM;
+        at.set(x - half, y - half, x + half, y + half);
+        seen.setAlpha(Math.round(255 * a));
+        canvas.drawBitmap(b, null, at, seen);
+    }
+    private final Paint seen = new Paint(Paint.FILTER_BITMAP_FLAG);
+
     private float stroke() { return Math.max(2, getHeight() / (editing ? 250f : 400f)); }
 
     /** However faint the layout has the switch, it is seen: well while it is on, enough to be found while it is off. */
@@ -571,8 +688,12 @@ final class Controls extends View {
         paint.setPathEffect(null);
         if (held) { paint.setStrokeWidth(stroke); canvas.drawCircle(x, y, r * .86f, paint); }
         letters(canvas, paint, label, x, y - r * .14f, r * (label.length() > 1 ? .62f : .9f), scale(held ? 0xffffffff : 0xe0ffffff, a));
-        // the lock: a body and a shackle, which stands open to the side while the button is free
-        float w = r * .17f, top = y + r * .5f, open = held ? 0 : w * .9f;
+        lock(canvas, paint, x, y + r * .5f, r * .17f, held, a);
+    }
+    /** A body and a shackle, which stands open to the side while the button is free. */
+    private static void lock(Canvas canvas, Paint paint, float x, float top, float w, boolean held, float a) {
+        float open = held ? 0 : w * .9f;
+        paint.setPathEffect(null);
         paint.setColor(scale(held ? 0xffffffff : 0xc0ffffff, a));
         paint.setStyle(Paint.Style.FILL);
         canvas.drawRoundRect(x - w, top, x + w, top + w * 1.5f, w * .3f, w * .3f, paint);

@@ -10,7 +10,7 @@ package dev.ctrnf.testapp;
  *  Game.line): until it says so, and from the moment it no longer does (a pause menu, the finish and the results, leaving,
  *  loading), there is no switch and nothing can be held. Each time a race goes on the switch starts off. It also goes
  *  off whenever the player could not see or reach the buttons: the app's own menus and quick settings, the app losing
- *  the focus, hidden or reloaded controls, a controller in use, a cancelled touch.
+ *  the focus, reloaded controls, a controller in use, a cancelled touch.
  *
  *  This class holds the race, the switch (on) and what is held now (held); Controls asks it for every state it writes.
  *

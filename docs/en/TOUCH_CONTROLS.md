@@ -7,13 +7,27 @@
 - The on-screen controls are the PS4 pad: sticks, D-pad, face buttons, L1/L2/R1/R2, L3/R3, OPTIONS and the touchpad
   button.
 - **☰** (top left) opens the pause menu: Continue, Edit Touch Controls, **Exit Game**.
-- **👆 Hide controls**, the small button at the top centre, hides every touch control so the whole picture is visible.
-  - Tap it again (**👆 Show controls**) to bring them back.
-  - While hidden, the screen presses nothing except ☰, so a stray touch cannot steer or brake.
-  - Any button held at that moment is released.
+- The small button at the top centre goes round three views: all the buttons, the **driving view** (next section), and no buttons.
+  - With no buttons the whole picture is visible, and the screen presses nothing except ☰, so a stray touch cannot steer or brake.
+  - A finger's button is released at that moment; a button that Sticky Hold keeps pressed, such as ✕, **stays pressed**.
   - A connected **gamepad keeps working** exactly as before.
   - The choice is remembered for the next game.
 - When a gamepad is used, the touch controls hide themselves; touch the screen to show them again.
+
+- The buttons have **racing icons** with the pad's sign on a small badge. **Controls → Touch controls → Racing icons on the buttons** turns
+  back to the plain look.
+
+## The driving view (in a race only)
+
+Few buttons, for steering by tilt: a **jump in each lower corner** (L1, R1), the **weapon** (○), the **brake** (□) and the **camera** (L2).
+Choose it under **Controls → Touch controls → Buttons during a race**, with the small button at the top, or in the quick settings.
+
+- **Auto-accelerate** presses ✕ for you from GO to the finish line. The brake stops it for as long as you press it. With no buttons on the
+  screen it works while steering by tilt is on (without tilt the buttons are usually hidden for a controller, which has its own ✕). It can be
+  turned off, and it never works while a controller is in use.
+- **The left stick** is there only while steering by tilt is off.
+- **Outside a race** (menus, results, battles, the adventure hub) all the buttons are back.
+- **Its buttons can be changed:** in the editor, tab **Layout**, choose **Driving view**. Move them, or show others.
 
 ## Layouts
 
@@ -63,7 +77,7 @@ Then touch **Save**. Any combination works. At first only ✕ is chosen. The cho
   there is no switch, nothing stays pressed, and every button, D-pad ▼ too, works as always.
 - **It starts at OFF every time**, also when a race goes on after a pause. Turn it on again if you want it.
 - **It goes off by itself**, and lets go of everything, when you pause, finish or leave the race, touch **OPT**, open the ☰ menu or
-  the quick settings, leave the app, lose the focus (the notification shade, a call), hide the controls, use a gamepad, and when
+  the quick settings, leave the app, lose the focus (the notification shade, a call), use a gamepad, and when
   Android cancels a touch.
 - **The switch sends nothing to the game**, and a button's function never changes: ✕ always sends ✕.
 - Any button can be chosen and several held at once, each on its own, except **OPT** (it opens the game's pause menu). The sticks work
@@ -86,7 +100,7 @@ too; in any other layout it is ✕ alone (in 1.2.0-beta.3 and beta.4 it was ever
 Turn it on under **Controls → Touch controls → Steer by tilting the phone**, or in a race: swipe in from the right edge. It is off until
 you do. Tilt the phone like a steering wheel, right side down to turn right. The further you tilt, the sharper the turn.
 
-- **Sensitivity:** full lock at about 30° (**Calm**), 20° (**Medium**) or 13° (**Fast**). Within about 1° of straight ahead the kart goes straight.
+- **Sensitivity:** full lock at about 25° (**Calm**), 16° (**Medium**) or 11° (**Fast**). Within about 1° of straight ahead the kart goes straight.
 - **Straight ahead** is level. If you hold the phone differently, open the quick settings in a race and touch **Make the phone's position now straight ahead**.
 - **What comes first:** a finger on the left stick, D-pad ◀ ▶, and a controller. The buttons, Sticky Hold and the right stick work beside it.
 - **Only in a race**, from GO to the finish line, like Sticky Hold: not in menus, battles or the adventure hub.
