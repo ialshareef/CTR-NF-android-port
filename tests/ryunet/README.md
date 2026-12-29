@@ -8,6 +8,9 @@ No connection to RyuNET, no game. On Linux with a JDK and python3, in a namespac
 `ryunet_test.py` compares `RyuNet.java` with OCTR's own `run.py`, against a small stand-in for the server that knows only what
 OCTR's public client shows. `../online-layer/nonet.c` is preloaded into the loader: it writes down and refuses every way out.
 
+`start_test.py CLASSES OCTR GAME_FOLDER TITLE WORK_FOLDER RULES.json` makes a whole online start as `OnlineStart.java` joins it: the
+server first (`stand_in.py`), then the files, with and without item rules. About a minute.
+
 `content_test.py OCTR CLASSES GAME_FOLDER [PATCH_FOLDER]` compares the item rules (`ItemRules.java`) and the look at the mods
 (`OnlineContent.java`) with OCTR's `item_rules.py` and `online_content.py`, on your own copy of the game, which is only read.
 CLASSES: the app's classes with `ContentRun.java`, and `android.jar`.
@@ -21,6 +24,7 @@ about 170 MB of memory and half a minute. `OnlinePrepRun.java` does the same thr
 On a phone: a test build made with `ONLINE_PARTS` (`port/app/build.sh`), online play set up in the app
 (Multiplayer > RyuNET: it fetches the files of `fetch.txt` from OCTR's repository), and the start words `game ONLINEFILES=1 LAYER=1 BB_PROGRESS_DIR=...` make the files on the phone (`OnlineStart.java`) and start the game with
 them. No server is reached.
+With `RYUNET=18353` too, the start first signs in to `stand_in.py` on the computer, over the cable (`adb reverse tcp:18353 tcp:18353`).
 `port/online/bundle.py` makes the folder of OCTR files that this needs; files in the game's formats are only listed.
 
 On a phone: `port/online/prepare-python.sh` makes the small Python from python.org's Android package. Push it, the folder of

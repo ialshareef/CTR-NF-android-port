@@ -199,6 +199,7 @@ final class Game {
                     File both = new File(c.getCacheDir(), "online-patches.bin");
                     Mods.joinCode(plan.patches, online.files.code, both);
                     patches = both;
+                    env.putAll(online.server);
                     env.putAll(online.files.env);
                 }
                 if (patches != null) { b.command().add("--patches"); b.command().add(patches.getPath()); }

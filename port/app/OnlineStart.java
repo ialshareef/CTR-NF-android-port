@@ -56,6 +56,8 @@ final class OnlineStart {
     /** What make() made and what it said, for the one start that follows. */
     static final class Made {
         OnlinePrep.Result files;
+        /** What the server gave for this start (RyuNet.prepare), and where the game reads the names' addresses. Empty without one. */
+        final Map<String, String> server = new LinkedHashMap<>();
         final List<String> log = new ArrayList<>();
     }
     private static Made made;
@@ -63,8 +65,20 @@ final class OnlineStart {
     static synchronized boolean ready() { return made != null; }
     private static synchronized void ready(Made m) { made = m; }
 
-    /** Not on the UI thread. PROGRESS: 0 to 100. */
-    static void make(Context c, IntConsumer progress, AtomicBoolean cancel, List<String> said) throws Exception {
+    /** The server of this start: none, but a test's on this phone itself ("RYUNET=8080": a computer's stand-in through adb reverse,
+     *  tests/ryunet/stand_in.py). When RyuNET's owner has opened theirs for this app, RyuNet.SERVER is asked here. */
+    private static RyuNet server(Context c, String mode) throws IOException {
+        for (String w : mode.trim().split("\\s+")) {
+            if (!w.startsWith("RYUNET=")) continue;
+            if (!w.matches("RYUNET=\\d{2,5}")) throw new IOException("RYUNET= takes a port on this phone");
+            String id = android.provider.Settings.Secure.getString(c.getContentResolver(), android.provider.Settings.Secure.ANDROID_ID);
+            return new RyuNet("127.0.0.1", Integer.parseInt(w.substring(7)), new File(c.getNoBackupFilesDir(), "ryunet"), RyuNet.machine(id));
+        }
+        return null;
+    }
+
+    /** Not on the UI thread. MODE: the words of the start. PROGRESS: 0 to 100. */
+    static void make(Context c, String mode, IntConsumer progress, AtomicBoolean cancel, List<String> said) throws Exception {
         java.util.function.Consumer<String> log = l -> { synchronized (said) { said.add(l); } };
         long began = android.os.SystemClock.elapsedRealtime();
         String library = c.getApplicationInfo().nativeLibraryDir;
@@ -83,6 +97,22 @@ final class OnlineStart {
         String name = PlayerName.of(Mods.load(Launcher.appState(c)));
         env.put("BB_ONLINE", "1"); env.put("BB_ONLINE_NAME", name); env.put("BB_USER_NAME", name);
         env.put("BB_LANGUAGE", String.valueOf(GameLanguage.get(Mods.load(Launcher.appState(c)), title).system));
+        Made m = new Made();
+        Map<String, Object> items = new LinkedHashMap<>();
+        RyuNet net = server(c, mode);
+        if (net != null) { // before the files: the season and the item rules that the server gives are in them
+            if (!RyuNet.nameOk(name)) throw new IOException(L.t("الأونلاين يحتاج اسم لاعب خاصًا بك: من 3 إلى 16 حرفًا إنجليزيًا أو رقمًا أو - أو _", "Online play needs a player name of your own: 3 to 16 English letters, digits, - or _"));
+            List<String> notes = new ArrayList<>();
+            m.server.putAll(net.prepare(name, OnlineContent.MODIFIED, notes)); // Game says what the files are
+            for (String n : notes) log.accept("A| online: " + (n.startsWith("renamed ") ? "the server has another name for this player" : n.replace(name, "the name")));
+            env.putAll(RyuNet.forScripts(m.server));
+            items = net.items;
+            File data = new File(home, "net");
+            if (!data.isDirectory() && !data.mkdirs()) throw new IOException("no folder for the server's names");
+            Files.write(new File(data, "host_overrides.json").toPath(), net.overrides().getBytes(StandardCharsets.UTF_8));
+            m.server.put("BB_DATA_DIR", data.getPath());
+            log.accept("A| online: the server answered; " + m.server.size() + " values");
+        }
         Map<String, String> own = new LinkedHashMap<>(); // of the Python process, and nothing else of the app's
         own.put("PYTHONHOME", app.getPath()); own.put("LD_LIBRARY_PATH", library); own.put("PATH", "/system/bin");
         own.put("HOME", c.getCacheDir().getPath()); own.put("TMPDIR", c.getCacheDir().getPath());
@@ -90,7 +120,6 @@ final class OnlineStart {
         OnlinePrep.Place place = new OnlinePrep.Place(new File(app, "prepare_online.py"), new File(app, "octr"), new File(home, title), title);
         Broker broker = null;
         ParcelFileDescriptor eboot = null;
-        Made m = new Made();
         try {
             GameFolder.Reg folder = GameFolder.get(c);
             if (folder != null) {
@@ -114,7 +143,7 @@ final class OnlineStart {
             if (eboot == null) throw new IOException("eboot.bin could not be opened");
             try (FileInputStream in = new FileInputStream(eboot.getFileDescriptor())) {
                 place.eboot = in.getChannel();
-                m.files = OnlinePrep.run(python, own, place, env, new LinkedHashMap<>(), LONGEST, log, progress, cancel);
+                m.files = OnlinePrep.run(python, own, place, env, items, LONGEST, log, progress, cancel);
             }
             if (broker != null) log.accept("A| online files: game folder: " + broker.summary());
         } finally {

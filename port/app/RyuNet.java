@@ -25,7 +25,7 @@ import javax.crypto.spec.SecretKeySpec;
  *  order; tests/ryunet compares the results with run.py's own.
  *
  *  CLOSED. RyuNET's owner allows this app only after they have prepared the server for it, so this class has no address of a
- *  server and takes only one on this device itself (a test's). Nothing in the app uses it yet.
+ *  server and takes only one on this device itself (a test's, OnlineStart.server).
  *
  *  Plain Java (no Android). */
 final class RyuNet {
@@ -209,6 +209,12 @@ final class RyuNet {
         String id = MiniJson.text(said, "items_id");
         e.put("BB_ITEM_RULES_SERVER_ID", !id.matches("[A-Za-z0-9]+") ? "" : rules ? id : "none");
         if (rules) notes.add("item rules " + id);
+        return e;
+    }
+    /** What OCTR's scripts get of prepare()'s values: they are written to a file, so not what signs, nor the device's number. */
+    static Map<String, String> forScripts(Map<String, String> got) {
+        Map<String, String> e = new LinkedHashMap<>(got);
+        e.keySet().removeAll(java.util.Arrays.asList("BB_ONLINE_KEYHASH", "BB_MACHINE_ID"));
         return e;
     }
     private static boolean whole(Object v, long from, long to) { return v instanceof Double && (Double) v % 1 == 0 && (Double) v >= from && (Double) v <= to; }

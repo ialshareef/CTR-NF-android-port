@@ -285,7 +285,7 @@ public final class MainActivity extends Activity {
         java.util.List<String> said = new java.util.ArrayList<>();
         new Thread(() -> {
             Exception[] failed = {null};
-            try { OnlineStart.make(this, n -> runOnUiThread(() -> show.accept(n)), stop, said); } catch (Exception e) { failed[0] = e; }
+            try { OnlineStart.make(this, mode, n -> runOnUiThread(() -> show.accept(n)), stop, said); } catch (Exception e) { failed[0] = e; }
             runOnUiThread(() -> {
                 making = null;
                 if (stop.get() || isFinishing() || isDestroyed()) return;
