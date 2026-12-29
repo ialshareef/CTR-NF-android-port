@@ -58,6 +58,9 @@ public final class MainActivity extends Activity {
             if (indicators != null) { indicators.chosen = Readings.chosen(Mods.load(Launcher.appState(MainActivity.this))); if (bar != null) bar.refresh(); }
         }
         @Override public Quality.Health room() { return Game.current != null && Game.current.wifi ? WifiSession.health() : null; }
+        @Override public Friends friends() { return Game.current == null ? null : Game.current.friends; }
+        @Override public boolean choice(String key) { return Mods.load(Launcher.appState(MainActivity.this)).getProperty(key, "0").equals("1"); }
+        @Override public void choice(String key, boolean on) { saveSetting(key, on ? "1" : "0"); }
         @Override public PerfOverlay overlay() { return overlay; }
         @Override public float volume() { return Game.current == null ? 1 : Game.current.volume(); }
         @Override public void volume(float v) { if (Game.current != null) Game.current.volume(v); }
@@ -135,6 +138,7 @@ public final class MainActivity extends Activity {
             + "; display " + Display.describe(Mods.load(Display.state(this))) + (present.isEmpty() ? "" : " " + present));
         attachMonitor();
         evenRefresh();
+        root.postDelayed(friendNotes, 1000);
         if (wifi()) {
             wifiNote = new TextView(this);
             wifiNote.setTextColor(0xffffffff);
@@ -154,6 +158,37 @@ public final class MainActivity extends Activity {
         wifiNote.setVisibility(s == null || ending != null ? View.GONE : View.VISIBLE);
         if (s != null) wifiNote.setText(s);
     };
+    /** An online game tells what happens with the friends: a line for some seconds, and a touch on it opens their page. */
+    private TextView friendNote;
+    private long noteUntil;
+    private final Runnable friendNotes = new Runnable() {
+        @Override public void run() {
+            if (isDestroyed()) return;
+            Friends f = Game.current == null || !Game.current.running() ? null : Game.current.friends;
+            if (f != null) {
+                f.send();
+                for (Friends.Note n : f.fresh(f.read())) {
+                    String s = Friends.say(n);
+                    if (s == null) continue;
+                    if (friendNote == null) {
+                        friendNote = new TextView(MainActivity.this);
+                        friendNote.setTextColor(0xffffffff);
+                        friendNote.setBackgroundColor(0xc0103860);
+                        friendNote.setPadding(dp(14), dp(8), dp(14), dp(8));
+                        friendNote.setOnClickListener(v -> { v.setVisibility(View.GONE); quick.friends(); });
+                        root.addView(friendNote, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+                    }
+                    friendNote.setText(s);
+                    friendNote.setVisibility(View.VISIBLE);
+                    noteUntil = android.os.SystemClock.uptimeMillis() + 7000;
+                }
+            }
+            if (friendNote != null && (f == null || ending != null || android.os.SystemClock.uptimeMillis() > noteUntil)) friendNote.setVisibility(View.GONE);
+            root.postDelayed(this, 1000);
+        }
+    };
+    /** The other players of an online game do not wait either: only leaving the app stops it, not a menu or a question of the app. */
+    private static boolean online() { return Game.current != null && Game.current.friends != null; }
     private static boolean wifi() { return Game.current != null && Game.current.wifi; }
 
     /** 45 frames a second only spread evenly over a refresh rate that is a multiple of 45. The window asks for one when the
@@ -330,7 +365,7 @@ public final class MainActivity extends Activity {
         final boolean away = !visible || !focused || menu;
         if (away) controls.release();
         if (wifi() && WifiSession.current != null) WifiSession.current.away(!visible);
-        if (Game.current != null) Game.current.pause(away, menu ? "a menu of the app is open" : !visible ? "the game screen left the front" : !focused ? "another window took the focus" : "the game screen is in front");
+        if (Game.current != null) Game.current.pause(away && !(online() && visible), menu ? "a menu of the app is open" : !visible ? "the game screen left the front" : !focused ? "another window took the focus" : "the game screen is in front");
         if (indicators != null) indicators.paused();
     }
     @Override protected void onResume() {
@@ -385,7 +420,7 @@ public final class MainActivity extends Activity {
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
         final int[] chosen = {0};
-        new Popup(this).setTitle(wifi() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
+        new Popup(this).setTitle(wifi() || online() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
             .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
                 if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
                 if (chosen[0] == 2) { confirmExit(); return; }

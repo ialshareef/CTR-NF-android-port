@@ -27,6 +27,9 @@ final class QuickPanel {
         boolean reading(String key);
         void reading(String key, boolean on);
         Quality.Health room(); // the room and its players; null: no room
+        Friends friends(); // null: no online start
+        boolean choice(String key); // a setting of the app that is on or off
+        void choice(String key, boolean on);
         PerfOverlay overlay(); // null: the game was started without the measurement panel
         float volume();
         void volume(float v);
@@ -114,6 +117,120 @@ final class QuickPanel {
         show(box);
     }
 
+    // ---- friends and room on RyuNET (Friends.java) ----
+    static final String HIDDEN = "ryunet_hidden", CLOSED = "ryunet_closed";
+    /** Opened by the player, also from a note about an invitation. Looked at again twice a second, drawn again only when something changed. */
+    void friends() {
+        close();
+        Friends f = host.friends();
+        LinearLayout box = f == null ? null : begin();
+        if (box == null) return;
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        box.addView(list);
+        show(box);
+        String[] shown = {null};
+        Runnable[] again = {null};
+        again[0] = () -> {
+            if (panel == null || box.getParent() != panel) return;
+            f.send();
+            Friends.View v = f.read();
+            if (!v.text.equals(shown[0])) { shown[0] = v.text; list.removeAllViews(); friends(list, f, v); }
+            list.postDelayed(again[0], 500);
+        };
+        again[0].run();
+    }
+    private void friends(LinearLayout box, Friends f, Friends.View v) {
+        label(box, L.t("الأصدقاء والغرفة", "Friends and room"), 16);
+        button(box, L.t("إغلاق", "Close"), () -> {});
+        if (v.state == Friends.OFF || v.state == Friends.WAITING) { label(box, L.t("جارٍ الاتصال بالخادم… ادخل اللعب عبر الشبكة من قائمة اللعبة أولًا.", "Connecting to the server… Open online play in the game's own menu first."), 13); return; }
+        if (v.state == Friends.REFUSED) { label(box, L.t("لم يقبل الخادم هذا الاسم.", "The server did not accept this name."), 13); return; }
+        if (v.state == Friends.UNREACHABLE) label(box, "⚠ " + L.t("الخادم لا يجيب. يُعاد الاتصال…", "The server is not answering. Trying again…"), 13);
+        String result = result(v);
+        if (!result.isEmpty()) label(box, result, 13);
+        for (String n : v.invited) button(box, L.t("ادخل غرفة ", "Join the room of ") + L.ltr(n), () -> f.ask("join " + n));
+        for (String n : v.incoming) stay(box, L.t("طلب صداقة: ", "Friend request: ") + L.ltr(n), () ->
+            choose(n, new String[] {L.t("قبول", "Accept"), L.t("رفض", "Decline")}, new String[] {"accept", "decline"}, f));
+        room(box, f, v);
+        label(box, L.t("الأصدقاء", "Friends"), 14);
+        if (v.friends.isEmpty()) label(box, L.t("لا يوجد أصدقاء بعد.", "No friends yet."), 13);
+        for (int pass = 1; pass >= 0; --pass) for (Friends.Friend one : v.friends) { // who is online comes first
+            if (one.online != (pass == 1)) continue;
+            String is = !one.online ? L.t("غير متصل", "Offline") : one.room() ? L.t("في غرفة ", "In a room ") + L.ltr(one.players + "/" + one.max) + (one.closed ? " " + L.t("(مغلقة)", "(closed)") : "") : L.t("متصل", "Online");
+            stay(box, (one.online ? "● " : "○ ") + L.ltr(one.name) + " — " + is, () -> {
+                java.util.List<String> say = new java.util.ArrayList<>(), ask = new java.util.ArrayList<>();
+                if (one.room() && !one.closed) { say.add(L.t("ادخل غرفته", "Join their room")); ask.add("join"); }
+                if (one.online) { say.add(L.t("ادعه إلى غرفتك", "Invite to your room")); ask.add("invite"); }
+                say.add(L.t("حذف من الأصدقاء", "Remove from friends")); ask.add("remove");
+                choose(one.name, say.toArray(new String[0]), ask.toArray(new String[0]), f);
+            });
+        }
+        for (String n : v.outgoing) label(box, L.t("بانتظار قبول ", "Waiting for ") + L.ltr(n), 13);
+        stay(box, L.t("إضافة صديق", "Add a friend"), () -> find(f));
+        if (!v.query.isEmpty()) {
+            label(box, L.t("نتائج البحث: ", "Search results: ") + L.ltr(v.query), 13);
+            if (v.searching) label(box, L.t("جارٍ البحث…", "Searching…"), 13);
+            else if (v.found.isEmpty()) label(box, L.t("لا يوجد لاعب بهذا الاسم.", "No player has this name."), 13);
+            for (Friends.Found p : v.found) {
+                if (p.relation.equals("none")) stay(box, "＋ " + L.ltr(p.name), () -> f.ask("request " + p.name));
+                else label(box, L.ltr(p.name) + " — " + (p.relation.equals("friend") ? L.t("صديق", "Friend") : p.relation.equals("sent") ? L.t("أُرسل الطلب", "Request sent") : L.t("طلب صداقتك", "Asked to be your friend")), 13);
+            }
+        }
+        toggle(box, L.t("الظهور غير متصل للأصدقاء", "Appear offline to friends"), HIDDEN, "hidden", f);
+    }
+    /** For the host: who may come in, and sending someone out. */
+    private void room(LinearLayout box, Friends f, Friends.View v) {
+        if (!v.host) return;
+        label(box, L.t("غرفتك", "Your room"), 14);
+        toggle(box, L.t("مغلقة: لا يدخل إلا من تدعوه", "Closed: only players you invite"), CLOSED, "closed", f);
+        for (String n : v.members) stay(box, L.ltr(n), () -> choose(n, new String[] {L.t("إخراج من الغرفة", "Remove from the room")}, new String[] {"kick"}, f));
+    }
+    private void toggle(LinearLayout box, String text, String key, String order, Friends f) {
+        android.widget.Switch s = new android.widget.Switch(context);
+        s.setText(text);
+        s.setTextColor(0xffffffff);
+        s.setPadding(dp(12), dp(8), dp(12), dp(8));
+        s.setChecked(host.choice(key));
+        s.setOnCheckedChangeListener((x, to) -> { host.choice(key, to); f.ask(order + (to ? " 1" : " 0")); });
+        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+    }
+    /** What became of the last order, in the server's word. */
+    private static String result(Friends.View v) {
+        String who = v.who.isEmpty() ? "" : " " + L.ltr(v.who);
+        switch (v.result) {
+            case "": case "removed": case "declined": case "friends": return "";
+            case "sent": return "✓ " + L.t("أُرسل الطلب", "Request sent") + who;
+            case "invited": return "✓ " + L.t("أُرسلت الدعوة", "Invitation sent") + who;
+            default: return "⚠ " + L.t("لم يتم الطلب: ", "Not done: ") + L.ltr(v.result) + who; // the server's own word
+        }
+    }
+    private void choose(String who, String[] say, String[] ask, Friends f) {
+        new Popup(context).setTitle(L.ltr(who)).setItems(say, (d, i) -> f.ask(ask[i] + " " + who)).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    private void find(Friends f) {
+        android.widget.EditText field = new android.widget.EditText(context);
+        field.setSingleLine(true);
+        field.setTextDirection(View.TEXT_DIRECTION_LTR);
+        field.setHint(L.t("اسم اللاعب أو جزء منه", "The player's name or a part of it"));
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        field.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(16)});
+        new Popup(context).setTitle(L.t("إضافة صديق", "Add a friend")).setView(field)
+            .setPositiveButton(L.t("بحث", "Search"), (d, w) -> {
+                String name = PlayerName.clean(field.getText().toString());
+                if (name.length() >= 2 && Friends.name(name)) f.ask("search " + name);
+                else android.widget.Toast.makeText(context, L.t("اكتب حرفين إنجليزيين على الأقل.", "Type at least 2 English letters."), android.widget.Toast.LENGTH_LONG).show();
+            }).setNegativeButton(L.t("إلغاء", "Cancel"), null).show();
+    }
+    /** A button that leaves the panel open. */
+    private void stay(LinearLayout box, String text, Runnable action) {
+        Button b = new Button(context);
+        b.setAllCaps(false);
+        b.setText(text);
+        b.setOnClickListener(v -> action.run());
+        box.addView(b);
+    }
+
     /** In a room: everyone else in it with the signal bars and the ping, best first, kept current while the panel is open. */
     private void players(LinearLayout box) {
         if (host.room() == null) return;
@@ -154,6 +271,7 @@ final class QuickPanel {
         label(box, L.t("القائمة السريعة", "Quick settings"), 16);
         button(box, L.t("إغلاق", "Close"), () -> {});
         players(box);
+        if (host.friends() != null) button(box, L.t("الأصدقاء والغرفة", "Friends and room"), this::friends);
         label(box, L.t("مستوى صوت اللعبة", "Game volume"), 14);
         SeekBar volume = new SeekBar(context);
         volume.setMax(100);

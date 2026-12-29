@@ -396,7 +396,7 @@ public class TouchPathTest {
         c.onMenu(() -> { try { menu.invoke(a); } catch (Exception e) { throw new RuntimeException(e.getCause()); } });
         set(a, MainActivity.class, "root", root); set(a, MainActivity.class, "controls", c); set(a, MainActivity.class, "gamepad", new Gamepad(a));
         QuickPanel[] quick = new QuickPanel[1];
-        quick[0] = new QuickPanel(a, root, c, new QuickPanel.Host() {
+        quick[0] = new QuickPanel(a, root, c, new QuickPanel.Host() { @Override public Friends friends() { return null; } @Override public boolean choice(String k) { return false; } @Override public void choice(String k, boolean on) { }
             @Override public boolean ready() { return true; }
             @Override public void toggleTouch() { c.setTouchHidden(!c.touchHidden()); }
             @Override public boolean indicators() { return false; }

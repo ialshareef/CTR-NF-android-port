@@ -84,6 +84,9 @@ final class Game {
     static File socket(Context c) { return new File(c.getFilesDir(), "p.sock"); } // short: sockaddr_un holds 108 bytes
     static File logFile(Context c) { return new File(c.getExternalFilesDir(null), "game.log"); }
 
+    /** The friends and the room of an online start (null: another start). */
+    Friends friends;
+
     /** Started for a Wi-Fi room (WifiSession): it is never stopped by the app, only silenced. */
     final boolean wifi;
 
@@ -221,6 +224,14 @@ final class Game {
                 changed |= online != null && !OnlineContent.CLEAN.equals(online.files.env.get("BB_ONLINE_CONTENT")); // what the scripts said of their files
                 env.put("BB_ONLINE_CONTENT", changed ? OnlineContent.MODIFIED : Mods.content(c, asked, this::line));
                 env.put("BB_ONLINE_LAYER", asset(c, files, "online_layer.so"));
+                if (online != null && env.containsKey("BB_ONLINE_KEYHASH")) { // signed in: the friends in the quick panel
+                    friends = new Friends(new File(files, "friends"));
+                    friends.clear();
+                    env.put("BB_ONLINE_PANEL", friends.dir.getPath());
+                    Properties chosen = Mods.load(Launcher.appState(c));
+                    env.put("BB_PANEL_HIDDEN", chosen.getProperty(QuickPanel.HIDDEN, "0"));
+                    env.put("BB_PANEL_CLOSED", chosen.getProperty(QuickPanel.CLOSED, "0"));
+                }
                 if (!env.containsKey("BB_MEMORY_EXTRA_MB")) env.put("BB_MEMORY_EXTRA_MB", "0"); // the PC's 3200 MB more: not tried on a phone
             } else env.remove("BB_ONLINE_LAYER");
             if (online != null && env.containsKey("BB_ONLINE_SERVER") && !RyuNet.allowed(env.get("BB_ONLINE_SERVER"))) throw new java.io.IOException("no server is open yet");

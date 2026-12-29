@@ -1,0 +1,225 @@
+From 653f12bd430c30c2d174fba97a87504cd63aad59 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Tue, 29 Dec 2026 17:47:12 +0300
+Subject: [PATCH] Loader: the friends and the room of OCTR's menu for the app's
+ own panel
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/runtime_layer.c |  10 +++-
+ src/runtime_layer.h |   1 +
+ src/runtime_panel.c | 142 ++++++++++++++++++++++++++++++++++++++++++++
+ tests/core/build.sh |   2 +-
+ 4 files changed, 153 insertions(+), 2 deletions(-)
+ create mode 100755 src/runtime_panel.c
+
+diff --git a/src/runtime_layer.c b/src/runtime_layer.c
+index fdb537f..0180a63 100755
+--- a/src/runtime_layer.c
++++ b/src/runtime_layer.c
+@@ -45,6 +45,13 @@ __attribute__((noreturn)) static void stop(const char *what, const char *name) {
+ }
+ 
+ /* ---- host functions whose shape differs between the module's C library and this one ---- */
++/* Ranked asks for the number of this computer, of which it sends a digest. An Android app is not given one: it gets the
++ * number that the app itself is known by (BB_MACHINE_ID, one for each phone and app). */
++static FILE *layer_fopen(const char *path, const char *mode) {
++    const char *own = getenv("BB_MACHINE_ID");
++    if (own && *own && !strcmp(path, "/etc/machine-id") && *mode == 'r') return fmemopen((void *)(uintptr_t)own, strlen(own), "r");
++    return fopen(path, mode);
++}
+ static int *layer_errno(void) { return &errno; }
+ static int layer_format(char *out, size_t size, const char *format, const uint64_t *v, unsigned count) {
+     size_t at = 0; unsigned n = 0;
+@@ -206,7 +213,7 @@ static const RuntimeExport functions[] = {
+     AS(mprotect, layer_mprotect), AS(getrandom, layer_getrandom), AS(pthread_create, layer_pthread_create),
+     AS(sincosf, layer_sincosf), AS(__isoc23_strtol, strtol), AS(__isoc23_strtoul, strtoul),
+     AS(__isoc23_strtoll, strtoll), AS(__isoc23_strtoull, strtoull),
+-    F(access), F(calloc), F(clock_gettime), F(closedir), F(fclose), F(ferror), F(fflush), F(fgetc), F(fgets), F(fopen), F(fputc),
++    F(access), F(calloc), F(clock_gettime), F(closedir), F(fclose), F(ferror), F(fflush), F(fgetc), F(fgets), AS(fopen, layer_fopen), F(fputc),
+     F(fputs), F(putc), F(puts), F(fread), F(free), F(fseek), F(ftell), F(fwrite), F(getenv), F(getpid), F(localtime_r), F(malloc),
+     F(mkdir), F(munmap), F(nanosleep), F(opendir), F(process_vm_readv), F(pthread_attr_destroy), F(pthread_attr_init),
+     F(pthread_attr_setdetachstate), F(pthread_cond_signal), F(pthread_cond_timedwait), F(pthread_cond_wait), F(pthread_detach),
+@@ -331,5 +338,6 @@ void runtime_layer_start(unsigned char *image, size_t size) {
+     runtime_layer_call(&at, "layer_start", 2, args);
+     started = 1;
+     puts("Online layer: started");
++    runtime_panel_start();
+ }
+ #endif
+diff --git a/src/runtime_layer.h b/src/runtime_layer.h
+index 7cba4fa..6fa6e39 100755
+--- a/src/runtime_layer.h
++++ b/src/runtime_layer.h
+@@ -6,6 +6,7 @@
+ extern int runtime_layer_on;                 /* loaded: the loader's questions go to it */
+ int runtime_layer_load(void);                /* before the game's modules start; 0 without BB_ONLINE_LAYER */
+ void runtime_layer_start(unsigned char *image, size_t size); /* its hooks: where the PC installs them */
++void runtime_panel_start(void);               /* runtime_panel.c: the friends, for the app's own panel */
+ uintptr_t runtime_layer_symbol(const char *name);
+ uint64_t runtime_layer_call(uintptr_t *at, const char *name, unsigned count, const uint64_t *args);
+ #endif
+diff --git a/src/runtime_panel.c b/src/runtime_panel.c
+new file mode 100755
+index 0000000..4005b01
+--- /dev/null
++++ b/src/runtime_panel.c
+@@ -0,0 +1,142 @@
++/* The friends' and room's part of OCTR's menu, for a screen that is not drawn by this program (the Android app's own
++ * panel). OCTR's code does all of it, unchanged, in the online layer (runtime_friends.c, runtime_party_server.c); this
++ * file only calls the functions that the PC's menu calls and passes the words on, through two files in the folder
++ * BB_ONLINE_PANEL:
++ *   view.txt  written here, whole, when something changed; one thing in a line
++ *   do.txt    written by the app, whole, when there is none; read and removed here; one thing to do in a line
++ * Off without BB_ONLINE_PANEL or without the layer. SPDX-License-Identifier: GPL-2.0-or-later */
++#define _GNU_SOURCE
++#include "runtime.h"
++#include "runtime_layer.h"
++#ifdef OCTR_CORE_ONLY
++#include "runtime_friends.h"
++#include <pthread.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include <unistd.h>
++
++const char *runtime_np_get_online_name(void);
++#define NOTES 12
++#define KIND_HOST 101      /* the race's host left: name leads now; 102: this player does */
++#define CALL(name, ...) ({ static uintptr_t at_; const uint64_t args_[] = {__VA_ARGS__}; \
++    (int)runtime_layer_call(&at_, name, sizeof(args_) / sizeof(*args_), args_); })
++#define CALL0(name) ({ static uintptr_t at_; (int)runtime_layer_call(&at_, name, 0, NULL); })
++#define P(p) ((uint64_t)(uintptr_t)(p))
++
++static char folder[400];
++static struct { unsigned number; int kind; char text[RF_MESSAGE]; } notes[NOTES];
++static unsigned noted;
++
++static void note(int kind, const char *text) {
++    const unsigned at = noted++ % NOTES;
++    notes[at].number = noted; notes[at].kind = kind;
++    snprintf(notes[at].text, sizeof(notes[at].text), "%s", text);
++    for (char *c = notes[at].text; *c; ++c) if ((unsigned char)*c < 32) *c = ' ';
++}
++static int name_ok(const char *s) {
++    const size_t n = strlen(s);
++    return n && n < RF_NAME && strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") == n;
++}
++static void act(char *line) {
++    line[strcspn(line, "\r\n")] = 0;
++    char *who = strchr(line, ' ');
++    if (who) *who++ = 0; else who = line + strlen(line);
++    static const char *const plain[] = {"request", "accept", "decline", "remove", "invite"};
++    if (!strcmp(line, "invite-online")) { CALL0("runtime_friends_invite_online"); return; }
++    if (!strcmp(line, "hidden") || !strcmp(line, "closed")) {
++        if (strcmp(who, "0") && strcmp(who, "1")) return;
++        if (*line == 'h') CALL("runtime_friends_set_hidden", *who == '1'); else CALL("runtime_party_server_set_closed", *who == '1');
++        return;
++    }
++    if (!name_ok(who)) return;
++    for (size_t i = 0; i < sizeof(plain) / sizeof(*plain); ++i)
++        if (!strcmp(line, plain[i])) { CALL("runtime_friends_action", P(line), P(who)); return; }
++    if (!strcmp(line, "search")) CALL("runtime_friends_search", P(who));
++    else if (!strcmp(line, "join")) CALL("runtime_friends_join", P(who));
++    else if (!strcmp(line, "kick")) CALL("runtime_party_server_kick", P(who));
++}
++static void take_orders(void) {
++    char path[440], mine[440], line[64];
++    snprintf(path, sizeof(path), "%s/do.txt", folder); snprintf(mine, sizeof(mine), "%s/do.now", folder);
++    if (rename(path, mine)) return;
++    FILE *f = fopen(mine, "r");
++    if (f) { while (fgets(line, sizeof(line), f)) act(line); fclose(f); }
++    remove(mine);
++}
++static void take_events(void) {
++    char name[RF_NAME], host[24], text[RF_MESSAGE]; int kind, self = 0;
++    while ((kind = CALL("runtime_friends_take_event", P(name)))) note(kind, name);
++    while (CALL("runtime_public_itemless_take_host_change", P(host), P(&self))) note(self ? KIND_HOST + 1 : KIND_HOST, host);
++    while (CALL("runtime_friends_take_message", P(text))) note(100, text);
++}
++/* What the PC's menu shows, in words of one line each. The caller frees it. */
++static char *say(RfView *v) {
++    char *out = NULL; size_t size = 0;
++    FILE *f = open_memstream(&out, &size);
++    if (!f) return NULL;
++    CALL("runtime_friends_view", P(v));
++    fprintf(f, "state %d\n", v->state);
++    for (int i = 0; i < v->friend_count && i < RF_MAX_FRIENDS; ++i)
++        fprintf(f, "friend %d %d %d %d %s\n", v->friends[i].online, v->friends[i].players, v->friends[i].max, v->friends[i].closed, v->friends[i].name);
++    for (int i = 0; i < v->incoming_count && i < RF_MAX_PENDING; ++i) fprintf(f, "incoming %s\n", v->incoming[i]);
++    for (int i = 0; i < v->outgoing_count && i < RF_MAX_PENDING; ++i) fprintf(f, "outgoing %s\n", v->outgoing[i]);
++    for (int i = 0; i < v->invite_count && i < RF_MAX_INVITES; ++i) fprintf(f, "invited %s\n", v->invites[i].from);
++    if (v->search_query[0]) fprintf(f, "search %d %s\n", v->searching, v->search_query);
++    for (int i = 0; i < v->search_count && i < RF_MAX_SEARCH; ++i) fprintf(f, "player %d %s %s\n", v->search[i].online, v->search[i].relation, v->search[i].name);
++    if (v->result[0]) fprintf(f, "result %s %s\n", v->result, v->result_who);
++    int closed = 0;
++    if (CALL("runtime_party_server_room_host", P(&closed))) {
++        fprintf(f, "room %d\n", closed);
++        if (!CALL0("runtime_public_match_active")) { /* there the players are the matchmaking's, not the host's */
++            char members[8][24]; const char *me = runtime_np_get_online_name();
++            const int n = CALL("runtime_room_members", P(members), 8);
++            for (int i = 0; i < n && i < 8; ++i) if (name_ok(members[i]) && (!me || strcasecmp(members[i], me))) fprintf(f, "member %s\n", members[i]);
++        }
++    }
++    for (unsigned i = noted > NOTES ? noted - NOTES : 0; i < noted; ++i) fprintf(f, "note %u %d %s\n", notes[i % NOTES].number, notes[i % NOTES].kind, notes[i % NOTES].text);
++    if (fclose(f)) { free(out); return NULL; }
++    return out;
++}
++static int show(const char *text) {
++    char path[440], part[440];
++    snprintf(path, sizeof(path), "%s/view.txt", folder); snprintf(part, sizeof(part), "%s/view.part", folder);
++    FILE *f = fopen(part, "w");
++    if (!f) return 0;
++    const int bad = fputs(text, f) < 0;
++    return !(fclose(f) || bad) && !rename(part, path);
++}
++static void ends(void *p) { (void)p; guest_cpu_thread_end(); }
++static void *panel(void *arg) {
++    (void)arg;
++    pthread_key_t end;
++    if (!pthread_key_create(&end, ends)) pthread_setspecific(end, (void *)1);
++    RfView *v = calloc(1, sizeof(*v));
++    char *last = NULL;
++    for (unsigned turn = 0; v; ++turn) {
++        take_orders();
++        if (turn % 2 == 0) { /* twice a second */
++            take_events();
++            char *now = say(v);
++            if (now && (!last || strcmp(now, last)) && show(now)) { free(last); last = now; } else free(now);
++        }
++        const struct timespec quarter = {0, 250000000};
++        nanosleep(&quarter, NULL);
++    }
++    return NULL;
++}
++void runtime_panel_start(void) {
++    const char *at = getenv("BB_ONLINE_PANEL");
++    char old[440]; pthread_t t;
++    if (!runtime_layer_on || !at || !*at || strlen(at) >= sizeof(folder)) return;
++    snprintf(folder, sizeof(folder), "%s", at);
++    snprintf(old, sizeof(old), "%s/do.txt", folder); remove(old); /* said to a game that has ended */
++    snprintf(old, sizeof(old), "%s/view.txt", folder); remove(old);
++    /* As the PC's menu at its first picture: the player's choices, before the server is asked anything. */
++    const char *hidden = getenv("BB_PANEL_HIDDEN"), *closed = getenv("BB_PANEL_CLOSED");
++    CALL("runtime_friends_set_hidden", hidden && *hidden == '1');
++    CALL("runtime_party_server_set_closed", closed && *closed == '1');
++    if (!pthread_create(&t, NULL, panel, NULL)) { pthread_detach(t); puts("Online layer: the app shows the friends"); }
++}
++#endif
+diff --git a/tests/core/build.sh b/tests/core/build.sh
+index 01d3954..6b247e9 100755
+--- a/tests/core/build.sh
++++ b/tests/core/build.sh
+@@ -15,7 +15,7 @@ if [[ -n ${BBCPU_DIR:-} ]]; then
+ fi
+ atrac9=${ATRAC9_DIR:-third_party/LibAtrac9}  # .../third_party/LibAtrac9
+ core=(ajm audio audio_fifo broker content content_crypt core_stubs cpu eventflag file http json2 kernel layer memory mutex net net_bridge net_eos
+-      net_overrides net_ping net_tunnel np_online pad race_state rtc rwlock savedata sema services text thread time)
++      net_overrides net_ping net_tunnel np_online pad panel race_state rtc rwlock savedata sema services text thread time)
+ gpu=(); program=bb-core-test
+ if [[ -n ${BBGPU_DIR:-} ]]; then gpu=(-L"$BBGPU_DIR" -lbbgpu -Wl,--allow-shlib-undefined); program=bb-gfx-test; else no_gpu=tests/core/gpu_none.c; fi
+ mkdir -p "$out/obj"
+-- 
+2.43.0
+
