@@ -40,7 +40,7 @@ final class PadArt {
             case 2: a.tyre(); break;
             case 3: a.gauge(); break;
             case 4: a.camera(); break;
-            case 5: a.hop(); break;
+            case 5: c.save(); c.scale(-1, 1); a.drift(); c.restore(); break; // both jump, and held they slide: one picture, to its own side
             case 6: a.mirror(); break;
             case 7: a.drift(); break;
             case 8: a.arrow(0); break;
@@ -130,12 +130,7 @@ final class PadArt {
         fill(GOLD); c.drawCircle(.36f, -.14f, .05f, p);
     }
     /** The jump: up from a spring. */
-    private void hop() {
-        line(INK, .16f); spring(); line(STEEL, .08f); spring();
-        solid(shape(0, -.62f, .38f, -.2f, .15f, -.2f, .15f, .1f, -.15f, .1f, -.15f, -.2f, -.38f, -.2f), 0xff8df07a, 0xff259a3a, -.6f, .1f);
-    }
-    private void spring() { for (int k = 0; k < 3; ++k) { float y = .22f + k * .12f; c.drawLine(-.22f, y, .22f, y + .06f, p); } }
-    /** The jump that goes over into a slide: a bent arrow and its smoke. */
+    /** The jump that goes over into a slide: a bent arrow and its smoke, to the right (R1; mirrored for L1). */
     private void drift() {
         Path s = new Path();
         s.moveTo(-.44f, .22f); s.cubicTo(-.4f, -.34f, .02f, -.44f, .2f, -.2f);

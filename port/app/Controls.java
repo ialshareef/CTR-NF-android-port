@@ -35,7 +35,7 @@ final class Controls extends View {
         new Control("left", "◀", .60, .16, .05, false), new Control("right", "▶", .80, .16, .05, false),
         new Control("touchpad", "PAD", .98, .07, .05, false), new Control("options", "OPT", -.98, .07, .05, false),
         new Control("l3", "L3", .30, .62, .045, false), new Control("r3", "R3", -.85, .34, .045, false),
-        new Control("lstick", "", .27, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
+        new Control("lstick", "", .41, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
         new Control("menu", "☰", .30, .92, .045, false),
         new Control("toggle", "OFF", -.42, .09, .06, false), // the app's own too: Sticky Hold on or off (HoldToggle), never sent to the game
     };
@@ -67,6 +67,7 @@ final class Controls extends View {
         static Layout compact() {
             Layout l = new Layout();
             for (int i = 0; i < CONTROLS.length; ++i) { l.x[i] *= .85f; l.y[i] = CONTROLS[i].y >= .5f ? 1 - (1 - CONTROLS[i].y) * .85f : CONTROLS[i].y * .85f; l.size[i] = .8f; }
+            l.x[LSTICK] = .375f;
             return l;
         }
         Properties toProperties() {
@@ -78,27 +79,35 @@ final class Controls extends View {
             p.setProperty(STICKY, s.toString()); // empty: none was chosen, which is not the same as never asked
             return p;
         }
-        /** The driving view: what the hands reach for while the phone is tilted. A jump in each lower corner, the weapon and the brake over
-         *  them, the camera; ✕ is not needed (auto-accelerate). The left stick stands clear of them, for who does not tilt. */
+        /** The driving view: what the hands reach for while the phone is tilted. A jump on each side below, the weapon over the right one, the
+         *  brake and the camera beside the left one; ✕ is not needed (auto-accelerate). They leave free what the game draws at the edges: on the
+         *  left the racers' pictures and the player's place (as far as .24), on the right the map and, below, the boost gauge. */
         static Layout driving() {
             Layout l = new Layout();
             java.util.Arrays.fill(l.hidden, true);
             java.util.Arrays.fill(l.sticky, false); // its switch is not there
-            put(l, 5, .16f, .17f, 1.7f); put(l, 7, -.16f, .17f, 1.7f); // L1, R1
-            put(l, 1, -.14f, .44f, 1.25f); put(l, 2, .39f, .12f, 1); // the weapon, the brake
-            put(l, 4, .59f, .11f, .9f); // the camera (the left edge above L1 is the game's list of places)
+            put(l, 5, .385f, .20f, 1.7f); put(l, 7, -.135f, .26f, 1.7f); // L1, R1
+            put(l, 1, -.125f, .505f, 1.25f); put(l, 2, .60f, .13f, 1); // the weapon, the brake
+            put(l, 4, .78f, .12f, .9f); // the camera
             put(l, LSTICK, .60f, .42f, 1);
             l.hidden[MENU] = false;
             return l;
         }
-        /** For the game's menus: this layout less what they do not use (the sticks, □, the pad's middle), with large arrows around the left
-         *  stick's place. ✕ ○ △ are always there: with them alone every menu can be left. */
+        /** For the game's menus: this layout less what they do not use (the sticks, the pad's middle), with large arrows around the left
+         *  stick's place. ✕ ○ □ △ are always there: a menu's own line at the bottom names them. */
         Layout menus() {
             Layout l = copy();
-            for (int i : new int[] {2, 12, 13, 14, 15, LSTICK, RSTICK}) l.hidden[i] = true;
-            l.hidden[0] = l.hidden[1] = l.hidden[3] = false;
-            float cx = x[LSTICK] < 0 ? Math.min(x[LSTICK], -.27f) : Math.max(x[LSTICK], .27f), cy = clamp(y[LSTICK], .27f, .73f), step = .155f;
+            for (int i : new int[] {12, 13, 14, 15, LSTICK, RSTICK}) l.hidden[i] = true;
+            l.hidden[0] = l.hidden[1] = l.hidden[2] = l.hidden[3] = false;
+            float cx = x[LSTICK] < 0 ? Math.min(x[LSTICK], -.27f) : Math.max(x[LSTICK] - .14f, .27f), cy = clamp(y[LSTICK], .27f, .73f), step = .155f;
             put(l, 8, cx, cy + step, 1.6f); put(l, 9, cx, cy - step, 1.6f); put(l, LEFT, cx - step, cy, 1.6f); put(l, RIGHT, cx + step, cy, 1.6f);
+            return l;
+        }
+        /** For a scene of the game, which △ skips: this layout's △ alone. While the game loads: nothing at all. */
+        Layout only(int button) {
+            Layout l = copy();
+            java.util.Arrays.fill(l.hidden, true);
+            if (button != NONE) l.hidden[button] = false;
             return l;
         }
         private static void put(Layout l, int i, float x, float y, float size) { l.x[i] = x; l.y[i] = y; l.size[i] = size; l.hidden[i] = false; }
@@ -109,7 +118,8 @@ final class Controls extends View {
                 if (v == null) continue;
                 String[] f = v.split(",");
                 try {
-                    l.x[i] = Float.parseFloat(f[0]); l.y[i] = Float.parseFloat(f[1]);
+                    float ox = Float.parseFloat(f[0]), oy = Float.parseFloat(f[1]);
+                    if (i != LSTICK || !oldStick(ox, oy)) { l.x[i] = ox; l.y[i] = oy; }
                     l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
                     l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH || i == SWITCH && base.hidden[i]; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
                 } catch (RuntimeException ignored) { }
@@ -123,6 +133,8 @@ final class Controls extends View {
             return l;
         }
         private static final String STICKY = "sticky";
+        /** Whether this is where the left stick stood until 1.4.0-beta.4, in a layout whose other buttons were changed: over the racers' pictures. */
+        private static boolean oldStick(float x, float y) { return Math.abs(x - .27f) < .0005f && Math.abs(y - .30f) < .0005f || Math.abs(x - .2295f) < .0005f && Math.abs(y - .255f) < .0005f; }
     }
     /** A control's name for people: its sign, and words where the sign alone is not enough. */
     static String title(int i) {
@@ -196,7 +208,7 @@ final class Controls extends View {
         release();
         layout = chosen = load(getContext(), active(getContext()));
         driving = load(getContext(), DRIVING);
-        menus = null;
+        menus = scene = nothing = null;
         arrange();
         invalidate();
     }
@@ -227,8 +239,10 @@ final class Controls extends View {
     private void lift() { held.clear(); axes[0] = axes[1] = axes[2] = axes[3] = 128; }
     /** Puts the layout of the driving view, or of the game's menus, in the chosen one's place, or back. */
     private void arrange() {
-        if (layout != driving && layout != menus) chosen = layout;
-        Layout now = editing ? chosen : view == DRIVE && hold.racing() ? driving : menu && few && !hold.racing() ? menus() : chosen;
+        if (layout != driving && layout != menus && layout != scene && layout != nothing) chosen = layout;
+        Layout now = editing ? chosen : view == DRIVE && hold.racing() ? driving : !few || hold.racing() || screen == PLAY ? chosen
+            : screen == IN_MENU || peek ? menus() : screen == SCENE ? scene() : nothing();
+        if (onQuiet != null && still(now) != quiet) onQuiet.accept(quiet = still(now));
         if (now == layout) return;
         Layout was = layout;
         layout = now;
@@ -240,19 +254,38 @@ final class Controls extends View {
         }
         if (now == driving) for (int i = 0; i < HoldToggle.BUTTONS; ++i) if (shown(i)) hold.release(i); // it has its own button there, which a tap would not let go
     }
-    /** In a menu of the game only the buttons that menus use (Layout.menus), if the player wants it so (the setting MENUS). */
+    /** In a menu of the game only the buttons that menus use (Layout.menus), in its scenes △ alone, while it loads none, if the player wants it
+     *  so (the setting MENUS). */
     static final String MENUS = "menu_buttons";
     static boolean few(Properties app) { return !app.getProperty(MENUS, "few").equals("all"); }
-    private boolean menu, few;
-    private Layout menus; // made from the chosen one when it is first needed
+    static final int PLAY = 0, IN_MENU = 1, SCENE = 2, LOADING = 3;
+    private int screen = PLAY;
+    private boolean few;
+    private Layout menus, scene, nothing; // made from the chosen one when they are first needed
     private Layout menus() { return menus != null ? menus : (menus = chosen.menus()); }
+    private Layout scene() { return scene != null ? scene : (scene = chosen.only(3)); }
+    private Layout nothing() { return nothing != null ? nothing : (nothing = chosen.only(NONE)); }
+    private boolean still(Layout l) { return l != null && (l == scene || l == nothing); }
+    /** Told at once and at each change whether the screen is left to a scene of the game or to its loading: other things over the picture go too. */
+    void whenQuiet(java.util.function.Consumer<Boolean> r) { onQuiet = r; r.accept(quiet); }
+    private java.util.function.Consumer<Boolean> onQuiet;
+    private boolean quiet;
+    /** Then a touch beside △ brings the menus' buttons and ☰ for PEEK_MS after the last touch: the way out, and to anything the game may ask meanwhile. */
+    static final long PEEK_MS = 4000;
+    private boolean peek;
+    private int peeking = NONE; // the finger that brought them
+    private final Runnable peeked = this::unpeek;
+    void unpeek() { if (peek) { peek = false; arrange(); publish(); } }
+    private void peek() { removeCallbacks(peeked); postDelayed(peeked, PEEK_MS); if (!peek) { peek = true; arrange(); } }
     void few(boolean on) { if (on != few) { few = on; arrange(); publish(); } }
-    /** The game says that a menu is on the screen, or no longer (Game.whenMenu). A loader that cannot tell never says it: all the buttons. */
-    void menu(boolean now) { if (now != menu) { menu = now; arrange(); publish(); } }
+    /** The game says what is on its screen (Game.whenScreen). A loader that cannot tell never says it: PLAY, all the buttons. */
+    void screen(int now) { if (now != screen) { screen = now; peek = false; removeCallbacks(peeked); arrange(); publish(); } }
+    /** The arrows beside the left stick, which does the same: gone with the setting MENUS, they only cover the picture. */
+    private boolean spare(int i) { return few && !editing && i >= 8 && i <= RIGHT && !layout.hidden[LSTICK]; }
     /** Whether control i is on the screen, for the eyes and for the fingers. */
     private boolean shown(int i) {
         if (editing) return i != SWITCH || !layout.hidden[i];
-        if (layout.hidden[i] || view == NOTHING && i != MENU) return false;
+        if (layout.hidden[i] || spare(i) || view == NOTHING && i != MENU) return false;
         if (i == SWITCH) return hold.racing();
         return i != LSTICK || layout != driving || tilt == Tilt.NONE; // the phone itself steers
     }
@@ -283,6 +316,7 @@ final class Controls extends View {
     /** Lets go of everything: no button may stay down while nobody sees the screen. */
     void release() {
         held.clear();
+        peeking = NONE;
         hold.off();
         axes[0] = axes[1] = axes[2] = axes[3] = 128;
         pad = "";
@@ -389,8 +423,11 @@ final class Controls extends View {
      *  a race too, and all of them while a controller is in use: they come back during play, and the panel should not jump then. */
     List<float[]> circles() {
         List<float[]> out = new ArrayList<>();
+        Layout now = layout;
+        if (still(now)) layout = menus(); // a scene or loading: they come back after it
         for (int i = 0; i < CONTROLS.length; ++i)
-            if (getHeight() > 0 && !layout.hidden[i] && (view != NOTHING || i == MENU)) out.add(new float[] {px(i), py(i), pr(i)});
+            if (getHeight() > 0 && !layout.hidden[i] && !spare(i) && (view != NOTHING || i == MENU)) out.add(new float[] {px(i), py(i), pr(i)});
+        layout = now;
         return out;
     }
     /** Whether a finger landing here would press a control. */
@@ -505,10 +542,16 @@ final class Controls extends View {
         switch (action) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN:
                 requestUnbufferedDispatch(e); // not once per display refresh: as the screen reports them
+                if (peek || still(layout) && find(e.getX(index), e.getY(index)) == NONE) {
+                    boolean first = !peek;
+                    peek();
+                    if (first) { peeking = id; held.put(id, NONE); break; } // this touch only brings them: it presses nothing that appears under it
+                }
                 held.put(id, land(find(e.getX(index), e.getY(index))));
                 break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: {
                 Integer was = held.get(id);
+                if (id == peeking) peeking = NONE;
                 if (was != null && was >= STICK && was < TAPPED) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
                 held.remove(id);
                 if (was != null && was == MENU && find(e.getX(index), e.getY(index)) == MENU && onMenu != null) post(onMenu);
@@ -522,7 +565,7 @@ final class Controls extends View {
             float x = e.getX(p), y = e.getY(p);
             if (what >= TAPPED || what < STICK) { // a finger may slide from button to button, but not into a stick or onto the switch
                 int now = find(x, y);
-                if (now >= STICK || (now == SWITCH) != (what == SWITCH)) continue;
+                if (now >= STICK || (now == SWITCH) != (what == SWITCH) || e.getPointerId(p) == peeking) continue;
                 if (what >= TAPPED && (now == NONE || now == what - TAPPED)) continue; // still that tap, also a little beside the button
                 held.put(e.getPointerId(p), now); // sliding is no tap: the button is pressed while the finger is on it, and what is held stays
                 continue;
@@ -688,7 +731,7 @@ final class Controls extends View {
             canvas.restore();
         } else {
             boolean down = down(i), kept = hold.held(i);
-            put(canvas, layout == menus ? CONTROLS.length + 2 + i : i, i, x, y, down && !kept ? r * .92f : r, down || editing ? a : a * .7f); // the picture shows through
+            put(canvas, layout == menus || layout == scene ? CONTROLS.length + 2 + i : i, i, x, y, down && !kept ? r * .92f : r, down || editing ? a : a * .7f); // the picture shows through
             if (down) { paint.setStyle(Paint.Style.FILL); paint.setPathEffect(null); paint.setColor(scale(kept ? 0x50ffa000 : 0x40ffffff, a)); canvas.drawCircle(x, y, r * .82f, paint); }
             if (hold.on(i) || editing && i < HoldToggle.BUTTONS && layout.sticky[i]) {
                 if (kept) { ring(canvas, x, y, r * 1.06f, stroke() * 2.4f, scale(0xffffb020, Math.max(a, ON_SEEN))); }

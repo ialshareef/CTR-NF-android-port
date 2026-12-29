@@ -3273,7 +3273,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page.addView(g);
         toggleRow(L.t("تسارع تلقائي", "Auto-accelerate"), Controls.auto(app), true, to -> set(Controls.AUTO, to ? "1" : "0"));
         toggleRow(L.t("أزرار بأيقونات السباق", "Racing icons on the buttons"), PadArt.racing(app), true, to -> set(PadArt.LOOK, to ? "racing" : "plain"));
-        toggleRow(L.t("في قوائم اللعبة: الأسهم وأزرار الاختيار فقط", "In the game's menus: only the arrows and the choice buttons"), Controls.few(app), true, to -> set(Controls.MENUS, to ? "few" : "all"));
+        toggleRow(L.t("شاشة أنظف: الأزرار المستعملة فقط", "Clean screen: only the buttons in use"), Controls.few(app), true, to -> set(Controls.MENUS, to ? "few" : "all"));
         text(L.t("عرض القيادة: القفز في الزاويتين، والأسلحة والفرامل والكاميرا، والبقية مخفية. التسارع التلقائي يضغط ✕ عنك في عرض القيادة، ومن دون أزرار إن كان التوجيه بالميلان مفعّلًا، والفرامل توقفه ما دمت تضغطها. الزر الصغير أعلى الشاشة يبدّل العرض أثناء اللعب.",
                  "Driving view: a jump in each corner, the weapon, the brake and the camera, and nothing else. Auto-accelerate presses ✕ for you in the driving view, and with no buttons while steering by tilt is on; the brake stops it for as long as you press it. The small button at the top of the screen changes the view while you play."), 13, grey);
     }

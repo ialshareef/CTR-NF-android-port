@@ -57,11 +57,15 @@ final class Game {
         if (monitor != null) monitor.racing(now);
         main.post(() -> { if (onRace != null) onRace.accept(now && !ended); }); // each change, in its order: also a short pause must be heard
     }
-    /** Whether a menu of the game is on the screen, by the loader's word too, told in the same way. */
-    private volatile boolean menu;
-    private volatile java.util.function.Consumer<Boolean> onMenu;
-    void whenMenu(java.util.function.Consumer<Boolean> r) { onMenu = r; if (r != null) r.accept(menu && !ended); }
-    private void menu(boolean now) { menu = now; main.post(() -> { if (onMenu != null) onMenu.accept(now && !ended); }); }
+    /** What is on the game's screen (Controls.PLAY, IN_MENU, SCENE, LOADING), by the loader's word too, told in the same way. */
+    private volatile int screen = Controls.PLAY;
+    private volatile java.util.function.IntConsumer onScreen;
+    void whenScreen(java.util.function.IntConsumer r) { onScreen = r; if (r != null) r.accept(ended ? Controls.PLAY : screen); }
+    private void screen(String name) {
+        int now = name.equals("menu") ? Controls.IN_MENU : name.equals("scene") ? Controls.SCENE : name.equals("loading") ? Controls.LOADING : Controls.PLAY;
+        screen = now;
+        main.post(() -> { if (onScreen != null) onScreen.accept(ended ? Controls.PLAY : now); });
+    }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
     int code = -1;
@@ -326,7 +330,7 @@ final class Game {
     void line(String s) {
         if (s.startsWith("P| ")) lastPad = s;
         if (s.startsWith(RACE)) race(s.equals(RACE + "racing"));
-        if (s.startsWith(SCREEN)) menu(s.equals(SCREEN + "menu"));
+        if (s.startsWith(SCREEN)) screen(s.substring(SCREEN.length()));
         if (s.startsWith("Frame stats: ")) { // "Frame stats: 30.0 FPS, ..."
             int e = s.indexOf(" FPS");
             drawing = true;

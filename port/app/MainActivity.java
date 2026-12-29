@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
         }
         String started = BbPresent.start(view.getHolder(), Game.socket(this).getPath());
         if (Game.current == null || !Game.current.running()) start(getIntent().getStringExtra("mode"));
-        else { Game.current.whenEnded(this::showEnd); Game.current.whenRacing(controls::racing); Game.current.whenMenu(controls::menu); }
+        else { Game.current.whenEnded(this::showEnd); Game.current.whenRacing(controls::racing); Game.current.whenScreen(controls::screen); }
         if (Game.current != null) Game.current.line("A| " + started + "; frame pacing "
             + ("0".equals(present.get("BB_PRESENT_PACING")) ? "off (BB_PRESENT_PACING=0)" : "timeline".equals(present.get("BB_PRESENT_PACING")) ? "timeline (experimental, AChoreographer)" : "on")
             + "; display " + Display.describe(Mods.load(Display.state(this))) + (present.isEmpty() ? "" : " " + present));
@@ -246,6 +246,7 @@ public final class MainActivity extends Activity {
         controls.auto(Controls.auto(app));
         controls.art(PadArt.racing(app));
         controls.few(Controls.few(app));
+        controls.whenQuiet(quiet -> touchButton.setVisibility(quiet ? View.INVISIBLE : View.VISIBLE)); // a scene of the game: nothing over it but the button that skips it
         showTouchButton();
         top.addView(touchButton, new LinearLayout.LayoutParams(-2, -2));
         if (!app.getProperty("stats", "1").equals("0")) {
@@ -286,7 +287,7 @@ public final class MainActivity extends Activity {
             evenRefresh(); // "Restart" may start with another frame limit
             Game.current.whenEnded(this::showEnd);
             Game.current.whenRacing(controls::racing);
-            Game.current.whenMenu(controls::menu);
+            Game.current.whenScreen(controls::screen);
             Game.current.whenStuck(this::stuck);
             apply();
             attachMonitor();

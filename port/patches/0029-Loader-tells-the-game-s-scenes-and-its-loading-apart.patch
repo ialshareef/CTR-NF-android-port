@@ -1,0 +1,204 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Wed, 30 Dec 2026 00:42:46 +0300
+Subject: [PATCH] Loader: tells the game's scenes and its loading apart
+
+Screen: scene while a full-screen video or a cutscene of the game plays (the
+flight over the track before a race too), Screen: loading while there is no
+level yet or it is being filled. Read only, beside the race state.
+---
+ src/runtime.h            |  1 +
+ src/runtime_cinematic.c  |  1 +
+ src/runtime_core_stubs.c |  3 ++
+ src/runtime_race_state.c | 78 ++++++++++++++++++++++++++--------------
+ src/runtime_race_state.h |  4 +--
+ 5 files changed, 58 insertions(+), 29 deletions(-)
+
+diff --git a/src/runtime.h b/src/runtime.h
+index 9c9cdf4..3649b5b 100644
+--- a/src/runtime.h
++++ b/src/runtime.h
+@@ -110,6 +110,7 @@ uintptr_t runtime_services_resolve(const char *name);
+ /* SacredFire: 16:9 videos and cutscenes in ultrawide (runtime_cinematic.c). */
+ void runtime_cinematic_start(const unsigned char *image);
+ void runtime_cinematic_video(int delta); /* +1 a video file opened, -1 closed */
++int runtime_cinematic_videos(void); /* how many are open */
+ int runtime_cinematic_cutscene(void); /* 1 while a cutscene plays (not a race's fly-over) */
+ void runtime_cinematic_cutscene_fill(void); /* cutscenes get a 16:9 field of view, not a crop */
+ /* SacredFire: ultrawide title and customization screens (runtime_frontend.c). */
+diff --git a/src/runtime_cinematic.c b/src/runtime_cinematic.c
+index e532210..65756c6 100644
+--- a/src/runtime_cinematic.c
++++ b/src/runtime_cinematic.c
+@@ -43,6 +43,7 @@ void runtime_cinematic_start(const unsigned char *image) {
+ void runtime_cinematic_video(int delta) {
+     __atomic_add_fetch(&videos, delta, __ATOMIC_RELAXED);
+ }
++int runtime_cinematic_videos(void) { return __atomic_load_n(&videos, __ATOMIC_RELAXED); }
+ 
+ static uint64_t guest_qword(uint64_t address) {
+     if (address < GUEST_MIN || address >= GUEST_LIMIT || address % 8) return 0;
+diff --git a/src/runtime_core_stubs.c b/src/runtime_core_stubs.c
+index e4b6e48..94420ec 100755
+--- a/src/runtime_core_stubs.c
++++ b/src/runtime_core_stubs.c
+@@ -18,7 +18,10 @@
+ #define TELL0() do { if (runtime_layer_on) { static uintptr_t at; runtime_layer_call(&at, __func__, 0, NULL); return; } } while (0)
+ 
+ /* Files that only speed up or restyle the game: it runs its own code. */
++static int videos; /* open full-screen videos: runtime_race_state.c tells the app of them */
++int runtime_cinematic_videos(void) { return __atomic_load_n(&videos, __ATOMIC_RELAXED); }
+ void runtime_cinematic_video(int delta) {
++    __atomic_add_fetch(&videos, delta, __ATOMIC_RELAXED);
+     TELL((uint64_t)delta);
+     (void)delta;
+ }
+diff --git a/src/runtime_race_state.c b/src/runtime_race_state.c
+index 2372b2a..6df2627 100755
+--- a/src/runtime_race_state.c
++++ b/src/runtime_race_state.c
+@@ -14,14 +14,20 @@
+  * Mode, MIT), whose conditions for a race are 3 and 4; its hook also runs at the pad read. The addresses are those of
+  * 1.21, the same in the USA and Europe (CUSA13795, CUSA14876); start() checks that it is that image.
+  *
+- * Also told, for which buttons the app draws: whether this is a menu ("Screen: menu"), where the sticks do nothing. A menu
+- * is: no race mode at all (the title, the main menu and its pages); a pause, also in the hub and in a battle; a race
+- * mode without a race clock (character and track selection, loading); and after the finish line. Everything else, and
+- * whatever cannot be told, is not a menu. It must be so for a while (MENU_LOOKS), for a read that failed once is not one.
++ * Also told, for which buttons the app draws, is what is on the screen:
++ *   "Screen: scene"    a full-screen video, or a cutscene of the game (CCutsceneManager's _activeCutsceneData; the camera's
++ *                      flight over the track before a race is one too): the triangle skips it, nothing else is of use;
++ *   "Screen: loading"  no level's world, or one that is being filled (paused, the player's kart not there yet);
++ *   "Screen: menu"     where the sticks do nothing: no race mode at all (the title, the main menu and its pages); a pause,
++ *                      also in the hub and in a battle; a race mode without a race clock (character and track selection);
++ *                      and after the finish line, also while the podium's scene plays behind the results;
++ *   "Screen: play"     everything else, and whatever cannot be told.
++ * One of the first three must be so for a while (SCREEN_LOOKS), for a read that failed once is none; play is told at once.
+  *
+  * Every read goes through process_vm_readv on this process, which fails for a bad address instead of stopping the
+  * game: a pointer being changed by another thread costs one answer "no". SPDX-License-Identifier: GPL-2.0-or-later */
+ #define _GNU_SOURCE
++#include "runtime.h"
+ #include "runtime_race_state.h"
+ #include <stdint.h>
+ #include <stdio.h>
+@@ -37,13 +43,15 @@ enum {
+     CLOCK_CLASS = 0x2592f98,                              /* CRaceClockComponent's virtual functions ... */
+     CLOCK_META_USA = 0xf2e930, CLOCK_META_EU = 0xf2e920,  /* ... of which this is the first */
+     IMAGE_END = 0x2ae0000,
+-    MENU_LOOKS = 12,                                      /* looks in a row; the game reads the pad once a frame */
++    D_CUTSCENES = 0x2ab67f0, ACTIVE_CUTSCENE = 0xa0, IS_FLYBY = 0x30, /* the game's own names: scripts/patches.py cutscene_state() */
++    SCREEN_LOOKS = 12,                                    /* looks in a row; the game reads the pad once a frame */
+     MANY = 4096,                                          /* a longer list is not one */
+ };
+ 
+ static uintptr_t image;     /* 0: not the game */
+ static int told = -1;
+-static int menu_told = -1, menu_looks;
++enum { PLAY, MENU, SCENE, LOADING };
++static int screen_told = -1, screen_next, screen_looks;
+ 
+ static int get(uintptr_t at, void *out, size_t size) {
+ #ifdef _WIN32
+@@ -129,33 +137,48 @@ static const char *why_not(void) {
+     return "no racer";
+ }
+ 
+-/* Whether the screen is a menu; why: why_not()'s answer of this look */
+-static int a_menu(const char *why) {
+-    if (!why) return 0;
+-    const uintptr_t game = pointer(image + D_GAME);
++/* What is on the screen; why: why_not()'s answer of this look */
++static int a_screen(const char *why) {
++    if (!why) return PLAY;
++    if (runtime_cinematic_videos() > 0) return SCENE;
++    const uintptr_t w = world();
++    if (!w) return LOADING;
++    const uintptr_t game = pointer(image + D_GAME), frame = pointer(image + D_FRAME);
+     const int32_t mode = game ? number(game + 0xd4c) : -1;
+-    if (mode == 0) return 1;
+-    if (mode < 0) return 0; /* not read */
+-    const uintptr_t frame = pointer(image + D_FRAME);
+-    if (frame && byte(frame + 0x28) == 1) return 1;
+-    if (mode == 7 || (mode >= 9 && mode <= 13)) return 0;
+-    return !strcmp(why, "no race clock") || !strcmp(why, "finished");
++    if (mode < 0) return PLAY; /* not read */
++    if (!strcmp(why, "finished")) return MENU;
++    const int paused = frame && byte(frame + 0x28) == 1, no_clock = mode == 0 || mode == 7 || (mode >= 9 && mode <= 13);
++    if (!paused) {
++        const uintptr_t manager = pointer(image + D_CUTSCENES), scene = manager ? pointer(manager + ACTIVE_CUTSCENE) : 0;
++        if (scene && byte(scene + IS_FLYBY) >= 0) return SCENE;
++    } else if (mode != 0) {
++        const uintptr_t karts = pointer(image + D_KART_MANAGER), first = karts ? pointer(karts + 0x10) : 0;
++        const uintptr_t timer = no_clock ? 0 : clock_timer(w);
++        if ((no_clock || (timer && byte(timer + 0x14) == 0)) && !(first && object_of(first + 0x10))) return LOADING;
++    }
++    if (mode == 0 || paused) return MENU;
++    return !strcmp(why, "no race clock") ? MENU : PLAY;
+ }
+-static void look_for_menu(const char *why) {
+-    const int menu = a_menu(why);
+-    menu_looks = menu ? menu_looks + (menu_looks < MENU_LOOKS) : 0;
+-    const int now = menu_looks >= MENU_LOOKS;
+-    if (now == menu_told) return;
+-    menu_told = now;
+-    puts(now ? "Screen: menu" : "Screen: play");
++static void tell_screen(int now) {
++    static const char *const names[] = {"play", "menu", "scene", "loading"};
++    if (now == screen_told) return;
++    screen_told = now;
++    printf("Screen: %s\n", names[now]);
+     fflush(stdout);
+ }
++static void look_at_screen(const char *why) {
++    const int now = a_screen(why);
++    screen_looks = now == screen_next ? screen_looks + (screen_looks < SCREEN_LOOKS) : 1;
++    screen_next = now;
++    if (now == PLAY || screen_looks >= SCREEN_LOOKS) tell_screen(now);
++}
+ 
+ void runtime_race_state_start(const unsigned char *at, size_t size) {
+     image = 0;
+     told = -1;
+-    menu_told = -1;
+-    menu_looks = 0;
++    screen_told = -1;
++    screen_next = PLAY;
++    screen_looks = 0;
+     if (!at || size < IMAGE_END) return;
+     const uintptr_t base = (uintptr_t)at, first = pointer(base + CLOCK_CLASS);
+     if (first != base + CLOCK_META_USA && first != base + CLOCK_META_EU) {
+@@ -163,6 +186,7 @@ void runtime_race_state_start(const unsigned char *at, size_t size) {
+         return;
+     }
+     image = base;
++    tell_screen(LOADING); /* until the game first reads the pad: its start */
+ }
+ int runtime_race_state_look(void) {
+     if (!image) return 0;
+@@ -173,7 +197,7 @@ int runtime_race_state_look(void) {
+         if (racing) puts("Race state: racing"); else printf("Race state: not racing (%s)\n", why);
+         fflush(stdout);
+     }
+-    look_for_menu(why);
++    look_at_screen(why);
+     return racing;
+ }
+-int runtime_race_state_menu(void) { return menu_told == 1; }
++int runtime_race_state_screen(void) { return screen_told < 0 ? PLAY : screen_told; }
+diff --git a/src/runtime_race_state.h b/src/runtime_race_state.h
+index e84bc6c..c8b516e 100755
+--- a/src/runtime_race_state.h
++++ b/src/runtime_race_state.h
+@@ -6,6 +6,6 @@
+ void runtime_race_state_start(const unsigned char *image, size_t size);
+ /* Looks at the game's data; called on the game's thread, each time it reads the pad. 1: racing. */
+ int runtime_race_state_look(void);
+-/* What that look told the app: 1 while a menu of the game is on the screen. */
+-int runtime_race_state_menu(void);
++/* What the app was told is on the screen: 0 play, 1 a menu, 2 a scene that can be skipped, 3 loading. */
++int runtime_race_state_screen(void);
+ #endif
+-- 
+2.43.0
+

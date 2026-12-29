@@ -121,7 +121,7 @@ static void real(const char *file) {
     for (uint64_t i = 0; ok && i < h[4]; ++i) if (!r[i][1]) *(uint64_t *)(at + r[i][0]) = (uint64_t)(uintptr_t)at + r[i][2];
     int out = dup(1); fflush(stdout); FILE *t = tmpfile(); dup2(fileno(t), 1);
     runtime_race_state_start(at, h[1]); const int look = runtime_race_state_look();
-    fflush(stdout); dup2(out, 1); close(out); rewind(t); char line[200] = ""; fgets(line, sizeof line, t); fclose(t);
+    fflush(stdout); dup2(out, 1); close(out); rewind(t); char line[400] = ""; line[fread(line, 1, sizeof line - 1, t)] = 0; fclose(t);
     check(ok && strstr(line, "not racing (no race)") != NULL, line, file); check(look == 0, "before the game runs: no race", file);
     /* the pause byte is where the main loop writes it: mov rax,[frame]; mov cl,[rax+0x28]; add rax,0x28; test bl,bl */
     const unsigned char *p = at + 0x9f3fc2;
@@ -161,24 +161,44 @@ int main(int argc, char **argv) {
         app("hold=cross hold=down"); check(pad() == (CROSS | DOWN), "held again when asked", s); app(""); check(pad() == 0, "let go", s);
         app("tilt=10 lx=128"); pad(); check(data.sticks[0] == 10, "tilted in the race", s); show(i); pad(); check(data.sticks[0] == 128, "not at the first look after it", s); show(RACE); pad(); check(data.sticks[0] == 128, "nor back in it until told again", s); app(""); pad();
     }
-    /* which buttons the app draws: told only after a while in a menu, and at once when play goes on */
-    static const char *const MENUS[] = {"start of the program", "main menu", "character selection", "track selection", "loading screen", "the clock is being taken away", "pause menu", "finish and results", "results, paused"};
+    /* which buttons the app draws: told only after a while in a menu, a scene or a loading screen, and at once when play goes on */
+    enum { PLAY, MENU, SCENE, LOADING };
+    static const struct { const char *name; int is; } SHOWN[] = {{"start of the program", LOADING}, {"loading screen", LOADING}, {"loading, the last race's data still there", LOADING},
+        {"main menu", MENU}, {"character selection", MENU}, {"track selection", MENU}, {"the clock is being taken away", MENU}, {"pause menu", MENU}, {"finish and results", MENU}, {"results, paused", MENU},
+        {"a list that is none", MENU}}; /* no clock is found */
+    build(1); runtime_race_state_start(image, SIZE); check(runtime_race_state_screen() == LOADING, "loading, until the first look", "start");
     for (int i = 0; i < N; ++i) {
-        const char *s = SCREENS[i].name; int menu = i == 5; /* loading, the old data still there */
-        for (size_t k = 0; k < sizeof MENUS / sizeof *MENUS; ++k) menu |= !strcmp(s, MENUS[k]);
-        if (!strcmp(s, "a list that is none")) menu = 1; /* no clock is found */
-        build(1); runtime_race_state_start(image, SIZE); show(i);
+        const char *s = SCREENS[i].name; int is = PLAY;
+        for (size_t k = 0; k < sizeof SHOWN / sizeof *SHOWN; ++k) if (!strcmp(s, SHOWN[k].name)) is = SHOWN[k].is;
+        build(1); runtime_race_state_start(image, SIZE); show(RACE); runtime_race_state_look(); show(i);
         for (int n = 0; n < 11; ++n) runtime_race_state_look();
-        check(runtime_race_state_menu() == 0, "not yet a menu", s);
-        runtime_race_state_look(); check(runtime_race_state_menu() == menu, "a menu or not", s);
-        show(RACE); runtime_race_state_look(); check(runtime_race_state_menu() == 0, "a race at once", s);
+        check(runtime_race_state_screen() == PLAY, "not told yet", s);
+        runtime_race_state_look(); check(runtime_race_state_screen() == is, "what it is", s);
+        /* a video over it, and its end */
+        runtime_cinematic_video(1); for (int n = 0; n < 12; ++n) runtime_race_state_look();
+        check(runtime_race_state_screen() == (i == RACE || !strcmp(s, "relic race, clock frozen") ? PLAY : SCENE), "a video", s);
+        runtime_cinematic_video(-1); for (int n = 0; n < 12; ++n) runtime_race_state_look(); check(runtime_race_state_screen() == is, "the video is over", s);
+        show(RACE); runtime_race_state_look(); check(runtime_race_state_screen() == PLAY, "a race at once", s);
     }
+    #define LOOKS(k) for (int n = 0; n < (k); ++n) runtime_race_state_look()
     for (int mode = 7; mode <= 13; mode += 2) {
-        build(1); AT(g.game, 0xd4c, int32_t) = mode; for (int n = 0; n < 30; ++n) runtime_race_state_look();
-        check(runtime_race_state_menu() == 0, "the sticks are needed", mode == 7 ? "hub" : "battle");
-        AT(g.frame, 0x28, uint8_t) = 1; for (int n = 0; n < 30; ++n) runtime_race_state_look(); check(runtime_race_state_menu() == 1, "its pause menu", mode == 7 ? "hub" : "battle");
+        const char *s = mode == 7 ? "hub" : "battle";
+        build(1); AT(g.game, 0xd4c, int32_t) = mode; LOOKS(30); check(runtime_race_state_screen() == PLAY, "the sticks are needed", s);
+        AT(g.frame, 0x28, uint8_t) = 1; LOOKS(30); check(runtime_race_state_screen() == MENU, "its pause menu", s);
+        AT(g.kart_slot, 0x10, void *) = NULL; LOOKS(30); check(runtime_race_state_screen() == LOADING, "the kart is not there yet", s);
     }
-    build(1); AT(image, 0x2acde48, void *) = (void *)(uintptr_t)0x7000000001ull; for (int n = 0; n < 30; ++n) runtime_race_state_look(); check(runtime_race_state_menu() == 0, "not read: all the buttons", "a pointer to nothing");
+    /* the game's cutscenes: before a race (the flight over the track), in the hub; not while paused, nor behind the results */
+    void *manager = NULL, *scene = NULL;
+    #define PLAYS(flyby) do { manager = make(0x120); scene = make(0x40); AT(scene, 0x30, uint8_t) = (flyby); AT(manager, 0xa0, void *) = scene; AT(image, 0x2ab67f0, void *) = manager; } while (0)
+    build(1); countdown(); PLAYS(1); LOOKS(11); check(runtime_race_state_screen() != SCENE, "not told yet", "fly-over"); LOOKS(1); check(runtime_race_state_screen() == SCENE, "a scene", "fly-over");
+    AT(manager, 0xa0, void *) = NULL; LOOKS(1); check(runtime_race_state_screen() == PLAY, "the countdown at once", "fly-over");
+    build(1); hub(); PLAYS(0); LOOKS(12); check(runtime_race_state_screen() == SCENE, "a scene", "hub"); paused(); LOOKS(12); check(runtime_race_state_screen() == MENU, "paused in it", "hub");
+    build(1); results(); PLAYS(0); LOOKS(12); check(runtime_race_state_screen() == MENU, "the results need their buttons", "podium");
+    build(1); PLAYS(0); LOOKS(12); check(runtime_race_state_screen() == PLAY, "a race stays one", "a scene while racing");
+    build(1); hub(); PLAYS(0); AT(manager, 0xa0, void *) = (void *)(uintptr_t)0x7000000001ull; LOOKS(12); check(runtime_race_state_screen() == PLAY, "a pointer to nothing", "hub");
+    build(1); countdown(); paused(); AT(g.kart_slot, 0x10, void *) = NULL; LOOKS(12); check(runtime_race_state_screen() == LOADING, "the grid is being filled", "loading a race");
+    build(1); countdown(); paused(); LOOKS(12); check(runtime_race_state_screen() == MENU, "paused in the countdown", "countdown");
+    build(1); AT(image, 0x2acde48, void *) = (void *)(uintptr_t)0x7000000001ull; LOOKS(30); check(runtime_race_state_screen() == PLAY, "not read: all the buttons", "a pointer to nothing");
     build(1); runtime_race_state_start(image, SIZE);
     /* any order of screens and words */
     state = 20261223; int bad = 0, held = 0;

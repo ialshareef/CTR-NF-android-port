@@ -157,7 +157,7 @@ public class TouchPathTest {
         switchAlwaysAnswers();
         releases();
         lifecycle();
-        tilt(); views(); menus(); drawing();
+        tilt(); views(); menus(); scenes(); drawing();
         chosen();
         editorPicks();
         random(false);
@@ -532,21 +532,21 @@ public class TouchPathTest {
     /** The game's menus: only what they use, and everything again wherever the sticks may be needed. */
     static void menus() throws Exception {
         final int ALL = Controls.ALL, DRIVE = Controls.DRIVE, NOTHING = Controls.NOTHING, STICK = Controls.LSTICK;
-        off(); race(false); c.view(ALL); Controls.Layout mine = c.layout;
-        c.menu(true); check(c.layout == mine, "the player keeps all the buttons: nothing changes"); c.few(true); look();
-        for (String s : new String[] {"✕", "○", "△", "▲", "▼", "◀", "▶", "L1", "R1", "☰"}) check(drawn(s), s + " is there in a menu");
-        for (String s : new String[] {"□", "PAD", "ON", "OFF"}) check(!drawn(s), s + " is not");
+        off(); race(false); c.view(ALL); Controls.Layout mine = c.layout; check(drawn("▲") && drawn("◀"), "few not asked for: the arrows beside the stick too");
+        c.screen(Controls.IN_MENU); check(c.layout == mine, "the player keeps all the buttons: nothing changes"); c.few(true); look();
+        for (String s : new String[] {"✕", "○", "□", "△", "▲", "▼", "◀", "▶", "L1", "R1", "☰"}) check(drawn(s), s + " is there in a menu");
+        for (String s : new String[] {"PAD", "OPT", "ON", "OFF"}) check(!drawn(s), s + " is not");
         check(c.layout.hidden[STICK] && c.layout.hidden[STICK + 1], "nor the sticks"); log();
         tap(0, 8); tap(0, 9); tap(0, Controls.LEFT); tap(0, Controls.RIGHT); tap(0, CROSS); same(log(), "+up -up +down -down +left -left +right -right +cross -cross", "arrows and ✕ answer where they are drawn");
-        down(0, 9); c.menu(false); look(); same(now(), "", "a finger that is down when the menu goes lets go"); up(0); check(c.layout == mine, "a battle or the hub: all the buttons"); log();
-        down(0, CROSS); c.menu(true); look(); same(now(), "cross", "✕ keeps its place, and the finger on it"); c.menu(false); look(); same(now(), "cross", "both ways"); up(0); same(now(), "", "until it is lifted"); log();
-        down(0, STICK); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(file("lx=255"), "steering"); c.menu(true); check(file("lx=128"), "the stick goes, and with it the steering"); up(0); c.menu(false); log();
-        c.menu(true); race(true); check(c.layout == mine, "a race: all of them, whatever was said last"); c.view(DRIVE); check(drawn("R1") && !drawn("✕"), "or the driving view");
-        race(false); c.menu(true); look(); check(drawn("▲") && drawn("✕") && !drawn("□"), "the pause menu after it"); race(true); check(!drawn("▲"), "and back"); race(false);
+        down(0, 9); c.screen(Controls.PLAY); look(); same(now(), "", "a finger that is down when the menu goes lets go"); up(0); check(c.layout == mine, "a battle or the hub: all the buttons"); log();
+        down(0, CROSS); c.screen(Controls.IN_MENU); look(); same(now(), "cross", "✕ keeps its place, and the finger on it"); c.screen(Controls.PLAY); look(); same(now(), "cross", "both ways"); up(0); same(now(), "", "until it is lifted"); log();
+        down(0, STICK); move(0, c.px(STICK) + c.pr(STICK), c.py(STICK)); check(file("lx=255"), "steering"); c.screen(Controls.IN_MENU); check(file("lx=128"), "the stick goes, and with it the steering"); up(0); c.screen(Controls.PLAY); log();
+        c.screen(Controls.IN_MENU); race(true); check(c.layout == mine, "a race: all of them, whatever was said last"); c.view(DRIVE); check(drawn("R1") && !drawn("✕"), "or the driving view");
+        race(false); c.screen(Controls.IN_MENU); look(); check(drawn("▲") && drawn("✕") && !drawn("PAD"), "the pause menu after it"); race(true); check(!drawn("▲"), "and back"); race(false);
         c.view(NOTHING); check(!drawn("▲") && !drawn("✕") && drawn("☰"), "hidden stays hidden"); c.view(ALL);
-        c.reload(); look(); check(drawn("▲") && !drawn("□"), "after the editor still the menu's"); c.menu(false); check(drawn("□"), "and all of them after it");
-        Game g = game(); g.whenMenu(c::menu); g.line("Screen: menu"); run(); check(!drawn("□"), "the loader's word: a menu"); g.line("Screen: play"); run(); check(drawn("□"), "and play");
-        g.line("Screen: menu"); run(); c.few(false); check(drawn("□"), "turned off in a menu"); g.line("Screen: play"); run();
+        c.reload(); look(); check(drawn("▲") && !drawn("PAD"), "after the editor still the menu's"); c.screen(Controls.PLAY); check(drawn("PAD"), "and all of them after it");
+        Game g = game(); g.whenScreen(c::screen); g.line("Screen: menu"); run(); check(!drawn("PAD"), "the loader's word: a menu"); g.line("Screen: play"); run(); check(drawn("PAD"), "and play");
+        g.line("Screen: menu"); run(); c.few(false); check(drawn("PAD"), "turned off in a menu"); g.line("Screen: play"); run();
         for (Controls.Layout base : new Controls.Layout[] {new Controls.Layout(), Controls.Layout.compact()}) for (int[] size : new int[][] {{2480, 1116}, {1920, 1080}, {1280, 720}, {1600, 1200}}) {
             Controls.Layout d = base.menus(); c.size(size[0], size[1]); c.editing = true; Controls.Layout was = c.layout; c.layout = d;
             for (int i = 0; i < Controls.CONTROLS.length; ++i) if (!d.hidden[i]) {
@@ -556,6 +556,31 @@ public class TouchPathTest {
             c.editing = false; c.layout = was;
         }
         fingers.clear(); log();
+    }
+    /** A scene of the game: △ alone; its loading: nothing; a touch beside it brings the way out for a while. The arrows beside the stick, and what the game draws at the edges. */
+    static void scenes() throws Exception {
+        final int STICK = Controls.LSTICK, TRIANGLE = 3; final String[] ALL = {"✕", "○", "□", "L1", "R1", "L2", "R2", "▲", "▼", "◀", "▶", "PAD", "OPT", "☰", "ON", "OFF"};
+        off(); race(false); c.view(Controls.ALL); c.few(true); c.reload(); look(); Controls.Layout mine = c.layout; boolean[] quiet = {true}; c.whenQuiet(q -> quiet[0] = q); check(!quiet[0], "play: the button at the top stays");
+        for (int i = 8; i < 12; ++i) { check(!drawn(Controls.CONTROLS[i].label), "no arrows beside the left stick"); down(0, i); same(now(), "", "nor do they answer"); up(0); }
+        c.layout.hidden[STICK] = true; check(drawn("▲") && drawn("▶"), "without the stick they are there"); c.layout.hidden[STICK] = false; log();
+        c.screen(Controls.SCENE); look(); check(quiet[0] && drawn("△"), "a scene: △"); for (String s : ALL) check(!drawn(s), s + " is gone");
+        tap(0, TRIANGLE); same(log(), "+triangle -triangle", "△ skips it"); check(quiet[0], "and brings nothing else");
+        float x = c.getWidth() * .5f, y = c.getHeight() * .5f; c.circles(); check(c.circles().size() > 10, "the measurement panel keeps clear of what comes back"); check(quiet[0] && !drawn("✕"), "asking changes nothing");
+        down(5, x, y); check(!quiet[0] && drawn("✕") && drawn("☰") && drawn("▲"), "a touch beside it: the buttons of the menus"); same(now(), "", "it presses nothing");
+        move(5, c.px(CROSS), c.py(CROSS)); same(now(), "", "nor when it slides onto one"); up(5);
+        tap(0, CROSS); same(log(), "+cross -cross", "the next one does"); c.unpeek(); check(quiet[0] && !drawn("✕") && drawn("△"), "after a while they are gone again");
+        c.screen(Controls.LOADING); look(); check(quiet[0] && !drawn("△"), "loading: not even △"); for (String s : ALL) check(!drawn(s), s + " is gone, loading");
+        down(5, c.layout.x[CROSS] * c.getHeight() + c.getWidth(), (1 - c.layout.y[CROSS]) * c.getHeight()); same(now(), "", "a touch where a button will be brings it, pressing nothing"); check(drawn("✕"), "there"); up(5);
+        c.screen(Controls.SCENE); check(quiet[0], "another screen: only what it needs"); c.screen(Controls.PLAY); check(!quiet[0] && c.layout == mine, "the countdown: all of them"); log();
+        c.screen(Controls.SCENE); c.few(false); check(!quiet[0] && c.layout == mine && drawn("▲"), "who wants all the buttons has them"); c.few(true); race(true); check(!quiet[0] && c.layout == mine, "a race"); race(false); c.screen(Controls.PLAY);
+        Game g = game(); g.whenScreen(c::screen); for (String[] s : new String[][] {{"scene", "true"}, {"loading", "true"}, {"menu", "false"}, {"play", "false"}, {"scene", "true"}, {"something new", "false"}}) { g.line("Screen: " + s[0]); run(); check(quiet[0] == s[1].equals("true"), "the loader's word: " + s[0]); }
+        /* the racers' pictures and the player's place: x to .24 of the height, from .34 down to the edge (seen on the phone) */
+        for (Controls.Layout l : new Controls.Layout[] {new Controls.Layout(), Controls.Layout.driving()}) { Controls.Layout was = c.layout; c.size(2480, 1116); c.editing = true; c.layout = l;
+            for (int i = 0; i < Controls.CONTROLS.length; ++i) if (!l.hidden[i] && c.px(i) < 1240) check(c.px(i) - c.pr(i) >= .235f * 1116 || c.py(i) + c.pr(i) <= .345f * 1116, Controls.NAMES[i] + " leaves the racers' pictures free");
+            c.editing = false; c.layout = was; }
+        java.util.Properties p = new Controls.Layout().toProperties(); p.setProperty("lstick", "0.27,0.3,1.2,1.0,0"); Controls.Layout l = Controls.Layout.from(p, new Controls.Layout()); check(l.x[STICK] == .41f && l.size[STICK] == 1.2f, "a layout saved with the old place gets the new one, and keeps its size");
+        p.setProperty("lstick", "0.33,0.3,1.0,1.0,0"); check(Controls.Layout.from(p, new Controls.Layout()).x[STICK] == .33f, "a place the player chose stays");
+        c.few(false); fingers.clear(); log();
     }
     static void drawing() throws Exception {
         off(); Canvas k = new Canvas(); c.draw(k);

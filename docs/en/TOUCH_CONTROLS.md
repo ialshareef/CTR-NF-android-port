@@ -19,24 +19,29 @@
 
 ## The driving view (in a race only)
 
-Few buttons, for steering by tilt: a **jump in each lower corner** (L1, R1), the **weapon** (○), the **brake** (□) and the **camera** (L2).
+Few buttons, for steering by tilt: a **jump and drift to each side** (L1 left, R1 right), the **weapon** (○), the **brake** (□) and the **camera** (L2).
 Choose it under **Controls → Touch controls → Buttons during a race**, with the small button at the top, or in the quick settings.
 
 - **Auto-accelerate** presses ✕ for you from GO to the finish line. The brake stops it for as long as you press it. With no buttons on the
   screen it works while steering by tilt is on (without tilt the buttons are usually hidden for a controller, which has its own ✕). It can be
   turned off, and it never works while a controller is in use.
 - **The left stick** is there only while steering by tilt is off.
+- **The racers' pictures and your place** on the left, and the map and the boost gauge on the right, stay uncovered.
 - **Outside a race** the ordinary buttons are back: those of the menus (next section), or all of them in battles and the adventure hub.
 - **Its buttons can be changed:** in the editor, tab **Layout**, choose **Driving view**. Move them, or show others.
 
-## In the game's menus
+## A clean screen: only the buttons in use
 
-Menus show only what they use: **large arrows** in the left stick's place, **✕ ○ △** with their signs and L1/L2/R1/R2. The sticks, □, OPT and PAD
-are gone until you play. The pause menu, character and track selection and the results count as menus.
+- **In menus:** large arrows in the left stick's place, **✕ ○ □ △** with their signs and L1/L2/R1/R2. The sticks, OPT and PAD are gone until you
+  play. The pause menu, character and track selection and the results count as menus.
+- **In the opening and in scenes** (the videos at the start, the adventure's scenes, the camera's flight over the track before a race): **△** alone.
+  The first press may only bring the game's "press △ to skip"; the second one skips.
+- **While the game loads:** nothing.
+- **Another button needed in a scene or while loading?** Touch the screen anywhere: the buttons and ☰ appear for four seconds.
+- **While you drive** the arrows are gone as long as the left stick is there, because both do the same. Hide the stick in the editor, and they are back.
 
 - Battles and the adventure hub keep all the buttons, because you drive there; so does the hub's own customise screen.
-- **□ is needed in a few places**, such as deleting an adventure save. Turn off **Controls → Touch controls → In the game's menus: only the arrows
-  and the choice buttons** to have it there.
+- **All the buttons, always?** Turn off **Controls → Touch controls → Clean screen: only the buttons in use**.
 
 ## Layouts
 
