@@ -1,4 +1,4 @@
-From 20c1c439b8246a41f0d2a4f2f9cc8d86d0aa602f Mon Sep 17 00:00:00 2001
+From f037df080a8de4a0abbce23e71689d06bf3b5fa0 Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Wed, 30 Dec 2026 00:42:46 +0300
 Subject: [PATCH] Loader: tells the game's scenes and its loading apart
@@ -12,9 +12,9 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  src/runtime.h            |  1 +
  src/runtime_cinematic.c  |  1 +
  src/runtime_core_stubs.c |  3 ++
- src/runtime_race_state.c | 81 ++++++++++++++++++++++++++--------------
- src/runtime_race_state.h |  4 +-
- 5 files changed, 60 insertions(+), 30 deletions(-)
+ src/runtime_race_state.c | 88 +++++++++++++++++++++++++++-------------
+ src/runtime_race_state.h |  5 ++-
+ 5 files changed, 68 insertions(+), 30 deletions(-)
 
 diff --git a/src/runtime.h b/src/runtime.h
 index 9c9cdf4..3649b5b 100644
@@ -56,10 +56,10 @@ index e4b6e48..94420ec 100755
      (void)delta;
  }
 diff --git a/src/runtime_race_state.c b/src/runtime_race_state.c
-index 2372b2a..4e34ad4 100755
+index 2372b2a..3cfb245 100755
 --- a/src/runtime_race_state.c
 +++ b/src/runtime_race_state.c
-@@ -14,14 +14,20 @@
+@@ -14,18 +14,26 @@
   * Mode, MIT), whose conditions for a race are 3 and 4; its hook also runs at the pad read. The addresses are those of
   * 1.21, the same in the USA and Europe (CUSA13795, CUSA14876); start() checks that it is that image.
   *
@@ -75,7 +75,8 @@ index 2372b2a..4e34ad4 100755
 + *                      also in the hub and in a battle; a race mode without a race clock (character and track selection);
 + *                      and after the finish line, also while the podium's scene plays behind the results;
 + *   "Screen: play"     everything else, and whatever cannot be told.
-+ * One of the first three must be so for a while (SCREEN_LOOKS), for a read that failed once is none; play is told at once.
++ * One of the first three must be so for a while (SCREEN_LOOKS and SCREEN_MS), for a read that failed once is none, and between
++ * two videos there is a moment without one; play is told at once.
   *
   * Every read goes through process_vm_readv on this process, which fails for a bad address instead of stopping the
   * game: a pointer being changed by another thread costs one answer "no". SPDX-License-Identifier: GPL-2.0-or-later */
@@ -84,13 +85,19 @@ index 2372b2a..4e34ad4 100755
  #include "runtime_race_state.h"
  #include <stdint.h>
  #include <stdio.h>
-@@ -37,13 +43,15 @@ enum {
+ #include <string.h>
++#include <time.h>
+ #ifndef _WIN32
+ #include <sys/uio.h>
+ #include <unistd.h>
+@@ -37,13 +45,19 @@ enum {
      CLOCK_CLASS = 0x2592f98,                              /* CRaceClockComponent's virtual functions ... */
      CLOCK_META_USA = 0xf2e930, CLOCK_META_EU = 0xf2e920,  /* ... of which this is the first */
      IMAGE_END = 0x2ae0000,
 -    MENU_LOOKS = 12,                                      /* looks in a row; the game reads the pad once a frame */
 +    D_CUTSCENES = 0x2ab67f0, ACTIVE_CUTSCENE = 0xa0, IS_FLYBY = 0x30, /* the game's own names: scripts/patches.py cutscene_state() */
-+    SCREEN_LOOKS = 12,                                    /* looks in a row; the game reads the pad once a frame */
++    SCREEN_LOOKS = 12,                                    /* looks in a row; the game reads the pad a few times in a frame */
++    SCREEN_MS = 300,
      MANY = 4096,                                          /* a longer list is not one */
  };
  
@@ -99,10 +106,13 @@ index 2372b2a..4e34ad4 100755
 -static int menu_told = -1, menu_looks;
 +enum { PLAY, MENU, SCENE, LOADING };
 +static int screen_told = -1, screen_next, screen_looks;
++static int64_t screen_since;
++int runtime_race_state_ms = SCREEN_MS; /* its test does not wait */
++static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
  
  static int get(uintptr_t at, void *out, size_t size) {
  #ifdef _WIN32
-@@ -129,40 +137,57 @@ static const char *why_not(void) {
+@@ -129,40 +143,58 @@ static const char *why_not(void) {
      return "no racer";
  }
  
@@ -154,9 +164,10 @@ index 2372b2a..4e34ad4 100755
  }
 +static void look_at_screen(const char *why) {
 +    const int now = a_screen(why);
-+    screen_looks = now == screen_next ? screen_looks + (screen_looks < SCREEN_LOOKS) : 1;
++    if (now != screen_next || !screen_looks) screen_looks = 0, screen_since = now_ms();
++    screen_looks += screen_looks < SCREEN_LOOKS;
 +    screen_next = now;
-+    if (now == PLAY || screen_looks >= SCREEN_LOOKS) tell_screen(now);
++    if (now == PLAY || (screen_looks >= SCREEN_LOOKS && now_ms() - screen_since >= runtime_race_state_ms)) tell_screen(now);
 +}
  
  void runtime_race_state_start(const unsigned char *at, size_t size) {
@@ -180,7 +191,7 @@ index 2372b2a..4e34ad4 100755
  }
  int runtime_race_state_look(void) {
      if (!image) return 0;
-@@ -173,7 +198,7 @@ int runtime_race_state_look(void) {
+@@ -173,7 +205,7 @@ int runtime_race_state_look(void) {
          if (racing) puts("Race state: racing"); else printf("Race state: not racing (%s)\n", why);
          fflush(stdout);
      }
@@ -191,10 +202,10 @@ index 2372b2a..4e34ad4 100755
 -int runtime_race_state_menu(void) { return menu_told == 1; }
 +int runtime_race_state_screen(void) { return screen_told < 0 ? PLAY : screen_told; }
 diff --git a/src/runtime_race_state.h b/src/runtime_race_state.h
-index e84bc6c..c8b516e 100755
+index e84bc6c..a2cd4f0 100755
 --- a/src/runtime_race_state.h
 +++ b/src/runtime_race_state.h
-@@ -6,6 +6,6 @@
+@@ -6,6 +6,7 @@
  void runtime_race_state_start(const unsigned char *image, size_t size);
  /* Looks at the game's data; called on the game's thread, each time it reads the pad. 1: racing. */
  int runtime_race_state_look(void);
@@ -202,6 +213,7 @@ index e84bc6c..c8b516e 100755
 -int runtime_race_state_menu(void);
 +/* What the app was told is on the screen: 0 play, 1 a menu, 2 a scene that can be skipped, 3 loading. */
 +int runtime_race_state_screen(void);
++extern int runtime_race_state_ms; /* how long a menu, a scene or loading must last before it is told */
  #endif
 -- 
 2.43.0

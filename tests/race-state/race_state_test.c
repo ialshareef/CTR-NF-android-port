@@ -166,6 +166,12 @@ int main(int argc, char **argv) {
     static const struct { const char *name; int is; } SHOWN[] = {{"start of the program", LOADING}, {"loading screen", LOADING}, {"loading, the last race's data still there", LOADING},
         {"main menu", MENU}, {"character selection", MENU}, {"track selection", MENU}, {"the clock is being taken away", MENU}, {"pause menu", MENU}, {"finish and results", MENU}, {"results, paused", MENU},
         {"a list that is none", MENU}}; /* no clock is found */
+    /* between the two videos of the start there is a moment without one: no menu may be told in it */
+    build(1); track(); runtime_race_state_start(image, SIZE); runtime_cinematic_video(1);
+    for (int n = 0; n < 40; ++n) { runtime_race_state_look(); usleep(10000); } check(runtime_race_state_screen() == SCENE, "a scene", "two videos");
+    runtime_cinematic_video(-1); for (int n = 0; n < 100; ++n) runtime_race_state_look(); usleep(100000); runtime_race_state_look(); check(runtime_race_state_screen() == SCENE, "still, for a moment", "two videos");
+    for (int n = 0; n < 40; ++n) { runtime_race_state_look(); usleep(10000); } check(runtime_race_state_screen() == MENU, "then the menu", "two videos");
+    runtime_race_state_ms = 0;
     build(1); runtime_race_state_start(image, SIZE); check(runtime_race_state_screen() == LOADING, "loading, until the first look", "start");
     for (int i = 0; i < N; ++i) {
         const char *s = SCREENS[i].name; int is = PLAY;
