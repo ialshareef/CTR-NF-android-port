@@ -625,7 +625,7 @@ final class Controls extends View {
     private void picture(Canvas canvas, int i, float x, float y, float r, float a) {
         int s = i - LSTICK;
         if (CONTROLS[i].stick) {
-            put(canvas, i, i, x, y, r, a * .85f);
+            put(canvas, i, i, x, y, r, a * .7f);
             int across = s == 0 && steering() ? tilt : axes[s * 2];
             float kx = (across - 128) / 128f * r, ky = (axes[s * 2 + 1] - 128) / 128f * r, turned = s == 0 ? (across - 128) / 128f * 80 : 0; // the wheel turns
             canvas.save();
@@ -634,7 +634,7 @@ final class Controls extends View {
             canvas.restore();
         } else {
             boolean down = down(i), kept = hold.held(i);
-            put(canvas, i, i, x, y, down && !kept ? r * .92f : r, down ? a : a * .8f);
+            put(canvas, i, i, x, y, down && !kept ? r * .92f : r, down || editing ? a : a * .7f); // the picture shows through
             if (down) { paint.setStyle(Paint.Style.FILL); paint.setPathEffect(null); paint.setColor(scale(kept ? 0x50ffa000 : 0x40ffffff, a)); canvas.drawCircle(x, y, r * .82f, paint); }
             if (hold.on(i) || editing && i < HoldToggle.BUTTONS && layout.sticky[i]) {
                 if (kept) { ring(canvas, x, y, r * 1.06f, stroke() * 2.4f, scale(0xffffb020, Math.max(a, ON_SEEN))); }

@@ -171,10 +171,14 @@ final class PadArt {
     private void word(String s, float x, float middle, float size, int color) {
         p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(size);
-        float y = middle - (p.ascent() + p.descent()) / 2;
-        line(INK, size * .16f); c.drawText(s, x, y, p);
-        fill(color); c.drawText(s, x, y, p);
+        p.setTextSize(100); // letters of less than a pixel's size have no widths: drawn large, made small
+        float y = -(p.ascent() + p.descent()) / 2;
+        c.save();
+        c.translate(x, middle);
+        c.scale(size / 100, size / 100);
+        line(INK, 16); c.drawText(s, 0, y, p);
+        fill(color); c.drawText(s, 0, y, p);
+        c.restore();
     }
 
     /** The left stick's ground: a chequered ring with the four ways; of the right one a plain ring. */
