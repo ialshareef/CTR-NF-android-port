@@ -2,6 +2,25 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.0-beta.5 (2026-12-30)
+
+**This is a beta.** It installs over 1.4.0-beta.4 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
+your saves first. In a room everybody needs the same version.
+
+- **Steer by tilting the phone,** in races. Off until you turn it on under **Controls → Touch controls**, or in a race from the right edge. Three sensitivities. While it is on,
+  an **Auto-drive** button keeps the gas pressed after one touch.
+- **Driving view:** few buttons during a race: a jump and drift to each side, the weapon, the brake and the camera, with auto-accelerate. The small button at the top goes round
+  all the buttons, the driving view and no buttons.
+- **A clean screen:** in menus only the arrows, ✕ ○ □ △ and L1/L2/R1/R2; in the opening and in scenes only △; nothing while the game loads. Touch the screen to see the
+  buttons for four seconds. In a race the arrows are gone while the left stick is shown. It can be turned off.
+- **Racing icons on the buttons,** and L1 and R1 now show a drift to their own side. The plain look can be chosen instead.
+- **The left stick's first place moved to the right,** so that it leaves the racers' pictures free. A place you chose yourself stays as it is.
+- **Hiding the buttons** no longer lets go of a button that Sticky Hold keeps pressed.
+- **Rooms:** the game's clock no longer goes back when the phone corrects its time, which could throw the other players out of a room. An invitation that the game gave up
+  can be asked for again.
+
+**Not tested:** battles and the results screen with the new buttons, the Calm and Fast sensitivities, rooms with this version, long sessions, and other phones.
+
 ## 1.4.0-beta.4 (2026-12-29)
 
 **This is a beta.** It installs over 1.4.0-beta.3 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
