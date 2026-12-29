@@ -57,8 +57,9 @@ final class Game {
         if (monitor != null) monitor.racing(now);
         main.post(() -> { if (onRace != null) onRace.accept(now && !ended); }); // each change, in its order: also a short pause must be heard
     }
-    /** What is on the game's screen (Controls.PLAY, IN_MENU, SCENE, LOADING), by the loader's word too, told in the same way. */
-    private volatile int screen = Controls.PLAY;
+    /** What is on the game's screen (Controls.PLAY, IN_MENU, SCENE, LOADING), by the loader's word too, told in the same way. It starts with loading;
+     *  the loader takes that back ("play") for a program that it cannot look into. */
+    private volatile int screen = Controls.LOADING;
     private volatile java.util.function.IntConsumer onScreen;
     void whenScreen(java.util.function.IntConsumer r) { onScreen = r; if (r != null) r.accept(ended ? Controls.PLAY : screen); }
     private void screen(String name) {

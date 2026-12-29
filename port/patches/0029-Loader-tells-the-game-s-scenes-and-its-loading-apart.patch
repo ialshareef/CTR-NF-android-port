@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 20c1c439b8246a41f0d2a4f2f9cc8d86d0aa602f Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Wed, 30 Dec 2026 00:42:46 +0300
 Subject: [PATCH] Loader: tells the game's scenes and its loading apart
@@ -6,13 +6,15 @@ Subject: [PATCH] Loader: tells the game's scenes and its loading apart
 Screen: scene while a full-screen video or a cutscene of the game plays (the
 flight over the track before a race too), Screen: loading while there is no
 level yet or it is being filled. Read only, beside the race state.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
  src/runtime.h            |  1 +
  src/runtime_cinematic.c  |  1 +
  src/runtime_core_stubs.c |  3 ++
- src/runtime_race_state.c | 78 ++++++++++++++++++++++++++--------------
- src/runtime_race_state.h |  4 +--
- 5 files changed, 58 insertions(+), 29 deletions(-)
+ src/runtime_race_state.c | 81 ++++++++++++++++++++++++++--------------
+ src/runtime_race_state.h |  4 +-
+ 5 files changed, 60 insertions(+), 30 deletions(-)
 
 diff --git a/src/runtime.h b/src/runtime.h
 index 9c9cdf4..3649b5b 100644
@@ -54,7 +56,7 @@ index e4b6e48..94420ec 100755
      (void)delta;
  }
 diff --git a/src/runtime_race_state.c b/src/runtime_race_state.c
-index 2372b2a..6df2627 100755
+index 2372b2a..4e34ad4 100755
 --- a/src/runtime_race_state.c
 +++ b/src/runtime_race_state.c
 @@ -14,14 +14,20 @@
@@ -100,7 +102,7 @@ index 2372b2a..6df2627 100755
  
  static int get(uintptr_t at, void *out, size_t size) {
  #ifdef _WIN32
-@@ -129,33 +137,48 @@ static const char *why_not(void) {
+@@ -129,40 +137,57 @@ static const char *why_not(void) {
      return "no racer";
  }
  
@@ -162,13 +164,15 @@ index 2372b2a..6df2627 100755
      told = -1;
 -    menu_told = -1;
 -    menu_looks = 0;
+-    if (!at || size < IMAGE_END) return;
 +    screen_told = -1;
 +    screen_next = PLAY;
 +    screen_looks = 0;
-     if (!at || size < IMAGE_END) return;
++    if (!at || size < IMAGE_END) { tell_screen(PLAY); return; }
      const uintptr_t base = (uintptr_t)at, first = pointer(base + CLOCK_CLASS);
      if (first != base + CLOCK_META_USA && first != base + CLOCK_META_EU) {
-@@ -163,6 +186,7 @@ void runtime_race_state_start(const unsigned char *at, size_t size) {
+         puts("Race state: not known for this executable");
++        tell_screen(PLAY); /* the app would wait for a word */
          return;
      }
      image = base;
@@ -176,7 +180,7 @@ index 2372b2a..6df2627 100755
  }
  int runtime_race_state_look(void) {
      if (!image) return 0;
-@@ -173,7 +197,7 @@ int runtime_race_state_look(void) {
+@@ -173,7 +198,7 @@ int runtime_race_state_look(void) {
          if (racing) puts("Race state: racing"); else printf("Race state: not racing (%s)\n", why);
          fflush(stdout);
      }

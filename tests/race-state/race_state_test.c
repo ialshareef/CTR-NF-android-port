@@ -137,7 +137,7 @@ int main(int argc, char **argv) {
     ((init_fn *)runtime_pad_resolve("hv1luiJrqQM"))(); ((open_fn *)runtime_pad_resolve("xk0AcarP3V4"))(1, 0, 0, NULL);
 
     for (int usa = 0; usa < 2; ++usa) { build(usa); runtime_race_state_start(image, SIZE); check(runtime_race_state_look() == 1, "recognised", usa ? "USA" : "Europe"); }
-    build(1); AT(image, 0x2592f98, void *) = image + 0x1000; runtime_race_state_start(image, SIZE); check(runtime_race_state_look() == 0, "another version: never racing", "start");
+    build(1); AT(image, 0x2592f98, void *) = image + 0x1000; runtime_race_state_start(image, SIZE); check(runtime_race_state_look() == 0, "another version: never racing", "start"); check(runtime_race_state_screen() == 0, "and never a word that would hide the buttons", "start");
     build(1); runtime_race_state_start(image, 0x100000); check(runtime_race_state_look() == 0, "another program: never racing", "start");
     app("hold=cross down"); check(pad() == DOWN, "nothing held there, D-pad down as always", "another program");
     build(1); runtime_race_state_start(image, SIZE);

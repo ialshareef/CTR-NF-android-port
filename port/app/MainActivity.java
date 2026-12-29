@@ -518,7 +518,7 @@ public final class MainActivity extends Activity {
         if (indicators != null) { indicators.stop(); indicators = null; }
         if (room != null) room.unwatch(note);
         Game game = Game.current;
-        if (game != null) { game.whenEnded(null); game.whenRacing(null); game.whenStuck(null); }
+        if (game != null) { game.whenEnded(null); game.whenRacing(null); game.whenScreen(null); game.whenStuck(null); }
         if (isFinishing() && game != null) { game.kill(); Game.current = null; }
     }
 
