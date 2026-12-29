@@ -157,7 +157,7 @@ public class TouchPathTest {
         switchAlwaysAnswers();
         releases();
         lifecycle();
-        tilt(); views(); drawing();
+        tilt(); views(); menus(); drawing();
         chosen();
         editorPicks();
         random(false);
@@ -511,6 +511,32 @@ public class TouchPathTest {
         Controls.Layout again = Controls.Layout.from(d.toProperties(), Controls.builtin(Controls.DRIVING)); check(EditorDraft.same(d, again), "stored and read"); check(again.hidden[Controls.SWITCH] && !again.hidden[Controls.MENU], "no switch, but the menu");
         EditorDraft draft = new EditorDraft(dir()); String in = Controls.active(dir()); draft.select(Controls.DRIVING); check(!draft.dirty(), "looked at: nothing to save"); draft.layout.x[R1] = -.3f; check(draft.dirty(), "moved"); draft.save();
         same(Controls.active(dir()), in, "saving it does not make it the main layout"); check(!draft.dirty() && Controls.load(dir(), Controls.DRIVING).x[R1] == -.3f, "saved"); Controls.reset(dir(), Controls.DRIVING);
+        fingers.clear(); log();
+    }
+    /** The game's menus: only what they use, and everything again wherever the sticks may be needed. */
+    static void menus() throws Exception {
+        final int ALL = Controls.ALL, DRIVE = Controls.DRIVE, NOTHING = Controls.NOTHING, STICK = Controls.LSTICK;
+        off(); race(false); c.view(ALL); Controls.Layout mine = c.layout;
+        c.menu(true); check(c.layout == mine, "the player keeps all the buttons: nothing changes"); c.few(true); look();
+        for (String s : new String[] {"✕", "○", "△", "▲", "▼", "◀", "▶", "L1", "R1", "☰"}) check(drawn(s), s + " is there in a menu");
+        for (String s : new String[] {"□", "PAD", "ON", "OFF"}) check(!drawn(s), s + " is not");
+        check(c.layout.hidden[STICK] && c.layout.hidden[STICK + 1], "nor the sticks"); log();
+        tap(0, 8); tap(0, 9); tap(0, Controls.LEFT); tap(0, Controls.RIGHT); tap(0, CROSS); same(log(), "+up -up +down -down +left -left +right -right +cross -cross", "arrows and ✕ answer where they are drawn");
+        down(0, 9); c.menu(false); look(); same(now(), "", "a finger that is down when the menu goes lets go"); up(0); check(c.layout == mine, "a battle or the hub: all the buttons"); log();
+        c.menu(true); race(true); check(c.layout == mine, "a race: all of them, whatever was said last"); c.view(DRIVE); check(drawn("R1") && !drawn("✕"), "or the driving view");
+        race(false); c.menu(true); look(); check(drawn("▲") && drawn("✕") && !drawn("□"), "the pause menu after it"); race(true); check(!drawn("▲"), "and back"); race(false);
+        c.view(NOTHING); check(!drawn("▲") && !drawn("✕") && drawn("☰"), "hidden stays hidden"); c.view(ALL);
+        c.reload(); look(); check(drawn("▲") && !drawn("□"), "after the editor still the menu's"); c.menu(false); check(drawn("□"), "and all of them after it");
+        Game g = game(); g.whenMenu(c::menu); g.line("Screen: menu"); run(); check(!drawn("□"), "the loader's word: a menu"); g.line("Screen: play"); run(); check(drawn("□"), "and play");
+        g.line("Screen: menu"); run(); c.few(false); check(drawn("□"), "turned off in a menu"); g.line("Screen: play"); run();
+        for (Controls.Layout base : new Controls.Layout[] {new Controls.Layout(), Controls.Layout.compact()}) for (int[] size : new int[][] {{2480, 1116}, {1920, 1080}, {1280, 720}, {1600, 1200}}) {
+            Controls.Layout d = base.menus(); c.size(size[0], size[1]); c.editing = true; Controls.Layout was = c.layout; c.layout = d;
+            for (int i = 0; i < Controls.CONTROLS.length; ++i) if (!d.hidden[i]) {
+                check(c.px(i) - c.pr(i) >= 0 && c.px(i) + c.pr(i) <= size[0] && c.py(i) - c.pr(i) >= 0 && c.py(i) + c.pr(i) <= size[1], Controls.NAMES[i] + " is whole on the screen");
+                for (int j = 0; j < i; ++j) if (!d.hidden[j]) check(Math.hypot(c.px(i) - c.px(j), c.py(i) - c.py(j)) >= c.pr(i) + c.pr(j), Controls.NAMES[i] + " and " + Controls.NAMES[j] + " are apart");
+            }
+            c.editing = false; c.layout = was;
+        }
         fingers.clear(); log();
     }
     static void drawing() throws Exception {

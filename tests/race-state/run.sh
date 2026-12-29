@@ -14,4 +14,4 @@ ATRAC9_DIR="${2:-${ATRAC9_DIR:-}}" bash tests/core/build.sh "$out" > "$out/build
 objs=$(ls "$out"/obj/*.o | grep -v '/probe.o$')
 cc -std=c11 -O2 -g -Wall -Wextra -Wno-unused-result -pthread -DOCTR_CORE_ONLY=1 -DBB_NO_SDL=1 -I. -Isrc -c "$here/race_state_test.c" -o "$out/test.o"
 cc "$out/test.o" $objs "$out/libatrac9.a" -pthread -no-pie -rdynamic -lm -ldl -o "$out/test"
-"$out/test" "${@:3}" | grep -v '^Race state:\|^Runtime: '
+"$out/test" "${@:3}" | grep -v '^Race state:\|^Screen: \|^Runtime: '

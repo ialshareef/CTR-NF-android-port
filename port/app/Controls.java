@@ -91,6 +91,16 @@ final class Controls extends View {
             l.hidden[MENU] = false;
             return l;
         }
+        /** For the game's menus: this layout less what they do not use (the sticks, □, the pad's middle), with large arrows around the left
+         *  stick's place. ✕ ○ △ are always there: with them alone every menu can be left. */
+        Layout menus() {
+            Layout l = copy();
+            for (int i : new int[] {2, 12, 13, 14, 15, LSTICK, RSTICK}) l.hidden[i] = true;
+            l.hidden[0] = l.hidden[1] = l.hidden[3] = false;
+            float cx = x[LSTICK] < 0 ? Math.min(x[LSTICK], -.27f) : Math.max(x[LSTICK], .27f), cy = clamp(y[LSTICK], .27f, .73f), step = .155f;
+            put(l, 8, cx, cy + step, 1.6f); put(l, 9, cx, cy - step, 1.6f); put(l, LEFT, cx - step, cy, 1.6f); put(l, RIGHT, cx + step, cy, 1.6f);
+            return l;
+        }
         private static void put(Layout l, int i, float x, float y, float size) { l.x[i] = x; l.y[i] = y; l.size[i] = size; l.hidden[i] = false; }
         static Layout from(Properties p, Layout base) {
             Layout l = base.copy();
@@ -186,6 +196,7 @@ final class Controls extends View {
         release();
         layout = chosen = load(getContext(), active(getContext()));
         driving = load(getContext(), DRIVING);
+        menus = null;
         arrange();
         invalidate();
     }
@@ -214,17 +225,24 @@ final class Controls extends View {
         publish();
     }
     private void lift() { held.clear(); axes[0] = axes[1] = axes[2] = axes[3] = 128; }
-    /** Puts the layout of the driving view in the chosen one's place, or back. */
+    /** Puts the layout of the driving view, or of the game's menus, in the chosen one's place, or back. */
     private void arrange() {
-        boolean now = view == DRIVE && hold.racing() && !editing;
-        if (now == (layout == driving)) return;
+        if (layout != driving && layout != menus) chosen = layout;
+        Layout now = editing ? chosen : view == DRIVE && hold.racing() ? driving : menu && few && !hold.racing() ? menus() : chosen;
+        if (now == layout) return;
         lift(); // the button under a finger is another one now
-        if (now) {
-            chosen = layout;
-            layout = driving;
-            for (int i = 0; i < HoldToggle.BUTTONS; ++i) if (shown(i)) hold.release(i); // it has its own button there, which a tap would not let go
-        } else layout = chosen;
+        layout = now;
+        if (now == driving) for (int i = 0; i < HoldToggle.BUTTONS; ++i) if (shown(i)) hold.release(i); // it has its own button there, which a tap would not let go
     }
+    /** In a menu of the game only the buttons that menus use (Layout.menus), if the player wants it so (the setting MENUS). */
+    static final String MENUS = "menu_buttons";
+    static boolean few(Properties app) { return !app.getProperty(MENUS, "few").equals("all"); }
+    private boolean menu, few;
+    private Layout menus; // made from the chosen one when it is first needed
+    private Layout menus() { return menus != null ? menus : (menus = chosen.menus()); }
+    void few(boolean on) { if (on != few) { few = on; arrange(); publish(); } }
+    /** The game says that a menu is on the screen, or no longer (Game.whenMenu). A loader that cannot tell never says it: all the buttons. */
+    void menu(boolean now) { if (now != menu) { menu = now; arrange(); publish(); } }
     /** Whether control i is on the screen, for the eyes and for the fingers. */
     private boolean shown(int i) {
         if (editing) return i != SWITCH || !layout.hidden[i];
@@ -619,7 +637,7 @@ final class Controls extends View {
     /** Set by the screens from the player's choice; the plain look needs nothing. */
     private boolean art;
     void art(boolean on) { if (on != art) { art = on; pictures = null; invalidate(); } }
-    /** Per control its picture, drawn once for its size; then the two knobs. */
+    /** Per control its picture, drawn once for its size; then the two knobs; then the buttons as they are in the menus. */
     private android.graphics.Bitmap[] pictures;
     private android.graphics.RectF at;
     private void picture(Canvas canvas, int i, float x, float y, float r, float a) {
@@ -634,7 +652,7 @@ final class Controls extends View {
             canvas.restore();
         } else {
             boolean down = down(i), kept = hold.held(i);
-            put(canvas, i, i, x, y, down && !kept ? r * .92f : r, down || editing ? a : a * .7f); // the picture shows through
+            put(canvas, layout == menus ? CONTROLS.length + 2 + i : i, i, x, y, down && !kept ? r * .92f : r, down || editing ? a : a * .7f); // the picture shows through
             if (down) { paint.setStyle(Paint.Style.FILL); paint.setPathEffect(null); paint.setColor(scale(kept ? 0x50ffa000 : 0x40ffffff, a)); canvas.drawCircle(x, y, r * .82f, paint); }
             if (hold.on(i) || editing && i < HoldToggle.BUTTONS && layout.sticky[i]) {
                 if (kept) { ring(canvas, x, y, r * 1.06f, stroke() * 2.4f, scale(0xffffb020, Math.max(a, ON_SEEN))); }
@@ -651,8 +669,9 @@ final class Controls extends View {
         canvas.drawCircle(x, y, r, paint);
     }
     private void put(Canvas canvas, int which, int i, float x, float y, float r, float a) {
-        if (pictures == null) { pictures = new android.graphics.Bitmap[CONTROLS.length + 2]; at = new android.graphics.RectF(); }
-        float whole = pr(i) * (which >= CONTROLS.length ? .5f : 1);
+        if (pictures == null) { pictures = new android.graphics.Bitmap[CONTROLS.length * 2 + 2]; at = new android.graphics.RectF(); }
+        boolean knob = which == CONTROLS.length || which == CONTROLS.length + 1, sign = which > CONTROLS.length + 1; // a menu speaks of signs
+        float whole = pr(i) * (knob ? .5f : 1);
         int side = Math.max(8, Math.round(whole * 2 * PadArt.ROOM));
         android.graphics.Bitmap b = pictures[which];
         if (b == null || Math.abs(b.getWidth() - side) > (editing ? side / 5 : 0)) { // in the editor a slider changes the size many times a second
@@ -660,7 +679,7 @@ final class Controls extends View {
             Canvas c = new Canvas(b);
             c.scale(side / 2f / PadArt.ROOM, side / 2f / PadArt.ROOM);
             c.translate(PadArt.ROOM, PadArt.ROOM);
-            if (which >= CONTROLS.length) PadArt.knob(c, i == LSTICK); else if (CONTROLS[i].stick) PadArt.ring(c, i == LSTICK); else PadArt.button(c, i, CONTROLS[i].label);
+            if (knob) PadArt.knob(c, i == LSTICK); else if (sign) PadArt.sign(c, i, CONTROLS[i].label); else if (CONTROLS[i].stick) PadArt.ring(c, i == LSTICK); else PadArt.button(c, i, CONTROLS[i].label);
         }
         float half = r * PadArt.ROOM;
         at.set(x - half, y - half, x + half, y + half);

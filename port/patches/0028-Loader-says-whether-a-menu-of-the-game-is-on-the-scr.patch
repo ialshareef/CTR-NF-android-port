@@ -1,0 +1,99 @@
+From 25980e1c68933a089a0f8fea8c333b1cd50411b6 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Tue, 29 Dec 2026 22:48:50 +0300
+Subject: [PATCH 28/28] Loader: says whether a menu of the game is on the screen
+
+The app then draws only the buttons that menus use. Read-only, beside the race state; a battle, the hub and whatever cannot be told count as play.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/runtime_race_state.c | 33 +++++++++++++++++++++++++++++++++
+ src/runtime_race_state.h |  2 ++
+ 2 files changed, 35 insertions(+)
+
+diff --git a/src/runtime_race_state.c b/src/runtime_race_state.c
+index 65406eb..2372b2a 100755
+--- a/src/runtime_race_state.c
++++ b/src/runtime_race_state.c
+@@ -14,6 +14,11 @@
+  * Mode, MIT), whose conditions for a race are 3 and 4; its hook also runs at the pad read. The addresses are those of
+  * 1.21, the same in the USA and Europe (CUSA13795, CUSA14876); start() checks that it is that image.
+  *
++ * Also told, for which buttons the app draws: whether this is a menu ("Screen: menu"), where the sticks do nothing. A menu
++ * is: no race mode at all (the title, the main menu and its pages); a pause, also in the hub and in a battle; a race
++ * mode without a race clock (character and track selection, loading); and after the finish line. Everything else, and
++ * whatever cannot be told, is not a menu. It must be so for a while (MENU_LOOKS), for a read that failed once is not one.
++ *
+  * Every read goes through process_vm_readv on this process, which fails for a bad address instead of stopping the
+  * game: a pointer being changed by another thread costs one answer "no". SPDX-License-Identifier: GPL-2.0-or-later */
+ #define _GNU_SOURCE
+@@ -32,11 +37,13 @@ enum {
+     CLOCK_CLASS = 0x2592f98,                              /* CRaceClockComponent's virtual functions ... */
+     CLOCK_META_USA = 0xf2e930, CLOCK_META_EU = 0xf2e920,  /* ... of which this is the first */
+     IMAGE_END = 0x2ae0000,
++    MENU_LOOKS = 12,                                      /* looks in a row; the game reads the pad once a frame */
+     MANY = 4096,                                          /* a longer list is not one */
+ };
+ 
+ static uintptr_t image;     /* 0: not the game */
+ static int told = -1;
++static int menu_told = -1, menu_looks;
+ 
+ static int get(uintptr_t at, void *out, size_t size) {
+ #ifdef _WIN32
+@@ -122,9 +129,33 @@ static const char *why_not(void) {
+     return "no racer";
+ }
+ 
++/* Whether the screen is a menu; why: why_not()'s answer of this look */
++static int a_menu(const char *why) {
++    if (!why) return 0;
++    const uintptr_t game = pointer(image + D_GAME);
++    const int32_t mode = game ? number(game + 0xd4c) : -1;
++    if (mode == 0) return 1;
++    if (mode < 0) return 0; /* not read */
++    const uintptr_t frame = pointer(image + D_FRAME);
++    if (frame && byte(frame + 0x28) == 1) return 1;
++    if (mode == 7 || (mode >= 9 && mode <= 13)) return 0;
++    return !strcmp(why, "no race clock") || !strcmp(why, "finished");
++}
++static void look_for_menu(const char *why) {
++    const int menu = a_menu(why);
++    menu_looks = menu ? menu_looks + (menu_looks < MENU_LOOKS) : 0;
++    const int now = menu_looks >= MENU_LOOKS;
++    if (now == menu_told) return;
++    menu_told = now;
++    puts(now ? "Screen: menu" : "Screen: play");
++    fflush(stdout);
++}
++
+ void runtime_race_state_start(const unsigned char *at, size_t size) {
+     image = 0;
+     told = -1;
++    menu_told = -1;
++    menu_looks = 0;
+     if (!at || size < IMAGE_END) return;
+     const uintptr_t base = (uintptr_t)at, first = pointer(base + CLOCK_CLASS);
+     if (first != base + CLOCK_META_USA && first != base + CLOCK_META_EU) {
+@@ -142,5 +173,7 @@ int runtime_race_state_look(void) {
+         if (racing) puts("Race state: racing"); else printf("Race state: not racing (%s)\n", why);
+         fflush(stdout);
+     }
++    look_for_menu(why);
+     return racing;
+ }
++int runtime_race_state_menu(void) { return menu_told == 1; }
+diff --git a/src/runtime_race_state.h b/src/runtime_race_state.h
+index 5306488..e84bc6c 100755
+--- a/src/runtime_race_state.h
++++ b/src/runtime_race_state.h
+@@ -6,4 +6,6 @@
+ void runtime_race_state_start(const unsigned char *image, size_t size);
+ /* Looks at the game's data; called on the game's thread, each time it reads the pad. 1: racing. */
+ int runtime_race_state_look(void);
++/* What that look told the app: 1 while a menu of the game is on the screen. */
++int runtime_race_state_menu(void);
+ #endif
+-- 
+2.43.0
+

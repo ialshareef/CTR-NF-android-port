@@ -57,6 +57,11 @@ final class Game {
         if (monitor != null) monitor.racing(now);
         main.post(() -> { if (onRace != null) onRace.accept(now && !ended); }); // each change, in its order: also a short pause must be heard
     }
+    /** Whether a menu of the game is on the screen, by the loader's word too, told in the same way. */
+    private volatile boolean menu;
+    private volatile java.util.function.Consumer<Boolean> onMenu;
+    void whenMenu(java.util.function.Consumer<Boolean> r) { onMenu = r; if (r != null) r.accept(menu && !ended); }
+    private void menu(boolean now) { menu = now; main.post(() -> { if (onMenu != null) onMenu.accept(now && !ended); }); }
     /** The performance monitor, only with BB_PERF=1 in the mode words (Monitor.java). */
     Monitor monitor;
     int code = -1;
@@ -316,11 +321,12 @@ final class Game {
         main.postDelayed(this::watchLoading, 10_000);
     }
 
-    private static final String RACE = "Race state: ";
+    private static final String RACE = "Race state: ", SCREEN = "Screen: ";
     /** A line for the log, from the loader or from the app itself ("A| ", "S| "). */
     void line(String s) {
         if (s.startsWith("P| ")) lastPad = s;
         if (s.startsWith(RACE)) race(s.equals(RACE + "racing"));
+        if (s.startsWith(SCREEN)) menu(s.equals(SCREEN + "menu"));
         if (s.startsWith("Frame stats: ")) { // "Frame stats: 30.0 FPS, ..."
             int e = s.indexOf(" FPS");
             drawing = true;

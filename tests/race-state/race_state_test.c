@@ -161,6 +161,25 @@ int main(int argc, char **argv) {
         app("hold=cross hold=down"); check(pad() == (CROSS | DOWN), "held again when asked", s); app(""); check(pad() == 0, "let go", s);
         app("tilt=10 lx=128"); pad(); check(data.sticks[0] == 10, "tilted in the race", s); show(i); pad(); check(data.sticks[0] == 128, "not at the first look after it", s); show(RACE); pad(); check(data.sticks[0] == 128, "nor back in it until told again", s); app(""); pad();
     }
+    /* which buttons the app draws: told only after a while in a menu, and at once when play goes on */
+    static const char *const MENUS[] = {"start of the program", "main menu", "character selection", "track selection", "loading screen", "the clock is being taken away", "pause menu", "finish and results", "results, paused"};
+    for (int i = 0; i < N; ++i) {
+        const char *s = SCREENS[i].name; int menu = i == 5; /* loading, the old data still there */
+        for (size_t k = 0; k < sizeof MENUS / sizeof *MENUS; ++k) menu |= !strcmp(s, MENUS[k]);
+        if (!strcmp(s, "a list that is none")) menu = 1; /* no clock is found */
+        build(1); runtime_race_state_start(image, SIZE); show(i);
+        for (int n = 0; n < 11; ++n) runtime_race_state_look();
+        check(runtime_race_state_menu() == 0, "not yet a menu", s);
+        runtime_race_state_look(); check(runtime_race_state_menu() == menu, "a menu or not", s);
+        show(RACE); runtime_race_state_look(); check(runtime_race_state_menu() == 0, "a race at once", s);
+    }
+    for (int mode = 7; mode <= 13; mode += 2) {
+        build(1); AT(g.game, 0xd4c, int32_t) = mode; for (int n = 0; n < 30; ++n) runtime_race_state_look();
+        check(runtime_race_state_menu() == 0, "the sticks are needed", mode == 7 ? "hub" : "battle");
+        AT(g.frame, 0x28, uint8_t) = 1; for (int n = 0; n < 30; ++n) runtime_race_state_look(); check(runtime_race_state_menu() == 1, "its pause menu", mode == 7 ? "hub" : "battle");
+    }
+    build(1); AT(image, 0x2acde48, void *) = (void *)(uintptr_t)0x7000000001ull; for (int n = 0; n < 30; ++n) runtime_race_state_look(); check(runtime_race_state_menu() == 0, "not read: all the buttons", "a pointer to nothing");
+    build(1); runtime_race_state_start(image, SIZE);
     /* any order of screens and words */
     state = 20261223; int bad = 0, held = 0;
     for (int n = 0; n < 3000; ++n) {

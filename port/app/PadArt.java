@@ -53,6 +53,14 @@ final class PadArt {
         if (i < 8) a.badge(i, sign);
     }
 
+    /** Button i for the game's menus, which say "✕ choose": its sign, large, in place of what it does in a race. */
+    static void sign(Canvas c, int i, String sign) {
+        if (i > 7) { button(c, i, sign); return; }
+        PadArt a = new PadArt(c);
+        a.face(.16f);
+        if (i > 3) a.word(sign, 0, 0, .72f, WHITE); else a.mark(i, 0, 0, .34f);
+    }
+
     private void fill(int color) { p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(color); }
     private void line(int color, float w) { p.setShader(null); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(w); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND); p.setColor(color); }
     private void shade(float y0, float y1, int... colors) { p.setStyle(Paint.Style.FILL); p.setColor(Color.BLACK); p.setShader(new LinearGradient(0, y0, 0, y1, colors, null, Shader.TileMode.CLAMP)); }
@@ -162,7 +170,11 @@ final class PadArt {
         fill(0xfff4f7fb); c.drawCircle(x, y, r, p);
         fill(0xff1d2b45); c.drawCircle(x, y, r - .05f, p);
         if (i > 3) { word(sign, x, y, .33f, WHITE); return; }
-        line(i == 0 ? 0xff9cc3ff : i == 1 ? 0xffff8a80 : i == 2 ? 0xffff9fd6 : 0xff7ff0c0, .065f);
+        mark(i, x, y, s);
+    }
+    /** The sign itself, s: half its side. */
+    private void mark(int i, float x, float y, float s) {
+        line(i == 0 ? 0xff9cc3ff : i == 1 ? 0xffff8a80 : i == 2 ? 0xffff9fd6 : 0xff7ff0c0, s * .43f);
         if (i == 0) { c.drawLine(x - s, y - s, x + s, y + s, p); c.drawLine(x - s, y + s, x + s, y - s, p); }
         else if (i == 1) c.drawCircle(x, y, s * 1.1f, p);
         else if (i == 2) box(x - s, y - s, x + s, y + s, .02f);

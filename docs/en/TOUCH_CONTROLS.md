@@ -26,8 +26,17 @@ Choose it under **Controls → Touch controls → Buttons during a race**, with 
   screen it works while steering by tilt is on (without tilt the buttons are usually hidden for a controller, which has its own ✕). It can be
   turned off, and it never works while a controller is in use.
 - **The left stick** is there only while steering by tilt is off.
-- **Outside a race** (menus, results, battles, the adventure hub) all the buttons are back.
+- **Outside a race** the ordinary buttons are back: those of the menus (next section), or all of them in battles and the adventure hub.
 - **Its buttons can be changed:** in the editor, tab **Layout**, choose **Driving view**. Move them, or show others.
+
+## In the game's menus
+
+Menus show only what they use: **large arrows** in the left stick's place, **✕ ○ △** with their signs, L1/L2/R1/R2 and OPT. The sticks, □ and PAD
+are gone until you play. The pause menu, character and track selection and the results count as menus.
+
+- Battles and the adventure hub keep all the buttons, because you drive there.
+- **□ is needed in a few places**, such as deleting an adventure save. Turn off **Controls → Touch controls → In the game's menus: only the arrows
+  and the choice buttons** to have it there.
 
 ## Layouts
 
