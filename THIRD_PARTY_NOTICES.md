@@ -28,6 +28,26 @@ Libraries compiled into the files above, with their licence files in `port/app/l
   zydis (MIT), FidelityFX FSR (MIT), Snapdragon GSR2 (BSD-3-Clause), DejaVu fonts, cpp-httplib (MIT), gcn2hlsl,
   ctrnf-replay-mode.
 
+## Online parts (test builds only so far)
+
+Builds made with OCTR's online play also hold these. Other builds do not have them.
+
+| File in the APK | What it is | Built from | Licence |
+|---|---|---|---|
+| `assets/online_layer.so` | OCTR's online layer, its own files unchanged, as a module for the game's processor | the same OCTR tree as `liboctr.so` | GPL-2.0-or-later |
+| `assets/online/scripts.zip` | OCTR's own scripts that make the online files on the phone, and two of ours ([`port/online`](port/online)) | OCTR `ba02756` + this repository | GPL-2.0-or-later |
+| `libpystart.so` | Starts Python: [`port/online/python_main.c`](port/online/python_main.c) | this repository | GPL-2.0-or-later |
+| `libpython3.14.so`, `libpy_*.so`, `assets/online/python314.zip` | Python, which runs those scripts | [CPython](https://github.com/python/cpython) 3.14.3, python.org's own Android package | PSF-2.0 |
+
+What was changed in Python: nothing in its code. [`prepare-python.sh`](port/online/prepare-python.sh) keeps only the modules in
+[`python-parts.txt`](port/online/python-parts.txt), strips the libraries' symbols and renames them so that Android installs them.
+
+Compiled into those Python files, with their texts in [`port/online/licenses/`](port/online/licenses): Expat 2.7.3 (MIT), libffi 3.4.4 (MIT),
+bzip2 1.0.8 (bzip2 licence), liblzma of XZ Utils 5.4.6 (public domain), Zstandard 1.5.7 (BSD-3-Clause), HACL* (MIT), mimalloc (MIT) and
+the smaller parts named in Python's own list. OpenSSL, SQLite and libmpdec are left out; zlib is Android's own.
+
+Some files that the online play needs are not in the APK: the app fetches them from OCTR's public repository when the player asks for it.
+
 ## Source code (GPL-2.0)
 
 The complete corresponding source of each APK is attached to the same GitHub Release as

@@ -37,6 +37,7 @@ if [ -n "${ONLINE_PARTS:-}" ]; then
     for f in "$ONLINE_PARTS"/python/lib/python3.14/lib-dynload/*.so; do cp "$f" "$work/lib/arm64-v8a/libpy_$(basename "$f")"; done
     cp "$ONLINE_PARTS/python/lib/python314.zip" "$work/assets/online/"
     cp "$ONLINE_PARTS/python/LICENSE.txt" "$work/assets/licenses/third-party/Python-LICENSE.txt"
+    cp "$here"/../online/licenses/*.txt "$work/assets/licenses/third-party/"
     rm -rf "$work/online"; cp -r "$ONLINE_PARTS/scripts" "$work/online"; cp "$here"/../online/{prepare_online,app0_files}.py "$work/online/"
     mv "$work/online/fetch.txt" "$work/assets/online/"
     (cd "$work/online" && find . -type f -exec touch -d '2026-02-03 00:00:00 UTC' {} + && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$work/assets/online/scripts.zip")

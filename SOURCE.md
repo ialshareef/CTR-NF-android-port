@@ -16,6 +16,7 @@ Left out because nothing in the APK is built from them: OCTR's art, packaging an
 
 Not in the archive (permissive licences, public and unmodified):
 - Mesa `mesa-26.3.2` (MIT): `ctr-nf-android-port/tests/gpu/build-turnip.sh` downloads and builds it.
+- Python 3.14.3 (PSF-2.0, only in builds with the online parts): python.org's Android package, cut down by `ctr-nf-android-port/port/online/prepare-python.sh`.
 - Android NDK `29.0.14206865` (`libc++_shared.so`) and SDK build-tools from Google.
 
 ## Building
