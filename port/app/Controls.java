@@ -85,9 +85,9 @@ final class Controls extends View {
             java.util.Arrays.fill(l.hidden, true);
             java.util.Arrays.fill(l.sticky, false); // its switch is not there
             put(l, 5, .16f, .17f, 1.7f); put(l, 7, -.16f, .17f, 1.7f); // L1, R1
-            put(l, 1, -.14f, .44f, 1.25f); put(l, 2, .13f, .42f, 1); // the weapon, the brake
-            put(l, 4, .11f, .66f, 1); // the camera
-            put(l, LSTICK, .55f, .27f, 1);
+            put(l, 1, -.14f, .44f, 1.25f); put(l, 2, .39f, .12f, 1); // the weapon, the brake
+            put(l, 4, .59f, .11f, .9f); // the camera (the left edge above L1 is the game's list of places)
+            put(l, LSTICK, .60f, .42f, 1);
             l.hidden[MENU] = false;
             return l;
         }
