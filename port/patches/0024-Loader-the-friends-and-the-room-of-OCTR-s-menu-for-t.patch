@@ -1,4 +1,4 @@
-From 653f12bd430c30c2d174fba97a87504cd63aad59 Mon Sep 17 00:00:00 2001
+From 651161d98e1757deefa88e55b2078e0e255970e0 Mon Sep 17 00:00:00 2001
 From: work <work@localhost>
 Date: Tue, 29 Dec 2026 17:47:12 +0300
 Subject: [PATCH] Loader: the friends and the room of OCTR's menu for the app's
@@ -61,7 +61,7 @@ index 7cba4fa..6fa6e39 100755
  #endif
 diff --git a/src/runtime_panel.c b/src/runtime_panel.c
 new file mode 100755
-index 0000000..4005b01
+index 0000000..fa61393
 --- /dev/null
 +++ b/src/runtime_panel.c
 @@ -0,0 +1,142 @@
@@ -181,7 +181,8 @@ index 0000000..4005b01
 +    if (!pthread_key_create(&end, ends)) pthread_setspecific(end, (void *)1);
 +    RfView *v = calloc(1, sizeof(*v));
 +    char *last = NULL;
-+    for (unsigned turn = 0; v; ++turn) {
++    if (!v) return NULL;
++    for (unsigned turn = 0;; ++turn) {
 +        take_orders();
 +        if (turn % 2 == 0) { /* twice a second */
 +            take_events();
@@ -191,7 +192,6 @@ index 0000000..4005b01
 +        const struct timespec quarter = {0, 250000000};
 +        nanosleep(&quarter, NULL);
 +    }
-+    return NULL;
 +}
 +void runtime_panel_start(void) {
 +    const char *at = getenv("BB_ONLINE_PANEL");
