@@ -1,0 +1,69 @@
+From b15d8328e35047154723d4038b9d89e33926c200 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Tue, 29 Dec 2026 20:07:15 +0300
+Subject: [PATCH 25/26] Loader: an invitation that the game gave up can be
+ asked for again
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/runtime_services.c | 18 ++++++++++++++++--
+ 1 file changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/src/runtime_services.c b/src/runtime_services.c
+index debfe55..e3bb963 100644
+--- a/src/runtime_services.c
++++ b/src/runtime_services.c
+@@ -149,7 +149,7 @@ uint64_t runtime_np_calculate_account_id(const char *name);
+  * invitation; it is not offered again (each offer it acts on shows its own message). */
+ /* checking: the RyuNET server is asked whether this player may join (a closed room, a kick: runtime_party_room.h);
+  * the invitation is offered only after it says yes. serial tells the answer for this invitation from a late one. */
+-static struct { char session[64]; char host[32]; time_t expires, next_offer; int active, taken, checking; unsigned serial; } s_invite;
++static struct { char session[64]; char host[32]; time_t expires, next_offer, taken_at; int active, taken, checking; unsigned serial; } s_invite;
+ static pthread_mutex_t s_invite_lock=PTHREAD_MUTEX_INITIALIZER;
+ 
+ struct AdmitJob { char session[64], host[32]; unsigned serial; };
+@@ -209,7 +209,9 @@ static int queue_invite(const char *session, const char *host, time_t now) {
+     runtime_room_mode_host_name(current_host);
+     if (!strcmp(current_host, host)) return 0;
+     pthread_mutex_lock(&s_invite_lock);
+-    if (s_invite.active && now < s_invite.expires && !strcmp(s_invite.session, session)) {
++    /* Android port: the game took it but never came in (the host's game said no, or nobody answered): asked for again,
++     * it is a new one, not the one still remembered for the rest of its 4 minutes. */
++    if (s_invite.active && now < s_invite.expires && !strcmp(s_invite.session, session) && !(s_invite.taken && now - s_invite.taken_at >= 15)) {
+         pthread_mutex_unlock(&s_invite_lock);
+         return 0;
+     }
+@@ -289,11 +291,22 @@ static void invite_session_taken(const char *session) {
+     pthread_mutex_lock(&s_invite_lock);
+     if (s_invite.active && !s_invite.taken && session && !strcmp(session,s_invite.session)) {
+         s_invite.taken=1;
++        s_invite.taken_at=time(NULL);
+         printf("Runtime: the game took the invitation from %s (reading its session)\n",s_invite.host);
+     }
+     pthread_mutex_unlock(&s_invite_lock);
+ }
+ 
++/* Android port: the game leaves a session that it was invited to and never came into: that invitation is done, too. */
++static void invite_session_left(const char *path) {
++    pthread_mutex_lock(&s_invite_lock);
++    if (s_invite.active && s_invite.taken && strstr(path,s_invite.session)) {
++        s_invite.active=0;
++        printf("Runtime: the game did not get into %s's session\n",s_invite.host);
++    }
++    pthread_mutex_unlock(&s_invite_lock);
++}
++
+ /* The game joined a session: an invitation to it is done. */
+ static void invite_session_joined(const char *path) {
+     pthread_mutex_lock(&s_invite_lock);
+@@ -1413,6 +1426,7 @@ static char *get_webapi_response_for_req(const WebApiReq *req) {
+          * list; the session itself is removed only when it is this player's own. */
+         const char *members = strstr(req->path, "/members");
+         if (members) {
++            invite_session_left(req->path);
+             char sid[96];
+             path_segment_after(req->path, "/v1/sessions/", sid, sizeof sid);
+             if (sid[0]) {
+-- 
+2.43.0
+

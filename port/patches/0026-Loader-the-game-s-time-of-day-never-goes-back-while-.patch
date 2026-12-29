@@ -1,0 +1,243 @@
+From ae6a337586b46b2467255f4f609e5077eb303359 Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Tue, 29 Dec 2026 20:07:15 +0300
+Subject: [PATCH 26/26] Loader: the game's time of day never goes back while it
+ runs
+
+A host clock set back by about two seconds made the game drop the other players of its room. Condition waits use the steady clock too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/runtime.h        |  6 ++++++
+ src/runtime_kernel.c | 15 ++++++++++-----
+ src/runtime_mutex.c  | 30 +++++++++++++++++++++++-------
+ src/runtime_rtc.c    |  2 +-
+ src/runtime_rwlock.c |  3 ++-
+ src/runtime_time.c   | 39 ++++++++++++++++++++++++++++++++++++---
+ 6 files changed, 78 insertions(+), 17 deletions(-)
+
+diff --git a/src/runtime.h b/src/runtime.h
+index c959a61..9c9cdf4 100644
+--- a/src/runtime.h
++++ b/src/runtime.h
+@@ -53,6 +53,12 @@ void runtime_wait_report(double frames);
+ void runtime_guest_call_sites(uint64_t out[3]);
+ /* bbport: times the game's heap asked for more memory (posix_mmap): a sign it leaks. */
+ uint64_t runtime_heap_growths(void);
++/* The guest's time of day: the host's at the start, then steady. A host clock that is set back while the game runs
++ * (network time, a virtual machine) would otherwise make the game drop its peers. */
++struct timespec;
++void runtime_wall_clock(struct timespec *out);
++/* The same moment (a deadline in the guest's time of day) on the host clock `clock`. */
++struct timespec runtime_wall_deadline(int clock,int64_t sec,int64_t nsec);
+ static inline uint64_t runtime_wait_clock(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (uint64_t)t.tv_sec*1000000000+(uint64_t)t.tv_nsec; }
+ const char *runtime_import_name(const char *name);
+ uintptr_t runtime_rwlock_resolve(const char *name);
+diff --git a/src/runtime_kernel.c b/src/runtime_kernel.c
+index 6b07016..1c8c4a8 100644
+--- a/src/runtime_kernel.c
++++ b/src/runtime_kernel.c
+@@ -65,7 +65,8 @@ static int clock_read(uint32_t id,GuestTimespec *ts) {
+     clockid_t host;
+     if (!ts || !host_clock(id,&host)) return EINVAL;
+     struct timespec t;
+-    if (clock_gettime(host,&t)) return errno;
++    if (id==0 || id==9 || id==10 || id==13) runtime_wall_clock(&t);
++    else if (clock_gettime(host,&t)) return errno;
+     if (id==13) t.tv_nsec=0;
+     ts->sec=t.tv_sec; ts->nsec=t.tv_nsec; return 0;
+ }
+@@ -148,9 +149,9 @@ static ABI int32_t kernel_gettimezone(GuestTimezone *tz) {
+     return 0;
+ }
+ static ABI int32_t posix_gettimeofday(GuestTimeval *tv,GuestTimezone *tz) {
+-    struct timeval t;
+-    gettimeofday(&t,NULL);
+-    if (tv) { tv->sec=t.tv_sec; tv->usec=t.tv_usec; }
++    struct timespec t;
++    runtime_wall_clock(&t);
++    if (tv) { tv->sec=t.tv_sec; tv->usec=t.tv_nsec/1000; }
+     if (tz) kernel_gettimezone(tz);
+     return 0;
+ }
+@@ -158,7 +159,11 @@ static ABI int32_t kernel_gettimeofday(GuestTimeval *tv) {
+     if (!tv) return ERR(22);
+     return posix_gettimeofday(tv,NULL);
+ }
+-static ABI int64_t posix_time(int64_t *out) { int64_t t=(int64_t)time(NULL); if (out) *out=t; return t; }
++static ABI int64_t posix_time(int64_t *out) {
++    struct timespec now; runtime_wall_clock(&now);
++    if (out) *out=now.tv_sec;
++    return now.tv_sec;
++}
+ 
+ /* ---- process ---- */
+ static ABI int32_t get_pagesize(void) { return PAGE; }
+diff --git a/src/runtime_mutex.c b/src/runtime_mutex.c
+index 910ffec..58da0db 100644
+--- a/src/runtime_mutex.c
++++ b/src/runtime_mutex.c
+@@ -157,8 +157,8 @@ static ABI int32_t mutex_destroy(GuestMutex **mutex) {
+     *mutex = (GuestMutex *)(uintptr_t)2;
+     return 0;
+ }
+-static int deadline_after(struct timespec *end, uint64_t usec) {
+-    if (clock_gettime(CLOCK_REALTIME, end)) return errno;
++static int deadline_after(clockid_t clock, struct timespec *end, uint64_t usec) {
++    if (clock_gettime(clock, end)) return errno;
+     uint64_t ns = (uint64_t)end->tv_nsec + (usec % 1000000) * 1000;
+     end->tv_sec += (time_t)(usec / 1000000 + ns / 1000000000);
+     end->tv_nsec = (long)(ns % 1000000000);
+@@ -171,13 +171,19 @@ static ABI int32_t mutex_timedlock(GuestMutex **mutex, uint32_t usec) {
+     GuestMutex *m = *mutex;
+     if (!m || m->magic != MUTEX_MAGIC || m->destroyed) return orbis_error(EINVAL);
+     struct timespec end;
+-    if (deadline_after(&end, usec)) return orbis_error(EINVAL);
++    if (deadline_after(CLOCK_REALTIME, &end, usec)) return orbis_error(EINVAL);
+     e = timed_error(pthread_mutex_timedlock(&m->native, &end));
+     if (!e) ++locks;
+     return e;
+ }
+-/* Condition variables: opaque handles over host pthread_cond (CLOCK_REALTIME,
+- * like FreeBSD's default), sharing the host mutex behind GuestMutex. */
++/* Condition variables: opaque handles over host pthread_cond, sharing the host mutex behind
++ * GuestMutex. Their waits run on the steady clock, so a host clock that is set does not stretch
++ * or cut them; winpthreads only takes CLOCK_REALTIME. */
++#ifdef _WIN32
++#define COND_CLOCK CLOCK_REALTIME
++#else
++#define COND_CLOCK CLOCK_MONOTONIC
++#endif
+ typedef struct {
+     uint32_t magic;
+     uint32_t destroyed;
+@@ -190,7 +196,17 @@ static ABI int32_t cond_init(GuestCond **out, void **attr, const char *name) {
+     GuestCond *c = calloc(1, sizeof(*c));
+     if (!c) return orbis_error(ENOMEM);
+     c->magic = COND_MAGIC;
++#ifdef _WIN32
+     int e = pthread_cond_init(&c->native, NULL);
++#else
++    pthread_condattr_t steady;
++    int e = pthread_condattr_init(&steady);
++    if (!e) {
++        e = pthread_condattr_setclock(&steady, COND_CLOCK);
++        if (!e) e = pthread_cond_init(&c->native, &steady);
++        pthread_condattr_destroy(&steady);
++    }
++#endif
+     if (e) { free(c); return orbis_error(e); }
+     *out = c; ++conds; return 0;
+ }
+@@ -261,7 +277,7 @@ static int32_t cond_wait_until(GuestCond **cond, GuestMutex **mutex, const struc
+ }
+ static ABI int32_t cond_timedwait(GuestCond **cond, GuestMutex **mutex, uint32_t usec) {
+     struct timespec end;
+-    if (deadline_after(&end, usec)) return orbis_error(EINVAL);
++    if (deadline_after(COND_CLOCK, &end, usec)) return orbis_error(EINVAL);
+     return cond_wait_until(cond, mutex, &end);
+ }
+ static ABI int32_t cond_signal(GuestCond **cond) {
+@@ -282,7 +298,7 @@ static ABI int32_t cond_broadcast(GuestCond **cond) {
+ typedef struct { int64_t sec, nsec; } GuestTimespec;
+ static ABI int32_t cond_abs_timedwait(GuestCond **cond, GuestMutex **mutex, const GuestTimespec *abs) {
+     if (!abs || abs->nsec < 0 || abs->nsec >= 1000000000) return orbis_error(EINVAL);
+-    struct timespec end = {.tv_sec = (time_t)abs->sec, .tv_nsec = (long)abs->nsec};
++    struct timespec end = runtime_wall_deadline(COND_CLOCK, abs->sec, abs->nsec);
+     return cond_wait_until(cond, mutex, &end);
+ }
+ /* POSIX pthread APIs return positive guest errno values, unlike scePthread. */
+diff --git a/src/runtime_rtc.c b/src/runtime_rtc.c
+index 5615645..e45143a 100644
+--- a/src/runtime_rtc.c
++++ b/src/runtime_rtc.c
+@@ -63,7 +63,7 @@ static void from_tick(uint64_t tick, DateTime *t) {
+     t->microsecond=(uint32_t)(us%1000000u);
+ }
+ static uint64_t now_utc(void) {
+-    struct timespec ts; clock_gettime(CLOCK_REALTIME,&ts);
++    struct timespec ts; runtime_wall_clock(&ts);
+     return UNIX_EPOCH_TICKS+(uint64_t)ts.tv_sec*1000000u+(uint64_t)ts.tv_nsec/1000u;
+ }
+ /* Offset of local time from UTC at the given UTC tick, in microseconds. */
+diff --git a/src/runtime_rwlock.c b/src/runtime_rwlock.c
+index 710d603..fade802 100644
+--- a/src/runtime_rwlock.c
++++ b/src/runtime_rwlock.c
+@@ -8,6 +8,7 @@
+ #include <pthread.h>
+ #include <errno.h>
+ #include <limits.h>
++#include <time.h>
+ typedef struct Holder {
+     pthread_t thread;
+     unsigned readers, writer, pending;
+@@ -95,7 +96,7 @@ static int32_t acquire(Rwlock **handle, enum Operation op, const GuestTime *time
+     if (timed && e==EBUSY) {
+         if (!time || time->nanoseconds<0 || time->nanoseconds>=1000000000) e=EINVAL;
+         else {
+-            struct timespec deadline={.tv_sec=(time_t)time->seconds,.tv_nsec=(long)time->nanoseconds};
++            struct timespec deadline=runtime_wall_deadline(CLOCK_REALTIME,time->seconds,time->nanoseconds);
+             e=writer ? pthread_rwlock_timedwrlock(&r->native,&deadline) : pthread_rwlock_timedrdlock(&r->native,&deadline);
+         }
+     }
+diff --git a/src/runtime_time.c b/src/runtime_time.c
+index d5618cb..d3aca83 100644
+--- a/src/runtime_time.c
++++ b/src/runtime_time.c
+@@ -5,16 +5,49 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/time.h>
++#include <time.h>
++#include <pthread.h>
+ typedef struct { int64_t seconds, microseconds; } GuestTimeval;
+ typedef struct { int32_t minuteswest, dsttime; } GuestTimezone;
++#ifdef CLOCK_BOOTTIME
++#define STEADY_CLOCK CLOCK_BOOTTIME /* goes on while the device sleeps */
++#else
++#define STEADY_CLOCK CLOCK_MONOTONIC
++#endif
++static int64_t wall_offset;
++static int64_t clock_ns(clockid_t id) {
++    struct timespec t;
++    if (clock_gettime(id,&t)) { perror("STOP: host clock_gettime failed"); exit(21); }
++    return (int64_t)t.tv_sec*1000000000+t.tv_nsec;
++}
++static void wall_start(void) { wall_offset=clock_ns(CLOCK_REALTIME)-clock_ns(STEADY_CLOCK); }
++static int64_t wall_ns(void) {
++    static pthread_once_t once=PTHREAD_ONCE_INIT;
++    pthread_once(&once,wall_start);
++    return clock_ns(STEADY_CLOCK)+wall_offset;
++}
++void runtime_wall_clock(struct timespec *out) {
++    const int64_t now=wall_ns();
++    out->tv_sec=(time_t)(now/1000000000); out->tv_nsec=(long)(now%1000000000);
++}
++struct timespec runtime_wall_deadline(int clock,int64_t sec,int64_t nsec) {
++    const int64_t now=wall_ns();
++    int64_t left=sec-now/1000000000; /* whole seconds first: a far deadline must not overflow */
++    if (left<-1) left=-1;
++    if (left>1000000000) left=1000000000;
++    int64_t end=clock_ns((clockid_t)clock)+left*1000000000+nsec-now%1000000000;
++    if (end<0) end=0;
++    return (struct timespec){.tv_sec=(time_t)(end/1000000000),.tv_nsec=(long)(end%1000000000)};
++}
+ static ABI int guest_gettimeofday(GuestTimeval *value,GuestTimezone *zone) {
+-    struct timeval t;
++    struct timespec now; runtime_wall_clock(&now);
++    struct timeval t={.tv_sec=now.tv_sec,.tv_usec=now.tv_nsec/1000};
+ #ifdef _WIN32
+-    if (gettimeofday(&t,NULL)) { perror("STOP: host gettimeofday failed"); exit(21); }
+     if (zone) { zone->minuteswest=(int32_t)(-compat_utc_offset((time_t)t.tv_sec)/60); zone->dsttime=0; }
+ #else
+     struct timezone z;
+-    if (gettimeofday(&t,&z)) {
++    struct timeval host;
++    if (gettimeofday(&host,&z)) {
+         /* Guest errno/TLS failure path is not implemented yet. */
+         perror("STOP: host gettimeofday failed"); exit(21);
+     }
+-- 
+2.43.0
+

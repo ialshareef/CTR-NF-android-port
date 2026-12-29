@@ -183,6 +183,7 @@ final class QuickPanel {
         if (!v.host) return;
         label(box, L.t("غرفتك", "Your room"), 14);
         toggle(box, L.t("مغلقة: لا يدخل إلا من تدعوه", "Closed: only players you invite"), CLOSED, "closed", f);
+        if (v.members.isEmpty()) label(box, L.t("لتلعبوا معًا افتح Private Match في اللعبة أولًا ثم ادعُ. لا يستطيع أحد الدخول وأنت في القائمة الرئيسية.", "To play together, open Private Match in the game first, then invite. Nobody can join while you are in the main menu."), 13);
         for (String n : v.members) stay(box, L.ltr(n), () -> choose(n, new String[] {L.t("إخراج من الغرفة", "Remove from the room")}, new String[] {"kick"}, f));
     }
     private void toggle(LinearLayout box, String text, String key, String order, Friends f) {
