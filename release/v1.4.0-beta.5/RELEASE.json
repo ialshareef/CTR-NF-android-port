@@ -1,0 +1,13 @@
+{
+  "version": "1.4.0-beta.5",
+  "versionCode": 69,
+  "channel": "beta",
+  "package": "dev.ctrnf.testapp",
+  "sourceCommit": "ebb6f82bc82c359c05a15de1f47083e96639c977",
+  "baseline": { "tag": "v1.4.0-beta.4", "commit": "051476acb0b2034110f60864f9c447d42a1d7452" },
+  "signingCertificateSha256": "525fc201c68c81e02880a216b93b9e7c67231c18056b6cdacdb5354d2318529b",
+  "files": [
+    { "name": "CTR-NF-Android-1.4.0-beta.5.apk", "size": 10977462, "sha256": "3ddda3338a16917ab003f49e7510f68d75d4eeaec89f9f8f979d543aa206a3ff" },
+    { "name": "CTR-NF-Android-1.4.0-beta.5-source.tar.xz", "size": 44358592, "sha256": "b12b0a961a4f7ad9ac0559f4d3b93dddf721116e94ccd489b1bb83da56da36c0" }
+  ]
+}
