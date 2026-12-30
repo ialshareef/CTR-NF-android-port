@@ -8,25 +8,32 @@ Two separate things, both on the **Graphics** page:
 
 ## Graphics: render resolution
 
-| Preset | 3D scene | Notes |
-|---|---|---|
-| Performance | 720p | coolest, for long sessions or hot rooms |
-| Saver | 900p | upscaled to 1080p with FSR 1 |
-| **Native** (default) | 1080p | the game's own resolution |
-| Quality | 1440p | sharper, but very slow: 19 FPS in a race on the test phone (European edition; not measured on the USA edition), and hot |
-| Ultra | 2160p | not available on the test phone: the game crashes at start |
-| Custom | your values | |
+Five buttons, from 180p to 1080p; the others are under **More resolutions**. The chosen one is golden, and a line under the row says what it is for.
+(Up to 1.4.1 these were presets named Performance, Saver, Native and so on; your choice is kept.)
 
+| Button | Limits | Notes |
+|---|---|---|
+| 180p | 30, 45, 60 | the lightest, with a very blurred picture |
+| 360p | 30, 45, 60 | a soft picture; the one we suggest for 60 FPS |
+| 480p | 30, 45, 60 | clearer; at 60 FPS the GPU works near its limit in the heaviest scenes |
+| 720p | 30 | cool, for long sessions or hot rooms |
+| **1080p** (default) | 30 | the game's own resolution |
+| *More:* 900p | 30 | upscaled to 1080p with FSR 1 |
+| *More:* 1440p | 30 | sharper, but very slow: 19 FPS in a race on the test phone (European edition; not measured on the USA edition), and hot |
+| *More:* 2160p | 30 | not available on the test phone: the game crashes at start |
+
+- Only the 3D scene gets smaller. Menus, numbers and the map stay sharp.
+- 180p and 360p need no new preparation: the app makes them from the 480p file.
 - On an Adreno 7xx, before you choose anything here, the **Play** page suggests 720p with one tap (from 1.1.0). It was measured on an Adreno 750.
 - **Motion blur** can be turned off.
 - Lowering quality is never required. It is there for heat and battery.
 - Resolutions other than 1080p need the resolution files that **Game setup → Prepare game files** makes from your own game (from 1.1.0; in 1.0.0,
   `tools/mods/make_packages.py` on a computer).
 - The European edition uses its own files, `graphics-CUSA14876/`, made the same way from its own executable. Turning motion
-  blur off works on it from 0.9.6-beta; 60 FPS is not available on it.
+  blur off works on it from 0.9.6-beta, and 60 FPS from 1.5.0.
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.
-- The game runs at its own **30 FPS** cap. **Smoothness → Frame limit** has two experimental ones, both at 480p without motion blur:
-  **45 FPS** (both editions, from 1.1.0) and **60 FPS** (USA edition).
+- The game runs at its own **30 FPS** cap. **Smoothness → Frame limit** has two experimental ones for both editions, **45 FPS** and **60 FPS**,
+  at 180p, 360p or 480p without motion blur. Choosing a higher resolution goes back to 30.
 - 45 FPS needs a screen running at 90 Hz for even motion. The game asks for it, but some phones stay at 60 Hz (the
   test phone does on *Auto*). Then choose 90 Hz in the phone's display settings, and set it back afterwards if you like.
 
@@ -71,7 +78,7 @@ trip points, so they differ between devices. Tap the chips for the exact limits.
 playing: quick settings → **Choose the readings**; that works at once. In an [internet room](INTERNET_ROOMS.md#the-ping) the ping and the state of the
 connection are there too.
 
-When orange or red stays on, lower the preset (Saver or Performance).
+When orange or red stays on, choose a lower resolution, or 30 FPS.
 
 ## Measurement panel and frame-time graph
 

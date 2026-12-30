@@ -130,8 +130,8 @@ More: [GPU driver](DRIVER_INSTALLATION.md).
 
 | Part | What it changes |
 |---|---|
-| Rendering resolution | 720p Performance, **900p Saver** (FSR 1 upscaled to 1080p), 1080p Native (default), 1440p Quality, 2160p Ultra, or your own values. A choice that cannot run says why. Lowering quality is never required; it's for heat and battery. |
-| Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 480p; 60 on the USA edition only), motion blur, and frame pacing (on by default, recommended) |
+| Rendering resolution | Buttons for 180p, 360p, 480p, 720p and 1080p (default); 900p, 1440p and 2160p under **More resolutions**. A choice that cannot run says why. Lowering quality is never required; it's for heat and battery. |
+| Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 180p to 480p), motion blur, and frame pacing (on by default, recommended) |
 | Readings over the game (overlay) | One switch for all (on by default) and one for each reading: FPS, connection, temperatures, memory |
 | Measurements while playing | The detailed measurement panel (off by default) |
 | ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |

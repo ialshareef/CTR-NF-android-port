@@ -23,7 +23,7 @@ public class GraphicsSwitchTest {
             String how = was + " by " + java.util.Arrays.toString(way);
             for (int fps : way) {
                 Mods.setLimit(g, fps);
-                check(Mods.limit(g) == fps && Mods.fps60(g) == (fps == 60) && Mods.resolution(g).equals(!fast && Mods.FAST.contains(at) ? at : "480") && !Mods.motionBlur(g), fps + " FPS on: " + how + " -> " + g);
+                check(Mods.limit(g) == fps && Mods.fps60(g) == (fps == 60) && Mods.resolution(g).equals(Mods.FAST.contains(at) ? at : way[0] == 60 ? "360" : "480") && !Mods.motionBlur(g), fps + " FPS on: " + how + " -> " + g);
             }
             Mods.setLimit(g, 30);
             check(Mods.limit(g) == 30 && g.getProperty(Mods.BEFORE_60) == null, "back to 30: " + how + " -> " + g);

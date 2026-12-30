@@ -233,7 +233,7 @@ final class Mods {
         int now = limit(g);
         if (fps == now) return;
         boolean fast = fps > 30;
-        String res = FAST.contains(resolution(g)) ? resolution(g) : "480"; // a low resolution stays, a higher one becomes 480p
+        String res = FAST.contains(resolution(g)) ? resolution(g) : fps == 60 ? "360" : "480"; // a low resolution stays; from a higher one, the largest that holds the limit (measured: a race at 480p falls to 48 at the start, 360p keeps 60)
         String before = now > 30 ? g.getProperty(BEFORE_60, "performance") : g.getProperty("preset", "balanced");
         if (!Arrays.asList(PRESETS).contains(before) || before.startsWith("fps")) before = "performance";
         setPreset(g, fast ? "fps" + fps : before);
