@@ -5,7 +5,7 @@
 ## 1.5.0 (not released yet)
 
 - **Resolution buttons.** The Graphics page has a row of buttons: 180p, 360p, 480p, 720p and 1080p. 900p, 1440p and 2160p are under **More resolutions**. Your present choice is kept, and no new preparation of the game files is needed.
-- **60 and 45 FPS at 180p, 360p and 480p, on both editions.** 60 FPS was only at 480p and only on the USA edition. On the test phone 360p held 60 FPS while driving; choosing 60 FPS from a higher resolution now takes 360p.
+- **60 and 45 FPS at 180p, 360p and 480p, on both editions.** 60 FPS was only at 480p and only on the USA edition. On the test phone 360p held 58–60 FPS while driving, with a short fall around the start; choosing 60 FPS from a higher resolution now takes 360p.
   It stays experimental: the phone heats quickly, and in earlier tests a GPU error stopped the game now and then.
 - **The performance recorder no longer stops the game for a moment every 5 seconds.** It was visible only with the detailed panel on.
 

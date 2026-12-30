@@ -26,9 +26,9 @@ start. A row describes one person's phone, driver and settings; another phone of
 | Saver, 900p upscaled to 1080p | 28.9 FPS (Europe) | Sharper; dips when the phone is warm |
 | 1080p | Close to 30 FPS, but under 29 in about 15% of the seconds of a 20-minute run (USA) | Warms the phone by about 2 °C per minute |
 | 45 FPS option, 480p, both editions | 44.5–44.9 FPS for up to 9 minutes | Experimental: about 50 °C at the surface after 9 minutes; set the screen to 90 Hz |
-| 60 FPS option, 480p | 58.3–59.7 FPS for 3–4 minutes (USA); 60 while driving, 48–57 around the start (Europe) | Experimental: heats quickly, and a GPU error can stop the game |
-| 60 FPS option, 360p, both editions (1.5.0) | 60 while driving, 55–60 around the start, in races of about a minute | Experimental, as above. The suggested one for 60 FPS |
-| 60 FPS option, 180p (1.5.0) | 60 while driving, short falls around the start (Europe) | Experimental, as above. Very blurred picture |
+| 60 FPS option, 480p | 58.3–59.7 FPS for 3–4 minutes (USA); 59–60 while driving, 48–57 around the start (Europe) | Experimental: heats quickly, and a GPU error can stop the game |
+| 60 FPS option, 360p, both editions (1.5.0) | 58–60 while driving, with a short fall to 53–57 around the start, in races of about a minute | Experimental, as above. The suggested one for 60 FPS |
+| 60 FPS option, 180p (1.5.0) | 57–60 while driving, short falls around the start (Europe) | Experimental, as above. Very blurred picture |
 | 1440p | 19 FPS (Europe) | Too slow |
 | 2160p | Crashes at start | Not available |
 
