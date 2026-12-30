@@ -1,0 +1,10 @@
+{
+  "versionCode": 75,
+  "versionName": "1.4.1",
+  "channel": "stable",
+  "apk": "CTR-NF-Android-1.4.1.apk",
+  "sha256": "ea8b9e6cbf50bb4108a5e2fd39cdba388b1d833afb58d397d178d4d83e4ca85b",
+  "size": 10981558,
+  "minSdk": 30,
+  "notes": "https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.1"
+}
