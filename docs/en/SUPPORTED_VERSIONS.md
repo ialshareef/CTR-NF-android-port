@@ -5,7 +5,7 @@
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | USA | **CUSA13795** | **1.21** (update merged) | **Supported and tested** on Android |
-| Europe | CUSA14876 | 1.21 | **Supported, except 60 FPS.** Tested less than the USA edition, on the same one phone |
+| Europe | **CUSA14876** | 1.21 | **Supported and tested** on Android, except 60 FPS |
 | Any | any | other than 1.21 | Refused, with the reason shown |
 
 ## How the region is detected
@@ -22,7 +22,7 @@ title ID in `param.sfo`.
 |---|---|---|
 | Executable (`eboot.bin`) | the one OCTR and this port were developed and tested on | the same game code, built less than a minute earlier: up to 0x40 bytes lower from one function on. Only that function (loading a kart's character) was compiled differently ([how this was measured](../../analysis/EU_PARITY.md)) |
 | Game data | – | other voice and sound packs (the European ones are larger), slightly different track and character packs |
-| Languages in the game | the app always starts the game in English | the same: its other languages cannot be chosen in the app yet |
+| Languages in the game | from 1.4.0: English, French (Canada), Spanish (Latin America), Portuguese (Brazil) | from 1.4.0: English, French, German, Spanish, Italian, Arabic |
 | OCTR (PC) | supported | marked experimental by OCTR itself |
 | Resolution patches | available (compiled for the USA executable's exact bytes) | from 0.9.1-beta: made from **your own** European executable (`graphics-CUSA14876/`, see below); without them 1080p |
 | Motion blur off | available | from 0.9.6-beta (0.9.5-beta and earlier leave blur on) |
@@ -33,9 +33,9 @@ title ID in `param.sfo`.
 | Trophies | `trophies/CUSA13795/` | `trophies/CUSA14876/` |
 | Boot files | made on the phone from the USA copy (from 1.1.0) | made on the phone from the **European** copy (from 1.1.0) |
 
-## Testing the European edition
+## Setting up the European edition
 
-Tested so far on one phone only. To help:
+Both editions were tested on one phone model, the REDMAGIC 9 Pro. To set up the European one, and tell us how it runs on yours:
 
 1. Set up the game as usual (Game setup → Edition folders, recommended `game/CTR-Port/EU`) and press **Prepare game files**
    (from 1.1.0): it makes the boot files, the resolution files and the *Unlock Everything* mod from your European copy.

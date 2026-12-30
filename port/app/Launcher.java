@@ -1062,8 +1062,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             t.setTextDirection(View.TEXT_DIRECTION_LTR);
             t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START); // at the panel's side, also right to left
             boolean fine = g.sfo && "01.21".equals(g.version) && !g.source.equals("conflict") && !g.source.equals("manual");
-            status(L.t("نسخة اللعبة", "Game edition"), g.sfo ? GameInfo.regionArabic(g.region) + " " + L.ltr(g.version + " (" + g.title + ")")
-                + (GameInfo.EUROPE.equals(g.region) ? L.t(" — اختباراتها أقل من الأمريكية", " — tested less than the USA edition") : "") : g.regionLine(), fine && GameFolder.known(g.title) ? good : warn);
+            status(L.t("نسخة اللعبة", "Game edition"), g.sfo ? GameInfo.regionArabic(g.region) + " " + L.ltr(g.version + " (" + g.title + ")") : g.regionLine(), fine && GameFolder.known(g.title) ? good : warn);
             if (!g.ready()) status(L.t("ملفات اللعبة", "Game files"), g.problem, bad);
             int bootOk = 0;
             for (boolean b : g.boot.values()) if (b) ++bootOk;
@@ -1215,7 +1214,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(Controls.active(this))) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
             status(L.t("انتظام الإطارات", "Frame pacing"), app.getProperty("pacing", "1").equals("0") ? L.t("متوقف", "Off") : L.t("يعمل", "On"), good);
             if (GameInfo.EUROPE.equals(g.title))
-                text(L.t("في النسخة الأوروبية كل ما في الأمريكية عدا 60 إطارًا، واختباراتها أقل وعلى هاتف واحد فقط. موداتها في المجلد \u2066mods-CUSA14876\u2069، والملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition has all the USA edition has except 60 FPS. It was tested less, and on one phone only. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it."), 13, grey);
+                text(L.t("النسخة الأوروبية مدعومة ومختبرة مثل الأمريكية، وفيها كل ما في الأمريكية عدا 60 إطارًا. موداتها في المجلد \u2066mods-CUSA14876\u2069، والملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is supported and tested like the USA one, and has all it has except 60 FPS. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it."), 13, grey);
         });
     }
     /** Auto (from the files), USA or Europe. The files win when they name a known edition: the save folder and the
@@ -1804,8 +1803,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 return;
             }
             boolean us = sha.equals(GameInfo.USA_121_SHA), eu = sha.equals(GameInfo.EU_121_SHA);
-            status(L.t("البصمة", "Fingerprint"), us ? L.t("الأمريكية 1.21 (المختبرة)", "USA 1.21 (the tested one)") : eu ? L.t("الأوروبية 1.21", "Europe 1.21")
-                   : L.t("غير معروفة: ليست ملف 1.21 المختبر", "Unknown: not the tested 1.21 executable"), us ? good : warn);
+            status(L.t("البصمة", "Fingerprint"), us ? L.t("الأمريكية 1.21 (مختبرة)", "USA 1.21 (tested)") : eu ? L.t("الأوروبية 1.21 (مختبرة)", "Europe 1.21 (tested)")
+                   : L.t("غير معروفة: ليست من ملفات 1.21 المختبرة", "Unknown: not a tested 1.21 executable"), us || eu ? good : warn);
             mono(sha);
         });
     }

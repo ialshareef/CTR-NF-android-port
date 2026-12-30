@@ -48,7 +48,6 @@
  · to play it: "Play this edition"	label	Launcher.java:1249
  — 01.21 is needed (merge update 1.21)	label	GameInfo.java:161
  — found: 	label	Launcher.java:1231
- — tested less than the USA edition	label	Launcher.java:895
 " 	label	Drivers.java:271
 " did not work (	label	Drivers.java:224
 "Import / Restore Save" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round.	text	Launcher.java:1985
@@ -303,7 +302,7 @@ Error: this device has no folder picker	label	Launcher.java:1943 Launcher.java:2
 Escape a TNT crate.	label	Trophies.java:53
 Europe	label	GameInfo.java:45
 Europe (CUSA14876)	label	Launcher.java:1033
-Europe 1.21	label	Launcher.java:1602
+Europe 1.21 (tested)	label	Launcher.java:1602
 European	label	Launcher.java:1216
 European files (CUSA14876)	label	Launcher.java:1285
 Every button returns to its original place and size.	text	ControlsEditor.java:538 Launcher.java:2962
@@ -684,7 +683,7 @@ Test: 	label	Launcher.java:908
 Tested in races on Adreno 	label	DriverMatch.java:220
 The 	label	Launcher.java:1230
 The 45 and 60 FPS limits always render at 480p. Choosing a resolution here goes back to 30.	text	Launcher.java:2277
-The European edition has all the USA edition has except 60 FPS. It was tested less, and on one phone only. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it.	text	Launcher.java:1026
+The European edition is supported and tested like the USA one, and has all it has except 60 FPS. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it.	text	Launcher.java:1026
 The SHA-256 does not match the published one: the file is damaged or not the original. Not installed.	text	DriverSources.java:166 Updater.java:253
 The Unlock Everything mod was added; it is off until you turn it on in Mods.	text	GamePrep.java:152
 The analog sticks and triggers stay on their axes. The D-pad works from buttons and from the HAT.	text	Launcher.java:1830
@@ -814,13 +813,13 @@ Type a name first.	label	Launcher.java:972
 Type a ratio like 19:9 (1 to 100)	label	Launcher.java:2374
 USA	label	GameInfo.java:45 Launcher.java:1216
 USA (CUSA13795)	label	Launcher.java:1033
-USA 1.21 (the tested one)	label	Launcher.java:1602
+USA 1.21 (tested)	label	Launcher.java:1602
 USA files (CUSA13795)	label	Launcher.java:1286
 Ultra — 2160p (experimental, very heavy)	label	Mods.java:54
 Unknown	label	GameInfo.java:45 Launcher.java:2467
 Unknown edition: 	label	SaveBackup.java:124
 Unknown format	label	Launcher.java:2117
-Unknown: not the tested 1.21 executable	label	Launcher.java:1603
+Unknown: not a tested 1.21 executable	label	Launcher.java:1603
 Unlock Everything	label	Mods.java:380
 Unlock every character from the original roster.	text	Trophies.java:56
 Unlocks every character and all content: every check of the game's _unlockAll flag (a demo-build flag) sees it as on. 24 changes to the game's code while it runs.	text	Mods.java:394

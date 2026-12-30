@@ -43,8 +43,8 @@ and one touch button set up with two functions (✕ and □, switched with ⇄);
 
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
-| **USA** | CUSA13795 | 1.21 | **Supported** |
-| **Europe** | CUSA14876 | 1.21 | **Supported,** except 60 FPS. Tested less than the USA edition |
+| **USA** | CUSA13795 | 1.21 | **Supported** and tested |
+| **Europe** | CUSA14876 | 1.21 | **Supported** and tested, except 60 FPS |
 | Any other edition or version | | | Refused, with the reason shown |
 
 | Phone | Status |

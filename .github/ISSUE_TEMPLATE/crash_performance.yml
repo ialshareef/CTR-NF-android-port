@@ -50,7 +50,7 @@ body:
       label: Game edition / نسخة اللعبة
       options:
         - USA CUSA13795 v1.21
-        - Europe CUSA14876 v1.21 (experimental)
+        - Europe CUSA14876 v1.21
         - Other / not detected
     validations:
       required: true

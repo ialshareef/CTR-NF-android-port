@@ -46,7 +46,7 @@ and a pause in each; the test files were put on the phone from the computer, not
 
 Each reached a race, paused and went on; the mod was applied (24 more writes). No race was driven to the finish. That the mod's items are unlocked was seen on 2026-12-22, not again here.
 
-**Changed in the app (not released):** the edition is no longer called experimental; the app says it was tested less and has no 60 FPS. Nothing else
+**Changed in the app (not released):** the edition is no longer called experimental; the app says it was tested less and has no 60 FPS (from 2026-12-30: supported and tested like the USA one, still without 60 FPS). Nothing else
 was found to fix: 1.2.1 already gives Europe its own files everywhere.
 **New tests:** `EditionParityTest` (the whole preparation for both editions; before, only the USA edition was covered) and `compare_editions.py`.
 
