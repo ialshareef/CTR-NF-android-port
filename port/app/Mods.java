@@ -45,18 +45,23 @@ final class Mods {
     /** Settings a mod may set in bbport.ini, and environment values it may set (nothing that reaches files or code). */
     static final Set<String> SETTING_KEYS = Set.of("patch_60fps", "patch_no_motion_blur", "fps_limit");
     static final Set<String> ENV_KEYS = Set.of("BB_VBLANK_HZ");
-    /** Render resolutions (height of the 3D scene). 1080 is the game's own; the others need render-RES.bin.
-     *  480 (custom only): the scene size the reference Android port uses with its 60 FPS default
-     *  (analysis/CTR_60FPS_FEASIBILITY_INVESTIGATION.md); not measured on this phone yet. */
-    static final String[] RESOLUTIONS = {"480", "720", "900", "1080", "1440", "2160"};
+    /** Render resolutions (height of the 3D scene). 1080 is the game's own; the others need render-RES.bin (180 and 360 are made
+     *  from the 480 file, 900 from the 720 one: renderPatch). */
+    static final String[] RESOLUTIONS = {"180", "360", "480", "720", "900", "1080", "1440", "2160"};
+    /** The five that stand as buttons on the Graphics page; the others are under "More resolutions". */
+    static final String[] MAIN = {"180", "360", "480", "720", "1080"}, MORE = {"900", "1440", "2160"};
+    /** Those that 45 and 60 FPS can be had at: above them the test phone's GPU does not reach 60 (720p: about 45). */
+    static final List<String> FAST = Arrays.asList("180", "360", "480");
+    /** The file of a resolution that has none of its own. */
+    static String renderFile(String res) { return "render-" + (res.equals("900") ? "720" : res.equals("180") || res.equals("360") ? "480" : res) + ".bin"; }
     /** The presets as the graphics page lists them, "name — what it does", in the order of PRESETS. */
     static String[] presetLabels() {
         return new String[] {L.t("الأداء — تصيير 720p، دون ضبابية الحركة (أبرد: سخونة أقل بنحو 70%)", "Performance — 720p rendering, no motion blur (coolest: about 70% less heat)"),
                            L.t("موفّر — تصيير 900p مكبَّرًا بـ FSR 1 إلى 1080p (سخونة أقل بنحو 35%، و1.9 واط أقل)", "Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)"),
                            L.t("الأصلية — 1080p، إعداد اللعبة الأصلي (الافتراضي)", "Native — 1080p, the game's own setting (default)"),
                            L.t("جودة — 1440p (مسار PS4 Pro؛ بطيء جدًا: نحو 19 إطارًا في سباق على هاتف الاختبار، النسخة الأوروبية)", "Quality — 1440p (PS4 Pro path; very slow: about 19 FPS in a race on the test phone, European edition)"), L.t("فائق — 2160p (تجريبي، ثقيل جدًا)", "Ultra — 2160p (experimental, very heavy)"),
-                           L.t("‏45 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم من 30، وأقل حرارة من 60؛ بلغ سطح هاتف الاختبار نحو 50° بعد 9 دقائق)", "45 FPS — 480p rendering, no motion blur (experimental: smoother than 30, less heat than 60; the test phone's surface reached about 50 °C after 9 minutes)"),
-                           L.t("‏60 FPS — تصيير 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
+                           L.t("‏45 FPS — تصيير 180p إلى 480p، دون ضبابية الحركة (تجريبي: أنعم من 30، وأقل حرارة من 60؛ بلغ سطح هاتف الاختبار نحو 50° بعد 9 دقائق)", "45 FPS — 180p to 480p rendering, no motion blur (experimental: smoother than 30, less heat than 60; the test phone's surface reached about 50 °C after 9 minutes)"),
+                           L.t("‏60 FPS — تصيير 180p إلى 480p، دون ضبابية الحركة (تجريبي: أنعم، لكن الهاتف يسخن أسرع بنحو 3.5 مرات، وقد تتوقف اللعبة بخطأ في معالج الرسوم؛ للجلسات القصيرة)", "60 FPS — 180p to 480p rendering, no motion blur (experimental: smoother, but the phone heats about 3.5 times faster and the game may stop with a GPU error; for short sessions)"),
                            L.t("مخصص", "Custom")};
     }
     /** The chosen preset's name alone. */
@@ -169,7 +174,7 @@ final class Mods {
             case "efficient": return "900";
             case "quality": return "1440";
             case "ultra": return "2160";
-            case "fps45": case "fps60": return "480";
+            case "fps45": case "fps60": return FAST.contains(g.getProperty(FAST_RES)) ? g.getProperty(FAST_RES) : "480"; // earlier versions: always 480
             case "custom": return Arrays.asList(RESOLUTIONS).contains(g.getProperty("render_res")) ? g.getProperty("render_res") : "1080";
             default: return "1080";
         }
@@ -185,7 +190,7 @@ final class Mods {
 
     // The switches of the Graphics page, on the same stored keys as always (preset, render_res, motion_blur). A choice
     // that a preset already describes is stored as that preset; any other is "custom", with its two values.
-    static void setPreset(Properties g, String preset) { g.setProperty("preset", preset); g.remove(BEFORE_60); }
+    static void setPreset(Properties g, String preset) { g.setProperty("preset", preset); g.remove(BEFORE_60); g.remove(FAST_RES); }
     static void setMotionBlur(Properties g, boolean on) {
         if (limit(g) > 30 || on == motionBlur(g)) return; // 45 and 60 FPS are always without it
         String res = resolution(g);
@@ -200,16 +205,39 @@ final class Mods {
     }
     /** What to go back to when 45 or 60 FPS is turned off (only kept while it is on; older versions pass over it). */
     static final String BEFORE_60 = "before_fps60";
-    /** The frame limits offered: the game's own 30, and two that need its 60 FPS patch and 480p. */
+    /** The resolution of 45 and 60 FPS, one of FAST. */
+    static final String FAST_RES = "fast_res";
+    /** A resolution's button: the preset of that resolution, or for the low ones a custom choice without motion blur. With 45 or
+     *  60 FPS on, a low resolution keeps them; a higher one goes back to 30. */
+    static void setResolution(Properties g, String res) {
+        if (res.equals(resolution(g))) return;
+        if (limit(g) > 30 && FAST.contains(res)) { // and 30 FPS, when chosen again, is then at this resolution too
+            g.setProperty(FAST_RES, res);
+            g.setProperty(BEFORE_60, "custom");
+            g.setProperty("render_res", res);
+            g.setProperty("motion_blur", "0");
+            return;
+        }
+        for (String p : PRESETS) {
+            Properties x = new Properties();
+            x.setProperty("preset", p);
+            if (!p.equals("custom") && limit(x) == 30 && resolution(x).equals(res)) { setPreset(g, p); return; }
+        }
+        setPreset(g, "custom");
+        g.setProperty("render_res", res);
+        g.setProperty("motion_blur", "0");
+    }
+    /** The frame limits offered: the game's own 30, and two that need its 60 FPS patch and a low resolution. */
     static final int[] LIMITS = {30, 45, 60};
     static void setLimit(Properties g, int fps) {
         int now = limit(g);
         if (fps == now) return;
         boolean fast = fps > 30;
+        String res = FAST.contains(resolution(g)) ? resolution(g) : "480"; // a low resolution stays, a higher one becomes 480p
         String before = now > 30 ? g.getProperty(BEFORE_60, "performance") : g.getProperty("preset", "balanced");
         if (!Arrays.asList(PRESETS).contains(before) || before.startsWith("fps")) before = "performance";
         setPreset(g, fast ? "fps" + fps : before);
-        if (fast) g.setProperty(BEFORE_60, before);
+        if (fast) { g.setProperty(BEFORE_60, before); g.setProperty(FAST_RES, res); }
     }
     /** The frame limit the stored choice asks for. */
     static int limit(Properties g) {
@@ -224,7 +252,7 @@ final class Mods {
 
     /** The 60 FPS preset: 480p, no motion blur and the game's 30 FPS limit lifted. 480p is the resolution at which this
      *  phone holds 60 (59.3 FPS in a race; 720p reaches about 45), at a cost of heat (about 3.5 times faster warming;
-     *  analysis/CTR_60FPS_DEVICE_RESULTS.md). The limit is lifted only with 480p available, on the USA edition. */
+     *  analysis/CTR_60FPS_DEVICE_RESULTS.md); 360p and 180p leave the GPU room (from 1.5). The limit is lifted only with the files. */
     static boolean fps60(Properties g) { return limit(g) == 60; }
 
     /** Why this frame limit cannot be used, or null. 45 FPS (the same patch, limited by BB_FPS_LIMIT) ran without a GPU
@@ -233,10 +261,9 @@ final class Mods {
         return fps <= 30 ? null : fps == 60 ? fps60Problem(usa, resolutionProblem) : resolutionProblem;
     }
 
-    /** Why the 60 FPS preset cannot lift the limit, or null: the edition, then 480p. European edition: the patch works, but
-     *  3 of 17 test sessions ended with a GPU error, one of them with a single recording thread (analysis/EU_PARITY.md). */
+    /** Why the 60 FPS preset cannot lift the limit, or null. Until 1.4.1 it was refused on the European edition (3 of 17 test sessions
+     *  at 480p ended with a GPU error, analysis/EU_PARITY.md); the label warns of that error on both. */
     static String fps60Problem(boolean usa, String resolutionProblem) {
-        if (!usa) return L.t("‏60 FPS غير معتمد للنسخة الأوروبية: توقفت اللعبة بخطأ في معالج الرسوم أثناء الاختبار", "60 FPS is not approved for the European edition: in testing the game stopped with a GPU error");
         return resolutionProblem;
     }
 
@@ -278,7 +305,7 @@ final class Mods {
             JSONObject j = new JSONObject(new String(Files.readAllBytes(new File(dir, "graphics.json").toPath()), StandardCharsets.UTF_8));
             String why = graphicsFilesProblem(title, j.optInt("format"), j.optString("title"), j.optString("eboot_sha256"), gameSha(c));
             if (why != null) return why;
-            File blob = new File(dir, "render-" + (res.equals("900") ? "720" : res) + ".bin");
+            File blob = new File(dir, renderFile(res));
             if (!blob.isFile()) return L.t("لا يوجد ", "No ") + blob.getName();
             renderPatch(c, res);
             return null;
@@ -324,14 +351,19 @@ final class Mods {
      *  720/1080. The 720p file must have exactly that instruction with 0.6667, or 900p is refused. */
     static List<Write> renderPatch(Context c, String res) throws Exception {
         File dir = new File(root(c), graphicsFolder(GameInfo.read(c).title));
-        if (!res.equals("900")) return readPatch(new File(dir, "render-" + res + ".bin"));
-        List<Write> w = readPatch(new File(dir, "render-720.bin"));
+        return scaled(new File(dir, renderFile(res)), res);
+    }
+    /** The writes of a resolution file. Where the resolution has none of its own (900p, 360p, 180p) the scale of the file it is made from is changed. */
+    static List<Write> scaled(File f, String res) throws Exception {
+        List<Write> w = readPatch(f);
+        String own = f.getName().replaceAll("[^0-9]", "");
+        if (own.equals(res)) return w;
         Write scale = null;
         for (Write x : w) if (x.data.length == 5 && (x.data[0] & 0xff) == 0xb8) scale = x;
-        if (scale == null) throw damaged("render-720.bin", "no scale instruction");
-        ByteBuffer f = ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN);
-        if (Math.abs(f.getFloat() - 720f / 1080f) > 1e-4) throw damaged("render-720.bin", "unexpected scale");
-        ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN).putFloat(900f / 1080f);
+        if (scale == null) throw damaged(f.getName(), "no scale instruction");
+        ByteBuffer b = ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN);
+        if (Math.abs(b.getFloat() - Integer.parseInt(own) / 1080f) > 1e-4) throw damaged(f.getName(), "unexpected scale");
+        ByteBuffer.wrap(scale.data, 1, 4).order(ByteOrder.LITTLE_ENDIAN).putFloat(Integer.parseInt(res) / 1080f);
         return w;
     }
 
@@ -845,7 +877,7 @@ final class Mods {
                 writesBase = base;
                 for (Write w : r) w.owner = "graphics " + res + "p";
                 writes.addAll(r);
-                p.code.put("graphics " + res + "p", new File(new File(root(c), graphicsFolder(GameInfo.read(c).title)), "render-" + (res.equals("900") ? "720" : res) + ".bin"));
+                p.code.put("graphics " + res + "p", new File(new File(root(c), graphicsFolder(GameInfo.read(c).title)), renderFile(res)));
                 p.env.put("BB_NEO", "1"); // the game's PS4 Pro path takes the render scale (docs/sacredfire/13-resolution.md)
                 if (res.equals("2160")) p.env.put("BB_DMEM_MB", "7168"); // the larger GPU heap of native 4K
             }

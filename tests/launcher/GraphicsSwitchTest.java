@@ -23,13 +23,31 @@ public class GraphicsSwitchTest {
             String how = was + " by " + java.util.Arrays.toString(way);
             for (int fps : way) {
                 Mods.setLimit(g, fps);
-                check(Mods.limit(g) == fps && Mods.fps60(g) == (fps == 60) && Mods.resolution(g).equals("480") && !Mods.motionBlur(g), fps + " FPS on: " + how + " -> " + g);
+                check(Mods.limit(g) == fps && Mods.fps60(g) == (fps == 60) && Mods.resolution(g).equals(!fast && Mods.FAST.contains(at) ? at : "480") && !Mods.motionBlur(g), fps + " FPS on: " + how + " -> " + g);
             }
             Mods.setLimit(g, 30);
             check(Mods.limit(g) == 30 && g.getProperty(Mods.BEFORE_60) == null, "back to 30: " + how + " -> " + g);
             check(fast ? g.getProperty("preset").equals("performance") : Mods.resolution(g).equals(at) && Mods.motionBlur(g) == before, "the choice before comes back: " + how + " -> " + g);
             }
         }
+        // The resolution buttons, from every stored choice.
+        for (String preset : Mods.PRESETS) for (String res : Mods.RESOLUTIONS) for (String to : Mods.RESOLUTIONS) {
+            Properties g = p("preset", preset, "render_res", res, "motion_blur", "1");
+            String was = preset + " " + res + " -> " + to;
+            int fps = Mods.limit(g);
+            boolean same = Mods.resolution(g).equals(to);
+            Properties old = (Properties) g.clone();
+            Mods.setResolution(g, to);
+            check(Mods.resolution(g).equals(to), "the resolution asked for: " + was + " " + g);
+            check(!same || g.equals(old), "the one in use changes nothing: " + was + " " + g);
+            check(Mods.limit(g) == (Mods.FAST.contains(to) ? fps : 30), "a low one keeps the frame limit, a higher one is 30: " + was + " " + g);
+            if (fps > 30 && !same && Mods.FAST.contains(to)) { Mods.setLimit(g, 30); check(Mods.resolution(g).equals(to) && Mods.limit(g) == 30, "30 FPS then stays at it: " + was + " " + g); }
+            if (Mods.limit(g) == 30 && Mods.FAST.contains(to)) for (int f : new int[] {60, 45, 60}) { Mods.setLimit(g, f); check(Mods.resolution(g).equals(to) && Mods.limit(g) == f, f + " FPS at " + to + ": " + was + " " + g); }
+        }
+        check(Mods.resolution(p("preset", "fps60")).equals("480") && Mods.resolution(p("preset", "fps60", "fast_res", "1080")).equals("480"), "60 FPS stored by an earlier version, or an unknown value: 480p");
+        java.util.List<String> shown = new java.util.ArrayList<>(java.util.Arrays.asList(Mods.MAIN));
+        shown.addAll(java.util.Arrays.asList(Mods.MORE));
+        check(shown.size() == Mods.RESOLUTIONS.length && shown.containsAll(java.util.Arrays.asList(Mods.RESOLUTIONS)), "every resolution has a button");
         Properties g = new Properties();
         Mods.setMotionBlur(g, true); Mods.setLimit(g, 30);
         check(g.isEmpty(), "nothing asked, nothing stored");

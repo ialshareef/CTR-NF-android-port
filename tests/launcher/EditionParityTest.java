@@ -98,9 +98,18 @@ public class EditionParityTest {
             Saves.deleteTree(root);
         }
 
-        // What an edition is offered. Whatever this list does not name must be the same for both.
-        for (int fps : new int[] {30, 45}) for (String res : new String[] {null, "no 480p file"})
-            check(java.util.Objects.equals(Mods.limitProblem(fps, true, res), Mods.limitProblem(fps, false, res)), fps + " FPS: the same answer for both editions");
+        // The sizes without a file of their own: what comes out of the edition's 480p or 720p file is what a file made for them would hold.
+        for (String t : new String[] {US, EU}) for (String res : new String[] {"180", "360", "480", "720", "900"}) {
+            List<Mods.Write> w = Mods.scaled(new File(new File(roots.get(t), Mods.graphicsFolder(t)), Mods.renderFile(res)), res);
+            List<GamePatches.Line> want = GamePatches.render(res);
+            boolean alike = w.size() == want.size();
+            for (int i = 0; alike && i < w.size(); ++i) alike = java.util.Arrays.equals(w.get(i).data, want.get(i).value) && w.get(i).offset == place(want.get(i), t) - BASE;
+            check(alike, t + ": " + res + "p from " + Mods.renderFile(res));
+        }
+
+        // What an edition is offered. Whatever this list does not name must be the alike for both.
+        for (int fps : new int[] {30, 45, 60}) for (String res : new String[] {null, "no 480p file"})
+            check(java.util.Objects.equals(Mods.limitProblem(fps, true, res), Mods.limitProblem(fps, false, res)), fps + " FPS: the alike answer for both editions");
         check(Mods.motionBlurProblem(US) == null && Mods.motionBlurProblem(EU) == null, "motion blur can be turned off on both");
         for (String t : new String[] {US, EU}) {
             check(GameFolder.known(t) && SaveBackup.titleOf(SaveBackup.regionCode(t)).equals(t), t + ": a known edition with its own save backups");

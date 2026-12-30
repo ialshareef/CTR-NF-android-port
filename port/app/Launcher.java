@@ -1214,7 +1214,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(Controls.active(this))) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
             status(L.t("انتظام الإطارات", "Frame pacing"), app.getProperty("pacing", "1").equals("0") ? L.t("متوقف", "Off") : L.t("يعمل", "On"), good);
             if (GameInfo.EUROPE.equals(g.title))
-                text(L.t("النسخة الأوروبية مدعومة ومختبرة مثل الأمريكية، وفيها كل ما في الأمريكية عدا 60 إطارًا. موداتها في المجلد \u2066mods-CUSA14876\u2069، والملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is supported and tested like the USA one, and has all it has except 60 FPS. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it."), 13, grey);
+                text(L.t("النسخة الأوروبية مدعومة ومختبرة مثل الأمريكية، وفيها كل ما في الأمريكية. موداتها في المجلد \u2066mods-CUSA14876\u2069، والملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is supported and tested like the USA one, and has all it has. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it."), 13, grey);
         });
     }
     /** Auto (from the files), USA or Europe. The files win when they name a known edition: the save folder and the
@@ -1873,7 +1873,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             text(L.t("٤. ملفات الدقة والمودات (اختيارية)", "4. Resolution and mod files (optional)"), 16, white);
             boolean known = g.usa() || GameInfo.EUROPE.equals(g.title);
             String why = Mods.resolutionProblem(this, "720");
-            status(L.t("الحالة", "State"), why == null ? L.t("جاهزة (480p إلى 2160p)", "Ready (480p to 2160p)") : why, why == null ? good : grey);
+            status(L.t("الحالة", "State"), why == null ? L.t("جاهزة (180p إلى 2160p)", "Ready (180p to 2160p)") : why, why == null ? good : grey);
             if (why != null && known) text(L.t("من دونها تعمل اللعبة بدقة 1080p. يصنعها زر «جهّز ملفات اللعبة» في الخطوة ٣.", "Without them the game runs at 1080p. \"Prepare game files\" in step 3 makes them."), 12, grey);
             text(L.t("٥. تعريف الرسوم", "5. GPU driver"), 16, white);
             String active = Drivers.active(this);
@@ -2513,31 +2513,16 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     // ---- Resolution, frame limit and motion blur (game patches, Mods.java) ----
     private void resolution(Properties g) {
         head(L.t("دقة التصيير", "Rendering resolution"));
-        String preset = g.getProperty("preset", "balanced");
-        String[] labels = Mods.presetLabels();
-        RadioGroup presets = new RadioGroup(this);
-        for (int i = 0; i < Mods.PRESETS.length; ++i) {
-            if (Mods.PRESETS[i].startsWith("fps")) continue; // the frame limit below
-            Properties p = new Properties();
-            p.setProperty("preset", Mods.PRESETS[i]);
-            boolean custom = Mods.PRESETS[i].equals("custom");
-            String why = custom ? null : Mods.resolutionProblem(this, Mods.resolution(p));
-            String name = custom ? labels[i] : L.ltr(Mods.resolution(p) + "p") + "  ·  " + L.head(labels[i]), what = labels[i].contains(" — ") ? labels[i].substring(labels[i].indexOf(" — ") + 3) : "";
-            choice(presets, 100 + i, name, what, why, Mods.PRESETS[i].equals(preset));
-        }
-        presets.setOnCheckedChangeListener((grp, id) -> act(() -> { Mods.setPreset(g, Mods.PRESETS[id - 100]); saveGraphics(g); }));
-        page.addView(presets);
-        if (preset.equals("custom")) {
-            text(L.t("دقة التصيير الداخلية", "Internal rendering resolution"), 15, white);
-            RadioGroup res = new RadioGroup(this); // three to a row would need two groups: a list, as above
-            for (int i = 0; i < Mods.RESOLUTIONS.length; ++i)
-                radio(res, 200 + i, Mods.RESOLUTIONS[i] + "p", Mods.RESOLUTIONS[i].equals(Mods.resolution(g)))
-                    .setEnabled(Mods.resolutionProblem(this, Mods.RESOLUTIONS[i]) == null);
-            res.setOnCheckedChangeListener((grp, id) -> act(() -> { g.setProperty("render_res", Mods.RESOLUTIONS[id - 200]); saveGraphics(g); }));
-            res.setPadding(dp(18), 0, 0, 0);
-            page.addView(res);
-        }
-        if (Mods.limit(g) > 30) text(L.t("حدّا 45 و60 إطارًا يعملان دائمًا بدقة 480p. اختيار دقة من هنا يعيد حد 30.", "The 45 and 60 FPS limits always render at 480p. Choosing a resolution here goes back to 30."), 13, warn);
+        String now = Mods.resolution(g);
+        resolutionButtons(g, Mods.MAIN, now);
+        String why = Mods.resolutionProblem(this, now);
+        text(why == null ? resolutionWhat(now) : L.t("غير متاح: ", "Not available: ") + why, 13, why == null ? grey : warn).setPadding(0, dp(8), 0, dp(2));
+        if (Mods.limit(g) > 30) text(L.t("60 و45 إطارًا مع 180p و360p و480p. اختيار دقة أعلى يعيد حد 30.", "60 and 45 FPS go with 180p, 360p and 480p. A higher resolution goes back to 30."), 13, warn);
+        boolean rare = java.util.Arrays.asList(Mods.MORE).contains(now), on = rare || open.contains("more-res");
+        TextView more = text((on ? "▾  " : L.ar() ? "◂  " : "▸  ") + L.t("دقات أخرى", "More resolutions"), 13, accent);
+        more.setPadding(0, dp(8), 0, dp(8));
+        if (!rare) more.setOnClickListener(v -> toggle("more-res"));
+        if (on) resolutionButtons(g, Mods.MORE, now);
         details("graphics", () -> {
             text(L.t("الحالي: تصيير ", "Now: rendering ") + Mods.resolution(g) + L.t("p، ضبابية الحركة ", "p, motion blur ") + (Mods.motionBlur(g) ? L.t("تعمل", "on") : L.t("متوقفة", "off"))
                  + (Mods.fps60(g) ? L.t("، حد الإطارات 60 (يرتفع الحِمل والحرارة؛ عُد إلى الأداء للعب الطويل)", ", frame limit 60 (more load and heat; go back to Performance for long play)")
@@ -2545,6 +2530,49 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                  + L.t(".\nالإخراج: 1920×1080 حتى 1080p، و3840×2160 فوقها. طريقة وضعه على الشاشة في قسم العرض.\n", ".\nOutput: 1920×1080 up to 1080p, 3840×2160 above. How it is placed on the screen is under Display.\n")
                  + L.t("غير متاح في هذه النسخة: جودة الخامات، الظلال، تنعيم الحواف، الترشيح، وجودة المؤثرات (الأسباب في التقرير).", "Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report)."), 13, grey);
         });
+    }
+    /** One line on what a resolution is for. */
+    private static String resolutionWhat(String res) {
+        switch (res) {
+            case "180": return L.t("الأخف: صورة ضبابية جدًا، لأعلى سرعة وأقل حرارة", "Lightest: a very blurred picture, for the highest speed and the least heat");
+            case "360": return L.t("خفيفة: صورة ناعمة، ومناسبة لـ 60 إطارًا", "Light: a soft picture, good for 60 FPS");
+            case "480": return L.t("متوسطة: أوضح من 360p، وعند 60 إطارًا يعمل معالج الرسوم قرب حدّه", "Medium: clearer than 360p; at 60 FPS the GPU works near its limit");
+            case "720": return Mods.presetWhat("performance");
+            case "900": return Mods.presetWhat("efficient");
+            case "1440": return Mods.presetWhat("quality");
+            case "2160": return Mods.presetWhat("ultra");
+            default: return Mods.presetWhat("balanced");
+        }
+    }
+    /** The resolutions as a row of race buttons, the chosen one golden. Always from the lowest at the left, as the numbers read. */
+    private void resolutionButtons(Properties g, String[] all, String now) {
+        LinearLayout row = new LinearLayout(this);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = dp(8);
+        page.addView(row, rp);
+        for (String res : all) {
+            boolean on = res.equals(now), can = Mods.resolutionProblem(this, res) == null;
+            TextView b = new TextView(this);
+            b.setText(res + "p");
+            b.setTextSize(17);
+            Look.title(b);
+            b.setSingleLine();
+            b.setGravity(Gravity.CENTER);
+            b.setMinHeight(dp(52));
+            b.setPadding(dp(2), 0, dp(2), 0);
+            b.setTextColor(on ? Look.NIGHT : can ? white : grey);
+            if (on) b.setShadowLayer(0, 0, 0, 0);
+            b.setBackground(on ? Look.slant(this, 0xffffe45c, Look.GOLD, 0xfffff6c8, false) : Look.slant(this, can ? 0xff2f62d8 : Look.BUTTON_TOP, can ? 0xff16348f : Look.BUTTON, can ? 0xff7fa6ff : Look.STEEL, false));
+            b.setAlpha(on || can ? 1 : .55f);
+            b.setEnabled(can);
+            b.setSelected(on);
+            b.setContentDescription(res + "p" + (on ? " ✓" : ""));
+            b.setOnClickListener(v -> { if (steady() && !on) act(() -> { Mods.setResolution(g, res); saveGraphics(g); }); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (row.getChildCount() > 0) lp.setMarginStart(dp(2));
+            row.addView(b, lp);
+        }
     }
     /** A choice with its name in bold and, under it in grey, what it does or why it cannot be chosen. */
     private void choice(RadioGroup g, int id, String name, String what, String why, boolean on) {

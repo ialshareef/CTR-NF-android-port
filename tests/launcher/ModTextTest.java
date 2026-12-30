@@ -62,13 +62,13 @@ public class ModTextTest {
         check(Mods.resolution(g).equals("480") && !Mods.motionBlur(g) && Mods.fps60(g), "fps60 preset: 480p, no motion blur, 60 FPS");
         check(java.util.Arrays.asList(Mods.PRESETS).indexOf("fps60") == Mods.PRESETS.length - 2, "fps60 listed just before Custom");
         check(Mods.fps60Problem(true, null) == null, "fps60 on the USA edition with 480p: limit lifted");
-        check(Mods.fps60Problem(false, null) != null, "fps60 on the European edition: left out");
+        check(Mods.fps60Problem(false, null) == null, "fps60 on the European edition: from 1.5");
         check("no 480p file".equals(Mods.fps60Problem(true, "no 480p file")), "fps60 without the 480p file: left out, with the reason");
         g.setProperty("preset", "fps45");
         check(Mods.resolution(g).equals("480") && !Mods.motionBlur(g) && Mods.limit(g) == 45 && !Mods.fps60(g), "fps45 preset: 480p, no motion blur, 45 FPS");
         check(Mods.limitProblem(45, true, null) == null && Mods.limitProblem(45, false, null) == null, "45 FPS on both editions");
         check("no 480p file".equals(Mods.limitProblem(45, true, "no 480p file")) && Mods.limitProblem(30, false, "no 480p file") == null, "45 FPS needs the 480p file, 30 nothing");
-        check(Mods.limitProblem(60, false, null) != null && Mods.limitProblem(60, true, null) == null, "60 FPS as before");
+        check(Mods.limitProblem(60, false, null) == null && Mods.limitProblem(60, true, null) == null, "60 FPS on both editions");
         Mods.Plan plan = new Mods.Plan();
         plan.env.put("BB_VBLANK_HZ", "480"); // the fps60 mod, also on
         Mods.limit45(plan);
