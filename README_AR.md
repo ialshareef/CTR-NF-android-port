@@ -10,7 +10,7 @@
 [![معالج الرسوم Adreno 7xx](https://img.shields.io/badge/GPU-Adreno%207xx-BC0024)](docs/ar/INSTALLATION.md#المتطلبات)
 [![الترخيص GPL-2.0 أو أحدث](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
 
-**المستقرة:** [‎1.3.0‎](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.3.0) · **التجريبية:** [‎1.4.0-beta.4‎](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.0-beta.4)، وفيها اللعب الجماعي على شبكة
+**المستقرة:** [‎1.3.0‎](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.3.0) · **التجريبية:** [‎1.4.0-beta.5‎](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.0-beta.5)، وفيها اللعب الجماعي على شبكة
 Wi-Fi نفسها وعبر الإنترنت. هي نسخة اختبار وقد تظهر فيها أخطاء. [كل الإصدارات](https://github.com/ialshareef/CTR-NF-android-port/releases)
 
 **CTR port** تطبيق Android مفتوح المصدر يشغّل **نسختك أنت** من لعبة *Crash Team Racing Nitro-Fueled* لجهاز PS4 (الأمريكية
