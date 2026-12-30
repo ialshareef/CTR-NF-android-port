@@ -2551,15 +2551,22 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
         rp.topMargin = dp(8);
         page.addView(row, rp);
+        // As large as fits between the leaning sides, five in a row on a phone held upright too.
+        TextView probe = new TextView(this);
+        probe.setText("1080p");
+        probe.setTextSize(18);
+        Look.title(probe);
+        float wide = probe.getPaint().measureText("1080p"), one = (dp(getResources().getConfiguration().screenWidthDp - (wide() ? navOpen ? 180 : 56 : 0) - 68) - dp(2) * (all.length - 1f)) / all.length;
+        float size = probe.getTextSize() * Math.min(1, (one - Look.Slant.lean(dp(48), dp(1)) - dp(12)) / wide);
         for (String res : all) {
             boolean on = res.equals(now), can = Mods.resolutionProblem(this, res) == null;
             TextView b = new TextView(this);
             b.setText(res + "p");
-            b.setTextSize(17);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
             Look.title(b);
             b.setSingleLine();
             b.setGravity(Gravity.CENTER);
-            b.setMinHeight(dp(52));
+            b.setMinHeight(dp(48));
             b.setPadding(dp(2), 0, dp(2), 0);
             b.setTextColor(on ? Look.NIGHT : can ? white : grey);
             if (on) b.setShadowLayer(0, 0, 0, 0);

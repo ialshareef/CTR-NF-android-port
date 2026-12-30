@@ -356,7 +356,9 @@ final class Monitor {
         String rss = NA, pss = NA;
         String status = read("/proc/" + pid + "/status");
         if (status != null) for (String l : status.split("\n")) if (l.startsWith("VmRSS:")) rss = String.valueOf(Long.parseLong(l.replaceAll("[^0-9]", "")) / 1024);
-        if (sampleCount % 5 == 1) {
+        // Reading it holds the lock on the game's memory map for 50 to 150 ms, and the game stands still for as long: with one every five
+        // samples the recorder itself made a long frame every 5 seconds. Once in two minutes is enough for the memory's course.
+        if (sampleCount % 120 == 1) {
             String roll = read("/proc/" + pid + "/smaps_rollup");
             if (roll != null) for (String l : roll.split("\n")) if (l.startsWith("Pss:")) pss = String.valueOf(Long.parseLong(l.replaceAll("[^0-9]", "")) / 1024);
             if (!NA.equals(pss)) now.put("pss_mb", pss);
