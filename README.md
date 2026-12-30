@@ -8,7 +8,7 @@
 [![GPU: Adreno 7xx](https://img.shields.io/badge/GPU-Adreno%207xx-BC0024)](docs/en/INSTALLATION.md#requirements)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
 
-**Stable:** [1.4.0](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.0), with multiplayer on the same Wi-Fi, and over the internet as an experiment.
+**Stable:** [1.4.1](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.1), with multiplayer on the same Wi-Fi, and over the internet as an experiment.
 [All versions](https://github.com/ialshareef/CTR-NF-android-port/releases)
 
 **CTR port** is an open-source Android app that runs **your own PS4 copy** of *Crash Team Racing Nitro-Fueled* (USA or
@@ -47,7 +47,7 @@ and one touch button set up with two functions (✕ and □, switched with ⇄);
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | **USA** | CUSA13795 | 1.21 | **Supported** |
-| **Europe** | CUSA14876 | 1.21 | **Experimental:** fewer tests; no 60 FPS, but 45 FPS is offered |
+| **Europe** | CUSA14876 | 1.21 | **Supported** and tested, except 60 FPS |
 | Any other edition or version | | | Refused, with the reason shown |
 
 | Phone | Status |
@@ -93,7 +93,7 @@ the app's folder.
 |---|---|
 | 45 FPS | Both editions, opt-in (from 1.1.0), rendered at 480p. Cooler than 60, but still hot in long play; motion is even only with the phone's screen at 90 Hz |
 | 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable |
-| European edition | Runs, with fewer tests than the USA edition. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
+| European edition | Supported and tested on the same phone as the USA edition, without 60 FPS. *Unlock Everything* and motion blur off need 0.9.6-beta or newer |
 | 1440p | Very slow: 19 FPS in a race (European edition). 2160p is not available on the test phone: the game crashes at start |
 | Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
 | Other Turnip drivers | The [GPU Driver Manager](docs/en/DRIVER_INSTALLATION.md) (from 1.2.0) downloads them from six independent developers, or takes your own file. None was tried with the game here; the app goes back to the bundled driver if one fails |
