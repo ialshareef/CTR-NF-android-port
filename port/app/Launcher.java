@@ -957,6 +957,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         boolean look = broken > 0 || !g.ready() || !Drivers.fine(this, active) && !active.equals(Drivers.BUNDLED) || testProgress != null;
         playButton(g);
         if (look) playStatus(g);
+        adviseDriver(true);
         adviseGraphics();
         int pads = Gamepad.connected().size();
         String[] says = {null, L.ltr(brief(Drivers.title(this, active))), Mods.presetName(gr) + " · " + Mods.resolution(gr) + "p",
@@ -1154,6 +1155,26 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         PlayerName.set(app, name);
         Mods.store(appState(this), app);
         build();
+    }
+    private static final String DRIVER_KEPT = "driver_kept"; // the driver the player chose to keep when the tested one was named
+    /** Another driver than the one tested on this GPU is in use: the tested one is named, with one tap to take it. On the main menu
+     *  the player can keep the other one, and is then not told again until the driver changes; the driver page always says it. */
+    private void adviseDriver(boolean menu) {
+        if (!Drivers.betterBundled(this)) return;
+        String active = Drivers.active(this);
+        if (menu && active.equals(Mods.load(appState(this)).getProperty(DRIVER_KEPT))) return;
+        DriverMatch.Verdict v = Drivers.judge(this, active);
+        panel(() -> {
+            text(L.t("التعريف المفضل لهاتفك: ", "Preferred driver for your phone: ") + L.ltr(Drivers.title(this, Drivers.BUNDLED)), 16, white).setTypeface(Typeface.DEFAULT_BOLD);
+            text(L.t("اختُبرت به اللعبة في سباقات على معالج رسوم مثل معالجك. وأنت تستعمل الآن: ", "The game was tested with it in races on a GPU like yours. You are using: ") + L.ltr(brief(Drivers.title(this, active))), 13, grey);
+            text(v.why, 13, warn);
+            button(L.t("استعمل المفضل", "Use the preferred one"), v2 -> chooseDriver(Drivers.BUNDLED));
+            if (menu) button(L.t("أبقِ الحالي", "Keep the current one"), v2 -> act(io(() -> {
+                Properties app = Mods.load(appState(this));
+                app.setProperty(DRIVER_KEPT, active);
+                Mods.store(appState(this), app);
+                build(); })));
+        });
     }
     /** First use on an Adreno 7xx: Performance (720p) suggested, one tap to take it (GpuAdvice). */
     private void adviseGraphics() {
@@ -2676,6 +2697,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             if (offers == null && Drivers.deviceProblem(this) == null) ui.post(() -> { if (!isDestroyed()) findDrivers(false); });
         });
         if (fetching()) { driverFetch(); return; }
+        adviseDriver(false);
         panel(this::driver);
         panel(() -> shaderCache(game));
     }
@@ -2786,7 +2808,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             startActivityForResult(i, PICK_DRIVER);
         }).setEnabled(problem == null);
         if (problem != null) text(problem, 13, warn);
-        if (!active.equals(Drivers.BUNDLED) && bundled.level != DriverMatch.Level.UNSUPPORTED)
+        if (!active.equals(Drivers.BUNDLED) && bundled.level != DriverMatch.Level.UNSUPPORTED && !Drivers.betterBundled(this)) // else adviseDriver has the button
             button(L.t("العودة إلى التعريف المدمج", "Go back to the bundled driver"), v -> chooseDriver(Drivers.BUNDLED));
         text(L.t("يُطبَّق من التشغيل التالي. قد تتقطع أولى السباقات مع تعريف جديد حتى تُبنى ذاكرة Shaders الخاصة به، وتبقى ذاكرة التعريف السابق محفوظة.",
             "Used from the next start. The first races with a new driver may stutter until its own shader cache is built; the previous driver's cache is kept."), 12, grey);
@@ -2870,9 +2892,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void chooseDriver(String id) {
         if (id.equals(Drivers.active(this))) return;
         Runnable set = io(() -> { Drivers.setActive(this, id); build(); });
-        DriverMatch.Verdict v = Drivers.judge(this, Drivers.SYSTEM, null, null);
-        if (!id.equals(Drivers.SYSTEM) || v.level == DriverMatch.Level.RECOMMENDED) { act(set); return; }
-        new Popup(this).setTitle(L.t("استعادة تعريف النظام", "Restore System Driver")).setMessage(v.why + ".\n\n" + L.t("هل تستعمله مع ذلك؟ يمكنك العودة في أي وقت.", "Use it anyway? You can go back at any time."))
+        DriverMatch.Verdict v = Drivers.judge(this, id);
+        boolean own = id.equals(Drivers.SYSTEM);
+        if (own ? v.level == DriverMatch.Level.RECOMMENDED : v.level != DriverMatch.Level.SLOWER) { act(set); return; }
+        new Popup(this).setTitle(own ? L.t("استعادة تعريف النظام", "Restore System Driver") : L.ltr(brief(Drivers.title(this, id)))).setMessage(v.why + ".\n\n" + L.t("هل تستعمله مع ذلك؟ يمكنك العودة في أي وقت.", "Use it anyway? You can go back at any time."))
             .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> build()).setOnCancelListener(d -> build()).setPositiveButton(L.t("استعمله", "Use it"), (d, w) -> act(set)).show();
     }
     private void openPage(String url) {
@@ -2948,8 +2971,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         List<Drivers.Driver> have = Drivers.list(this);
         panel(() -> {
             driverGpu(phone, Drivers.judge(this, Drivers.BUNDLED, null, null));
-            text(L.t("تعريفات Turnip من مطورين مستقلين على GitHub، لا من هذا المشروع. الأحدث ليس الأفضل بالضرورة، ولم نقس أيًا منها.",
-                "Turnip drivers by independent developers on GitHub, not by this project. Newer is not always better, and we have measured none of them."), 12, grey);
+            text(L.t("تعريفات Turnip من مطورين مستقلين على GitHub، لا من هذا المشروع. الأحدث ليس الأفضل بالضرورة، ولم نقس معظمها.",
+                "Turnip drivers by independent developers on GitHub, not by this project. Newer is not always better, and we have not measured most of them."), 12, grey);
             if (problem != null) text(problem, 13, warn);
             driverSaid();
         });

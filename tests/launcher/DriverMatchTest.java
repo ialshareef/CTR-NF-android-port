@@ -23,7 +23,7 @@ public class DriverMatchTest {
         f.kind = "turnip"; f.mesa = mesa; f.minApi = minApi; f.gpus.addAll(Arrays.asList(gpus));
         return f;
     }
-    static Map<String, Boolean> tested;
+    static Map<String, DriverMatch.Level> tested;
     static void level(DriverMatch.Gpu g, DriverMatch.Facts f, String key, int api, DriverMatch.Level want, String why) {
         DriverMatch.Verdict v = DriverMatch.judge(g, f, key, api, tested);
         check(v.level == want && v.why.contains(why) && !v.label().isEmpty(), g.name + " / " + key + (f == null ? "" : f.mesa + f.gpus) + ": " + v.level + ", " + v.why);
@@ -110,8 +110,12 @@ public class DriverMatchTest {
         DriverMatch.Facts needs = facts("26.3.2", 0, 750);
         needs.needs.add("vendor.x.so");
         level(a750, needs, "", 36, no, "another phone");
-        tested.put("abc/750", false);
+        tested.put("abc/750", no);
         level(a750, newer, "abc", 36, no, "stopped");
+        DriverMatch.Pick t30 = DriverMatch.pick(picks, 750); // measured slower than the bundled one on this GPU, and only there
+        level(a750, catalog.get(t30.sha), t30.sha, 36, DriverMatch.Level.SLOWER, "Slower than the bundled driver");
+        check(DriverMatch.judge(a740, catalog.get(t30.sha), t30.sha, 36, tested).level.compareTo(DriverMatch.Level.SLOWER) < 0, "T30 is not called slower on another GPU");
+        try { DriverMatch.tested(new ByteArrayInputStream("x\t750\tgood\ty".getBytes())); check(false, "a bad result"); } catch (java.io.IOException e) { ++passed; }
         for (DriverMatch.Facts f : catalog.values()) for (DriverMatch.Gpu g : new DriverMatch.Gpu[] {mali, gpu("Samsung Xclipse 940", 0x144d)}) if (DriverMatch.judge(g, f, "", 36, tested).level != no) check(false, "an Adreno driver offered to " + g.name);
 
         // ---- what to begin with

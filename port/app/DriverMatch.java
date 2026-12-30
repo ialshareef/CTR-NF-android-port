@@ -148,12 +148,13 @@ final class DriverMatch {
         }
         return out;
     }
-    /** Where the game was really run: driver ("bundled 26.3.2", "system", or a library's SHA-256), GPU, works or fails. */
-    static Map<String, Boolean> tested(InputStream in) throws IOException {
-        Map<String, Boolean> out = new LinkedHashMap<>();
+    /** Where the game was really run: driver ("bundled 26.3.2", "system", or the SHA-256 of a library or its package), GPU, and what came of it. */
+    static Map<String, Level> tested(InputStream in) throws IOException {
+        Map<String, Level> out = new LinkedHashMap<>();
         for (String[] f : rows(in, 4)) {
-            if (!f[2].equals("works") && !f[2].equals("fails")) throw new IOException("row " + f[0]);
-            out.put(f[0] + "/" + Integer.parseInt(f[1]), f[2].equals("works"));
+            Level l = f[2].equals("works") ? Level.RECOMMENDED : f[2].equals("slow") ? Level.SLOWER : f[2].equals("fails") ? Level.UNSUPPORTED : null;
+            if (l == null) throw new IOException("row " + f[0]);
+            out.put(f[0] + "/" + Integer.parseInt(f[1]), l);
         }
         return out;
     }
@@ -181,7 +182,7 @@ final class DriverMatch {
     }
 
     // ---- the verdict ----
-    enum Level { RECOMMENDED, COMPATIBLE, EXPERIMENTAL, UNSUPPORTED }
+    enum Level { RECOMMENDED, COMPATIBLE, EXPERIMENTAL, SLOWER, UNSUPPORTED }
     static final class Verdict {
         final Level level;
         final String why;
@@ -191,17 +192,18 @@ final class DriverMatch {
                 case RECOMMENDED: return L.t("موصى به", "Recommended");
                 case COMPATIBLE: return L.t("متوافق، ولم يُختبر", "Compatible, not tested");
                 case EXPERIMENTAL: return L.t("تجريبي", "Experimental");
+                case SLOWER: return L.t("أبطأ", "Slower");
                 default: return L.t("غير مدعوم", "Not supported");
             }
         }
     }
 
     /** key: as in tested(); f null: nothing is known about the file yet. The first thing that speaks against it decides. */
-    static Verdict judge(Gpu g, Facts f, String key, int androidApi, Map<String, Boolean> tested) {
+    static Verdict judge(Gpu g, Facts f, String key, int androidApi, Map<String, Level> tested) {
         int adreno = g.adreno();
-        Boolean seen = adreno == 0 ? null : tested.get(key + "/" + adreno);
+        Level seen = adreno == 0 ? null : tested.get(key + "/" + adreno);
         if (key.equals(SYSTEM)) {
-            if (seen != null) return seen ? new Verdict(Level.RECOMMENDED, ran(adreno)) : new Verdict(Level.UNSUPPORTED, L.t("توقفت اللعبة معه في كل اختباراتنا على Adreno ", "The game stopped with it in all our tests on Adreno ") + adreno);
+            if (seen != null) return seen(seen, adreno);
             return new Verdict(Level.EXPERIMENTAL, L.t("تعريف هاتفك نفسه، ولم تُجرَّب اللعبة معه على هذا المعالج", "Your phone's own driver; the game was not tried with it on this GPU"));
         }
         if (f != null && (f.kind.equals(QUALCOMM_OWN) || !f.needs.isEmpty()))
@@ -209,7 +211,7 @@ final class DriverMatch {
         if (f != null && f.minApi > androidApi) return new Verdict(Level.UNSUPPORTED, L.t("يحتاج Android API ", "needs Android API ") + f.minApi + L.t("، وهذا الهاتف ", ", this phone has ") + androidApi);
         if (!g.known()) return new Verdict(Level.EXPERIMENTAL, L.t("لم يُعرف معالج الرسوم في هاتفك", "Your phone's GPU could not be identified"));
         if (!g.qualcomm()) return new Verdict(Level.UNSUPPORTED, L.t("لمعالجات Adreno فقط، ومعالج هاتفك ", "For Adreno GPUs only; your phone has ") + g.name);
-        if (seen != null) return seen ? new Verdict(Level.RECOMMENDED, ran(adreno)) : new Verdict(Level.UNSUPPORTED, L.t("توقفت اللعبة معه في كل اختباراتنا على Adreno ", "The game stopped with it in all our tests on Adreno ") + adreno);
+        if (seen != null) return seen(seen, adreno);
         if (f == null) return new Verdict(Level.EXPERIMENTAL, L.t("لم نفحص هذا الملف. يُفحص بعد التنزيل وقبل التثبيت", "We have not examined this file. It is examined after the download, before it is installed"));
         if (f.gpus.isEmpty() || adreno == 0) return new Verdict(Level.EXPERIMENTAL, L.t("لا يذكر المعالجات التي يدعمها", "It does not say which GPUs it supports"));
         if (!f.gpus.contains(adreno)) return new Verdict(Level.UNSUPPORTED, L.t("ليس في قائمة معالجاته Adreno ", "Its list of GPUs has no Adreno ") + adreno);
@@ -217,7 +219,11 @@ final class DriverMatch {
         return f.release() ? new Verdict(Level.COMPATIBLE, lists) : new Verdict(Level.EXPERIMENTAL, lists + L.t("، وهو من نسخة Mesa غير نهائية", ", and it is from an unfinished Mesa version"));
     }
     static final String SYSTEM = "system";
-    private static String ran(int adreno) { return L.t("اختُبر في سباقات على Adreno ", "Tested in races on Adreno ") + adreno; }
+    private static Verdict seen(Level l, int adreno) {
+        return new Verdict(l, (l == Level.RECOMMENDED ? L.t("اختُبر في سباقات على Adreno ", "Tested in races on Adreno ")
+            : l == Level.SLOWER ? L.t("أبطأ من التعريف المدمج في الأماكن المزدحمة، قيس على Adreno ", "Slower than the bundled driver in crowded places, measured on Adreno ")
+            : L.t("توقفت اللعبة معه في كل اختباراتنا على Adreno ", "The game stopped with it in all our tests on Adreno ")) + adreno);
+    }
 
     /** The driver to begin with: what the app carries wherever it knows the GPU; else the best-placed package for it, else (-1) the
      *  phone's own. Among equals the order of the list decides (the registry's), never the date or the version number.

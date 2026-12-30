@@ -105,7 +105,7 @@ final class Drivers {
     // ---- what fits this phone ----
     private static List<DriverMatch.Source> sources;
     private static java.util.Map<String, DriverMatch.Facts> catalog;
-    private static java.util.Map<String, Boolean> tested;
+    private static java.util.Map<String, DriverMatch.Level> tested;
     private static List<DriverMatch.Pick> picks;
     private static synchronized void lists(Context c) throws Exception {
         if (tested != null) return;
@@ -182,18 +182,29 @@ final class Drivers {
         }
         return DriverMatch.judge(g, f, sha == null ? "" : sha, Build.VERSION.SDK_INT, tested);
     }
-    static DriverMatch.Verdict judge(Context c, Driver d) { return judge(c, d.id, d.facts, d.sha); }
+    static DriverMatch.Verdict judge(Context c, Driver d) { // a measured one is known by its library or by the package it came in
+        DriverMatch.Verdict v = judge(c, d.id, d.facts, d.packageSha);
+        return v.level == DriverMatch.Level.SLOWER ? v : judge(c, d.id, d.facts, d.sha);
+    }
+    static DriverMatch.Verdict judge(Context c, String id) {
+        Driver d = id.equals(BUNDLED) || id.equals(SYSTEM) ? null : get(c, id);
+        return d == null ? judge(c, id, null, null) : judge(c, d);
+    }
+    /** Whether another driver is in use although the bundled one was tried in races on this very GPU and has not failed here. */
+    static boolean betterBundled(Context c) {
+        return !active(c).equals(BUNDLED) && phone(c) != null && fine(c, BUNDLED) && judge(c, BUNDLED, null, null).level == DriverMatch.Level.RECOMMENDED;
+    }
     static DriverMatch.Verdict judge(Context c, DriverSources.Offer o) {
         DriverMatch.Facts f = facts(c, o);
-        return judge(c, "", f, null);
+        return judge(c, "", f, o.sha);
     }
-    /** The package to download that is suggested for this phone's GPU, or null: not an Adreno, not known, or it does not fit. */
+    /** The package to download that is suggested for this phone's GPU, or null: not an Adreno, not known, it does not fit, or it was measured slower than the bundled one. */
     static DriverSources.Offer pick(Context c) {
         try { lists(c); } catch (Exception e) { return null; }
         Phone x = phone(c);
         DriverMatch.Pick p = x == null || !x.gpu.qualcomm() ? null : DriverMatch.pick(picks, x.gpu.adreno());
         DriverSources.Offer o = p == null ? null : DriverSources.of(p, sources);
-        return o == null || judge(c, o).level == DriverMatch.Level.UNSUPPORTED ? null : o;
+        return o == null || judge(c, o).level.compareTo(DriverMatch.Level.SLOWER) >= 0 ? null : o;
     }
     /** What the catalogue holds about a package, or null. */
     static DriverMatch.Facts facts(Context c, DriverSources.Offer o) { try { lists(c); } catch (Exception e) { return null; } return catalog.get(o.sha); }
