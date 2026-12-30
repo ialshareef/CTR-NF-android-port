@@ -2,6 +2,20 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.1 (2026-12-30)
+
+It installs over 1.4.0 and earlier versions; settings, saves, mods, touch layouts and game setup are kept. The part that runs the game is the same as in 1.4.0.
+
+- **The preferred graphics driver is named.** When a driver that was measured slower on your GPU, or one we did not try on it, is in use, the main menu and the drivers page say which
+  one we recommend, and one tap takes it. You can also keep yours. So far this is for the Adreno 750, the only GPU we tested. On the test phone Mr. Purple's Turnip T30 held about 20 FPS in a heavy scene of the European game and the bundled driver 30.
+- **European edition:** the app and the guides now call it supported and tested, like the USA one. 60 FPS stays for the USA edition only.
+- **Arabic main menu:** it stood at the wrong side for a moment when it opened. It is in its place from the first picture.
+
+**Measured on the USA edition** ([details](../../analysis/USA_PACING_AND_HEAT_20261230.md)): **Frame pacing** on the Graphics page makes the picture more even and does not warm the phone more. 480p at
+30 FPS (**Custom**) uses about 1.5 W less than 720p in a heavy scene, with a softer picture.
+
+**Not tested:** a whole race to the finish, long sessions, rooms with this version or together with 1.4.0, and other phones.
+
 ## 1.4.0 (2026-12-30)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.3.0, the 1.4.0 betas and earlier versions; settings, saves, mods, touch layouts and game setup
