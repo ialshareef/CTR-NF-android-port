@@ -8,8 +8,8 @@
 [![GPU: Adreno 7xx](https://img.shields.io/badge/GPU-Adreno%207xx-BC0024)](docs/en/INSTALLATION.md#requirements)
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
 
-**Stable:** [1.3.0](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.3.0) · **Beta:** [1.4.0-beta.5](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.0-beta.5), with multiplayer on the same Wi-Fi
-and over the internet. It is a test version and may have faults. [All versions](https://github.com/ialshareef/CTR-NF-android-port/releases)
+**Stable:** [1.4.0](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.0), with multiplayer on the same Wi-Fi, and over the internet as an experiment.
+[All versions](https://github.com/ialshareef/CTR-NF-android-port/releases)
 
 **CTR port** is an open-source Android app that runs **your own PS4 copy** of *Crash Team Racing Nitro-Fueled* (USA or
 Europe, version 1.21) on Snapdragon phones. It is made for this one game; it is not a general PS4 emulator.
