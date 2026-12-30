@@ -5,7 +5,7 @@
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | USA | **CUSA13795** | **1.21** (update merged) | **Supported and tested** on Android |
-| Europe | **CUSA14876** | 1.21 | **Supported and tested** on Android, except 60 FPS |
+| Europe | **CUSA14876** | 1.21 | **Supported and tested** on Android |
 | Any | any | other than 1.21 | Refused, with the reason shown |
 
 ## How the region is detected
@@ -28,7 +28,7 @@ title ID in `param.sfo`.
 | Motion blur off | available | from 0.9.6-beta (0.9.5-beta and earlier leave blur on) |
 | Mods | available (`mods/`) | from 0.9.6-beta: *Unlock Everything*, made from **your own** European executable (`mods-CUSA14876/`). A mod made for one edition is always refused on the other |
 | 45 FPS (from 1.1.0) | experimental, opt-in: 7 test races without a GPU error | experimental, opt-in: 3 test races without a GPU error |
-| 60 FPS | experimental, opt-in | **not available**: 3 of 17 test sessions stopped with a GPU error, one of them with the picture fix of 1.2.1. The USA edition runs the same code and may do the same; 10 test races there did not |
+| 60 FPS | experimental, opt-in | experimental, opt-in, from 1.5.0. In earlier tests at 480p 3 of 17 sessions stopped with a GPU error; it did not come back in the short sessions of 1.5.0 at 180p, 360p and 480p, but they are too few to call it gone. It may happen on the USA edition too |
 | Saves | `savedata/1/CUSA13795/` | `savedata/1/CUSA14876/`, kept separate, never converted |
 | Trophies | `trophies/CUSA13795/` | `trophies/CUSA14876/` |
 | Boot files | made on the phone from the USA copy (from 1.1.0) | made on the phone from the **European** copy (from 1.1.0) |

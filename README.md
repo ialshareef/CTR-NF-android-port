@@ -44,7 +44,7 @@ and one touch button set up with two functions (✕ and □, switched with ⇄);
 | Edition | Title ID | Version | Status |
 |---|---|---|---|
 | **USA** | CUSA13795 | 1.21 | **Supported** and tested |
-| **Europe** | CUSA14876 | 1.21 | **Supported** and tested, except 60 FPS |
+| **Europe** | CUSA14876 | 1.21 | **Supported** and tested |
 | Any other edition or version | | | Refused, with the reason shown |
 
 | Phone | Status |
@@ -88,8 +88,8 @@ the app's folder.
 
 | Feature | What to know |
 |---|---|
-| 45 FPS | Both editions, opt-in (from 1.1.0), rendered at 480p. Cooler than 60, but still hot in long play; motion is even only with the phone's screen at 90 Hz |
-| 60 FPS | USA edition only, opt-in, rendered at 480p, for short sessions: it heats the phone quickly, and is not proven stable. On the European edition the game stopped with a GPU error in 3 of 17 test sessions |
+| 45 FPS | Both editions, opt-in (from 1.1.0), at 180p to 480p. Cooler than 60, but still hot in long play; motion is even only with the phone's screen at 90 Hz |
+| 60 FPS | Both editions (Europe from 1.5.0), opt-in, at 180p to 480p, for short sessions: it heats the phone quickly, and is not proven stable. In earlier tests at 480p the European edition stopped with a GPU error in 3 of 17 sessions |
 | 1440p | Very slow: 19 FPS in a race (European edition). 2160p is not available on the test phone: the game crashes at start |
 | Bluetooth and USB gamepads | Detection, button test and remapping are built in, but tested only with simulated input, not with a real controller |
 | Other Turnip drivers | The [GPU Driver Manager](docs/en/DRIVER_INSTALLATION.md) (from 1.2.0) downloads them from six independent developers, or takes your own file. None was tried with the game here; the app goes back to the bundled driver if one fails |
