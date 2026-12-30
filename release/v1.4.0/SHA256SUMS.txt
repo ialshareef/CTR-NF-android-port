@@ -1,0 +1,2 @@
+5ad5adfd55bdf83c2a733ae0c6eb87c0ccbcb61328059f94e22db8bc1e984a67  CTR-NF-Android-1.4.0.apk
+c27722efcb81d830fa04627c902115a18c810ac712b039da6a05799c1eb9d1b2  CTR-NF-Android-1.4.0-source.tar.xz
