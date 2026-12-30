@@ -169,6 +169,12 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private boolean onGamepad() { return current.equals("controls") && controlsTab.equals("gamepad"); }
 
     private int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
+    /** Padding from where the chosen language starts reading. Not setPaddingRelative: before a view is on the screen Android can settle the
+     *  sides too early, as left to right, and in Arabic the main menu then stood beside its panel until the page was next built. */
+    static void pad(View v, int start, int top, int end, int bottom) {
+        boolean rtl = L.direction() == View.LAYOUT_DIRECTION_RTL;
+        v.setPadding(rtl ? end : start, top, rtl ? start : end, bottom);
+    }
     /** A rail beside the page on screens 600 dp wide or more (landscape phones, tablets); a drawer otherwise. */
     private boolean wide() { return getResources().getConfiguration().screenWidthDp >= 600; }
     static GradientDrawable round(int color, float radius) {
@@ -226,7 +232,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         row.addView(column, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPaddingRelative(dp(railed ? 8 : 18), 0, dp(16), 0);
+        pad(bar, dp(railed ? 8 : 18), 0, dp(16), 0);
         bar.setMinimumHeight(dp(48));
         TextView drawer = new TextView(this);
         drawer.setText("☰");
@@ -285,7 +291,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(18), dp(4), dp(18), dp(40));
-        if (menu && wide) page.setPaddingRelative(dp(getResources().getConfiguration().screenWidthDp * .545f), 0, dp(12), dp(24)); // on the blue panel, beside the track
+        if (menu && wide) pad(page, dp(getResources().getConfiguration().screenWidthDp * .545f), 0, dp(12), dp(24)); // on the blue panel, beside the track
         scroll.addView(page);
         column.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (menu) {
@@ -678,7 +684,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         r.addView(dot);
         TextView l = new Words(this);
         l.setText(label);
-        l.setPaddingRelative(dp(9), 0, dp(4), 0); // a second line starts under the first, not under the dot
+        pad(l, dp(9), 0, dp(4), 0); // a second line starts under the first, not under the dot
         l.setTextColor(grey);
         l.setTextSize(13);
         r.addView(l, new LinearLayout.LayoutParams(dp(L.ar() ? 118 : L.code().equals("en") ? 140 : 150), -2)); // longer names wrap, never clip
@@ -1097,7 +1103,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             n.setTypeface(Typeface.DEFAULT_BOLD);
             n.setPadding(0, 0, 0, 0);
             page = row;
-            text(L.t("تغيير…", "Change…"), 14, accent).setPaddingRelative(dp(12), dp(5), 0, dp(5));
+            pad(text(L.t("تغيير…", "Change…"), 14, accent), dp(12), dp(5), 0, dp(5));
             page = outer;
             page.addView(row);
         });
