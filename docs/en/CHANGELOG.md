@@ -2,6 +2,31 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.4.0 (2026-12-30)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.3.0, the 1.4.0 betas and earlier versions; settings, saves, mods, touch layouts and game setup
+are kept. Going back to an older version means uninstalling, so export your saves first. It holds everything from the five 1.4.0 betas. What is new since 1.3.0:
+
+- **Multiplayer on the same Wi-Fi:** race friends, each on their own phone. One opens a room, the others scan its code. No internet, no account and no other app. Rooms
+  have a save of their own. **Two phones with each other were not tried yet,** only one phone with a computer. [Guide](WIFI_MULTIPLAYER.md).
+- **Internet rooms and a public server (experiment):** with a room code, or with whoever is online. **The players of a room can learn each other's IP address;** on the
+  public server these are strangers. Tried in one home only. [Guide](INTERNET_ROOMS.md).
+- **Steer by tilting the phone,** in races, with three sensitivities and an **Auto-drive** button. Off until you turn it on under **Controls → Touch controls**.
+- **Driving view and a clean screen:** few buttons in a race, only the useful ones in menus and scenes, none while the game loads. Touch the screen to see the buttons for
+  four seconds. Racing icons on the buttons; the plain look can be chosen instead. The left stick's first place moved to the right, off the racers' pictures.
+- **Game language:** the game's texts and voices can have another language than the app (**Settings → Game language**), among those your edition has.
+- **Added tracks on the European game** find the files they expect from the USA game in your own copy. A load that will not finish says so and names the mod.
+- **Choose each reading over the game:** FPS, ping and the state of the connection, temperatures, memory. Swipe in from the right edge for each player's ping.
+- **The part that runs the game now stands on OCTR 0.9.14.** In short races the speed was the same as before (30 FPS).
+- **New permissions,** used only for rooms: the camera (to read the code), notifications, Wi-Fi state, and a background service that keeps a room open.
+
+**Corrected since 1.4.0-beta.5:** after leaving a battle, the menus showed the driving buttons, without the arrows, until the next choice.
+
+**Not tested:** two phones in one room, rooms between two homes, a whole race to the finish with this version, the results screen with the new buttons, the Calm and Fast tilt
+sensitivities, the USA edition's races with this version, long sessions, and other phones.
+
+**Known:** if two separate lobbies open in one room, they do not merge. One of the players leaves and searches again. In a room everybody needs the same version.
+
 ## 1.4.0-beta.5 (2026-12-30)
 
 **This is a beta.** It installs over 1.4.0-beta.4 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export

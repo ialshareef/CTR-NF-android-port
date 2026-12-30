@@ -67,7 +67,7 @@ N/A means that sensor cannot be read on your device: nothing is guessed. FPS als
 comes back once about a second of new frames has been counted. While the game starts it shows "…". Limits come from your own phone's thermal
 trip points, so they differ between devices. Tap the chips for the exact limits.
 
-**Choose what you see** (from 1.4.0-beta.3): **Graphics → Readings over the game (overlay)** has one switch for everything and one for each reading. While
+**Choose what you see** (from 1.4.0): **Graphics → Readings over the game (overlay)** has one switch for everything and one for each reading. While
 playing: quick settings → **Choose the readings**; that works at once. In an [internet room](INTERNET_ROOMS.md#the-ping) the ping and the state of the
 connection are there too.
 

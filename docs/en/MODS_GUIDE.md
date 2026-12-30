@@ -50,7 +50,7 @@ Good to know:
 - A mod without a `mod.json` is shown by its file's name. The app cannot tell what it does.
 - Large mods need room: the app asks for three times the file's size (six times for a RAR), and 200 MB more.
 - A mod is for one edition: a USA mod is refused on the European game. A mod that holds only game archives names no edition; the app says so.
-- **Tracks on the European game (from 1.4.0-beta.1):** files a track expects from the USA game are taken from your own game. This needs about 210 MB, removed
+- **Tracks on the European game (from 1.4.0):** files a track expects from the USA game are taken from your own game. This needs about 210 MB, removed
   again when no mod needs it. On a phone this was tried with one track only, Neo Bowser City 1.3.1, and not in a whole race.
 - **Tracks locked for OCTR's PC version** are refused: only that program can open them. Ask the author for an unlocked copy.
 - The project ships none of these mods. Their authors' licences apply.
@@ -87,7 +87,7 @@ A mod that changes progress, for example *unlock everything*, plays on its own s
 
 ## Troubleshooting
 
-- *This will not finish loading* (from 1.4.0-beta.1): the game could not load a file, usually one the mod lacks; the message names both. **Exit Game**, then
+- *This will not finish loading* (from 1.4.0): the game could not load a file, usually one the mod lacks; the message names both. **Exit Game**, then
   turn the mod off or try another version of it. Your game files and save are unchanged.
 - *Refused: made for another executable*: your `eboot.bin` is not the one the mod was made for. Rebuild the package
   from your own files.

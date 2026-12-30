@@ -193,6 +193,14 @@ int main(int argc, char **argv) {
         AT(g.frame, 0x28, uint8_t) = 1; LOOKS(30); check(runtime_race_state_screen() == MENU, "its pause menu", s);
         AT(g.kart_slot, 0x10, void *) = NULL; LOOKS(30); check(runtime_race_state_screen() == LOADING, "the kart is not there yet", s);
     }
+    /* after leaving a battle its mode stays: the menus (no kart) and the character page (one stands there) have no race clock, a battle has.
+       Seen on the phone; the hub has none either, but the game takes its mode back when it is left */
+    for (int mode = 9; mode <= 13; ++mode) {
+        build(1); AT(g.game, 0xd4c, int32_t) = mode; AT(g.clock, 0, void *) = NULL; LOOKS(30); check(runtime_race_state_screen() == MENU, "the character page after it", "battle");
+        AT(g.kart_slot, 0x10, void *) = NULL; LOOKS(30); check(runtime_race_state_screen() == MENU, "the menus after it", "battle");
+        build(1); AT(g.game, 0xd4c, int32_t) = mode; AT(g.timer, 0x14, uint8_t) = 0; LOOKS(30); check(runtime_race_state_screen() == PLAY, "its countdown", "battle");
+    }
+    build(1); hub(); AT(g.clock, 0, void *) = NULL; LOOKS(30); check(runtime_race_state_screen() == PLAY, "has no clock", "hub");
     /* the game's cutscenes: before a race (the flight over the track), in the hub; not while paused, nor behind the results */
     void *manager = NULL, *scene = NULL;
     #define PLAYS(flyby) do { manager = make(0x120); scene = make(0x40); AT(scene, 0x30, uint8_t) = (flyby); AT(manager, 0xa0, void *) = scene; AT(image, 0x2ab67f0, void *) = manager; } while (0)

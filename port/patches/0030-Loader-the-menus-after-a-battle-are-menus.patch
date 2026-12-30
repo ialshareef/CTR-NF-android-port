@@ -1,0 +1,38 @@
+From 543f222df3af3bea864dd9903ae641f14e17970b Mon Sep 17 00:00:00 2001
+From: work <work@localhost>
+Date: Wed, 30 Dec 2026 03:41:56 +0300
+Subject: [PATCH] Loader: the menus after a battle are menus
+
+The game keeps a battle's mode after it is left, until the next choice. A battle has a race clock, its menus have none.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/runtime_race_state.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/runtime_race_state.c b/src/runtime_race_state.c
+index 3cfb245..5608379 100755
+--- a/src/runtime_race_state.c
++++ b/src/runtime_race_state.c
+@@ -19,7 +19,8 @@
+  *                      flight over the track before a race is one too): the triangle skips it, nothing else is of use;
+  *   "Screen: loading"  no level's world, or one that is being filled (paused, the player's kart not there yet);
+  *   "Screen: menu"     where the sticks do nothing: no race mode at all (the title, the main menu and its pages); a pause,
+- *                      also in the hub and in a battle; a race mode without a race clock (character and track selection);
++ *                      also in the hub and in a battle; a race or battle mode without a race clock (character and track
++ *                      selection; and every menu after a battle, whose mode the game keeps until the next choice);
+  *                      and after the finish line, also while the podium's scene plays behind the results;
+  *   "Screen: play"     everything else, and whatever cannot be told.
+  * One of the first three must be so for a while (SCREEN_LOOKS and SCREEN_MS), for a read that failed once is none, and between
+@@ -162,7 +163,7 @@ static int a_screen(const char *why) {
+         const uintptr_t timer = no_clock ? 0 : clock_timer(w);
+         if ((no_clock || (timer && byte(timer + 0x14) == 0)) && !(first && object_of(first + 0x10))) return LOADING;
+     }
+-    if (mode == 0 || paused) return MENU;
++    if (mode == 0 || paused || (mode >= 9 && mode <= 13 && !clock_timer(w))) return MENU;
+     return !strcmp(why, "no race clock") ? MENU : PLAY;
+ }
+ static void tell_screen(int now) {
+-- 
+2.43.0
+

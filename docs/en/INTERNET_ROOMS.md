@@ -3,7 +3,7 @@
 **English** · [العربية](../ar/INTERNET_ROOMS.md)
 
 Race friends who are somewhere else, each on their own phone. One opens an internet room and sends its code; the others paste it. No account and no other
-app is needed. From **1.4.0-beta.3**.
+app is needed. From **1.4.0**.
 
 > **This is an experiment.** It was tried with one phone and one computer **in the same home** only, never between two homes. That is what we need you for.
 > Friends in the same place: [Multiplayer on the same Wi-Fi](WIFI_MULTIPLAYER.md) needs no internet.

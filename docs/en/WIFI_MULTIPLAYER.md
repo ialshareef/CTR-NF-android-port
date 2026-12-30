@@ -3,12 +3,12 @@
 **English** · [العربية](../ar/WIFI_MULTIPLAYER.md)
 
 Race friends in the same place, each on their own phone. One phone opens a room and the others scan its code. It needs no
-internet, no account and no public server. From **1.4.0-beta.2**, where the menu calls it "Wi-Fi race"; since 1.4.0-beta.3 it is **Multiplayer**.
+internet, no account and no public server. From **1.4.0**, under **Multiplayer**.
 
-> **This is a first test.** What was tried, and what was not, is listed below. Please [tell us how it went](#send-us-your-notes).
+> **This is still young.** It was tried with one phone and one computer, not yet with two phones. What was tried, and what was not, is listed below. Please [tell us how it went](#send-us-your-notes).
 
 ## What you need
-- **The same app version** (1.4.0-beta.2 or later) on every Android phone.
+- **The same app version** on every Android phone. A beta together with 1.4.0 was not tried.
 - **Your own copy of the game on each phone**, update 1.21, all of the **same region**: all USA (CUSA13795) or all Europe (CUSA14876).
 - **The same Wi-Fi**, or the hotspot of one of the phones. Guest networks often keep devices apart; those do not work.
 - Up to 8 players fit in a room. Only 2 were ever tried.
@@ -27,13 +27,12 @@ internet, no account and no public server. From **1.4.0-beta.2**, where the menu
 
 The first time, the game may show its own agreements and an empty save: a room has a save of its own.
 
-**Matchmaking works too** (from 1.4.0-beta.3): everyone in the room chooses **Online → Matchmaking → Go to Lobby → Confirm** and meets in one lobby.
-In 1.4.0-beta.2 only Private Match works.
+**Matchmaking works too**: everyone in the room chooses **Online → Matchmaking → Go to Lobby → Confirm** and meets in one lobby.
 
-**With a computer in the room** (from 1.4.0-beta.4): OCTR's PC version has tracks of its own that no phone has. If one of them is chosen, the phone goes back to its lobby, without a message.
+**With a computer in the room**: OCTR's PC version has tracks of its own that no phone has. If one of them is chosen, the phone goes back to its lobby, without a message.
 Meet again and take another track. If nobody finds you in Matchmaking, leave it and search again: two lobbies in one room do not merge.
 
-**The ping** (from 1.4.0-beta.3) stands next to the FPS. For everyone's ping by name swipe in from the right edge; the list also appears for some seconds when a
+**The ping** stands next to the FPS. For everyone's ping by name swipe in from the right edge; the list also appears for some seconds when a
 player joins, and on the room page. The host measures it: guests see their own way to the host, and how
 the other guests reach the host. Turn it off under **Graphics → Readings over the game (overlay)**.
 
@@ -72,10 +71,13 @@ this tried the connection, not the driving.
 **In a test build of 1.4.0-beta.4, European edition:** the computer waited in Matchmaking until the phone opened the lobby, and a race began on both. When the computer chose
 a track that only the PC version has, the phone went back to its lobby and nothing crashed.
 
+**In 1.4.0-beta.5, European edition, the phone as the host:** a computer joined by Wi-Fi, both met through Matchmaking at once, and they raced on Mystery Caves for more
+than four minutes without a break, at about 30 FPS. The race was ended before its finish.
+
 **Not tried:** two phones with each other, more than two players, a phone's hotspot, a phone call, other phones, cups, battles, and long sessions.
 
 ## Next: play over the internet
-An experiment with it is in 1.4.0-beta.3: [Race over the internet](INTERNET_ROOMS.md). The rest is a plan, **not a promise, and has no date**.
+An experiment with it is in 1.4.0: [Race over the internet](INTERNET_ROOMS.md). The rest is a plan, **not a promise, and has no date**.
 1. **Now:** make races on the same Wi-Fi dependable with your reports, first of all between two phones.
 2. **Then:** more players, other modes, and coming back after a lost connection.
 3. **Internet rooms:** dependable between two homes, with a low ping, on a small service of our own. We have also asked one community project for
