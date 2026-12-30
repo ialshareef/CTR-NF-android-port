@@ -1165,7 +1165,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (menu && active.equals(Mods.load(appState(this)).getProperty(DRIVER_KEPT))) return;
         DriverMatch.Verdict v = Drivers.judge(this, active);
         panel(() -> {
-            text(L.t("التعريف المفضل لهاتفك: ", "Preferred driver for your phone: ") + L.ltr(Drivers.title(this, Drivers.BUNDLED)), 16, white).setTypeface(Typeface.DEFAULT_BOLD);
+            text(L.t("التعريف المفضل لهاتفك: ", "Preferred driver for your phone: ") + Drivers.title(this, Drivers.BUNDLED), 16, white).setTypeface(Typeface.DEFAULT_BOLD);
             text(L.t("اختُبرت به اللعبة في سباقات على معالج رسوم مثل معالجك. وأنت تستعمل الآن: ", "The game was tested with it in races on a GPU like yours. You are using: ") + L.ltr(brief(Drivers.title(this, active))), 13, grey);
             text(v.why, 13, warn);
             button(L.t("استعمل المفضل", "Use the preferred one"), v2 -> chooseDriver(Drivers.BUNDLED));
