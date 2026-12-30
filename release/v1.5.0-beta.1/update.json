@@ -1,0 +1,10 @@
+{
+  "versionCode": 79,
+  "versionName": "1.5.0-beta.1",
+  "channel": "beta",
+  "apk": "CTR-NF-Android-1.5.0-beta.1.apk",
+  "sha256": "aa5f9595c35f1b6ed7f07eb39569d558e6ad9ce5dcc48df9146fa685e82fcb8a",
+  "size": 10981558,
+  "minSdk": 30,
+  "notes": "https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.5.0-beta.1"
+}
