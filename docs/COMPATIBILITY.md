@@ -22,6 +22,7 @@ start. A row describes one person's phone, driver and settings; another phone of
 | Setting | Measured in races | Advice |
 |---|---|---|
 | Performance, 720p | 30.0 FPS (USA), 29.9 (Europe) | Best choice for long sessions |
+| Custom, 480p without motion blur, 30 FPS | 30.0 FPS (USA) | The coolest: in a heavy scene about 1.5 W less than 720p and about 1 °C cooler after four minutes. Softer picture |
 | Saver, 900p upscaled to 1080p | 28.9 FPS (Europe) | Sharper; dips when the phone is warm |
 | 1080p | Close to 30 FPS, but under 29 in about 15% of the seconds of a 20-minute run (USA) | Warms the phone by about 2 °C per minute |
 | 45 FPS option, 480p, both editions | 44.5–44.9 FPS for up to 9 minutes | Experimental: about 50 °C at the surface after 9 minutes; set the screen to 90 Hz |
