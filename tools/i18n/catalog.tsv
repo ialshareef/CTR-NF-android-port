@@ -124,11 +124,11 @@
 ; this phone has 	label	Updater.java:207
 ? Saves are not touched.	label	Launcher.java:2008
 ? The current one is backed up first.	label	Launcher.java:2180
-A computer asks to join	label	WifiActivity.java:154
+A computer asks to join	label	MainActivity.java:193 WifiActivity.java:154
 A copy is not normally needed: the game runs from its folder. An internal copy takes about 23 GB more, in files/	text	Launcher.java:1650
 A copy off the phone	label	Launcher.java:2192
 A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed. 	text	Launcher.java:2864
-A file it needs is missing: 	label	MainActivity.java:465
+A file it needs is missing: 	label	MainActivity.java:509
 A file not in the manifest: 	label	SaveBackup.java:250
 A ratio other than 16:9 changes the picture's shape (stretched or squeezed), because the game always draws 16:9.	text	Launcher.java:2688
 Accept	label	QuickPanel.java:217
@@ -151,7 +151,7 @@ All	label	Launcher.java:3549
 All buttons	label	Controls.java:224
 All releases	label	Launcher.java:3038
 All the game files are ready. You can make them again if you think they are damaged: if they come out identical nothing changes, otherwise the old ones are kept aside.	text	Launcher.java:1831
-Allow	label	WifiActivity.java:155
+Allow	label	MainActivity.java:187 MainActivity.java:486 WifiActivity.java:155
 Allow installing the update	label	Launcher.java:916
 Already exists: 	label	SaveBackup.java:412
 Also writes a measurement session to 	label	Launcher.java:2647
@@ -170,7 +170,7 @@ Any computer on this Wi-Fi joins without asking you, even without the room's cod
 Any computer with the room's code joins without asking you.	text	WifiActivity.java:535
 App version: 	label	Launcher.java:2321 Launcher.java:3223
 Appear offline to friends	label	QuickPanel.java:243
-Are you sure you want to exit the game? Any save in progress is finished first.	text	MainActivity.java:475
+Are you sure you want to exit the game? Any save in progress is finished first.	text	MainActivity.java:519
 Ask me first	label	WifiActivity.java:161
 Asked to be your friend	label	QuickPanel.java:240
 Asks GitHub for the newest release of 	label	Launcher.java:832
@@ -281,7 +281,7 @@ Connected gamepads	label	Launcher.java:2057
 Connecting to the server… Open online play in the game's own menu first.	text	QuickPanel.java:210
 Connection (in rooms)	label	Readings.java:17
 Connection type: direct or relay	label	Readings.java:31
-Continue	label	MainActivity.java:442
+Continue	label	MainActivity.java:483
 Continue Editing	label	ControlsEditor.java:95 ControlsEditor.java:101
 Continue the copy	label	Launcher.java:1618
 Controls	label	Launcher.java:55 Launcher.java:57 Launcher.java:1214
@@ -291,7 +291,7 @@ Copied. Send it only to those you want in your room.	text	WifiActivity.java:520
 Copy crash log (crash.txt)	label	Launcher.java:1961
 Copy inside the app: files/	label	Launcher.java:1573
 Copy last run (game.log)	label	Launcher.java:1958
-Copy log	label	MainActivity.java:559
+Copy log	label	MainActivity.java:603
 Copy previous run (game.log.old)	label	Launcher.java:1959
 Copy stopped. Press Continue to finish it later.	text	Importer.java:176 Importer.java:197
 Copy the code	label	WifiActivity.java:514
@@ -301,7 +301,7 @@ Copying: 	label	Launcher.java:1601
 Could not reach GameBanana. Try again or change the network.	text	ModSource.java:74
 Could not reach GitHub. Try again or change the network.	text	Net.java:26
 Could not start the install: 	label	Launcher.java:903
-Could not start the program	label	MainActivity.java:302
+Could not start the program	label	MainActivity.java:343
 Crashes at start on this phone (memory error in the LegalScreen thread)	text	Mods.java:302
 Create internet room	label	WifiActivity.java:349
 Create room	label	WifiActivity.java:339
@@ -369,7 +369,7 @@ Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the t
 Earn all eight shortcut trophies.	label	Trophies.java:49
 Earn at least the lowest Relic on every Adventure track.	text	Trophies.java:22
 Earn every other trophy.	label	Trophies.java:10
-Edit Touch Controls	label	MainActivity.java:442
+Edit Touch Controls	label	MainActivity.java:483
 Edition	label	Launcher.java:1552
 Edition folders	label	Launcher.java:1487
 Edition folders kept: 	label	Launcher.java:1475
@@ -393,8 +393,8 @@ Every button returns to its original place and size.	text	ControlsEditor.java:54
 Every player needs their own copy of the game, of the same region. Rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room.	text	WifiActivity.java:343
 Everyone else: Online, then the friends list, the host's name, Join.	text	WifiActivity.java:560
 Everything is saved	label	ControlsEditor.java:144
-Exit Game	label	MainActivity.java:442 MainActivity.java:467 MainActivity.java:475
-Exiting… waiting for any save to finish	label	MainActivity.java:500
+Exit Game	label	MainActivity.java:483 MainActivity.java:511 MainActivity.java:519
+Exiting… waiting for any save to finish	label	MainActivity.java:544
 Experimental	label	DriverMatch.java:194
 Export Save (	label	Launcher.java:2233
 Export and restore a save	label	Launcher.java:2220
@@ -628,7 +628,7 @@ My own service…	label	WifiActivity.java:234
 Native — 1080p, the game's own setting (default)	text	Mods.java:61
 Needs setup	label	Launcher.java:1364
 New code	label	WifiActivity.java:513
-No	label	Launcher.java:714 Launcher.java:3623 MainActivity.java:476
+No	label	Launcher.java:714 Launcher.java:3623 MainActivity.java:520
 No 	label	Mods.java:309
 No CTR-port-backup.txt: this is an export from an older version, or one that did not finish	text	SaveBackup.java:237
 No Wi-Fi. Connect to a network, or turn on this phone's hotspot.	text	WifiSession.java:84
@@ -736,7 +736,7 @@ PLAY	label	Launcher.java:1243 Launcher.java:1255
 Packet loss	label	Readings.java:30
 Part of the picture that is shown	label	Launcher.java:1907 Launcher.java:1912
 Paste a copied code	label	WifiActivity.java:341
-Paused	label	MainActivity.java:444 PerfOverlay.java:307
+Paused	label	MainActivity.java:487 PerfOverlay.java:307
 Perform 500 Drift Boosts in total.	label	Trophies.java:31
 Perform a Super Boost.	label	Trophies.java:27
 Performance — 720p rendering, no motion blur (coolest: about 70% less heat)	text	Mods.java:59
@@ -762,7 +762,7 @@ Preferred driver for your phone: 	label	Launcher.java:1167
 Prepare game files	label	Launcher.java:1839
 Preparing the game files…	label	Launcher.java:1850
 Preparing the mod from your game's files…	text	Launcher.java:1300 Launcher.java:3464
-Preparing the online files: 	label	MainActivity.java:326
+Preparing the online files: 	label	MainActivity.java:367
 Present	label	Launcher.java:1817
 Press Back again to leave	label	Launcher.java:2750
 Press any button or move a stick on the gamepad:	text	Launcher.java:2067
@@ -786,7 +786,7 @@ Recommended for the game	label	Launcher.java:2808
 Recommended layout (in internal storage, with a file manager):	text	Launcher.java:1488
 Record threads	label	PanelLayout.java:115
 Refresh the list	label	Launcher.java:3041 Launcher.java:3583
-Refuse	label	WifiActivity.java:155
+Refuse	label	MainActivity.java:188 WifiActivity.java:155
 Region	label	Launcher.java:1204
 Region not detected (	label	GameInfo.java:160
 Relay	label	Indicators.java:386 Indicators.java:540
@@ -801,7 +801,7 @@ Reset	label	ControlsEditor.java:545
 Reset the layout?	label	ControlsEditor.java:541 Launcher.java:3303
 Reset this layout…	label	ControlsEditor.java:541
 Resolution	label	PanelLayout.java:75
-Restart	label	MainActivity.java:560
+Restart	label	MainActivity.java:604
 Restore	label	Launcher.java:2340
 Restore Defaults	label	Launcher.java:2015 Launcher.java:3622
 Restore System Driver	label	Launcher.java:2853 Launcher.java:2933
@@ -954,21 +954,21 @@ The file is incomplete: the number or size of files does not add up	text	SaveBac
 The file is larger than expected	label	DriverSources.java:153 ModSource.java:160 OnlineParts.java:85
 The file is not a valid APK.	label	Updater.java:297
 The files were made again and are identical to the ones you have, so nothing was changed.	text	GamePrep.java:148
-The first time takes about two minutes, later a few seconds.	text	MainActivity.java:321
+The first time takes about two minutes, later a few seconds.	text	MainActivity.java:362
 The folder could not be read	label	GameFolder.java:310
 The folder holds more than one copy of the 	text	Launcher.java:1436
 The folder is read where it is, never copied or changed (read-only permission).	text	Launcher.java:1544
 The folder is too large: choose the backup folder itself	text	SaveExport.java:203
 The folder name does not match id	label	Mods.java:537 Mods.java:601
 The folder now holds: 	label	Launcher.java:157
-The game could not load a track of the mod: 	text	MainActivity.java:464
-The game could not load this track.	label	MainActivity.java:463
+The game could not load a track of the mod: 	text	MainActivity.java:508
+The game could not load this track.	label	MainActivity.java:507
 The game does not pause when you leave it. After 3 minutes away it is closed.	text	WifiActivity.java:561
 The game files are ready.	label	GamePrep.java:149
 The game folder could not be read: 	label	Launcher.java:1323
 The game folder is no longer there (moved or deleted)	text	GameFolder.java:206
 The game folder is no longer there (moved or deleted) or cannot be reached	text	GameFolder.java:210
-The game goes on: no pause in a room	label	MainActivity.java:444
+The game goes on: no pause in a room	label	MainActivity.java:487
 The game in your folder has changed	label	Launcher.java:156
 The game is open. Close it first.	text	WifiActivity.java:295 WifiActivity.java:402
 The game is running	label	Launcher.java:2962
@@ -979,7 +979,7 @@ The game reads one gamepad: any connected gamepad controls player 1. Touch contr
 The game runs from the folder you choose without copying it, and the folder stays as it is. Android's picker cannot choose Android/data: keep the game in an ordinary folder such as Download or Games.	text	Launcher.java:1581
 The game shows it from its next start. Saves are not changed.	text	Launcher.java:1131
 The game stopped with it in all our tests on Adreno 	text	DriverMatch.java:225
-The game was closed: you were away for 3 minutes. The room's save was written first.	text	MainActivity.java:537
+The game was closed: you were away for 3 minutes. The room's save was written first.	text	MainActivity.java:581
 The game was tested with it in races on a GPU like yours. You are using: 	text	Launcher.java:1168
 The game's eboot.bin is not in the game folder	text	GameFolder.java:445 GameInfo.java:157
 The game's edition changed since the room was opened.	text	WifiSession.java:386
@@ -1004,7 +1004,7 @@ The mod was added; it is off until you turn it on: 	text	Launcher.java:3387
 The mod's files and options are deleted. Its separate save stays.	text	Launcher.java:3506
 The name is too long: 16 characters at most.	text	Launcher.java:1143
 The next start uses: 	label	Drivers.java:236
-The online files could not be made: 	label	MainActivity.java:349
+The online files could not be made: 	label	MainActivity.java:390
 The options are used from the next PLAY.	label	Launcher.java:3504
 The package is another app (	label	Updater.java:298
 The package's signature cannot be read.	label	Updater.java:308
@@ -1083,7 +1083,7 @@ This switch is shown only during a race and always starts at OFF. Touch it for O
 This track's files are locked for OCTR's PC version and cannot be opened on Android	text	Mods.java:604
 This version has no internet rooms.	label	WifiSession.java:146 WifiSession.java:165
 This version needs Android API 	label	Updater.java:207
-This will not finish loading	label	MainActivity.java:462
+This will not finish loading	label	MainActivity.java:506
 Tilt sensitivity: 	label	Launcher.java:3318 QuickPanel.java:379
 Tilt the phone right or left to turn	label	Launcher.java:3316
 To play together, open Private Match in the game first, then invite. Nobody can join while you are in the main menu.	text	QuickPanel.java:250
@@ -1162,7 +1162,7 @@ Version 	label	GameFolder.java:158 GameInfo.java:161 Launcher.java:503
 Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again.	text	Launcher.java:1556
 Version: 	label	Launcher.java:2952
 Vulkan errors	label	DriverRuns.java:84
-Wait	label	MainActivity.java:468
+Wait	label	MainActivity.java:512
 Waiting for 	label	QuickPanel.java:232
 Waiting for another player.	label	QuickPanel.java:305 WifiActivity.java:530
 Waiting for everyone to press Ready.	label	WifiActivity.java:531
@@ -1188,7 +1188,7 @@ Without them the game runs at 1080p. "Prepare game files" in step 3 makes them.	
 Works during races only. The more you tilt, the sharper the turn. A finger on the left stick and a controller come first. In a race, swipe in from the right edge to change it or to set what is straight ahead.	text	Launcher.java:3325
 Worst	label	PanelLayout.java:134
 Wrong or old code. Scan the one the host shows now.	text	WifiSession.java:480
-Yes	label	Launcher.java:715 Launcher.java:3624 MainActivity.java:476
+Yes	label	Launcher.java:715 Launcher.java:3624 MainActivity.java:520
 You are no longer in the room. Scan the code again.	text	WifiSession.java:486
 You are no longer in this room. Enter the public server again.	text	WifiSession.java:486
 You are now the host.	label	Friends.java:145
@@ -1198,7 +1198,7 @@ You will play with people you do not know. Your name is shown to everyone who op
 Your earlier folder was kept as its edition's folder. You can go on using it, or choose folders in the new layout: the earlier one stays until a new one is checked.	text	Launcher.java:1494
 Your edition of the game does not have the language of this app.	text	Launcher.java:399
 Your game	label	Launcher.java:2153
-Your game files and your save are unchanged. Exit, then turn the mod off or try another version of it.	text	MainActivity.java:466
+Your game files and your save are unchanged. Exit, then turn the mod off or try another version of it.	text	MainActivity.java:510
 Your game is another edition than the host's. Both must be of the same region.	text	WifiSession.java:481
 Your name: 	label	WifiActivity.java:215 WifiActivity.java:328
 Your phone hosts this room: if you leave, it ends for everyone.	text	WifiActivity.java:466
@@ -1275,6 +1275,6 @@ works	label	Drivers.java:37
 ▶ Go to Play	label	Launcher.java:1529
 ● Green: below the target, comfortable\n● White: normal and steady\n● Orange: nearing a limit\n● Red: at or past a limit\n● Grey N/A: this device has no readable sensor\n\n	text	Indicators.java:697
 ✓ Set up on this phone, waiting for the server to open.	text	WifiActivity.java:366 WifiActivity.java:397
-🏁 Driving view	label	MainActivity.java:277
-👆 Hide controls	label	MainActivity.java:277
-👆 Show controls	label	MainActivity.java:277
+🏁 Driving view	label	MainActivity.java:318
+👆 Hide controls	label	MainActivity.java:318
+👆 Show controls	label	MainActivity.java:318

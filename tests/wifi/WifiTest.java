@@ -56,7 +56,9 @@ public final class WifiTest {
             LanRoom pcs = new LanRoom("Host", GameInfo.USA, "b1", () -> now[0]); String pk = "ab".repeat(32);
             check("computers: not allowed", no(() -> pcs.ask("pc_a", pk, "10.0.0.2")).equals("computers"));
             pcs.computers(LanRoom.ASK); LanRoom.Player pa = pcs.ask("pc_a", pk, "10.0.0.2"); check("computers: the host is asked first", pa.asked && !pa.ready && pcs.get("pc_a") == null);
+            check("computers: the one that waits is named to the host in the game", "pc_a".equals(pcs.waiting()));
             pcs.computers(LanRoom.ALWAYS); check("computers: always, also the one that waits", !pa.asked && pa.ready && pcs.get("pc_a") == pa);
+            check("computers: nobody waits any more", pcs.waiting() == null);
             LanRoom.Player pb = pcs.ask("pc_b", "cd".repeat(32), "10.0.0.3"); check("computers: always, without a question", !pb.asked && pb.ready && pcs.get("pc_b") == pb);
             check("computers: always, but nobody's name is taken over", no(() -> pcs.ask("pc_a", "ef".repeat(32), "10.0.0.4")).equals("taken") && no(() -> pcs.ask("Host", pk, "10.0.0.4")).equals("taken"));
             pcs.computers(LanRoom.NO); check("computers: not allowed again, those inside stay", no(() -> pcs.ask("pc_c", pk, "10.0.0.5")).equals("computers") && pcs.get("pc_b") == pb);

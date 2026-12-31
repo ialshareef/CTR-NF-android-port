@@ -112,6 +112,8 @@ final class LanRoom {
         changed.run();
         return p;
     }
+    /** The first computer that waits for the host's answer, else null. */
+    synchronized String waiting() { if (!closed) for (Player p : players.values()) if (p.asked) return p.name; return null; }
     synchronized void answer(String name, boolean yes) {
         Player p = players.get(id(name));
         if (p == null || !p.asked) return;

@@ -165,7 +165,48 @@ public final class MainActivity extends Activity {
         String s = room == null ? null : room.banner();
         wifiNote.setVisibility(s == null || ending != null ? View.GONE : View.VISIBLE);
         if (s != null) wifiNote.setText(s);
+        ask();
     };
+    /** A computer asks to join, or comes back, while the host plays: the room's page is out of reach then, so the question
+     *  is a bar over the game. It takes no keys and stops nothing; a controller answers in the pause menu. */
+    private android.widget.LinearLayout askBar;
+    private TextView askText;
+    private String asking() { return room == null || !room.host() || ending != null ? null : room.room.waiting(); }
+    private void ask() {
+        String who = asking();
+        if (who == null) { if (askBar != null) askBar.setVisibility(View.GONE); return; }
+        if (askBar == null) {
+            askBar = new android.widget.LinearLayout(this);
+            askBar.setLayoutDirection(L.direction());
+            askBar.setGravity(Gravity.CENTER_VERTICAL);
+            askBar.setBackgroundColor(0xd0103860);
+            askBar.setPadding(dp(14), dp(4), dp(6), dp(4));
+            askText = new TextView(this);
+            askText.setTextColor(0xffffffff);
+            askBar.addView(askText);
+            answer(L.t("اسمح", "Allow"), true);
+            answer(L.t("ارفض", "Refuse"), false);
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            at.bottomMargin = dp(36); // above the room's own line
+            root.addView(askBar, at);
+        }
+        askText.setText(L.t("حاسوب يطلب الانضمام", "A computer asks to join") + ": " + L.ltr(who));
+        askBar.setVisibility(View.VISIBLE);
+    }
+    private void answer(String text, boolean yes) {
+        TextView b = new TextView(this);
+        b.setText(text);
+        b.setTextColor(yes ? 0xff10243c : 0xffffffff);
+        b.setBackgroundColor(yes ? 0xffd8ecff : 0x40ffffff);
+        b.setGravity(Gravity.CENTER);
+        b.setMinWidth(dp(64));
+        b.setMinHeight(dp(44));
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setOnClickListener(v -> { String who = asking(); if (who != null && askText.getText().toString().endsWith(L.ltr(who))) room.room.answer(who, yes); });
+        android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(-2, -2);
+        at.setMarginStart(dp(8));
+        askBar.addView(b, at);
+    }
     /** An online game tells what happens with the friends: a line for some seconds, and a touch on it opens their page. */
     private TextView friendNote;
     private long noteUntil;
@@ -441,10 +482,13 @@ public final class MainActivity extends Activity {
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
         final int[] chosen = {0};
-        GameMenu.show(this, wifi() || online() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused"), items, which -> chosen[0] = which, () -> {
+        String who = asking(); // the answer for a player with a controller: right under "Continue"
+        if (who != null) items = new String[] {items[0], L.t("اسمح", "Allow") + ": " + L.ltr(who), items[1], items[2]};
+        GameMenu.show(this, wifi() || online() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused"), items, which -> chosen[0] = who == null || which == 0 ? which : which == 1 ? 3 : which - 1, () -> {
             // the game stays stopped on the way to the editor or the question
             if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
             if (chosen[0] == 2) { confirmExit(); return; }
+            if (chosen[0] == 3) room.room.answer(who, true);
             menu = false;
             apply();
         });
