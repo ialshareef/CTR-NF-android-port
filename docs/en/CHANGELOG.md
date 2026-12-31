@@ -2,6 +2,13 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.5.0 (not released yet)
+
+- **The driving view is what a race starts with** when you have not chosen another. In it the app accelerates for you; auto-accelerate can be turned off in the quick settings.
+- **The pause button (OPT) is in the driving view too**, between the fruit and the lap. It opens the game's own pause menu.
+- **Change the view during a race:** swipe in from the right edge and choose driving view, all buttons or no buttons. The swipe now also works where a button lies on the edge; before, it opened nothing there.
+- **The button editor keeps every change at once.** There is nothing to save, a change survives when the app is closed, and **Undo** takes back up to 50 steps.
+
 ## 1.5.0-beta.3 (2026-12-31)
 
 **This is a beta.** It installs over 1.5.0-beta.2, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
