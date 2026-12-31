@@ -567,6 +567,7 @@ public class TouchPathTest {
             for (int i = 0; i < Controls.CONTROLS.length; ++i) if (!d.hidden[i]) check(c.px(i) - c.pr(i) >= 0 && c.px(i) + c.pr(i) <= size[0] && c.py(i) - c.pr(i) >= 0 && c.py(i) + c.pr(i) <= size[1], Controls.NAMES[i] + " is whole on the screen");
         }
         Controls.Layout again = Controls.Layout.from(d.toProperties(), Controls.builtin(Controls.DRIVING)); check(EditorDraft.same(d, again), "stored and read"); check(again.hidden[Controls.SWITCH] && !again.hidden[Controls.MENU], "no switch, but the menu");
+        for (float[] o : new float[][] {{.30f, .92f}, {.255f, .932f}}) { java.util.Properties p = d.toProperties(); p.setProperty("menu", o[0] + "," + o[1] + ",1.0,1.0,0"); Controls.Layout l = Controls.Layout.from(p, Controls.builtin(Controls.DRIVING)); check(l.y[Controls.MENU] == d.y[Controls.MENU], "the menu button leaves the race clock"); p.setProperty("menu", "0.3,0.9,1.0,1.0,0"); check(Controls.Layout.from(p, Controls.builtin(Controls.DRIVING)).y[Controls.MENU] == .9f, "but not a place the player chose"); }
         EditorDraft draft = new EditorDraft(dir(), Controls.DRIVING, s -> { }); String in = Controls.active(dir()); draft.layout.x[R1] = -.3f; draft.change(true);
         same(Controls.active(dir()), in, "changing it does not make it the main layout"); check(Controls.load(dir(), Controls.DRIVING).x[R1] == -.3f, "stored"); Controls.reset(dir(), Controls.DRIVING);
         fingers.clear(); log();

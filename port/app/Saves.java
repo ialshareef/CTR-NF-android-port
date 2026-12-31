@@ -174,6 +174,8 @@ final class Saves {
         if (k != null) for (File x : k) deleteTree(x);
         f.delete();
     }
+    /** A backup's stamp ("20261225-173911", perhaps with more behind it) as a date and a time; anything else as it is. */
+    static String when(String stamp) { return stamp.replaceFirst("^(\\d{4})(\\d\\d)(\\d\\d)-(\\d\\d)(\\d\\d)(\\d\\d)(?!\\d)", "$1-$2-$3 $4:$5:$6"); }
     static String human(long n) {
         return n >= 1 << 20 ? String.format(Locale.ROOT, "%.1f MB", n / 1048576.0) : n >= 1024 ? (n / 1024) + " KB" : n + " B";
     }

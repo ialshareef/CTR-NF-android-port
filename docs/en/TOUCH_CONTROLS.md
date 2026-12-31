@@ -6,7 +6,7 @@
 
 - The on-screen controls are the PS4 pad: sticks, D-pad, face buttons, L1/L2/R1/R2, L3/R3, OPTIONS and the touchpad
   button.
-- **☰** (top left) opens the pause menu: Continue, Edit Touch Controls, **Exit Game**.
+- **☰** (on the left, under the race clock) opens the pause menu: Continue, Edit Touch Controls, **Exit Game**.
 - **Three views:** the **driving view** (next section; used from the start), all the buttons, and no buttons. To change during a race, **swipe in from the
   right edge**, quickly when a button lies there (it is pressed for that moment): the three stand at the top of the quick settings. The small button at the top centre goes round them too.
   - With no buttons the whole picture is visible, and the screen presses nothing except ☰, so a stray touch cannot steer or brake.

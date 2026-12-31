@@ -963,7 +963,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         adviseDriver(true);
         adviseGraphics();
         int pads = Gamepad.connected().size();
-        String[] says = {null, L.ltr(brief(Drivers.title(this, active))), Mods.presetName(gr) + " · " + Mods.resolution(gr) + "p",
+        String[] says = {null, L.name(brief(Drivers.title(this, active))), Mods.presetName(gr) + " · " + Mods.resolution(gr) + "p",
             pads > 0 ? L.t("يد التحكم", "Gamepad") : L.t("أزرار اللمس", "Touch controls"), on + L.t(" مفعّل", " on"), L.current().nativeName};
         boolean wide = wide();
         LinearLayout all = new LinearLayout(this);
@@ -1035,7 +1035,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         l.setPadding(dp(18), 0, dp(10), 0);
         Drivers.Phone phone = Drivers.phone(this);
         TextView t = new TextView(this);
-        t.setText(L.ltr((pictured() ? appName() + "  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
+        t.setText(L.ltr((pictured() ? appName() + "  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + L.name(brief(Drivers.title(this, Drivers.active(this))))));
         t.setTextColor(grey);
         t.setTextSize(11);
         t.setMaxLines(2);
@@ -1168,7 +1168,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         DriverMatch.Verdict v = Drivers.judge(this, active);
         panel(() -> {
             text(L.t("التعريف المفضل لهاتفك: ", "Preferred driver for your phone: ") + Drivers.title(this, Drivers.BUNDLED), 16, white).setTypeface(Typeface.DEFAULT_BOLD);
-            text(L.t("اختُبرت به اللعبة في سباقات على معالج رسوم مثل معالجك. وأنت تستعمل الآن: ", "The game was tested with it in races on a GPU like yours. You are using: ") + L.ltr(brief(Drivers.title(this, active))), 13, grey);
+            text(L.t("اختُبرت به اللعبة في سباقات على معالج رسوم مثل معالجك. وأنت تستعمل الآن: ", "The game was tested with it in races on a GPU like yours. You are using: ") + L.name(brief(Drivers.title(this, active))), 13, grey);
             text(v.why, 13, warn);
             button(L.t("استعمل المفضل", "Use the preferred one"), v2 -> chooseDriver(Drivers.BUNDLED));
             if (menu) button(L.t("أبقِ الحالي", "Keep the current one"), v2 -> act(io(() -> {
@@ -1238,6 +1238,11 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
 
     private long playedAt = -1000;
+    /** Upright: how much of the track stays free above PLAY; less of it where the whole menu would not fit under it. */
+    private float upright() {
+        float h = getResources().getConfiguration().screenHeightDp;
+        return Math.max(h * .18f, Math.min(h * .29f, h - 672));
+    }
     private void playButton(GameInfo g) {
         Properties app = Mods.load(appState(this));
         Button p = new Button(this);
@@ -1287,7 +1292,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             startActivity(i);
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(g.ready() ? wide() ? 52 : 96 : 60));
-        lp.topMargin = dp(wide() ? 0 : getResources().getConfiguration().screenHeightDp * .29f); // upright the track is above it
+        lp.topMargin = dp(wide() ? 0 : upright()); // upright the track is above it
         page.addView(p, lp);
         if (!g.ready()) button(g.unsupported() ? L.t("لماذا؟ (إعداد اللعبة)", "Why? (Game setup)") : L.t("إصلاح: إعداد اللعبة", "Fix it: Game setup"), v -> { setupOpen = true; build(); });
         Updater.Result ur = Updater.last;
@@ -2016,12 +2021,6 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             clear.setEnabled(size > 0 && !running);
         });
         fold("defaults", L.t("استعادة الافتراضي", "Restore Defaults"), null, grey, this::defaults);
-        fold("online", L.t("اللعب عبر الإنترنت", "Online play"), L.t("غير متاح في نسخة Android", "Not available in the Android version"), grey, () -> {
-            text(L.t("اللعب عبر الإنترنت في نسخة الكمبيوتر يمر بمكوّنات خاصة بها (خدمة Epic Online Services عبر جسر eosbridge، ", "Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, ")
-                 + L.t("وخادم RyuNet للمطابقة، وتسجيل الدخول بـ Discord). هذه المكوّنات لم تُنقل إلى Android، والتطبيق يستعمل الإنترنت ", "the RyuNet matchmaking server and Discord sign-in). These components were not ported to Android; the app uses the internet ")
-                 + L.t("فقط لتحديثات التطبيق ولما تختار تنزيله من تعريفات الرسوم والمودات. لذلك لا يوجد هنا أي خيار للعب عبر الإنترنت.", "only for app updates and for the GPU drivers and mods you choose to download. So there is no online play option here."), 14, grey);
-            text(L.t("المتاح: كل أنماط اللعب دون اتصال (المغامرة، السباق الفردي، الكؤوس، التحديات).", "Available: every offline mode (Adventure, single race, cups, challenges)."), 14, white);
-        });
         panel(() -> {
             head("CTR Nitro-Fueled Android");
             text(L.t("مشروع مفتوح المصدر يشغّل نسختك من اللعبة على Android. لا يحتوي التطبيق أي ملف من اللعبة.", "An open-source project that runs your own copy of the game on Android. The app contains no game file."), 13, grey);
@@ -2057,7 +2056,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void gamepadPage() {
         List<InputDevice> pads = Gamepad.connected();
         panel(() -> {
-            text(L.t("أذرع التحكم المتصلة", "Connected gamepads"), 17, white);
+            head(L.t("أذرع التحكم المتصلة", "Connected gamepads"));
             if (pads.isEmpty()) text(L.t("لا توجد يد تحكم متصلة. صِل يد تحكم Bluetooth أو USB (OTG) وستظهر هنا تلقائيًا.", "No gamepad connected. Connect a Bluetooth or USB (OTG) gamepad and it shows up here."), 14, grey);
             for (InputDevice d : pads) status(L.t("متصلة", "Connected"), Gamepad.describe(d), good);
             text(L.t("اللعبة تقرأ يد تحكم واحدة: أي يد متصلة تتحكم باللاعب الأول. أزرار اللمس تختفي عند استعمال اليد وتعود عند لمس الشاشة. ", "The game reads one gamepad: any connected gamepad controls player 1. Touch controls hide while the gamepad is used and come back when you touch the screen. ")
@@ -2066,7 +2065,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                      "In the app: the D-pad or left stick moves, ✕ or A selects, ○ or B goes back to Play, L1 and R1 turn the pages."), 13, grey);
         });
         panel(() -> {
-            text(L.t("اختبار الأزرار", "Button test"), 17, white);
+            head(L.t("اختبار الأزرار", "Button test"));
             text(L.t("اضغط أي زر أو حرّك العصا في يد التحكم:", "Press any button or move a stick on the gamepad:"), 13, grey);
             padView = mono("—");
             padView.setTextIsSelectable(false); // a controller would move a cursor in it
@@ -2074,7 +2073,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         });
         Map<Integer, String> map = Gamepad.mapping(this);
         panel(() -> {
-            text(L.t("تخصيص الأزرار", "Remap buttons"), 17, white);
+            head(L.t("تخصيص الأزرار", "Remap buttons"));
             text(remapping == null ? L.t("المس زرًا من أزرار PS4 أدناه، ثم اضغط زر يد التحكم الذي تريده له.", "Touch a PS4 button below, then press the gamepad button you want for it.") :
                  L.t("اضغط الآن زر يد التحكم لـ ", "Now press the gamepad button for ") + Gamepad.LABELS[java.util.Arrays.asList(Gamepad.BUTTONS).indexOf(remapping)] + L.t(" (أو المسه مرة أخرى للإلغاء)", " (or touch it again to cancel)"), 13,
                  remapping == null ? grey : accent);
@@ -2083,7 +2082,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 StringBuilder keys = new StringBuilder();
                 for (Map.Entry<Integer, String> e : map.entrySet())
                     if (e.getValue().equals(b)) keys.append(keys.length() == 0 ? "" : L.t("، ", ", ")).append(KeyEvent.keyCodeToString(e.getKey()).replace("KEYCODE_", ""));
-                Button x = button(Gamepad.LABELS[i] + "   ←   " + (keys.length() == 0 ? L.t("(لا شيء)", "(none)") : keys), v -> { remapping = b.equals(remapping) ? null : b; build(); });
+                Button x = button(L.ltr(Gamepad.LABELS[i] + "   ←   " + (keys.length() == 0 ? L.t("(لا شيء)", "(none)") : keys)), v -> { remapping = b.equals(remapping) ? null : b; build(); });
                 if (b.equals(remapping)) x.setBackground(round(accent, dp(10)));
             }
             text(L.t("العصوان والزنادان التناظريان يبقيان على محاورهما. الأسهم تعمل من الأزرار ومن الـ HAT.", "The analog sticks and triggers stay on their axes. The D-pad works from buttons and from the HAT."), 12, grey);
@@ -2179,7 +2178,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                     if (bs.isEmpty()) text(L.t("لا توجد نسخ احتياطية.", "No backups."), 12, grey);
                     for (int i = 0; i < Math.min(bs.size(), 6); ++i) {
                         Saves.Backup b = bs.get(i);
-                        Button r = button(L.t("استعادة: ", "Restore: ") + b.name.substring(s.name.length() + 1) + " (" + b.kind + ")", v -> confirm(L.t("استعادة الحفظ", "Restore save"),
+                        Button r = button(L.t("استعادة: ", "Restore: ") + L.ltr(Saves.when(b.name.substring(s.name.length() + 1))) + " (" + b.kind + ")", v -> confirm(L.t("استعادة الحفظ", "Restore save"),
                             L.t("وضع النسخة ", "Put backup ") + b.name + L.t(" مكان حفظ ", " in place of save ") + s.title + "/" + s.name + L.t("؟ يُحفظ الحالي أولًا نسخةً يدوية.", "? The current one is backed up first."),
                             () -> saveWork(L.t("جارٍ الاستعادة…", "Restoring…"), () -> {
                                 if (Game.current != null && Game.current.running()) throw new java.io.IOException(L.t("اللعبة تعمل الآن: الاستعادة متوقفة حتى تخرج منها.", "The game is running: restore is off until you leave it (Exit Game)."));
@@ -2220,7 +2219,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void editionBackups(boolean running) {
         Saves.Profile p = backupProfile();
         panel(() -> {
-            text(L.t("تصدير الحفظ واستعادته", "Export and restore a save"), 17, white);
+            head(L.t("تصدير الحفظ واستعادته", "Export and restore a save"));
             if (testProgress != null) text(L.t("وضع الاختبار: الأزرار تعمل على مجلد الاختبار فقط.", "Test mode: these buttons act on the test folder only."), 12, warn);
             if (backupWorking) {
                 android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -2369,7 +2368,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     private void dlc(GameInfo g) {
         File f = new File(GameInfo.bootDir(this), "content.bin");
         panel(() -> {
-            text(L.t("المحتوى الإضافي (DLC)", "Additional content (DLC)"), 17, white);
+            head(L.t("المحتوى الإضافي (DLC)", "Additional content (DLC)"));
             try {
                 byte[] b = Files.readAllBytes(f.toPath());
                 ByteBuffer x = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
@@ -2410,7 +2409,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                     if (got.containsKey(Integer.parseInt(t[0]))) points += v;
                 }
                 text(p.label + " — " + got.size() + L.t(" من ", " of ") + Trophies.LIST.length, 17, white);
-                text(L.t("النقاط ", "Points ") + points + L.t(" من ", " of ") + all + L.t(" · من trophies/", " · from trophies/") + title + L.t("/unlocked.txt الذي تكتبه اللعبة أثناء اللعب", "/unlocked.txt, which the game writes as you play"), 12, grey);
+                text(L.t("النقاط ", "Points ") + points + L.t(" من ", " of ") + all + L.t(" · من \u2066trophies/", " · from trophies/") + title + L.t("/unlocked.txt\u2069 الذي تكتبه اللعبة أثناء اللعب", "/unlocked.txt, which the game writes as you play"), 12, grey);
                 SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
                 List<String[]> order = new ArrayList<>(); // unlocked first, then the rest in the game's order
                 for (String[] t : Trophies.LIST) if (got.containsKey(Integer.parseInt(t[0]))) order.add(t);
@@ -2418,7 +2417,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 for (String[] t : order) {
                     Long at = got.get(Integer.parseInt(t[0]));
                     String grade = t[1].equals("P") ? "🏆" : t[1].equals("G") ? "🥇" : t[1].equals("S") ? "🥈" : "🥉";
-                    TextView x = text(grade + "  " + t[2] + (at != null ? "   ✓ " + f.format(new Date(at * 1000)) : "") + "\n" + L.t(t[4], t[3]), 13, at != null ? white : Color.rgb(110, 116, 128));
+                    TextView x = text(grade + "  " + L.ltr(t[2]) + (at != null ? "   ✓ " + f.format(new Date(at * 1000)) : "") + "\n" + L.t(t[4], t[3]), 13, at != null ? white : Color.rgb(110, 116, 128));
                     android.text.SpannableString lines = new android.text.SpannableString(x.getText()); // what to do, all its lines under the name
                     lines.setSpan(new android.text.style.LeadingMarginSpan.Standard(Math.round(x.getPaint().measureText(grade + "  "))), lines.toString().indexOf('\n') + 1, lines.length(), 0);
                     x.setText(lines);
@@ -2773,7 +2772,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     }
     private String driverShown(String id) {
         String state = Drivers.state(this, id);
-        return L.ltr(Drivers.title(this, id)) + (state.isEmpty() ? "" : " (" + state + ")");
+        return L.name(Drivers.title(this, id)) + (state.isEmpty() ? "" : " (" + state + ")");
     }
     private int color(DriverMatch.Level l) { return l == DriverMatch.Level.RECOMMENDED ? good : l == DriverMatch.Level.UNSUPPORTED ? bad : l == DriverMatch.Level.COMPATIBLE ? white : warn; }
     private void driverSays(String m, int color) { driverMessage = m; driverColor = color; if (!isDestroyed() && page != null) build(); }
@@ -2808,7 +2807,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         status(L.t("معالج الرسوم", "GPU"), phone == null ? L.t("جارٍ الفحص…", "Checking…") : phone.gpu.known() ? L.ltr(phone.gpu.name) : L.t("غير معروف", "Unknown"), phone != null && phone.gpu.known() ? good : grey);
         if (phone == null) return;
         boolean proven = bundled.level == DriverMatch.Level.RECOMMENDED; // tried in races on this very GPU; nothing else is called recommended
-        status(proven ? L.t("موصى به للعبة", "Recommended for the game") : L.t("ابدأ بهذا", "Start with"), L.ltr(startWith(bundled)), proven ? good : grey);
+        status(proven ? L.t("موصى به للعبة", "Recommended for the game") : L.t("ابدأ بهذا", "Start with"), L.name(startWith(bundled)), proven ? good : grey);
     }
     /** What the driver manager is doing or did last; about one package it stands in that package's row instead. */
     private void driverSaid() {
@@ -2831,8 +2830,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             Drivers.Driver x = i < 0 ? null : ds.get(i);
             String id = i == -2 ? Drivers.BUNDLED : i == -1 ? Drivers.SYSTEM : x.id, state = Drivers.state(this, id);
             DriverMatch.Verdict v = i == -2 ? bundled : i == -1 ? system : Drivers.judge(this, x);
-            driverCard(x, id, id.equals(active), driverLines(L.ltr(x == null ? Drivers.title(this, id) : x.name), white, x == null ? "" : L.ltr(x.version), grey,
-                phone == null ? "" : v.label(), color(v.level), phone == null ? "" : v.why, grey, state, Drivers.fine(this, id) ? good : state.equals(L.t("لم يُجرَّب بعد", "Not tried yet")) ? grey : warn,
+            boolean untried = state.equals(L.t("لم يُجرَّب بعد", "Not tried yet")); // not said of a driver that does not work on this GPU anyway
+            driverCard(x, id, id.equals(active), driverLines(L.name(x == null ? Drivers.title(this, id) : x.name), white, x == null ? "" : L.ltr(x.version), grey,
+                phone == null ? "" : v.label(), color(v.level), phone == null ? "" : v.why, grey, v.level == DriverMatch.Level.UNSUPPORTED && untried ? "" : state, Drivers.fine(this, id) ? good : untried ? grey : warn,
                 x != null && Drivers.older(x.mesa, mesa) ? L.t("أقدم من التعريف المدمج، ولا يُتوقع منه تحسّن", "Older than the bundled driver: no gain expected") : "", warn));
         }
         LinearLayout two = new LinearLayout(this);
@@ -2933,7 +2933,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         DriverMatch.Verdict v = Drivers.judge(this, id);
         boolean own = id.equals(Drivers.SYSTEM);
         if (own ? v.level == DriverMatch.Level.RECOMMENDED : v.level != DriverMatch.Level.SLOWER) { act(set); return; }
-        new Popup(this).setTitle(own ? L.t("استعادة تعريف النظام", "Restore System Driver") : L.ltr(brief(Drivers.title(this, id)))).setMessage(v.why + ".\n\n" + L.t("هل تستعمله مع ذلك؟ يمكنك العودة في أي وقت.", "Use it anyway? You can go back at any time."))
+        new Popup(this).setTitle(own ? L.t("استعادة تعريف النظام", "Restore System Driver") : L.name(brief(Drivers.title(this, id)))).setMessage(v.why + ".\n\n" + L.t("هل تستعمله مع ذلك؟ يمكنك العودة في أي وقت.", "Use it anyway? You can go back at any time."))
             .setNegativeButton(L.t("إلغاء", "Cancel"), (d, w) -> build()).setOnCancelListener(d -> build()).setPositiveButton(L.t("استعمله", "Use it"), (d, w) -> act(set)).show();
     }
     private void openPage(String url) {
@@ -3146,7 +3146,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             List<Properties> theirs = DriverRuns.of(runs, id);
             if (theirs.isEmpty()) continue;
             any = true;
-            text("1: " + L.ltr(Drivers.title(this, Drivers.BUNDLED)) + "\n2: " + L.ltr(Drivers.title(this, id)), 13, white);
+            text("1: " + L.name(Drivers.title(this, Drivers.BUNDLED)) + "\n2: " + L.name(Drivers.title(this, id)), 13, white);
             DriverRuns.Table t = DriverRuns.compare(ours, theirs);
             if (t == null) { text(L.t("لا سباقين بالظروف نفسها بعد.", "No two races under the same conditions yet."), 13, warn); continue; }
             status(L.t("سباقات متشابهة", "Similar races"), L.ltr("1: " + t.a.size() + "   2: " + t.b.size()), t.enough ? good : warn);

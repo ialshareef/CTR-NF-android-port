@@ -9,6 +9,10 @@
 - **Change the view during a race:** swipe in from the right edge and choose driving view, all buttons or no buttons. The swipe now also works where a button lies on the edge; before, it opened nothing there.
 - **The button editor keeps every change at once.** There is nothing to save, a change survives when the app is closed, and **Undo** takes back up to 50 steps.
 - **The phone's status bar is hidden in every page of the app**, so the clock and other apps' notification icons are not over it. A swipe down from the top shows it for a moment.
+- **The menu button ☰ no longer covers the race clock**; it is under it now. If you moved it yourself, it stays where you put it.
+- **The Multiplayer page has a back arrow** like the other pages, and Settings no longer says that online play is not available.
+- **In Arabic:** names such as "Bundled Turnip", backup dates, achievement names and the gamepad button list are shown in the right order. Backups show a date and a time in every language.
+- **Upright, the whole main menu fits** on the test phone; before, its last row was cut off.
 
 ## 1.5.0-beta.3 (2026-12-31)
 

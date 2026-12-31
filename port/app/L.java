@@ -160,6 +160,9 @@ final class L {
      *  its own order (Unicode isolate marks), so numbers and Latin text do not mix with the Arabic around them. */
     static String ltr(String s) { return "⁦" + s + "⁩"; }
 
+    /** A name inside another sentence, kept in one piece; one with Arabic in it ("Turnip المدمج (Mesa …)") reads from the right. */
+    static String name(String s) { return Mods.arabicText(s) ? "\u2067" + s + "\u2069" : ltr(s); }
+
     /** View layout direction for the chosen language. */
     static int direction() { return ar() ? android.view.View.LAYOUT_DIRECTION_RTL : android.view.View.LAYOUT_DIRECTION_LTR; }
     /** The chosen language's locale, for text shaping and the right CJK glyphs (Han characters differ by locale). */

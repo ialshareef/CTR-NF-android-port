@@ -320,6 +320,20 @@ public final class WifiActivity extends Activity {
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         TextView head = text((s == null ? L.t("اللعب الجماعي", "Multiplayer") : s.open ? L.t("الخادم العام", "Public server") : s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
         Look.title(head);
+        LinearLayout bar = new LinearLayout(this); // the way back, as on the app's other pages
+        bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(this);
+        back.setText(L.ar() ? "→" : "←");
+        back.setTextSize(22);
+        back.setTextColor(Look.WHITE);
+        back.setGravity(android.view.Gravity.CENTER);
+        back.setMinWidth(dp(48)); back.setMinHeight(dp(48));
+        back.setContentDescription(L.t("رجوع", "Back"));
+        back.setOnClickListener(v -> onBackPressed());
+        page.removeView(head);
+        bar.addView(back);
+        bar.addView(head, new LinearLayout.LayoutParams(0, -2, 1));
+        page.addView(bar, 0);
         if (!said.isEmpty()) text(said, 14, Look.WARN);
         doingLine = null;
         if (working) { TextView t = text(doing.isEmpty() ? L.t("لحظة…", "One moment…") : doing, 14, Look.SKY); if (!doing.isEmpty()) doingLine = t; }

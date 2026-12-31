@@ -36,7 +36,7 @@ final class Controls extends View {
         new Control("touchpad", "PAD", .98, .07, .05, false), new Control("options", "OPT", -.98, .07, .05, false),
         new Control("l3", "L3", .30, .62, .045, false), new Control("r3", "R3", -.85, .34, .045, false),
         new Control("lstick", "", .41, .30, .17, true), new Control("rstick", "", -.72, .17, .12, true),
-        new Control("menu", "☰", .30, .92, .045, false),
+        new Control("menu", "☰", .26, .76, .045, false), // under the race clock, above the racers' pictures
         new Control("toggle", "OFF", -.42, .09, .06, false), // the app's own too: Sticky Hold on or off (HoldToggle), never sent to the game
     };
     static final int LEFT = 10, RIGHT = 11, OPTIONS = 13;
@@ -121,7 +121,7 @@ final class Controls extends View {
                 String[] f = v.split(",");
                 try {
                     float ox = Float.parseFloat(f[0]), oy = Float.parseFloat(f[1]);
-                    if (i != LSTICK || !oldStick(ox, oy)) { l.x[i] = ox; l.y[i] = oy; }
+                    if (!(i == LSTICK && oldStick(ox, oy) || i == MENU && oldMenu(ox, oy))) { l.x[i] = ox; l.y[i] = oy; }
                     l.size[i] = clamp(Float.parseFloat(f[2]), .5f, 2); l.alpha[i] = clamp(Float.parseFloat(f[3]), .1f, 1);
                     l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH || i == SWITCH && base.hidden[i]; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
                 } catch (RuntimeException ignored) { }
@@ -136,6 +136,8 @@ final class Controls extends View {
             }
             return l;
         }
+        /** Whether this is where ☰ stood until 1.5.0-beta.3 (the default layout, the compact one): on the race clock's numbers. */
+        private static boolean oldMenu(float x, float y) { return Math.abs(x - .30f) < .0005f && Math.abs(y - .92f) < .0005f || Math.abs(x - .255f) < .0005f && Math.abs(y - .932f) < .0005f; }
         private static final String STICKY = "sticky", MADE = "made";
         /** Whether this is where the left stick stood until 1.4.0-beta.4, in a layout whose other buttons were changed: over the racers' pictures. */
         private static boolean oldStick(float x, float y) { return Math.abs(x - .27f) < .0005f && Math.abs(y - .30f) < .0005f || Math.abs(x - .2295f) < .0005f && Math.abs(y - .255f) < .0005f; }
