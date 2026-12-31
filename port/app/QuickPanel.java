@@ -162,7 +162,7 @@ final class QuickPanel {
         more.setVisibility(on ? View.VISIBLE : View.GONE);
         toggle(box, L.t("إظهار القراءات", "Show the readings"), on, to -> { host.indicators(to); more.setVisibility(to ? View.VISIBLE : View.GONE); });
         box.addView(more, new LinearLayout.LayoutParams(-1, -2));
-        chips(more, new String[] {"fps", "cpu", "gpu", "battery", "skin", "thermal", "ram", "game"});
+        chips(more, new String[] {"cpu", "gpu", "use", "clock", "fps", "battery", "skin", "thermal", "ram", "game"});
         label(more, L.t("اسحب لوحة القراءات إلى أي مكان على الشاشة.", "Drag the readings to any place on the screen."), 12);
         button(more, Readings.title(1), this::readings);
     }

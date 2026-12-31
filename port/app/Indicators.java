@@ -181,7 +181,58 @@ final class Indicators {
         if (Double.isNaN(c)) { g.known = false; g.value = "N/A"; g.part = 0; return; }
         g.update(c);
         g.part = part(c, g.up == null ? 100 : g.up[2]);
-        g.value = String.format(Locale.US, "%.0f°", c);
+        g.value = String.format(Locale.US, "%.0f°C", c);
+    }
+
+    // ---- how busy the two chips are, and their clocks ----
+    /** The game's share of all cores together, the GPU's busy time, 0 to 100; -1: cannot be read here. Clocks in MHz: the fastest core's now, the GPU's; 0: cannot be read. */
+    volatile int cpuUse = -1, gpuUse = -1, cpuClock, gpuClock;
+    private long ticksWas = -1, ticksAt;
+    private int ticksOf;
+    private static final String GPU = "/sys/class/kgsl/kgsl-3d0/", CPU = "/sys/devices/system/cpu/cpu";
+
+    /** User and system time of a process in 1/100 s, from its /proc/PID/stat (its name may hold spaces and brackets); -1: not readable. */
+    static long ticks(String stat) {
+        try {
+            String[] f = stat.substring(stat.lastIndexOf(')') + 2).split(" ");
+            return Long.parseLong(f[11]) + Long.parseLong(f[12]);
+        } catch (RuntimeException e) { return -1; }
+    }
+    /** KGSL's "busy total" of its last window; both are 0 while the GPU sleeps. */
+    static int busy(String s) {
+        try {
+            String[] f = s.trim().split("\\s+");
+            long b = Long.parseLong(f[0]), all = Long.parseLong(f[1]);
+            return all <= 0 ? 0 : (int) Math.max(0, Math.min(100, Math.round(100.0 * b / all)));
+        } catch (RuntimeException e) { return -1; }
+    }
+    private static long number(String path) {
+        String s = read(path);
+        try { return s == null ? 0 : Long.parseLong(s.split("\\s+")[0]); } catch (RuntimeException e) { return 0; }
+    }
+    private void load(int pid) {
+        java.util.Set<String> on = chosen;
+        if (on.contains("cpu") && on.contains("use")) {
+            long now = System.nanoTime(), t = pid > 0 ? ticks(read("/proc/" + pid + "/stat")) : -1;
+            if (t < 0 || pid != ticksOf || ticksWas < 0) cpuUse = -1;
+            else if (now - ticksAt > 500000000L) cpuUse = (int) Math.max(0, Math.min(100, Math.round((t - ticksWas) * 1e9 / (now - ticksAt) / Runtime.getRuntime().availableProcessors())));
+            ticksOf = pid; ticksWas = t; ticksAt = now;
+        } else ticksWas = -1;
+        if (on.contains("gpu") && on.contains("use")) {
+            int b = busy(read(GPU + "gpubusy"));
+            String s = b < 0 ? read(GPU + "gpu_busy_percentage") : null;
+            gpuUse = s == null ? b : busy(s.replace("%", "").trim() + " 100");
+        }
+        if (on.contains("cpu") && on.contains("clock")) {
+            long most = 0;
+            for (int i = 0; i < Runtime.getRuntime().availableProcessors(); ++i) most = Math.max(most, number(CPU + i + "/cpufreq/scaling_cur_freq"));
+            cpuClock = (int) (most / 1000);
+        }
+        if (on.contains("gpu") && on.contains("clock")) {
+            long hz = number(GPU + "gpuclk");
+            if (hz == 0) hz = number(GPU + "devfreq/cur_freq");
+            gpuClock = (int) (hz > 0 ? hz / 1000000 : number(GPU + "clock_mhz"));
+        }
     }
 
     /** The FPS chip: N/A while the app holds the game still, "…" until the game has reported its speed. */
@@ -287,6 +338,7 @@ final class Indicators {
                 ram.value = String.format(Locale.US, "%.1f/%.0fG", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0);
             } else { ram.known = false; ram.value = "N/A"; }
             int pid = gm == null ? 0 : gm.pid();
+            load(pid);
             String status = pid > 0 ? read("/proc/" + pid + "/status") : null;
             game.known = false; game.value = "N/A"; game.part = 0;
             if (status != null) for (String line : status.split("\n")) if (line.startsWith("VmRSS:")) {
@@ -432,9 +484,9 @@ final class Indicators {
     }
 
     /** The card of readings, as on a race game's screen: the frames per second large and golden, under them a line for each other reading
-     *  with a bar that is full at its red limit. A tap says what the colours mean; a finger that moves takes it to another place. */
+     *  with a bar that is full at its red limit; CPU and GPU have their use (the bar shows it), clock and temperature in columns. A tap says what the colours mean; a finger that moves takes it to another place. */
     static final class Card extends android.view.View {
-        private static final class Row { String label, value; int hue, color, bars; float part; }
+        private static final class Row { String label, value, use, clock; int hue, color, bars; float part; } // use and clock: the two chips only, null: not chosen
         private static final String[] LINES = {"cpu", "gpu", "battery", "skin", "thermal", "ram", "game"};
         private static final int[] HUES = {0xff4db4ff, 0xffffb81f, 0xff7be36d, 0xffff8f5a, 0xffff8f5a, 0xffb79bff, 0xffff8fc7};
         private static final int ROOM = 0xff7fd6ff;
@@ -467,7 +519,7 @@ final class Indicators {
                 float x = Float.parseFloat(p[0]), y = Float.parseFloat(p[1]);
                 if (p.length == 2 && x >= 0 && x <= 1 && y >= 0 && y <= 1) return new float[] {x, y};
             } catch (RuntimeException ignored) { }
-            return new float[] {.225f, .015f};
+            return new float[] {.205f, .015f};
         }
 
         private boolean off;
@@ -491,7 +543,15 @@ final class Indicators {
             }
             Gauge[] gauges = {in.cpu, in.gpu, in.battery, in.skin, null, in.ram, in.game};
             for (int i = 0; i < LINES.length; ++i) if (on.contains(LINES[i])) {
-                if (gauges[i] != null) { row(now, Readings.label(LINES[i]), gauges[i], HUES[i]).part = gauges[i].part; continue; }
+                if (gauges[i] != null) { 
+                    Row r = row(now, Readings.label(LINES[i]), gauges[i], HUES[i]);
+                    r.part = gauges[i].part;
+                    if (i > 1) continue;
+                    int use = i == 0 ? in.cpuUse : in.gpuUse, clock = i == 0 ? in.cpuClock : in.gpuClock;
+                    if (on.contains("use")) { r.use = use < 0 ? "N/A" : use + "%"; r.part = Math.max(0, use) / 100f; }
+                    if (on.contains("clock")) r.clock = clock <= 0 ? "N/A" : clock + "MHz";
+                    continue;
+                }
                 int t = in.thermalStatus;
                 if (t < 0) continue;
                 String[] word = {L.t("طبيعي", "normal"), L.t("خفيف", "light"), L.t("متوسط", "moderate"), L.t("شديد", "severe"), L.t("حرج", "critical"), L.t("طارئ", "emergency"), L.t("إيقاف", "shutdown")};
@@ -502,8 +562,8 @@ final class Indicators {
             StringBuilder key = new StringBuilder(fps ? "FPS " + in.fps.value + in.fps.color() : "");
             StringBuilder say = new StringBuilder(fps ? "FPS " + in.fps.value : "");
             for (Row r : now) {
-                key.append('|').append(r.label).append(r.value).append(r.color).append(r.bars).append(Math.round(r.part * 100));
-                say.append(", ").append(r.label).append(' ').append(r.value);
+                key.append('|').append(r.label).append(r.use).append(r.clock).append(r.value).append(r.color).append(r.bars).append(Math.round(r.part * 100));
+                say.append(", ").append(r.label).append(' ').append(r.use == null ? "" : r.use + " ").append(r.clock == null ? "" : r.clock + " ").append(r.value);
             }
             if (key.toString().equals(shown)) return;
             shown = key.toString();
@@ -530,10 +590,15 @@ final class Indicators {
             paint.setLetterSpacing(Look.LATIN.equals(Look.font(s)) ? .05f : 0);
             return paint.measureText(s);
         }
-        private static final float PAD = 9, TOP = 33, LINE = 19.5f, SMALL = 13.5f, LARGE = 32;
+        private static final float PAD = 8, TOP = 33, LINE = 19.5f, SMALL = 13.5f, LARGE = 32, GAP = 5;
+        private static final String USE = "100%", CLOCK = "4444MHz", HEAT = "100°C";
         private int width() {
             float w = 98 * dp;
-            for (Row r : rows) w = Math.max(w, text(r.label, SMALL) + text(r.value, SMALL) + (r.bars >= 0 ? 18 * dp : 0) + (2 * PAD + 10) * dp);
+            float columns = 0; // as wide as their longest numbers, so that they stand in line and the card keeps its size
+            for (Row r : rows) if (r.use != null || r.clock != null)
+                columns = Math.max(columns, text("GPU", SMALL) + 5 * dp + (r.use == null ? 0 : text(USE, SMALL) + GAP * dp) + (r.clock == null ? 0 : text(CLOCK, SMALL) + GAP * dp) + text(HEAT, SMALL) + 2 * PAD * dp);
+            w = Math.max(w, columns);
+            for (Row r : rows) if (r.use == null && r.clock == null) w = Math.max(w, text(r.label, SMALL) + text(r.value, SMALL) + (r.bars >= 0 ? 18 * dp : 0) + (2 * PAD + 10) * dp);
             return (int) Math.ceil(w / (6 * dp)) * Math.round(6 * dp); // in steps, so that it does not tremble with each number
         }
         private int height() { return Math.round(((fps ? TOP : 5) + rows.size() * LINE + 6) * dp); }
@@ -564,6 +629,10 @@ final class Indicators {
                 float wide = text(row.value, SMALL);
                 paint.setColor(row.color);
                 c.drawText(row.value, r - wide, base, paint);
+                float end = r - text(HEAT, SMALL) - GAP * dp;
+                paint.setColor(WHITE);
+                if (row.clock != null) { c.drawText(row.clock, end - text(row.clock, SMALL), base, paint); end -= text(CLOCK, SMALL) + GAP * dp; }
+                if (row.use != null) c.drawText(row.use, end - text(row.use, SMALL), base, paint);
                 if (row.bars >= 0) {
                     Bars b = new Bars(row.bars, barColor(row.bars), Math.round(10 * dp));
                     c.save();
@@ -575,7 +644,7 @@ final class Indicators {
                     float top = base + 3.6f * dp, thick = 2.4f * dp;
                     paint.setColor(0x40ffffff);
                     c.drawRoundRect(l, top, r, top + thick, thick, thick, paint);
-                    paint.setColor(row.color == ORANGE || row.color == RED ? row.color : row.hue);
+                    paint.setColor(row.use == null && (row.color == ORANGE || row.color == RED) ? row.color : row.hue); // of the use, or of the heat
                     if (row.part > 0) c.drawRoundRect(l, top, l + Math.max(thick, (r - l) * row.part), top + thick, thick, thick, paint);
                 }
                 y += LINE * dp;
@@ -630,6 +699,7 @@ final class Indicators {
             s.append(L.t("الحدود على هذا الجهاز (أبيض / برتقالي / أحمر):\n", "Limits on this device (white / orange / red):\n"));
             line(s, "FPS", in.fps.limits.isEmpty() ? "…" : in.fps.limits);
             s.append(L.t("عدد الإطارات الكبير ذهبي ما دامت السرعة جيدة.\n", "The large number of frames is golden while the speed is good.\n"));
+            s.append(L.t("استهلاك CPU هو ما تستعمله اللعبة من كل الأنوية معًا، وتردده تردد أسرع نواة الآن.\n", "CPU usage is what the game uses of all cores together; its clock is the fastest core's now.\n"));
             if (in.health != null) {
                 line(s, "PING", in.ping.limits);
                 line(s, "JITTER", in.jitter.limits);

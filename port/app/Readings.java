@@ -5,10 +5,10 @@ import java.util.Properties;
 import java.util.Set;
 
 /** The readings over the game that the player can turn on and off one by one. Kept as "show_" + key in the app's settings; what
- *  was never chosen is as in FIRST: the speed and the two chips' temperatures, and in a room the ping, a warning and who joined. The whole overlay has its own switch ("stats"). */
+ *  was never chosen is as in FIRST: the speed, and the two chips' use, clock and temperature, and in a room the ping, a warning and who joined. The whole overlay has its own switch ("stats"). */
 final class Readings {
-    static final String[] GAME = {"fps"}, NET = {"ping", "people", "jitter", "loss", "route", "trouble"}, HEAT = {"skin", "battery", "cpu", "gpu", "thermal"}, MEMORY = {"ram", "game"};
-    static final java.util.List<String> FIRST = java.util.Arrays.asList("fps", "cpu", "gpu", "ping", "trouble", "people");
+    static final String[] GAME = {"fps", "use", "clock"}, NET = {"ping", "people", "jitter", "loss", "route", "trouble"}, HEAT = {"skin", "battery", "cpu", "gpu", "thermal"}, MEMORY = {"ram", "game"};
+    static final java.util.List<String> FIRST = java.util.Arrays.asList("fps", "use", "clock", "cpu", "gpu", "ping", "trouble", "people");
     static final String[][] GROUPS = {GAME, NET, HEAT, MEMORY};
 
     static String title(int group) {
@@ -22,6 +22,8 @@ final class Readings {
     static String name(String key) {
         switch (key) {
             case "fps": return L.t("الإطارات في الثانية (FPS)", "Frames per second (FPS)");
+            case "use": return L.t("استهلاك المعالج والرسوميات (%)", "CPU and GPU usage (%)");
+            case "clock": return L.t("تردد المعالج والرسوميات (MHz)", "CPU and GPU clock (MHz)");
             case "ping": return L.t("البنق وعلامة الإشارة", "Ping and signal bars");
             case "people": return L.t("إظهار اللاعبين لثوانٍ عند دخول أحد", "Show the players for some seconds when one joins");
             case "jitter": return L.t("التذبذب (Jitter)", "Jitter");
@@ -40,6 +42,8 @@ final class Readings {
     /** Its short name on the card over the game and on the quick settings' buttons. */
     static String label(String key) {
         switch (key) {
+            case "use": return L.t("الاستهلاك", "Usage");
+            case "clock": return "MHz";
             case "skin": return L.t("الجهاز", "Device");
             case "battery": return L.t("البطارية", "Battery");
             case "game": return L.t("اللعبة", "Game");

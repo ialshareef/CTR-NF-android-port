@@ -57,8 +57,9 @@ Five buttons, from 180p to 1080p; the others are under **More resolutions**. The
 
 ## Reading the device indicators
 
-While playing, a small card shows the **FPS** in large golden numbers and, under it, the **CPU** and **GPU** temperatures. The bar under a reading is
-full at its red limit. You can add:
+While playing, a small card shows the **FPS** in large golden numbers and, under it, a line each for the **CPU** and **GPU**: usage,
+clock and temperature, with a bar for the usage. CPU usage is what the game uses of all cores together, and its clock is the fastest core's. Usage
+and clock have their own buttons (**Usage**, **MHz**). Under the other readings the bar is full at the red limit. You can add:
 - the **battery** and **device** (surface) temperatures, and Android's own heat state (**Thermal**);
 - **RAM** used of the phone's total, and the **game**'s own memory;
 - in rooms: ping (on from the start), jitter, packet loss and the connection type.

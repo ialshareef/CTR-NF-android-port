@@ -79,14 +79,14 @@ public class QualityTest {
         host.ways.get(1).playing = true; check(came.look(host, t + 80 * S), "and comes back: again");
 
         Properties p = new Properties();
-        check(Readings.chosen(p).equals(new java.util.HashSet<>(java.util.Arrays.asList("fps", "cpu", "gpu", "ping", "trouble", "people"))) && Readings.count() == 14,
-            "never chosen: the speed, the CPU's and GPU's temperatures, and in rooms the ping, the warning and who joined: " + Readings.chosen(p));
+        check(Readings.chosen(p).equals(new java.util.HashSet<>(java.util.Arrays.asList("fps", "use", "clock", "cpu", "gpu", "ping", "trouble", "people"))) && Readings.count() == 16,
+            "never chosen: the speed, the CPU's and GPU's use, clock and temperature, and in rooms the ping, the warning and who joined: " + Readings.chosen(p));
         p.setProperty(Readings.setting("ram"), "1"); check(Readings.chosen(p).contains("ram"), "one turned on");
         p.setProperty(Readings.setting("ping"), "0"); p.setProperty(Readings.setting("cpu"), "0"); p.setProperty(Readings.setting("fps"), "1");
-        check(!Readings.chosen(p).contains("ping") && !Readings.chosen(p).contains("cpu") && Readings.chosen(p).contains("fps") && Readings.chosen(p).size() == 5, "two turned off");
+        check(!Readings.chosen(p).contains("ping") && !Readings.chosen(p).contains("cpu") && Readings.chosen(p).contains("fps") && Readings.chosen(p).size() == 7, "two turned off");
         java.util.Set<String> names = new java.util.HashSet<>();
         for (String[] g : Readings.GROUPS) for (String k : g) names.add(Readings.name(k));
-        check(names.size() == 14, "each has a name of its own");
+        check(names.size() == 16, "each has a name of its own");
         System.out.println("QualityTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
