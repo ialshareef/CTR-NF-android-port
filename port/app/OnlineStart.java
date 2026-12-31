@@ -33,6 +33,8 @@ final class OnlineStart {
 
     /** Whether this build can make online files at all. */
     static boolean here(Context c) { return new File(c.getApplicationInfo().nativeLibraryDir, START).isFile(); }
+    /** The second edition (build.sh, EDITION=online): an app of its own with this and without our own rooms. */
+    static boolean edition(Context c) { return c.getPackageName().equals("dev.ctrnf.online"); }
     /** The player turned it on, having read what it is. */
     static boolean on(Context c) { return Mods.load(Launcher.appState(c)).getProperty(ON, "0").equals("1"); }
     static OnlineParts parts(Context c) throws IOException {

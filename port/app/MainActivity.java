@@ -365,7 +365,7 @@ public final class MainActivity extends Activity {
         receiver = new android.content.BroadcastReceiver() {
             @Override public void onReceive(android.content.Context c, Intent i) { command(i.getStringExtra("command")); }
         };
-        registerReceiver(receiver, new android.content.IntentFilter("dev.ctrnf.testapp.COMMAND"), RECEIVER_EXPORTED);
+        registerReceiver(receiver, new android.content.IntentFilter(getPackageName() + ".COMMAND"), RECEIVER_EXPORTED);
     }
 
     private void command(String command) {

@@ -169,6 +169,8 @@ final class Updater {
     static Result check(Context c) {
         Result r = new Result();
         try {
+            // the releases found below are the first edition's: another app
+            if (OnlineStart.edition(c)) throw new Exception(L.t("هذه النسخة لم تُنشر بعد، فلا تحديثات لها من هنا.", "This edition is not published yet, so there are no updates for it here."));
             if (!online(c)) { r.offline = true; throw new Exception(L.t("لا اتصال بالإنترنت.", "No internet connection.")); }
             String list;
             try { list = text(API, 4 << 20); }

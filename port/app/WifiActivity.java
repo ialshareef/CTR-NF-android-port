@@ -328,6 +328,7 @@ public final class WifiActivity extends Activity {
             if (g.ready()) text(L.t("اسمك: ", "Your name: ") + L.ltr(WifiSession.playerName(this)) + "  ·  " + GameInfo.regionArabic(g.region) + " " + L.ltr(g.version), 13, Look.GREY);
             else text(g.problem, 14, Look.WARN);
         });
+        if (OnlineStart.edition(this)) { panel(this::ryunet); return; } // our own rooms are the other edition's
         if (WifiSession.relay(this, null) != null) panel(() -> {
             text(L.t("الخادم العام (تجربة)", "Public server (trial)"), 17, Look.GOLD);
             text(L.t("العب مع أي شخص متصل، دون رمز.", "Play with anyone who is online, without a code."), 13, Look.GREY);

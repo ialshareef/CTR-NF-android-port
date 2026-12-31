@@ -257,7 +257,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         }
         int at = index(current);
         TextView title = new TextView(this);
-        title.setText(menu ? (pictured() ? "" : "CTR port") // a picture has the place to itself: the name is in the state bar
+        title.setText(menu ? (pictured() ? "" : appName()) // a picture has the place to itself: the name is in the state bar
              : browsing() ? L.t("مودات GameBanana", "Mods on GameBanana") : fetching() ? L.t("تنزيل تعريفات", "Download drivers") : pageNames()[at]);
         title.setTextSize(menu ? 26 : 18);
         title.setTextColor(menu ? accent : white);
@@ -738,7 +738,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (checkedThisRun) return;
         checkedThisRun = true;
         android.content.Context ctx = getApplicationContext();
-        boolean on = autoOn(this);
+        boolean on = autoOn(this) && !OnlineStart.edition(this);
         new Thread(() -> {
             Updater.cleanup(ctx);
             if (!on) return;
@@ -1032,7 +1032,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         l.setPadding(dp(18), 0, dp(10), 0);
         Drivers.Phone phone = Drivers.phone(this);
         TextView t = new TextView(this);
-        t.setText(L.ltr((pictured() ? "CTR port  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
+        t.setText(L.ltr((pictured() ? appName() + "  " : "") + "v" + versionName() + (phone != null && phone.gpu.known() ? "  ·  " + phone.gpu.name.replace(" (TM)", "") : "") + "  ·  " + brief(Drivers.title(this, Drivers.active(this)))));
         t.setTextColor(grey);
         t.setTextSize(11);
         t.setMaxLines(2);
@@ -1891,6 +1891,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
 
     // ================================ Settings ================================
     /** Whether a picture is behind the main menu: the player's own, or the bundled one (MenuPicture.load). */
+    private String appName() { return OnlineStart.edition(this) ? "CTR port RyuNET" : "CTR port"; }
     private boolean pictured() { return MenuPicture.hasCustom(this) || getResources().getIdentifier("menu_default_bg", "drawable", getPackageName()) != 0; }
     /** The menu picture (bundled default, or the player's own override). */
     private void menuPicture() {

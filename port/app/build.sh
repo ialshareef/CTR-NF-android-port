@@ -5,6 +5,8 @@
 #   port/app/build.sh LOADER_DIR GUEST_DIR LIBRARY_DIR
 # LOADER_DIR: bb-gfx-test (tests/core/build.sh with BBGPU_DIR); GUEST_DIR: gfx.bin (tests/core/build-guest.sh);
 # LIBRARY_DIR: libbbgpu.so, libbbcpu.so, libc++_shared.so. BRIDGE_BUILD, ANDROID_SDK, BB_NDK: as in ../../tests/present/build.sh.
+# EDITION=online: the second edition, an app of its own beside the first (dev.ctrnf.online, "CTR port RyuNET") with OCTR's online
+# parts (needs ONLINE_LAYER and ONLINE_PARTS) and without our own rooms. Without EDITION: the app that is published, without those parts.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 loader=$(realpath "$1"); guest=$(realpath "$2"); libraries=$(realpath "$3")
@@ -15,6 +17,12 @@ tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
 jar=$(ls -d "$sdk"/platforms/android-* | sort -V | tail -1)/android.jar
 android=$base/bba/tools/android
 work=$base/testapp
+edition=${EDITION:-}; manifest=$here/AndroidManifest.xml; rename=()
+case $edition in
+    "") ;;
+    online) [ -n "${ONLINE_LAYER:-}" ] && [ -n "${ONLINE_PARTS:-}" ] || { echo "EDITION=online needs ONLINE_LAYER and ONLINE_PARTS" >&2; exit 1; } ;;
+    *) echo "no such EDITION: $edition" >&2; exit 1 ;;
+esac
 rm -rf "$work"
 mkdir -p "$work/lib/arm64-v8a" "$work/classes" "$work/assets"
 cp "$libraries"/lib{bbgpu,bbcpu,c++_shared}.so "$work/lib/arm64-v8a/"
@@ -75,7 +83,12 @@ perl -0777 -pi -e "s|/home/\Q$me\E/|'/home/' . ('b' x length('$me')) . '/'|ge" "
 if grep -l -a "/home/$me/" "$work"/lib/arm64-v8a/*.so; then echo "the user name is still in the libraries above" >&2; exit 1; fi
 cd "$work"
 "$tools/aapt2" compile --dir "$here/res" -o res.zip
-"$tools/aapt2" link --manifest "$here/AndroidManifest.xml" -A assets --auto-add-overlay -R res.zip -I "$jar" -o base.apk
+if [ "$edition" = online ]; then
+    manifest=$work/AndroidManifest.xml; rename=(--rename-manifest-package dev.ctrnf.online --rename-resources-package dev.ctrnf.online)
+    sed -e 's/android:label="CTR port"/android:label="CTR port RyuNET"/' -e 's|\(android:name="ctrnf.relay" android:value="\)[^"]*"|\1"|' "$here/AndroidManifest.xml" > "$manifest"
+    [ "$(grep -c 'label="CTR port RyuNET"' "$manifest")" = 2 ] && grep -q 'ctrnf.relay" android:value=""' "$manifest" || { echo "the manifest is not as expected" >&2; exit 1; }
+fi
+"$tools/aapt2" link --manifest "$manifest" ${rename[@]+"${rename[@]}"} -A assets --auto-add-overlay -R res.zip -I "$jar" -o base.apk
 javac -Xlint:-options --release 11 -cp "$jar" -d classes "$here"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java"
 "$tools/d8" --release --min-api 30 --lib "$jar" --output . $(find classes -name '*.class')
 zip -q base.apk classes.dex lib/arm64-v8a/*
