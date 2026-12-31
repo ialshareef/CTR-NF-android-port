@@ -427,13 +427,23 @@ public class TouchPathTest {
         front.run(); same(now(), "", "back with the edited layout: nothing held"); check(c.layout.x[CROSS] == -.5f && !c.hold.on() && c.hold.racing(), "the edited place counts; the switch is there, off"); log();
 
         lets("a controller key", () -> { a.dispatchKeyEvent(new KeyEvent(KeyEvent_DOWN, 96)); a.dispatchKeyEvent(new KeyEvent(KeyEvent_UP, 96)); c.release(); });
-        turn(); tap(0, CROSS); tap(0, L2); down(1, DOWN); log(); quick[0].open(); look(); check(quick[0].isOpen(), "the quick panel opens"); same(log(), "-cross -l2", "the quick panel releases what is held, not what a finger presses"); check(!c.hold.on(), "off"); up(1); same(now(), "", "lifted"); quick[0].close();
+        turn(); tap(0, CROSS); tap(0, L2); down(1, DOWN); log(); quick[0].open(); look(); check(quick[0].isOpen(), "the quick panel opens"); same(log(), "-cross -l2", "the quick panel releases what is held, not what a finger presses"); check(!c.hold.on(), "off"); up(1); same(now(), "", "lifted");
+        check(golden(root).equals("All buttons"), "the view in use is golden: " + golden(root)); int[] saw = {Controls.DRIVE, Controls.NOTHING, Controls.ALL}; String[] says = {"Driving view", "No buttons", "All buttons"};
+        for (int i = 0; i < 3; ++i) { button(root, says[i]).performClick(); check(c.view() == saw[i] && golden(root).equals(says[i]) && quick[0].isOpen(), says[i] + ": one touch during the race, and the panel stays"); }
+        quick[0].close(); log();
 
         turn(); tap(0, CROSS); tap(0, L2); log(); paused.accept(true); a.onBackPressed(); AlertDialog.last.choose(2); look(); same(log(), "-cross -l2", "Exit Game asks: released"); paused.accept(false); AlertDialog.last.yes(); look();
         same(now(), "", "while the game ends: nothing pressed"); check(c.getVisibility() == View.GONE, "the touch controls are gone");
         fingers.clear(); View.later.clear(); screen = null; Game.current = null;
     }
     static final int KeyEvent_DOWN = 0, KeyEvent_UP = 1;
+    static void buttons(View in, java.util.List<android.widget.Button> out) {
+        if (in instanceof android.widget.Button) out.add((android.widget.Button) in);
+        if (in instanceof android.view.ViewGroup) for (View v : ((android.view.ViewGroup) in).children) buttons(v, out);
+    }
+    static android.widget.Button button(View in, String says) { java.util.List<android.widget.Button> all = new java.util.ArrayList<>(); buttons(in, all); for (android.widget.Button b : all) if (says.contentEquals(b.getText())) return b; throw new AssertionError("no button " + says); }
+    /** The chosen one among the views' buttons. */
+    static String golden(View in) { java.util.List<android.widget.Button> all = new java.util.ArrayList<>(); buttons(in, all); String s = ""; for (android.widget.Button b : all) if (b.isSelected() && (b.getText() + "").matches("Driving view|All buttons|No buttons")) s += b.getText(); return s; }
 
     static boolean amber(int control) {
         Canvas k = new Canvas(); c.draw(k);
@@ -480,8 +490,8 @@ public class TouchPathTest {
         int ALL = Controls.ALL, DRIVE = Controls.DRIVE, NOTHING = Controls.NOTHING, CIRCLE = 1, L1 = 5, STICK = Controls.LSTICK;
         Controls.Layout mine;
         same(Controls.nextView(ALL) + " " + Controls.nextView(DRIVE) + " " + Controls.nextView(NOTHING), DRIVE + " " + NOTHING + " " + ALL, "the button goes round");
-        Properties app = new Properties(); same(Controls.view(app), ALL, "all at first"); check(Controls.auto(app), "auto-accelerate at first");
-        app.setProperty("touch_hidden", "1"); same(Controls.view(app), NOTHING, "hidden in an older version: still hidden"); app.setProperty("touch_hidden", "x"); same(Controls.view(app), ALL, "damaged"); app.setProperty(Controls.AUTO, "0"); check(!Controls.auto(app), "off");
+        Properties app = new Properties(); same(Controls.view(app), DRIVE, "the driving view at first"); check(Controls.auto(app), "auto-accelerate at first");
+        app.setProperty("touch_hidden", "1"); same(Controls.view(app), NOTHING, "hidden in an older version: still hidden"); app.setProperty("touch_hidden", "x"); same(Controls.view(app), DRIVE, "damaged"); app.setProperty(Controls.AUTO, "0"); check(!Controls.auto(app), "off");
 
         // what the player asked for: a held ✕ outlives the hiding
         off(); turn(); tap(0, CROSS); same(log(), "+cross", "X held");
@@ -502,8 +512,8 @@ public class TouchPathTest {
 
         // the driving view
         off(); mine = c.layout; c.view(DRIVE); look(); same(now(), "cross", "the driving view presses the gas");
-        for (String s : new String[] {"L1", "R1", "L2", "○", "□", "☰"}) check(drawn(s), s + " is there");
-        for (String s : new String[] {"✕", "△", "R2", "▲", "PAD", "OPT", "ON", "OFF"}) check(!drawn(s), s + " is not");
+        for (String s : new String[] {"L1", "R1", "L2", "○", "□", "OPT", "☰"}) check(drawn(s), s + " is there");
+        for (String s : new String[] {"✕", "△", "R2", "▲", "PAD", "ON", "OFF"}) check(!drawn(s), s + " is not");
         log(); tap(0, L1); tap(0, R1); tap(0, CIRCLE); tap(0, L2); same(log(), "+l1 -l1 +r1 -r1 +circle -circle +l2 -l2", "each its own button, the gas goes on");
         down(0, R1); down(1, CIRCLE); same(now(), "circle cross r1", "together"); up(1); up(0); log();
         down(0, SQUARE); same(log(), "+square -cross", "the brake stops the gas"); up(0); same(log(), "+cross -square", "until it is let go");
@@ -525,8 +535,8 @@ public class TouchPathTest {
             for (int i = 0; i < Controls.CONTROLS.length; ++i) if (!d.hidden[i]) check(c.px(i) - c.pr(i) >= 0 && c.px(i) + c.pr(i) <= size[0] && c.py(i) - c.pr(i) >= 0 && c.py(i) + c.pr(i) <= size[1], Controls.NAMES[i] + " is whole on the screen");
         }
         Controls.Layout again = Controls.Layout.from(d.toProperties(), Controls.builtin(Controls.DRIVING)); check(EditorDraft.same(d, again), "stored and read"); check(again.hidden[Controls.SWITCH] && !again.hidden[Controls.MENU], "no switch, but the menu");
-        EditorDraft draft = new EditorDraft(dir()); String in = Controls.active(dir()); draft.select(Controls.DRIVING); check(!draft.dirty(), "looked at: nothing to save"); draft.layout.x[R1] = -.3f; check(draft.dirty(), "moved"); draft.save();
-        same(Controls.active(dir()), in, "saving it does not make it the main layout"); check(!draft.dirty() && Controls.load(dir(), Controls.DRIVING).x[R1] == -.3f, "saved"); Controls.reset(dir(), Controls.DRIVING);
+        EditorDraft draft = new EditorDraft(dir(), Controls.DRIVING, s -> { }); String in = Controls.active(dir()); draft.layout.x[R1] = -.3f; draft.change(true);
+        same(Controls.active(dir()), in, "changing it does not make it the main layout"); check(Controls.load(dir(), Controls.DRIVING).x[R1] == -.3f, "stored"); Controls.reset(dir(), Controls.DRIVING);
         fingers.clear(); log();
     }
     /** The game's menus: only what they use, and everything again wherever the sticks may be needed. */

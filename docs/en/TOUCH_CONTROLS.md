@@ -7,7 +7,8 @@
 - The on-screen controls are the PS4 pad: sticks, D-pad, face buttons, L1/L2/R1/R2, L3/R3, OPTIONS and the touchpad
   button.
 - **☰** (top left) opens the pause menu: Continue, Edit Touch Controls, **Exit Game**.
-- The small button at the top centre goes round three views: all the buttons, the **driving view** (next section), and no buttons.
+- **Three views:** the **driving view** (next section; used from the start), all the buttons, and no buttons. To change during a race, **swipe in from the
+  right edge**: the three stand at the top of the quick settings. The small button at the top centre goes round them too.
   - With no buttons the whole picture is visible, and the screen presses nothing except ☰, so a stray touch cannot steer or brake.
   - A finger's button is released at that moment; a button that Sticky Hold keeps pressed, such as ✕, **stays pressed**.
   - A connected **gamepad keeps working** exactly as before.
@@ -19,8 +20,9 @@
 
 ## The driving view (in a race only)
 
-Few buttons, for steering by tilt: a **jump and drift to each side** (L1 left, R1 right), the **weapon** (○), the **brake** (□) and the **camera** (L2).
-Choose it under **Controls → Touch controls → Buttons during a race**, with the small button at the top, or in the quick settings.
+Few buttons, for steering by tilt: a **jump and drift to each side** (L1 left, R1 right), the **weapon** (○), the **brake** (□), the **camera** (L2)
+and the **pause button** (OPT, at the top beside ☰), which opens the game's own pause menu. It is the view the app starts with. Choose another under
+**Controls → Touch controls → Buttons during a race**, in the quick settings, or with the small button at the top.
 
 - **Auto-accelerate** presses ✕ for you from GO to the finish line. The brake stops it for as long as you press it. With no buttons on the
   screen it works while steering by tilt is on (without tilt the buttons are usually hidden for a controller, which has its own ✕). It can be
@@ -28,7 +30,7 @@ Choose it under **Controls → Touch controls → Buttons during a race**, with 
 - **The left stick** is there only while steering by tilt is off.
 - **The racers' pictures and your place** on the left, and the map and the boost gauge on the right, stay uncovered.
 - **Outside a race** the ordinary buttons are back: those of the menus (next section), or all of them in battles and the adventure hub.
-- **Its buttons can be changed:** in the editor, tab **Layout**, choose **Driving view**. Move them, or show others.
+- **Its buttons can be changed:** the editor opens with them while the driving view is in use. Move them; to add others, turn on **Show the hidden buttons, to add them**.
 
 ## A clean screen: only the buttons in use
 
@@ -45,7 +47,7 @@ Choose it under **Controls → Touch controls → Buttons during a race**, with 
 
 ## Layouts
 
-**Controls → Touch controls** has four layouts: **Default**, **Compact**, **Custom 1**, **Custom 2**. Pick one; it applies the
+**Controls → Touch controls** has four layouts for all the buttons: **Default**, **Compact**, **Custom 1**, **Custom 2** (the driving view has its own). Pick one; it applies the
 next time the game screen opens. **Restore the chosen layout to its original form** undoes your changes to it.
 
 ## The editor
@@ -60,16 +62,13 @@ screen** shows the preview at the size of the game screen. The settings are in t
 
 | Tab | What it does |
 |---|---|
-| **Chosen button** | **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons** |
+| **Chosen button** | **Size** and **Opacity** of the button you touched, and hiding or showing it. **▸ Advanced options**: **Further apart** / **Closer together** for the buttons of its group, and **Show all hidden buttons**. **Show the hidden buttons, to add them** draws them faintly in the preview |
 | **Sticky Hold** | Which buttons stay pressed after a tap in a race, and which are ordinary: see [Sticky Hold](#sticky-hold-chosen-buttons-stay-pressed-in-a-race-only) |
 | **Layout** | The layout you are editing, and **Reset this layout…** (it asks first) |
 
-- **Saving:** the bar at the top says **Unsaved changes** or **Everything is saved**. The stored layout does not change
-  until you touch **Save**.
-- **Leaving with unsaved changes** (**Back**, or the Back gesture) asks: **Save and Exit**, **Discard Changes** or
-  **Continue Editing**.
-- **Nothing is lost if the app closes:** unsaved changes are kept, and offered again the next time you open the editor.
-- **Overlapping buttons turn red**, and the layout is not saved until they are apart.
+- **Every change is saved by itself**, at once, however you leave the editor. **Undo** at the top takes back the last changes one by one, until you leave.
+- **The editor opens the layout you use in a race**, and the layout you changed or chose last is the one you get there.
+- **Overlapping buttons turn red**, and the bar at the top says so: a touch between them is taken by the nearer one.
 - ☰ is always shown, because it opens the pause menu and the way out.
 - Controls are kept fully inside the screen; one can't be dragged off it.
 - Positions are stored relative to the screen, so a layout keeps its shape on other aspect ratios (phones, tablets,
@@ -85,7 +84,7 @@ released at once.
 
 **Choosing the buttons:** **Controls → Touch controls → Choose the Sticky Hold buttons**, or the **Sticky Hold** tab of the editor. Touch a
 button in the list or in the picture to switch it between **Normal** and **Sticky**; **Select All** and **Clear All** do it for all of them.
-Then touch **Save**. Any combination works. At first only ✕ is chosen. The choice belongs to the layout and is kept when the app closes.
+It is saved at once. Any combination works. At first only ✕ is chosen. The choice belongs to the layout and is kept when the app closes.
 
 - **Only in a race.** In the menus, character and track selection, loading screens, the countdown, the pause menu and the results
   there is no switch, nothing stays pressed, and every button, D-pad ▼ too, works as always.

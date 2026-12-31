@@ -50,6 +50,9 @@ public class View {
     public void setMinimumHeight(int h) { }
     public void setClickable(boolean on) { }
     public void setContentDescription(CharSequence s) { }
+    private boolean selected;
+    public void setSelected(boolean on) { selected = on; }
+    public boolean isSelected() { return selected; }
     public WindowInsets getRootWindowInsets() { return null; }
     public void addOnLayoutChangeListener(OnLayoutChangeListener l) { }
 }

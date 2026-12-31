@@ -2,77 +2,92 @@ package dev.ctrnf.testapp;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
+import java.util.ArrayDeque;
 import java.util.Properties;
 
-/** What the touch controls editor (ControlsEditor) works on: one layout, what is stored for it, and the unsaved work.
- *  Unsaved work is kept in a draft beside the layouts (settings/controls/draft.properties) until it is saved or thrown
- *  away by the player's own choice, so leaving by accident, a call, or Android closing the app loses nothing. The
- *  game never reads the draft: only save() changes a layout, or which one is used.
+/** What the touch controls editor (ControlsEditor) works on: one layout, stored again after every change, so that the last one is
+ *  always the one the game gets, however the editor is left. Every change can be taken back (undo) until the editor closes. The layout that
+ *  was changed or chosen last is the one in use: use tells which.
+ *
+ *  Until 1.5.0-beta.3 changes had to be saved by a button, and unsaved ones waited in a draft beside the layouts (FILE): one that is
+ *  still there is stored now, as the first change.
  *
  *  Plain Java (no Android): tests/launcher/EditorDraftTest.java. */
 final class EditorDraft {
     static final String FILE = "draft.properties";
     private final File dir;
-    private String active;               // the layout in use, as stored
+    private final java.util.function.Consumer<String> use; // told the layout that is in use from now on
     private Controls.Layout stored;      // the edited layout as it is stored
     String id;
     Controls.Layout layout;              // the edited layout as it is on the screen
-    /** Whether open() found unsaved work from an earlier visit. */
-    final boolean restored;
+    private static final class Step { final String id; final Controls.Layout layout; Step(String id, Controls.Layout l) { this.id = id; layout = l; } }
+    private final ArrayDeque<Step> steps = new ArrayDeque<>();
+    /** More steps back than anybody counts, and no more memory than that. */
+    static final int STEPS = 50;
 
-    EditorDraft(File layoutDir) {
+    /** first: the layout to begin with. */
+    EditorDraft(File layoutDir, String first, java.util.function.Consumer<String> use) throws Exception {
         dir = layoutDir;
-        active = Controls.active(dir);
-        Properties p = read(new File(dir, FILE));
+        this.use = use;
+        File old = new File(dir, FILE);
+        Properties p = read(old);
         String was = p.getProperty("layout", "");
-        boolean known = java.util.Arrays.asList(Controls.EDITED).contains(was);
-        select(known ? was : active);
-        if (known) layout = Controls.Layout.from(p, Controls.builtin(was));
-        restored = known && dirty();
+        if (java.util.Arrays.asList(Controls.EDITED).contains(was)) {
+            open(was);
+            layout = Controls.Layout.from(p, Controls.builtin(was));
+            if (!same(layout, stored)) { change(true); old.delete(); return; }
+        }
+        old.delete();
+        open(first);
     }
-
-    /** Another layout, as stored. The present one's unsaved work is dropped: ask first (edited()). */
-    void select(String other) {
+    private void open(String other) {
         id = other;
         stored = Controls.load(dir, id);
         layout = stored.copy();
     }
-    Controls.Layout stored() { return stored; }
-    /** Whether the layout on the screen differs from the stored one. */
-    boolean edited() { return !same(layout, stored); }
+    /** Another layout, which is the one in use from now on. */
+    void select(String other) throws Exception {
+        open(other);
+        used();
+    }
     /** The driving view's layout: used beside the chosen one, never in its place. */
     boolean driving() { return id.equals(Controls.DRIVING); }
-    /** Whether leaving now would lose something: a changed layout, or another layout chosen. */
-    boolean dirty() { return edited() || !driving() && !id.equals(active); }
 
-    /** Keeps the unsaved work, or removes the draft when there is none. */
-    void keep() {
-        File f = new File(dir, FILE), next = new File(dir, FILE + ".new");
-        if (!dirty()) { f.delete(); return; }
-        Properties p = layout.toProperties();
-        p.setProperty("layout", id);
-        try (OutputStream out = new FileOutputStream(next)) { p.store(out, "unsaved work of the touch controls editor"); }
-        catch (java.io.IOException e) { next.delete(); return; }
-        if (!next.renameTo(f)) next.delete();
+    /** After a change on the screen: stores it. uses: the layout is also the one in use from now on. */
+    void change(boolean uses) throws Exception {
+        if (same(layout, stored)) return;
+        Step before = new Step(id, stored);
+        store();
+        steps.addLast(before);
+        if (steps.size() > STEPS) steps.removeFirst();
+        if (uses) used();
     }
-    /** Stores the layout and makes it the one used (the driving view's is used anyway); one back in its original form is stored as "nothing changed". */
-    void save() throws Exception {
+    boolean canUndo() { return !steps.isEmpty(); }
+    /** The last change taken back, on the layout it was made on. */
+    void undo() throws Exception {
+        Step s = steps.peekLast();
+        if (s == null) return;
+        if (!s.id.equals(id)) { open(s.id); used(); }
+        layout = s.layout.copy();
+        store();
+        steps.removeLast();
+    }
+    /** The layout's original form: a change like any other. */
+    void reset() throws Exception {
+        layout = Controls.builtin(id);
+        change(true);
+    }
+    /** One back in its original form is stored as "nothing changed". */
+    private void store() throws Exception {
         if (same(layout, Controls.builtin(id))) new File(dir, id + ".properties").delete();
         else Controls.save(dir, id, layout);
-        if (!driving()) { Controls.setActive(dir, id); active = id; }
         stored = layout.copy();
-        keep();
     }
-    /** Throws the unsaved work away: the layout in use, as stored. */
-    void discard() {
-        select(active);
-        keep();
+    private void used() throws Exception {
+        if (!driving()) Controls.setActive(dir, id);
+        use.accept(id);
     }
-    /** The layout's original form, on the screen only: save() keeps it. */
-    void reset() { layout = Controls.builtin(id); }
 
     /** The same places, sizes, opacities, hidden buttons and buttons for Sticky Hold (places to a thousandth of the screen's height: less is not seen). */
     static boolean same(Controls.Layout a, Controls.Layout b) {

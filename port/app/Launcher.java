@@ -1211,7 +1211,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             for (Mods.Mod m : Mods.list(this)) { if (m.enabled && m.problem == null) ++on; if (m.enabled && m.problem != null) ++broken; }
             status(L.t("المودات", "Mods"), on + L.t(" مفعّل", " on") + (broken > 0 ? L.t("، ", ", ") + broken + L.t(" مرفوض", " refused") : ""), broken > 0 ? warn : good);
             int pads = Gamepad.connected().size();
-            status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.layoutName(java.util.Arrays.asList(Controls.LAYOUTS).indexOf(Controls.active(this))) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
+            status(L.t("التحكم", "Controls"), L.t("لمس: ", "Touch: ") + Controls.layoutName(java.util.Arrays.asList(Controls.EDITED).indexOf(Controls.inUse(this, app))) + (pads > 0 ? L.t(" · يد تحكم: ", " · Gamepad: ") + pads : ""), good);
             status(L.t("انتظام الإطارات", "Frame pacing"), app.getProperty("pacing", "1").equals("0") ? L.t("متوقف", "Off") : L.t("يعمل", "On"), good);
             if (GameInfo.EUROPE.equals(g.title))
                 text(L.t("النسخة الأوروبية مدعومة ومختبرة مثل الأمريكية، وفيها كل ما في الأمريكية. موداتها في المجلد \u2066mods-CUSA14876\u2069، والملفات المصنوعة للنسخة الأمريكية لا تُطبَّق عليها أبدًا.", "The European edition is supported and tested like the USA one, and has all it has. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it."), 13, grey);
@@ -3297,6 +3297,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
             radio(g, 600 + i, Controls.layoutName(i) + (Controls.changed(this, Controls.LAYOUTS[i]) ? L.t(" (معدّل)", " (changed)") : ""), Controls.LAYOUTS[i].equals(active));
         g.setOnCheckedChangeListener((grp, id) -> act(io(() -> { Controls.setActive(this, Controls.LAYOUTS[id - 600]); build(); })));
         page.addView(g);
+        text(L.t("هذا التخطيط لكل الأزرار. أما عرض القيادة فله أزراره، والمحرر يفتح ما تستعمله في السباق.", "This layout is for all the buttons. The driving view has its own, and the editor opens what you use in a race."), 12, grey);
         button(L.t("فتح محرر أزرار اللمس", "Open the touch controls editor"), v -> startActivity(new Intent(this, ControlsEditor.class)));
         button(L.t("اختيار أزرار التثبيت باللمس", "Choose the Sticky Hold buttons"), v -> startActivity(new Intent(this, ControlsEditor.class).putExtra(ControlsEditor.TAB, "sticky")));
         button(L.t("استعادة التخطيط المختار إلى شكله الأصلي", "Restore the chosen layout to its original form"), v ->
@@ -3304,7 +3305,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 + "\n" + L.t("ويعود التثبيت باللمس إلى الزر ✕ وحده.", "Sticky Hold goes back to ✕ alone."),
                 () -> { Controls.reset(this, active); build(); }));
         text(L.t("في المحرر: المس زرًا لاختياره واسحبه، وغيّر حجمه وشفافيته وإظهاره. ", "In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. ")
-             + L.t("الأزرار المتداخلة تظهر بالأحمر ولا يُحفظ التخطيط حتى تُفصل. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
+             + L.t("يُحفظ كل تعديل تلقائيًا، والأزرار المتداخلة تظهر بالأحمر. زر ☰ يفتح قائمة الإيقاف (ومنها المحرر و«الخروج من اللعبة») ولا يُخفى.", "Every change is saved by itself; overlapping buttons turn red. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden."), 12, grey);
     }
 
     // ---- steering by tilting the phone (Tilt.java) ----
@@ -3332,14 +3333,14 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         head(L.t("الأزرار أثناء السباق", "Buttons during a race"));
         Properties app = Mods.load(appState(this));
         RadioGroup g = new RadioGroup(this);
-        for (int v : new int[] {Controls.ALL, Controls.DRIVE, Controls.NOTHING}) radio(g, 650 + v, Controls.viewName(v), v == Controls.view(app));
+        for (int v : new int[] {Controls.DRIVE, Controls.ALL, Controls.NOTHING}) radio(g, 650 + v, Controls.viewName(v), v == Controls.view(app));
         g.setOnCheckedChangeListener((grp, id) -> set(Controls.VIEW, "" + (id - 650)));
         page.addView(g);
         toggleRow(L.t("تسارع تلقائي", "Auto-accelerate"), Controls.auto(app), true, to -> set(Controls.AUTO, to ? "1" : "0"));
         toggleRow(L.t("أزرار بأيقونات السباق", "Racing icons on the buttons"), PadArt.racing(app), true, to -> set(PadArt.LOOK, to ? "racing" : "plain"));
         toggleRow(L.t("شاشة أنظف: الأزرار المستعملة فقط", "Clean screen: only the buttons in use"), Controls.few(app), true, to -> set(Controls.MENUS, to ? "few" : "all"));
-        text(L.t("عرض القيادة: القفز في الزاويتين، والأسلحة والفرامل والكاميرا، والبقية مخفية. التسارع التلقائي يضغط ✕ عنك في عرض القيادة، ومن دون أزرار إن كان التوجيه بالميلان مفعّلًا، والفرامل توقفه ما دمت تضغطها. الزر الصغير أعلى الشاشة يبدّل العرض أثناء اللعب.",
-                 "Driving view: a jump in each corner, the weapon, the brake and the camera, and nothing else. Auto-accelerate presses ✕ for you in the driving view, and with no buttons while steering by tilt is on; the brake stops it for as long as you press it. The small button at the top of the screen changes the view while you play."), 13, grey);
+        text(L.t("عرض القيادة: القفز في الزاويتين، والأسلحة والفرامل والكاميرا وزر التوقف، والبقية مخفية. التسارع التلقائي يضغط ✕ عنك في عرض القيادة، ومن دون أزرار إن كان التوجيه بالميلان مفعّلًا، والفرامل توقفه ما دمت تضغطها. لتبديل العرض أثناء اللعب اسحب من الحافة اليمنى، أو المس الزر الصغير أعلى الشاشة.",
+                 "Driving view: a jump in each corner, the weapon, the brake, the camera and the pause button, and nothing else. Auto-accelerate presses ✕ for you in the driving view, and with no buttons while steering by tilt is on; the brake stops it for as long as you press it. To change the view while you play, swipe in from the right edge or touch the small button at the top."), 13, grey);
     }
     private void set(String key, String value) {
         act(io(() -> { Properties a = Mods.load(appState(this)); a.setProperty(key, value); Mods.store(appState(this), a); build(); }));
@@ -3630,7 +3631,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 GameLanguage.copy(Mods.load(appState(this)), kept);
                 Mods.store(appState(this), kept);
                 Mods.disableAllEditions(this);
-                for (String id : Controls.LAYOUTS) Controls.reset(this, id);
+                for (String id : Controls.EDITED) Controls.reset(this, id);
                 Controls.setActive(this, "default");
                 Gamepad.reset(this);
                 Drivers.setActive(this, Drivers.BUNDLED);

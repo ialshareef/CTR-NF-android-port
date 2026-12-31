@@ -39,7 +39,7 @@ final class Controls extends View {
         new Control("menu", "☰", .30, .92, .045, false),
         new Control("toggle", "OFF", -.42, .09, .06, false), // the app's own too: Sticky Hold on or off (HoldToggle), never sent to the game
     };
-    static final int LEFT = 10, RIGHT = 11;
+    static final int LEFT = 10, RIGHT = 11, OPTIONS = 13;
     static final int LSTICK = 16, RSTICK = 17, MENU = 18, SWITCH = 19;
     /** The control names, by index (the pad file's button names for 0..15). */
     static final String[] NAMES = new String[CONTROLS.length];
@@ -77,10 +77,11 @@ final class Controls extends View {
             StringBuilder s = new StringBuilder();
             for (int i = 0; i < sticky.length; ++i) if (sticky[i]) s.append(s.length() == 0 ? "" : " ").append(CONTROLS[i].name);
             p.setProperty(STICKY, s.toString()); // empty: none was chosen, which is not the same as never asked
+            p.setProperty(MADE, "2");
             return p;
         }
         /** The driving view: what the hands reach for while the phone is tilted. A jump on each side below, the weapon over the right one, the
-         *  brake and the camera beside the left one; ✕ is not needed (auto-accelerate). They leave free what the game draws at the edges: on the
+         *  brake and the camera beside the left one, the game's pause (OPTIONS) at the top; ✕ is not needed (auto-accelerate). They leave free what the game draws at the edges: on the
          *  left the racers' pictures and the player's place (as far as .24), on the right the map and, below, the boost gauge. */
         static Layout driving() {
             Layout l = new Layout();
@@ -89,6 +90,7 @@ final class Controls extends View {
             put(l, 5, .385f, .20f, 1.7f); put(l, 7, -.135f, .26f, 1.7f); // L1, R1
             put(l, 1, -.125f, .505f, 1.25f); put(l, 2, .60f, .13f, 1); // the weapon, the brake
             put(l, 4, .78f, .12f, .9f); // the camera
+            put(l, OPTIONS, .43f, .92f, 1.1f); // the game's own pause, beside the app's menu
             put(l, LSTICK, .60f, .42f, 1);
             l.hidden[MENU] = false;
             return l;
@@ -124,6 +126,8 @@ final class Controls extends View {
                     l.hidden[i] = f[4].trim().equals("1") && i != MENU && i != SWITCH || i == SWITCH && base.hidden[i]; // the menu stays: it is the way to the editor and to Exit; so does the way to let go of held buttons (during a race)
                 } catch (RuntimeException ignored) { }
             }
+            // A driving view stored before its pause button existed (1.5.0-beta.3 and earlier) has OPTIONS hidden because nobody could see it there, not by choice.
+            if (base.hidden[SWITCH] && p.getProperty(MADE) == null && l.hidden[OPTIONS]) put(l, OPTIONS, base.x[OPTIONS], base.y[OPTIONS], base.size[OPTIONS]);
             String s = p.getProperty(STICKY);
             if (s == null && !p.getProperty("hold", "").trim().isEmpty()) s = p.getProperty("hold"); // 1.2.0-beta.2's own choice of buttons
             if (s != null) {
@@ -132,7 +136,7 @@ final class Controls extends View {
             }
             return l;
         }
-        private static final String STICKY = "sticky";
+        private static final String STICKY = "sticky", MADE = "made";
         /** Whether this is where the left stick stood until 1.4.0-beta.4, in a layout whose other buttons were changed: over the racers' pictures. */
         private static boolean oldStick(float x, float y) { return Math.abs(x - .27f) < .0005f && Math.abs(y - .30f) < .0005f || Math.abs(x - .2295f) < .0005f && Math.abs(y - .255f) < .0005f; }
     }
@@ -167,14 +171,15 @@ final class Controls extends View {
         Mods.store(new File(dir, "active.properties"), p);
     }
     static Layout builtin(String id) { return id.equals("compact") ? Layout.compact() : id.equals(DRIVING) ? Layout.driving() : new Layout(); }
-    static boolean changed(Context c, String id) { return new File(layoutDir(c), id + ".properties").isFile(); }
+    static boolean changed(Context c, String id) { return changed(layoutDir(c), id); }
+    static boolean changed(File dir, String id) { return new File(dir, id + ".properties").isFile(); }
     static Layout load(Context c, String id) { return load(layoutDir(c), id); }
     static Layout load(File dir, String id) {
         File f = new File(dir, id + ".properties");
         return f.isFile() ? Layout.from(Mods.load(f), builtin(id)) : builtin(id);
     }
     static void save(File dir, String id, Layout l) throws Exception { Mods.store(new File(dir, id + ".properties"), l.toProperties()); }
-    /** The layout's original form again; the editor's unsaved work on it goes too, or it would come back later. */
+    /** The layout's original form again; unsaved work of an earlier version's editor on it goes too, or it would come back later. */
     static void reset(Context c, String id) { reset(layoutDir(c), id); }
     static void reset(File dir, String id) {
         new File(dir, id + ".properties").delete();
@@ -218,11 +223,16 @@ final class Controls extends View {
      *  The numbers are those of the setting VIEW, where 1 has meant "hidden" since 0.8. */
     static final int ALL = 0, NOTHING = 1, DRIVE = 2;
     static final String VIEW = "touch_hidden", AUTO = "auto_gas";
-    static int view(Properties app) { String v = app.getProperty(VIEW, "0"); return v.equals("1") ? NOTHING : v.equals("2") ? DRIVE : ALL; }
+    static int view(Properties app) { String v = app.getProperty(VIEW, "2"); return v.equals("1") ? NOTHING : v.equals("0") ? ALL : DRIVE; }
+    /** The layout whose buttons are on the screen in a race: what the editor opens. */
+    static String inUse(Context c, Properties app) { return view(app) == DRIVE ? DRIVING : active(c); }
+    /** The view in which a layout is seen in a race: after the editor changed it or chose it. */
+    static int viewOf(String layout) { return layout.equals(DRIVING) ? DRIVE : ALL; }
     static boolean auto(Properties app) { return !app.getProperty(AUTO, "1").equals("0"); }
     static String viewName(int v) {
         return v == DRIVE ? L.t("عرض القيادة: أزرار قليلة", "Driving view: a few buttons") : v == NOTHING ? L.t("بلا أزرار", "No buttons") : L.t("كل الأزرار", "All buttons");
     }
+    static String viewShort(int v) { return v == DRIVE ? L.t("عرض القيادة", "Driving view") : v == NOTHING ? L.t("بلا أزرار", "No buttons") : L.t("كل الأزرار", "All buttons"); }
     static int nextView(int v) { return v == ALL ? DRIVE : v == DRIVE ? NOTHING : ALL; }
     private int view = ALL;
     private Layout chosen, driving; // chosen: kept while the driving view's is in use
@@ -284,7 +294,7 @@ final class Controls extends View {
     private boolean spare(int i) { return few && !editing && i >= 8 && i <= RIGHT && !layout.hidden[LSTICK]; }
     /** Whether control i is on the screen, for the eyes and for the fingers. */
     private boolean shown(int i) {
-        if (editing) return i != SWITCH || !layout.hidden[i];
+        if (editing) return !layout.hidden[i] || i != SWITCH && (ghosts || i == selected);
         if (layout.hidden[i] || spare(i) || view == NOTHING && i != MENU) return false;
         if (i == SWITCH) return hold.racing();
         return i != LSTICK || layout != driving || tilt == Tilt.NONE; // the phone itself steers
@@ -453,6 +463,8 @@ final class Controls extends View {
 
     // ---- edit mode (ControlsEditor) ----
     boolean editing;
+    /** In the editor: hidden controls are drawn too, faintly, and can be touched. */
+    boolean ghosts = true;
     /** A controller's words (Gamepad.java), after the touches'; while one is in use only the menu button is drawn. */
     private String pad = "";
     private boolean padMode;

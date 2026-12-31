@@ -150,9 +150,14 @@ final class QuickPanel {
         }
     }
     private void paint(Button b, String key, boolean on) {
-        b.setTextColor(on ? Look.NIGHT : Look.SKY);
-        b.setBackground(on ? Look.slant(context, 0xffffe45c, Look.GOLD, 0xfffff6c8, false) : Look.slant(context, Look.TILE_TOP, Look.TILE, 0xff6fa8e6, false));
+        golden(b, on);
         b.setContentDescription(Readings.name(key) + ": " + (on ? L.t("تعمل", "On") : L.t("متوقفة", "off")));
+    }
+    /** The chosen one of several buttons is golden. */
+    private void golden(Button b, boolean on) {
+        b.setTextColor(on ? Look.NIGHT : Look.SKY);
+        b.setSelected(on);
+        b.setBackground(on ? Look.slant(context, 0xffffe45c, Look.GOLD, 0xfffff6c8, false) : Look.slant(context, Look.TILE_TOP, Look.TILE, 0xff6fa8e6, false));
     }
     /** Which readings are over the game: first in the panel, so that a swipe and a touch are enough. */
     private void overGame(LinearLayout box) {
@@ -325,6 +330,7 @@ final class QuickPanel {
         if (box == null) return;
         label(box, L.t("القائمة السريعة", "Quick settings"), 16);
         button(box, L.t("إغلاق", "Close"), () -> {});
+        touch(box);
         players(box);
         if (host.friends() != null) button(box, L.t("الأصدقاء والغرفة", "Friends and room"), this::friends);
         overGame(box);
@@ -342,7 +348,6 @@ final class QuickPanel {
         volume.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.GOLD));
         box.addView(volume);
         tilt(box);
-        touch(box);
         PerfOverlay overlay = host.overlay();
         if (overlay != null) {
             button(box, L.t("لوحة القياس: سطر واحد", "Measurement panel: one line"), () -> overlay.choose(PanelLayout.LINE));
@@ -361,9 +366,20 @@ final class QuickPanel {
 
     /** How much of the touch controls is shown, and whether ✕ is pressed without a finger (Controls.auto). */
     private void touch(LinearLayout box) {
-        String title = L.t("أزرار اللمس: ", "Touch controls: ");
-        Button view = add(box, looks(new Button(context), title + Controls.viewName(controls.view())));
-        view.setOnClickListener(v -> { host.touchView(Controls.nextView(controls.view())); view.setText(title + Controls.viewName(controls.view())); });
+        label(box, L.t("الأزرار أثناء السباق", "Buttons during a race"), 14);
+        int[] views = {Controls.DRIVE, Controls.ALL, Controls.NOTHING};
+        Button[] all = new Button[views.length];
+        LinearLayout row = new LinearLayout(context);
+        row.setBaselineAligned(false);
+        box.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        Runnable marks = () -> { for (int i = 0; i < all.length; ++i) golden(all[i], views[i] == controls.view()); };
+        for (int i = 0; i < views.length; ++i) {
+            int to = views[i];
+            all[i] = looks(new Button(context), Controls.viewShort(to));
+            all[i].setOnClickListener(v -> { host.touchView(to); marks.run(); });
+            if (i < 2) row.addView(all[i], new LinearLayout.LayoutParams(0, -2, 1)); else add(box, all[i]);
+        }
+        marks.run();
         toggle(box, L.t("تسارع تلقائي", "Auto-accelerate"), Controls.auto(host.settings()), host::auto);
     }
 

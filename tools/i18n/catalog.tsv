@@ -2,7 +2,7 @@
 \n\nA manual choice is used only when the files do not say which edition they are. Each edition's saves stay in its own folder, and one edition's patches are never applied to the other.	text	Launcher.java:1227
 \n  Not available: 	text	Launcher.java:2587
 \nGame: the game process's own memory (RSS).\nTemperatures come from the system's sensors under their own names, and limits from this device's thermal trip points (except the battery: the usual charging limits). A colour rises at once and falls only after a clear drop.\nTo turn the indicators off: Graphics & Performance.	text	Indicators.java:714
-\nIt uses a separate save file and does not touch your save.	text	Launcher.java:3461
+\nIt uses a separate save file and does not touch your save.	text	Launcher.java:3462
 \nLast button: 	text	Launcher.java:2136
  (app crashes)	label	Launcher.java:1960
  (changed)	label	Launcher.java:3297
@@ -67,7 +67,7 @@
 " did not work (	label	Drivers.java:235
 "Import / Restore Save" reads such a backup folder and checks all of it, shows its details and asks you, and backs up your current save before putting it in its place. A USA backup is never restored into the European edition, or the other way round.	text	Launcher.java:2241
 % — makes the picture smaller to keep it off the screen's rounded edges	text	Launcher.java:2690
-(closed)	label	QuickPanel.java:223
+(closed)	label	QuickPanel.java:228
 (feedback and bugs)	label	Launcher.java:2027
 (no internal copy of this edition to compare with)	text	Launcher.java:1725
 (none)	label	Launcher.java:2083
@@ -128,30 +128,30 @@ A computer asks to join	label	MainActivity.java:193 WifiActivity.java:154
 A copy is not normally needed: the game runs from its folder. An internal copy takes about 23 GB more, in files/	text	Launcher.java:1650
 A copy off the phone	label	Launcher.java:2192
 A driver is accepted if it is an ARM64 library that exports a Vulkan driver entry (ICD or adrenotools package). No system file is replaced and no root is needed. 	text	Launcher.java:2864
-A file it needs is missing: 	label	MainActivity.java:509
+A file it needs is missing: 	label	MainActivity.java:510
 A file not in the manifest: 	label	SaveBackup.java:250
 A ratio other than 16:9 changes the picture's shape (stretched or squeezed), because the game always draws 16:9.	text	Launcher.java:2688
-Accept	label	QuickPanel.java:217
+Accept	label	QuickPanel.java:222
 Achievements	label	Launcher.java:2143
 Activate	label	Launcher.java:2885
-Add	label	Launcher.java:3588
+Add	label	Launcher.java:3589
 Add Game: choose its folder…	label	Launcher.java:1578
-Add a friend	label	QuickPanel.java:233 QuickPanel.java:277
-Add a mod from a ZIP or RAR file	label	Launcher.java:3440
+Add a friend	label	QuickPanel.java:238 QuickPanel.java:282
+Add a mod from a ZIP or RAR file	label	Launcher.java:3441
 Add from a file	label	Launcher.java:2839
 Add the game first	label	Launcher.java:1409
 Add-on	label	Launcher.java:2379
 Additional content (DLC)	label	Launcher.java:2369
 Advanced	label	Launcher.java:2852
-Advanced options	label	ControlsEditor.java:399
+Advanced options	label	ControlsEditor.java:389
 After access to the folder is fixed.	label	Launcher.java:1791
 After the first start its files take about 400 MB of the phone's storage.	text	WifiActivity.java:379
 After the game is added.	label	Launcher.java:1789 Launcher.java:1816
-All	label	Launcher.java:3549
-All buttons	label	Controls.java:224
+All	label	Launcher.java:3550
+All buttons	label	Controls.java:233 Controls.java:235
 All releases	label	Launcher.java:3038
 All the game files are ready. You can make them again if you think they are damaged: if they come out identical nothing changes, otherwise the old ones are kept aside.	text	Launcher.java:1831
-Allow	label	MainActivity.java:187 MainActivity.java:486 WifiActivity.java:155
+Allow	label	MainActivity.java:187 MainActivity.java:487 WifiActivity.java:155
 Allow installing the update	label	Launcher.java:916
 Already exists: 	label	SaveBackup.java:412
 Also writes a measurement session to 	label	Launcher.java:2647
@@ -169,23 +169,23 @@ Another service	label	WifiActivity.java:225
 Any computer on this Wi-Fi joins without asking you, even without the room's code.	text	WifiActivity.java:536
 Any computer with the room's code joins without asking you.	text	WifiActivity.java:535
 App version: 	label	Launcher.java:2321 Launcher.java:3223
-Appear offline to friends	label	QuickPanel.java:243
-Are you sure you want to exit the game? Any save in progress is finished first.	text	MainActivity.java:519
+Appear offline to friends	label	QuickPanel.java:248
+Are you sure you want to exit the game? Any save in progress is finished first.	text	MainActivity.java:520
 Ask me first	label	WifiActivity.java:161
-Asked to be your friend	label	QuickPanel.java:240
+Asked to be your friend	label	QuickPanel.java:245
 Asks GitHub for the newest release of 	label	Launcher.java:832
 At the top of the screen: green comfortable, white normal, orange nearing a limit, red at a limit. Real readings only (N/A when there is no sensor), limits from this device's thermal trip points. Tap the indicators while playing to see the limits.	text	Launcher.java:2637
-Author: 	label	Launcher.java:3487
-Auto-accelerate	label	Launcher.java:3338 QuickPanel.java:367
-Auto-drive	label	Controls.java:709
+Author: 	label	Launcher.java:3488
+Auto-accelerate	label	Launcher.java:3339 QuickPanel.java:383
+Auto-drive	label	Controls.java:721
 Automatic from the game files (recommended)	text	Launcher.java:1224
 Available: 	label	Launcher.java:759
 Available: every offline mode (Adventure, single race, cups, challenges).	text	Launcher.java:2020
 Away from the game for more than 3 minutes, it is closed.	text	WifiService.java:27
-Back	label	ControlsEditor.java:263 Launcher.java:254 WifiActivity.java:427
+Back	label	ControlsEditor.java:248 Launcher.java:254 WifiActivity.java:427
 Back to 	label	Launcher.java:1136
 Back to the app's picture	label	Launcher.java:1922
-Back to the settings	label	ControlsEditor.java:167
+Back to the settings	label	ControlsEditor.java:152
 Back up now	label	Launcher.java:2174
 Backing up…	label	Launcher.java:2174
 Backup saved: 	label	Launcher.java:2174
@@ -206,10 +206,10 @@ Block a missile with a Beaker, a Crate and a Bowling Bomb.	text	Trophies.java:34
 Boot files	label	Launcher.java:1069
 Boot files imported, and checked as made from this game's executable.	text	Importer.java:243
 Boot files imported. There is no manifest.json beside them, so it is not checked that they are for this copy.	text	Importer.java:244
-Browse mods on GameBanana	label	Launcher.java:3432
+Browse mods on GameBanana	label	Launcher.java:3433
 Bundled Turnip (Mesa 	label	Drivers.java:82
 Button test	label	Launcher.java:2066
-Buttons during a race	label	Launcher.java:3332
+Buttons during a race	label	Launcher.java:3333 QuickPanel.java:369
 CPU and GPU clock (MHz)	label	Readings.java:26
 CPU and GPU usage (%)	label	Readings.java:25
 CPU temperature	label	Readings.java:35
@@ -217,7 +217,7 @@ CPU time	label	PanelLayout.java:115
 CPU usage is what the game uses of all cores together; its clock is the fastest core's now.\n	text	Indicators.java:702
 CPU use	label	PanelLayout.java:92
 Calm: a wider tilt	label	Tilt.java:62
-Cancel	label	ControlsEditor.java:546 Launcher.java:374 Launcher.java:386
+Cancel	label	ControlsEditor.java:537 Launcher.java:374 Launcher.java:386
 Cancel download	label	Launcher.java:813
 Cannot create 	label	DriverStore.java:137 Launcher.java:3200 SaveBackup.java:258
 Cannot create the download folder.	label	Updater.java:203
@@ -236,7 +236,7 @@ Change the USA folder…	label	Launcher.java:1506
 Change the address…	label	WifiActivity.java:241
 Changes nothing	label	Mods.java:561
 Change…	label	Launcher.java:1106 Launcher.java:1110
-Characters	label	Launcher.java:3549
+Characters	label	Launcher.java:3550
 Check	label	Launcher.java:1819
 Check for Updates	label	Launcher.java:797 Launcher.java:1049
 Check for updates when the app opens	label	Launcher.java:820
@@ -245,27 +245,27 @@ Checked once the fingerprint is computed	label	Launcher.java:1820
 Checking the backup…	label	Launcher.java:2301
 Checking the file…	label	Launcher.java:3185
 Checking the game folder…	label	Launcher.java:1300
-Checking the mod…	label	Launcher.java:3367 Launcher.java:3393 Launcher.java:3612
+Checking the mod…	label	Launcher.java:3368 Launcher.java:3394 Launcher.java:3613
 Checking…	label	Launcher.java:791 Launcher.java:2805 Launcher.java:2854
 Choose a folder that holds one complete edition.	text	GameInfo.java:162
 Choose a picture…	label	Launcher.java:1902
 Choose another game folder…	label	Launcher.java:1578
 Choose the CTR-Port folder once to keep both editions, or choose each edition by itself. Any other folder works too: the files (param.sfo and the executable's fingerprint) decide the edition, not the folder's name. The app never moves, creates or changes your folders.	text	Launcher.java:1492
 Choose the European folder…	label	Launcher.java:1505
-Choose the Sticky Hold buttons	label	Launcher.java:3301
+Choose the Sticky Hold buttons	label	Launcher.java:3302
 Choose the USA folder…	label	Launcher.java:1505
 Choose what to play (each edition keeps its own saves):	text	Launcher.java:1566
 Choose what you want to see. The same list is in the quick settings while playing.	text	Launcher.java:2621
-Chosen button	label	ControlsEditor.java:303
-Clean screen: only the buttons in use	label	Launcher.java:3340
-Clear All	label	ControlsEditor.java:490
+Chosen button	label	ControlsEditor.java:293
+Clean screen: only the buttons in use	label	Launcher.java:3341
+Clear All	label	ControlsEditor.java:481
 Close	label	Launcher.java:159 Launcher.java:781 Launcher.java:2450
 Close the game first (Exit Game)	label	SaveExport.java:85 SaveExport.java:142 SaveExport.java:194
 Close the room	label	WifiActivity.java:538
-Closed: only players you invite	label	QuickPanel.java:249
-Closer together	label	ControlsEditor.java:448
+Closed: only players you invite	label	QuickPanel.java:254
+Closer together	label	ControlsEditor.java:439
 Collect every CTR Token.	label	Trophies.java:24
-Compact	label	Controls.java:154
+Compact	label	Controls.java:158
 Compare two drivers	label	Launcher.java:2851
 Compatible, not tested	label	DriverMatch.java:193
 Complete Adventure on Hard.	label	Trophies.java:32
@@ -278,20 +278,19 @@ Computers: 	label	WifiActivity.java:467 WifiActivity.java:534
 Computing…	label	Launcher.java:1793 Launcher.java:1987
 Connected	label	Launcher.java:2059
 Connected gamepads	label	Launcher.java:2057
-Connecting to the server… Open online play in the game's own menu first.	text	QuickPanel.java:210
+Connecting to the server… Open online play in the game's own menu first.	text	QuickPanel.java:215
 Connection (in rooms)	label	Readings.java:17
 Connection type: direct or relay	label	Readings.java:31
-Continue	label	MainActivity.java:483
-Continue Editing	label	ControlsEditor.java:95 ControlsEditor.java:101
+Continue	label	MainActivity.java:484
 Continue the copy	label	Launcher.java:1618
 Controls	label	Launcher.java:55 Launcher.java:57 Launcher.java:1214
-Controls overlap (red)	label	ControlsEditor.java:118
+Controls overlap (red)	label	ControlsEditor.java:129
 Copied to the clipboard.	label	Launcher.java:1348
 Copied. Send it only to those you want in your room.	text	WifiActivity.java:520
 Copy crash log (crash.txt)	label	Launcher.java:1961
 Copy inside the app: files/	label	Launcher.java:1573
 Copy last run (game.log)	label	Launcher.java:1958
-Copy log	label	MainActivity.java:603
+Copy log	label	MainActivity.java:604
 Copy previous run (game.log.old)	label	Launcher.java:1959
 Copy stopped. Press Continue to finish it later.	text	Importer.java:176 Importer.java:197
 Copy the code	label	WifiActivity.java:514
@@ -307,26 +306,26 @@ Create internet room	label	WifiActivity.java:349
 Create room	label	WifiActivity.java:339
 Created under another name: 	label	SaveExport.java:220
 Crop to Fill (Fill Screen) — fills the screen in its own shape; the extra at the top and bottom is cut off	text	Display.java:71
-Custom	label	Controls.java:154 Mods.java:65
+Custom	label	Controls.java:158 Mods.java:65
 Custom Aspect Ratio — the whole picture in the shape you choose	text	Display.java:73
 Custom ratio W:H	label	Launcher.java:2676
 Customize your kart.	label	Trophies.java:55
-D-pad down	label	Controls.java:141
-D-pad left	label	Controls.java:141
-D-pad right	label	Controls.java:141
-D-pad up	label	Controls.java:141
+D-pad down	label	Controls.java:145
+D-pad left	label	Controls.java:145
+D-pad right	label	Controls.java:145
+D-pad up	label	Controls.java:145
 DLC	label	Launcher.java:2143
 Damaged file (size or SHA-256 does not match): 	text	SaveBackup.java:262
 Data is getting lost	label	Indicators.java:480
 Date: 	label	Launcher.java:2319 Launcher.java:2955 Launcher.java:3223
-Decline	label	QuickPanel.java:217
-Default	label	Controls.java:154
+Decline	label	QuickPanel.java:222
+Default	label	Controls.java:158
 Delete	label	Launcher.java:2889 Launcher.java:2889 Launcher.java:2968
 Delete 	label	Launcher.java:2008
 Delete shader cache	label	Launcher.java:2008 Launcher.java:2008
 Delete the driver: 	label	Launcher.java:2960
-Delete the mod	label	Launcher.java:3506
-Delete the mod?	label	Launcher.java:3506
+Delete the mod	label	Launcher.java:3507
+Delete the mod?	label	Launcher.java:3507
 Deleting…	label	Launcher.java:2963
 Detailed measurement panel (FPS, CPU, GPU, temperature)	text	Launcher.java:2631
 Details	label	Launcher.java:581 Launcher.java:1200
@@ -337,13 +336,12 @@ Device (surface sensor)	label	Indicators.java:709
 Device: 	label	Launcher.java:2862
 Diagnostics	label	Launcher.java:1962
 Direct	label	Indicators.java:540
-Discard Changes	label	ControlsEditor.java:94 ControlsEditor.java:102
 Display	label	Launcher.java:1209 Launcher.java:2504
 Display delay	label	PanelLayout.java:117
-Distance between the buttons of this group	text	ControlsEditor.java:447
+Distance between the buttons of this group	text	ControlsEditor.java:438
 Does not match the resolution files (made for another file)	text	Launcher.java:1996
 Does not work together with a mod that is on: 	text	Mods.java:802
-Done	label	ControlsEditor.java:143 QuickPanel.java:390
+Done	label	ControlsEditor.java:265 QuickPanel.java:406
 Done. The picture is on the main menu.	text	Launcher.java:1929
 Download	label	Launcher.java:2728
 Download and install	label	Launcher.java:3088
@@ -354,22 +352,22 @@ Download failed (HTTP 	label	Updater.java:229
 Download the missing files	label	WifiActivity.java:367
 Downloaded and checked: size, SHA-256	label	Launcher.java:867
 Downloading the online files: 	label	WifiActivity.java:387
-Downloading: 	label	Launcher.java:3107 Launcher.java:3600
+Downloading: 	label	Launcher.java:3107 Launcher.java:3601
 Downloading…	label	Launcher.java:811
-Drag the readings to any place on the screen.	text	QuickPanel.java:166
+Drag the readings to any place on the screen.	text	QuickPanel.java:171
 Drift 15 times in a row.	label	Trophies.java:29
 Driver "	label	Drivers.java:235
 Drivers	label	Launcher.java:57
-Driving view	label	Controls.java:154
-Driving view: a few buttons	label	Controls.java:224
-Driving view: a jump in each corner, the weapon, the brake and the camera, and nothing else. Auto-accelerate presses ✕ for you in the driving view, and with no buttons while steering by tilt is on; the brake stops it for as long as you press it. The small button at the top of the screen changes the view while you play.	text	Launcher.java:3341
+Driving view	label	Controls.java:158 Controls.java:235
+Driving view: a few buttons	label	Controls.java:233
+Driving view: a jump in each corner, the weapon, the brake, the camera and the pause button, and nothing else. Auto-accelerate presses ✕ for you in the driving view, and with no buttons while steering by tilt is on; the brake stops it for as long as you press it. To change the view while you play, swipe in from the right edge or touch the small button at the top.	text	Launcher.java:3342
 Each edition has its own saves and mods; nothing was moved or deleted.	text	Launcher.java:158
 Each mod is tied to the game's edition (USA or European), its version and your executable's SHA-256. Your edition's mods are in the folder 	text	Launcher.java:2154
 Each save is in its edition's folder (CUSA13795 USA, CUSA14876 Europe), so the two editions' saves never mix, and restore copies only within the same edition and slot. 	text	Launcher.java:2204
 Earn all eight shortcut trophies.	label	Trophies.java:49
 Earn at least the lowest Relic on every Adventure track.	text	Trophies.java:22
 Earn every other trophy.	label	Trophies.java:10
-Edit Touch Controls	label	MainActivity.java:483
+Edit Touch Controls	label	MainActivity.java:484
 Edition	label	Launcher.java:1552
 Edition folders	label	Launcher.java:1487
 Edition folders kept: 	label	Launcher.java:1475
@@ -389,12 +387,13 @@ Europe (CUSA14876)	label	Launcher.java:1224
 Europe 1.21 (tested)	label	Launcher.java:1806
 European	label	Launcher.java:1420
 European files (CUSA14876)	label	Launcher.java:1489
-Every button returns to its original place and size.	text	ControlsEditor.java:542 Launcher.java:3303
+Every button returns to its original place and size.	text	ControlsEditor.java:534 Launcher.java:3304
+Every change is saved by itself	label	ControlsEditor.java:129
+Every change is saved by itself; overlapping buttons turn red. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden.	text	Launcher.java:3308
 Every player needs their own copy of the game, of the same region. Rooms have saves of their own: your main save is neither read nor changed. Mods are off in a room.	text	WifiActivity.java:343
 Everyone else: Online, then the friends list, the host's name, Join.	text	WifiActivity.java:560
-Everything is saved	label	ControlsEditor.java:144
-Exit Game	label	MainActivity.java:483 MainActivity.java:511 MainActivity.java:519
-Exiting… waiting for any save to finish	label	MainActivity.java:544
+Exit Game	label	MainActivity.java:484 MainActivity.java:512 MainActivity.java:520
+Exiting… waiting for any save to finish	label	MainActivity.java:545
 Experimental	label	DriverMatch.java:194
 Export Save (	label	Launcher.java:2233
 Export and restore a save	label	Launcher.java:2220
@@ -436,14 +435,14 @@ Frame rates were higher in all of these races with: 	text	DriverRuns.java:91
 Frame time 99%	label	DriverRuns.java:82
 Frame time: no readings yet	label	PanelLayout.java:133
 Frames per second (FPS)	label	Readings.java:24
-Friend	label	QuickPanel.java:240
-Friend request: 	label	QuickPanel.java:216
-Friends	label	QuickPanel.java:219
-Friends and room	label	QuickPanel.java:208 QuickPanel.java:329
+Friend	label	QuickPanel.java:245
+Friend request: 	label	QuickPanel.java:221
+Friends	label	QuickPanel.java:224
+Friends and room	label	QuickPanel.java:213 QuickPanel.java:335
 Full	label	Launcher.java:2375
-Full screen	label	ControlsEditor.java:200
+Full screen	label	ControlsEditor.java:185
 Fullscreen is always on: system bars hidden and the camera area used. Custom resolution is the rendering resolution under Graphics.	text	Launcher.java:2709
-Further apart	label	ControlsEditor.java:449
+Further apart	label	ControlsEditor.java:440
 GPL-2.0 licence text	label	Launcher.java:2033
 GPU	label	Launcher.java:2805
 GPU (graphics)	label	Indicators.java:712
@@ -468,7 +467,7 @@ Game memory	label	Readings.java:39
 Game region	label	Launcher.java:1230
 Game setup	label	Launcher.java:1522
 Game setup…	label	Launcher.java:1081
-Game volume	label	QuickPanel.java:331 QuickPanel.java:335
+Game volume	label	QuickPanel.java:337 QuickPanel.java:341
 GameBanana's reply could not be read	label	ModSource.java:86
 Gamepad	label	Launcher.java:964 Launcher.java:2051
 GitHub refused the request for now (rate limit). Try again later.	text	DriverSources.java:62 OnlineParts.java:74 Updater.java:89
@@ -476,7 +475,7 @@ GitHub's reply could not be read	label	DriverSources.java:88 DriverSources.java:
 Go back to the bundled driver	label	Launcher.java:2847
 Graphics	label	Launcher.java:57 Launcher.java:1071
 Graphics & Performance	label	Launcher.java:55
-Hide measurement panel	label	QuickPanel.java:353
+Hide measurement panel	label	QuickPanel.java:358
 High ping	label	Indicators.java:481
 Highest temperature	label	DriverRuns.java:83
 Hit an opponent directly with a thrown Beaker.	text	Trophies.java:54
@@ -497,10 +496,10 @@ Import everything in the drivers folder	label	Launcher.java:2854
 Import shader cache…	label	Launcher.java:3167
 Import this shader cache?	label	Launcher.java:3222
 Imported. The game uses it from its next start.	text	Launcher.java:3233
-In a race, with the switch ON: a Sticky button stays pressed after a tap until you tap it again. A Normal button is pressed only while your finger is on it.	text	ControlsEditor.java:487
-In a room 	label	QuickPanel.java:223
+In a race, with the switch ON: a Sticky button stays pressed after a tap until you tap it again. A Normal button is pressed only while your finger is on it.	text	ControlsEditor.java:478
+In a room 	label	QuickPanel.java:228
 In the app: the D-pad or left stick moves, ✕ or A selects, ○ or B goes back to Play, L1 and R1 turn the pages.	text	Launcher.java:2062
-In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. 	text	Launcher.java:3306
+In the editor: touch a button to choose it and drag it; change its size, opacity and visibility. 	text	Launcher.java:3307
 In the game	label	WifiActivity.java:461 WifiActivity.java:558
 In use	label	Launcher.java:1880 Launcher.java:2885
 Incomplete	label	Launcher.java:1984
@@ -516,7 +515,7 @@ Installed Version	label	Launcher.java:789
 Installed add-ons	label	Launcher.java:2376
 Installed: 	label	Launcher.java:759 Launcher.java:3121
 Integer Scaling — a whole multiple of the picture's pixels (1× on this screen), no fractional scaling	text	Display.java:72
-Interface	label	Launcher.java:3549
+Interface	label	Launcher.java:3550
 Internal copy: 	label	Launcher.java:1724
 Internet Room	label	WifiActivity.java:318
 Internet rooms have ended for this version. Update the app.	text	WifiSession.java:151
@@ -524,9 +523,9 @@ Invalid line in the file: 	label	SaveBackup.java:201
 Invalid or repeated path: 	label	SaveBackup.java:204
 Invalid size: 	label	SaveBackup.java:203
 Invalid value: 	label	SaveBackup.java:197
-Invitation sent	label	QuickPanel.java:262
+Invitation sent	label	QuickPanel.java:267
 Invitation sent: 	label	Friends.java:137
-Invite to your room	label	QuickPanel.java:227
+Invite to your room	label	QuickPanel.java:232
 It cannot be opened on this phone	label	GpuProbe.java:40
 It changes neither the rendering resolution nor performance: only the picture's place and size. It applies the next time the game screen opens.	text	Launcher.java:2653
 It could not be refreshed: this is the list kept from before.	text	Launcher.java:3028
@@ -542,8 +541,8 @@ It replaces this edition's present cache	label	Launcher.java:3225
 Its list of GPUs has no Adreno 	label	DriverMatch.java:217
 Jitter	label	Readings.java:29
 Join	label	WifiActivity.java:228
-Join the room of 	label	QuickPanel.java:215
-Join their room	label	QuickPanel.java:226
+Join the room of 	label	QuickPanel.java:220
+Join their room	label	QuickPanel.java:231
 Join them	label	WifiActivity.java:419
 Join: scan the code	label	WifiActivity.java:339
 Keep 1080p	label	Launcher.java:1194
@@ -553,16 +552,14 @@ Kept as the 	label	Launcher.java:1452
 Language	label	Launcher.java:369 Launcher.java:1935
 Language: 	label	Launcher.java:281 Launcher.java:1936
 Last	label	PanelLayout.java:134
-Last time you left before saving. Nothing was lost.	text	ControlsEditor.java:100
 Later	label	Launcher.java:762 Launcher.java:921 Launcher.java:3125
 Latest Version	label	Launcher.java:791 Launcher.java:792 Launcher.java:794
-Layout	label	ControlsEditor.java:303
-Layout saved	label	ControlsEditor.java:106
-Layout: 	label	ControlsEditor.java:92 ControlsEditor.java:100 ControlsEditor.java:269
+Layout	label	ControlsEditor.java:293
+Layout: 	label	ControlsEditor.java:254
 Leave	label	WifiActivity.java:83
 Leave the room	label	WifiActivity.java:469 WifiActivity.java:551 WifiService.java:29
 Leave the room?	label	WifiActivity.java:81
-Left stick	label	Controls.java:142
+Left stick	label	Controls.java:146
 Licence texts of bundled libraries	label	Launcher.java:2035 Launcher.java:2043
 Licences and source	label	Launcher.java:2029
 Light: a soft picture, good for 60 FPS	label	Launcher.java:2539
@@ -570,35 +567,35 @@ Lightest: a very blurred picture, for the highest speed and the least heat	text	
 Limits on this device (white / orange / red):\n	text	Indicators.java:699
 Links	label	Launcher.java:2025
 Look for drivers	label	Launcher.java:3023
-Look for mods	label	Launcher.java:3543
+Look for mods	label	Launcher.java:3544
 Looking for people…	label	WifiActivity.java:413
 Looking through the folder…	label	Launcher.java:1378
-Looking…	label	Launcher.java:2976 Launcher.java:3527
+Looking…	label	Launcher.java:2976 Launcher.java:3528
 Made by: 	label	Launcher.java:2953 Launcher.java:3102
 Made for another GPU, driver or app version	text	ShaderCache.java:176 ShaderCache.java:196
 Made for another copy: not used	label	Launcher.java:1822
 Made for another executable than your game's	text	Mods.java:508
 Made from this game's executable	label	Launcher.java:1819
 Main save	label	Saves.java:49
-Make level straight ahead again	label	Launcher.java:3323
+Make level straight ahead again	label	Launcher.java:3324
 Make the files again	label	Launcher.java:1833
-Make the phone's position now straight ahead	text	QuickPanel.java:386
+Make the phone's position now straight ahead	text	QuickPanel.java:402
 Matches the resolution files and mods	label	Launcher.java:1996
 Measure reading speed from the folder	label	Launcher.java:1980
 Measure real GPU time (experimental)	label	Launcher.java:2634
 Measure the next start	label	Launcher.java:3133
 Measured	label	PanelLayout.java:75
-Measurement panel and frame-time graph: turn it on under Graphics & Performance, then restart the game.	text	QuickPanel.java:355
-Measurement panel: compact	label	QuickPanel.java:349
-Measurement panel: detailed	label	QuickPanel.java:350
-Measurement panel: one line	label	QuickPanel.java:348
+Measurement panel and frame-time graph: turn it on under Graphics & Performance, then restart the game.	text	QuickPanel.java:360
+Measurement panel: compact	label	QuickPanel.java:354
+Measurement panel: detailed	label	QuickPanel.java:355
+Measurement panel: one line	label	QuickPanel.java:353
 Measurements while playing	label	Launcher.java:2630
 Measuring… (one or two minutes)	label	Launcher.java:1688
 Medium	label	Tilt.java:62
 Medium: clearer than 360p; at 60 FPS the GPU works near its limit	text	Launcher.java:2540
 Memory	label	Readings.java:19
 Menu	label	Launcher.java:243
-Menu button	label	Controls.java:143
+Menu button	label	Controls.java:147
 Menu picture	label	Launcher.java:1900
 Menu sounds	label	Launcher.java:1940
 Message from the server: 	label	Friends.java:143
@@ -609,18 +606,17 @@ Missing or unreadable (	label	Launcher.java:2382
 Missing: 	label	Launcher.java:1633 Launcher.java:2438
 Mixed: the average and the 1% low disagree	text	DriverRuns.java:90
 Mod format 	label	Mods.java:536
-Mod options	label	Launcher.java:3502
+Mod options	label	Launcher.java:3503
 Mod save 	label	Saves.java:51
 Mods	label	Launcher.java:1077 Launcher.java:1212 Launcher.java:2143
-Mods by independent players, not by this project, and not tried by us. Download only what you trust: a mod may put program code into the game.	text	Launcher.java:3536
+Mods by independent players, not by this project, and not tried by us. Download only what you trust: a mod may put program code into the game.	text	Launcher.java:3537
 Mods on GameBanana	label	Launcher.java:261
 More resolutions	label	Launcher.java:2523
 More than one copy found: choose one in Game setup	text	GameInfo.java:155
 Motion blur	label	Launcher.java:2609
 Motion blur is always off with 45 and 60 FPS.	text	Launcher.java:2610
 Motion is even only when the screen runs at 90 Hz. The game asks for it, but some phones stay at 60: then choose 90 Hz in the phone's display settings.	text	Launcher.java:2608
-Move measurement panel to the next corner	text	QuickPanel.java:352
-Move them apart or make them smaller before saving:\n	text	ControlsEditor.java:119
+Move measurement panel to the next corner	text	QuickPanel.java:357
 Multiplayer	label	Launcher.java:968 WifiActivity.java:318 WifiService.java:24
 My own service	label	WifiActivity.java:264
 My own service: 	label	WifiActivity.java:234
@@ -628,33 +624,33 @@ My own service…	label	WifiActivity.java:234
 Native — 1080p, the game's own setting (default)	text	Mods.java:61
 Needs setup	label	Launcher.java:1364
 New code	label	WifiActivity.java:513
-No	label	Launcher.java:714 Launcher.java:3623 MainActivity.java:520
+No	label	Launcher.java:714 Launcher.java:3624 MainActivity.java:521
 No 	label	Mods.java:309
 No CTR-port-backup.txt: this is an export from an older version, or one that did not finish	text	SaveBackup.java:237
 No Wi-Fi. Connect to a network, or turn on this phone's hotspot.	text	WifiSession.java:84
 No Wi-Fi. Connect to the same network as the host.	text	WifiSession.java:245
 No backups.	label	Launcher.java:2176
-No button chosen yet	label	ControlsEditor.java:433
-No buttons	label	Controls.java:224
+No button chosen yet	label	ControlsEditor.java:423
+No buttons	label	Controls.java:233 Controls.java:235
 No clear difference in smoothness	label	DriverRuns.java:89
-No connection	label	Indicators.java:480 QuickPanel.java:304
+No connection	label	Indicators.java:480 QuickPanel.java:309
 No crashes recorded	label	Launcher.java:1960
-No file that can be downloaded here.	label	Launcher.java:3565
+No file that can be downloaded here.	label	Launcher.java:3566
 No folder is kept for this edition	label	GameFolder.java:129
 No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder	text	Launcher.java:1390
 No friend is online now.	label	Friends.java:138
-No friends yet.	label	QuickPanel.java:220
+No friends yet.	label	QuickPanel.java:225
 No game	label	Launcher.java:267
 No game added	label	Launcher.java:1308 WifiSession.java:378
 No game added yet: open Game setup	label	GameInfo.java:156
 No game found yet. Choose the game folder (the one with eboot.bin and the sce_sys folder) or any folder above it: the app looks inside, and the folder's name does not matter.	text	Launcher.java:1560
 No gamepad connected. Connect a Bluetooth or USB (OTG) gamepad and it shows up here.	text	Launcher.java:2058
-No internet connection.	label	Drivers.java:258 Launcher.java:2977 Launcher.java:3528
+No internet connection.	label	Drivers.java:258 Launcher.java:2977 Launcher.java:3529
 No log yet (	label	Launcher.java:1344
 No measured races with another driver yet.	text	Launcher.java:3153
-No mods in 	label	Launcher.java:3447
+No mods in 	label	Launcher.java:3448
 No new frames	label	PanelLayout.java:244 PanelLayout.java:278 PerfOverlay.java:307
-No player has this name.	label	QuickPanel.java:237
+No player has this name.	label	QuickPanel.java:242
 No published release has an APK.	label	Updater.java:179
 No record with them (copied by hand): used as they are	text	Launcher.java:1821
 No resolution files to compare with	label	Launcher.java:1996
@@ -665,7 +661,7 @@ No temperature reading	label	DriverRuns.java:41
 No two races under the same conditions yet.	text	Launcher.java:3148
 Nobody is here now. Enter and wait: whoever comes next will see you.	text	WifiActivity.java:414
 None	label	Launcher.java:1956 Launcher.java:1957
-Normal	label	ControlsEditor.java:497
+Normal	label	ControlsEditor.java:488
 Not a CTR port backup file	label	SaveBackup.java:175
 Not a CTR port shader cache file	label	ShaderCache.java:210
 Not a known CTR Nitro-Fueled edition: 	label	GameFolder.java:157
@@ -673,7 +669,7 @@ Not a mod in the OCTR Mod Package 2 format, the only one that can be added from 
 Not allowed	label	WifiActivity.java:161
 Not available in the Android version	label	Launcher.java:2016
 Not available in this version: texture quality, shadows, anti-aliasing, filtering and effects quality (reasons in the report).	text	Launcher.java:2532
-Not available — 	label	Launcher.java:3387 Launcher.java:3489
+Not available — 	label	Launcher.java:3388 Launcher.java:3490
 Not available: 	label	Launcher.java:2520
 Not built yet	label	Launcher.java:1884 Launcher.java:3163
 Not checked yet	label	Launcher.java:792
@@ -682,7 +678,7 @@ Not detected — choose the region	label	GameInfo.java:136
 Not done	label	Launcher.java:1528 Launcher.java:1828
 Not done: 	label	Launcher.java:1329 Launcher.java:1413 Launcher.java:1441
 Not done: close the game first	label	Launcher.java:1659 Launcher.java:1854
-Not enough free space. Needed: 	text	Launcher.java:3608
+Not enough free space. Needed: 	text	Launcher.java:3609
 Not enough free space: about 	label	GamePrep.java:46 OnlineStart.java:97
 Not enough storage	label	DriverStore.java:134 ModPackage.java:500 ModRar.java:94
 Not enough storage: about 	label	Updater.java:206
@@ -692,7 +688,7 @@ Not in the folder: 	label	Importer.java:216
 Not kept: 	label	Launcher.java:1476
 Not one of the known CTR Nitro-Fueled editions (CUSA13795 USA, CUSA14876 Europe).	text	Launcher.java:1634
 Not ready	label	WifiActivity.java:546
-Not saved	label	ControlsEditor.java:124
+Not saved	label	ControlsEditor.java:67 ControlsEditor.java:90
 Not supported	label	DriverMatch.java:196
 Not the first run since the phone started: the memory cache may help (for cold figures: restart the phone, then measure before playing)\n	text	Launcher.java:1710
 Not there	label	Launcher.java:1822
@@ -701,16 +697,16 @@ Nothing is sent to the server now, and you can turn it off here at any time.	tex
 Nothing was changed.	label	Launcher.java:2328 Launcher.java:3212
 Now press the gamepad button for 	label	Launcher.java:2076
 Now: rendering 	label	Launcher.java:2528
-OK	label	ControlsEditor.java:119 ControlsEditor.java:124 Indicators.java:716
-OPTIONS is always Normal: it opens the game's pause menu.	text	ControlsEditor.java:491
-Off	label	Launcher.java:1215 Launcher.java:3489
+OK	label	ControlsEditor.java:90 Indicators.java:716 Launcher.java:2331
+OPTIONS is always Normal: it opens the game's pause menu.	text	ControlsEditor.java:482
+Off	label	Launcher.java:1215 Launcher.java:3490
 Offer beta versions too (for testing)	label	Launcher.java:826
-Offline	label	QuickPanel.java:223
+Offline	label	QuickPanel.java:228
 Older than the bundled driver: no gain expected	text	Launcher.java:2833
-On	label	Launcher.java:1215 Launcher.java:2508 Launcher.java:3489
+On	label	Launcher.java:1215 Launcher.java:2508 Launcher.java:3490
 On: every frame stays 33.3 ms on screen (95.9% vs 90% without it, about 3 times less stutter), for about 15 ms of display delay. Off: least delay, more stutter.	text	Launcher.java:2613
 One moment…	label	WifiActivity.java:322
-Online	label	QuickPanel.java:223
+Online	label	QuickPanel.java:228
 Online now: 	label	WifiActivity.java:415
 Online play	label	Launcher.java:2016
 Online play in the PC version goes through its own components (Epic Online Services through the eosbridge bridge, 	text	Launcher.java:2017
@@ -718,25 +714,24 @@ Online play needs a player name of your own: 3 to 16 English letters, digits, - 
 Online → Matchmaking, then choose the kind of race and Confirm. All in this room who do so meet in one lobby, and the race starts by itself from two players on.	text	WifiActivity.java:462
 Only the app's copy is deleted, not the file you added it from.	text	Launcher.java:2961
 Only the online files that the app made and downloaded are deleted. Your game, saves and mods are not touched. You can set it up again whenever you like.	text	WifiActivity.java:404
-Opacity	label	ControlsEditor.java:440
+Opacity	label	ControlsEditor.java:430
 Open settings	label	Launcher.java:919
 Open the download page in the browser	label	Launcher.java:817
 Open the game	label	WifiActivity.java:555
-Open the touch controls editor	label	Launcher.java:3300
+Open the touch controls editor	label	Launcher.java:3301
 Optional: copy it into the app…	label	Launcher.java:1649
 Or import boot files OCTR Nitro-Fueled made on a computer from this same copy.	text	Launcher.java:1841
 Original folder (through the app): 	label	Launcher.java:1723
 Original folder: 	label	Launcher.java:1568 Launcher.java:1570
-Other	label	Launcher.java:3549
+Other	label	Launcher.java:3550
 Other rooms	label	WifiActivity.java:472
 Over the internet (trial)	label	WifiActivity.java:346
 Overall	label	Launcher.java:1202 Launcher.java:1526
-Overlapping buttons turn red and the layout is not saved until they are apart. The ☰ button opens the pause menu (with the editor and Exit Game) and cannot be hidden.	text	Launcher.java:3307
 PLAY	label	Launcher.java:1243 Launcher.java:1255
 Packet loss	label	Readings.java:30
 Part of the picture that is shown	label	Launcher.java:1907 Launcher.java:1912
 Paste a copied code	label	WifiActivity.java:341
-Paused	label	MainActivity.java:487 PerfOverlay.java:307
+Paused	label	MainActivity.java:488 PerfOverlay.java:307
 Perform 500 Drift Boosts in total.	label	Trophies.java:31
 Perform a Super Boost.	label	Trophies.java:27
 Performance — 720p rendering, no motion blur (coolest: about 70% less heat)	text	Mods.java:59
@@ -754,14 +749,14 @@ Play this edition: 	label	Launcher.java:1502
 Play with anyone who is online, without a code.	text	WifiActivity.java:334
 Player name	label	Launcher.java:1101 Launcher.java:1110 Launcher.java:1134
 Players 	label	WifiActivity.java:478
-Players and ping	label	QuickPanel.java:292
+Players and ping	label	QuickPanel.java:297
 Point the camera at the code on the host's screen.	text	WifiActivity.java:423
 Points 	label	Launcher.java:2410
 Power	label	DriverRuns.java:83
 Preferred driver for your phone: 	label	Launcher.java:1167
 Prepare game files	label	Launcher.java:1839
 Preparing the game files…	label	Launcher.java:1850
-Preparing the mod from your game's files…	text	Launcher.java:1300 Launcher.java:3464
+Preparing the mod from your game's files…	text	Launcher.java:1300 Launcher.java:3465
 Preparing the online files: 	label	MainActivity.java:367
 Present	label	Launcher.java:1817
 Press Back again to leave	label	Launcher.java:2750
@@ -771,11 +766,11 @@ Public server	label	WifiActivity.java:212 WifiActivity.java:318
 Public server (trial)	label	WifiActivity.java:333
 Put backup 	label	Launcher.java:2180
 Quality — 1440p (PS4 Pro path; very slow: about 19 FPS in a race on the test phone, European edition)	text	Mods.java:62
-Quick settings	label	QuickPanel.java:326
+Quick settings	label	QuickPanel.java:331
 Quick settings while playing: swipe inward from the right edge, away from the buttons. Volume, touch controls, device indicators and the measurement panel's view change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver need a game restart; frame pacing needs the app closed completely and opened again.	text	Launcher.java:2645
 RAM (used of the device's memory)	label	Indicators.java:713
 Race friends on the same Wi-Fi, without the internet and without a public server.	text	WifiActivity.java:338
-Racing icons on the buttons	label	Launcher.java:3339
+Racing icons on the buttons	label	Launcher.java:3340
 Raises the frame limit from 30 to 60. On the test phone at 1080p: menus at 60 FPS, races about 33–35 FPS, with more heat. Not measured at lower resolutions yet. Experimental.	text	Mods.java:459
 Read in place: 	label	Launcher.java:1977
 Readings over the game (overlay)	label	Launcher.java:2507
@@ -785,49 +780,47 @@ Recommended	label	DriverMatch.java:192
 Recommended for the game	label	Launcher.java:2808
 Recommended layout (in internal storage, with a file manager):	text	Launcher.java:1488
 Record threads	label	PanelLayout.java:115
-Refresh the list	label	Launcher.java:3041 Launcher.java:3583
+Refresh the list	label	Launcher.java:3041 Launcher.java:3584
 Refuse	label	MainActivity.java:188 WifiActivity.java:155
 Region	label	Launcher.java:1204
 Region not detected (	label	GameInfo.java:160
 Relay	label	Indicators.java:386 Indicators.java:540
 Release Notes	label	Launcher.java:763 Launcher.java:805
 Remap buttons	label	Launcher.java:2074
-Remove from friends	label	QuickPanel.java:228
-Remove from the room	label	QuickPanel.java:251
+Remove from friends	label	QuickPanel.java:233
+Remove from the room	label	QuickPanel.java:256
 Rendering resolution	label	Launcher.java:2516
-Replace	label	Launcher.java:3393
-Request sent	label	QuickPanel.java:240 QuickPanel.java:261
-Reset	label	ControlsEditor.java:545
-Reset the layout?	label	ControlsEditor.java:541 Launcher.java:3303
-Reset this layout…	label	ControlsEditor.java:541
+Replace	label	Launcher.java:3394
+Request sent	label	QuickPanel.java:245 QuickPanel.java:266
+Reset	label	ControlsEditor.java:536
+Reset the layout?	label	ControlsEditor.java:533 Launcher.java:3304
+Reset this layout…	label	ControlsEditor.java:533
 Resolution	label	PanelLayout.java:75
-Restart	label	MainActivity.java:604
+Restart	label	MainActivity.java:605
 Restore	label	Launcher.java:2340
-Restore Defaults	label	Launcher.java:2015 Launcher.java:3622
+Restore Defaults	label	Launcher.java:2015 Launcher.java:3623
 Restore System Driver	label	Launcher.java:2853 Launcher.java:2933
-Restore all default settings	label	Launcher.java:3622
-Restore all settings to their defaults?	label	Launcher.java:3623
+Restore all default settings	label	Launcher.java:3623
+Restore all settings to their defaults?	label	Launcher.java:3624
 Restore default buttons	label	Launcher.java:2087
 Restore default display	label	Launcher.java:2710
 Restore default graphics settings	label	Launcher.java:2510
 Restore save	label	Launcher.java:2179
-Restore the chosen layout to its original form	text	Launcher.java:3302
+Restore the chosen layout to its original form	text	Launcher.java:3303
 Restore this save?	label	Launcher.java:2338
 Restore: 	label	Launcher.java:2179
 Restored the 	label	Launcher.java:2355
 Restored. The previous save is in: 	text	Launcher.java:2183
-Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted.	text	Launcher.java:3621
+Restores graphics, display, touch controls (all layouts), gamepad buttons, the bundled driver and performance, and turns mods off. Saves, added drivers and mods are not deleted.	text	Launcher.java:3622
 Restoring…	label	Launcher.java:2181 Launcher.java:2346
-Right stick	label	Controls.java:142
+Right stick	label	Controls.java:146
 Run log (game.log)	label	Launcher.java:1953
 Run log and diagnostics	label	Launcher.java:1952
 Runs from	label	Launcher.java:1543 Launcher.java:1549
 Runs your own copy of the game (PS4) on Android through OCTR, FEX and shadPS4	text	Launcher.java:1201
 RyuNET (not open yet)	label	WifiActivity.java:361
 RyuNET online play	label	WifiActivity.java:374
-Save	label	ControlsEditor.java:143 Launcher.java:1135 WifiActivity.java:264
-Save Changes	label	ControlsEditor.java:564
-Save and Exit	label	ControlsEditor.java:86
+Save	label	Launcher.java:1135 WifiActivity.java:264
 Save folder	label	Launcher.java:1078
 Saved to Android/data/	label	Launcher.java:1971
 Saver — 900p rendering upscaled with FSR 1 to 1080p (about 35% less heat, 1.9 W less)	text	Mods.java:60
@@ -835,12 +828,11 @@ Saves	label	Launcher.java:1947 Launcher.java:2143
 Saves & Mods	label	Launcher.java:55 Launcher.java:57
 Saves and their backups are in folders a computer cannot read directly. "Export saves" copies the main save, its automatic and manual backups and the mods' saves to a folder you choose, 	text	Launcher.java:2193
 Saves are not touched. Import only a file you exported yourself or whose maker you trust.	text	Launcher.java:3226
-Saving makes it the one used in the game.	text	ControlsEditor.java:537
-Search	label	QuickPanel.java:278
-Search results: 	label	QuickPanel.java:235
-Searching…	label	QuickPanel.java:236
-Select All	label	ControlsEditor.java:489
-Sensitive content, says the site	label	Launcher.java:3558
+Search	label	QuickPanel.java:283
+Search results: 	label	QuickPanel.java:240
+Searching…	label	QuickPanel.java:241
+Select All	label	ControlsEditor.java:480
+Sensitive content, says the site	label	Launcher.java:3559
 Service for internet rooms	label	WifiActivity.java:236
 Service: 	label	WifiActivity.java:351 WifiActivity.java:511
 Set up online play	label	WifiActivity.java:367
@@ -851,15 +843,16 @@ Severe drops	label	PanelLayout.java:135
 Shader cache	label	Launcher.java:2002 Launcher.java:3160
 Shader compile	label	PanelLayout.java:116
 Shorter than two minutes	label	DriverRuns.java:39
-Show all hidden buttons	label	ControlsEditor.java:451
-Show more	label	Launcher.java:3581
+Show all hidden buttons	label	ControlsEditor.java:442
+Show more	label	Launcher.java:3582
 Show readings over the game	label	Launcher.java:2620
+Show the hidden buttons, to add them	label	ControlsEditor.java:435
 Show the players for some seconds when one joins	text	Readings.java:28
-Show the readings	label	QuickPanel.java:163
-Show this button	label	ControlsEditor.java:443
+Show the readings	label	QuickPanel.java:168
+Show this button	label	ControlsEditor.java:433
 Shown every	label	PanelLayout.java:117
 Similar races	label	Launcher.java:3149
-Size	label	ControlsEditor.java:439 Launcher.java:2005
+Size	label	ControlsEditor.java:429 Launcher.java:2005
 Size: 	label	Launcher.java:3091
 Slow	label	PanelLayout.java:135
 Slower	label	DriverMatch.java:195
@@ -870,24 +863,24 @@ Source: 	label	Launcher.java:2954
 Speed	label	Readings.java:16
 Speeds up loading and races after the first time. Delete it only if wrong graphics appear after a driver update; the first start after that is slower.	text	Launcher.java:2006
 Stable	label	Updater.java:42
-Start over	label	ControlsEditor.java:540
+Start over	label	ControlsEditor.java:532
 Start race	label	WifiActivity.java:528
 Start with	label	Launcher.java:2808
 State	label	Launcher.java:1876
-Status: 	label	Launcher.java:3489
+Status: 	label	Launcher.java:3490
 Status: refused	label	Launcher.java:2325
 Status: valid (every fingerprint matched)	text	Launcher.java:2335
 Stay	label	WifiActivity.java:83
-Steer by tilting the phone	label	Launcher.java:3312 QuickPanel.java:377
-Sticky	label	ControlsEditor.java:497
-Sticky Hold	label	ControlsEditor.java:303
-Sticky Hold goes back to ✕ alone.	label	ControlsEditor.java:543 Launcher.java:3304
-Sticky Hold switch	label	Controls.java:143
+Steer by tilting the phone	label	Launcher.java:3313 QuickPanel.java:393
+Sticky	label	ControlsEditor.java:488
+Sticky Hold	label	ControlsEditor.java:293
+Sticky Hold goes back to ✕ alone.	label	ControlsEditor.java:535 Launcher.java:3305
+Sticky Hold switch	label	Controls.java:147
 Stop (can continue later)	label	Launcher.java:1596
 Stretch — fills the whole screen; the picture's shape changes (stretched sideways)	text	Display.java:70
 Suggested download for Adreno 	label	Launcher.java:3017
 Suggested for your phone: 720p	label	Launcher.java:1186
-Supported: characters, tracks, sounds, pictures, and changes to the interface or the game's code, in the OCTR Mod Package 2 format or as .pak files alone, for your game's edition.	text	Launcher.java:3444
+Supported: characters, tracks, sounds, pictures, and changes to the interface or the game's code, in the OCTR Mod Package 2 format or as .pak files alone, for your game's edition.	text	Launcher.java:3445
 Surface	label	PanelLayout.java:77 PanelLayout.java:124
 Suspected	label	PanelLayout.java:61
 Target	label	PanelLayout.java:134
@@ -897,7 +890,7 @@ Test mode: these buttons act on the test folder only.	text	Launcher.java:2221
 Test: 	label	Launcher.java:1078
 Tested in races on Adreno 	label	DriverMatch.java:223
 The 	label	Launcher.java:1434
-The Auto-drive button takes the place of ON/OFF during a race: one touch keeps ✕ pressed, and the button goes away after two seconds. To stop it, touch its place to bring it back, then touch it again. The brake stops the gas for as long as you press it.	text	Launcher.java:3327
+The Auto-drive button takes the place of ON/OFF during a race: one touch keeps ✕ pressed, and the button goes away after two seconds. To stop it, touch its place to bring it back, then touch it again. The brake stops the gas for as long as you press it.	text	Launcher.java:3328
 The European edition is supported and tested like the USA one, and has all it has. Its mods are in the folder mods-CUSA14876; files made for the USA edition are never applied to it.	text	Launcher.java:1217
 The RAR file is damaged or cannot be opened: 	text	ModRar.java:29
 The RAR file is protected with a password, so it cannot be added.	text	ModRar.java:30
@@ -908,7 +901,7 @@ The address of a relay you run yourself. The internet rooms guide on GitHub show
 The analog sticks and triggers stay on their axes. The D-pad works from buttons and from the HAT.	text	Launcher.java:2086
 The app also holds an internal copy of it: files/	text	Launcher.java:1645
 The app and its libraries are licensed under GPL-2.0 or later, with MIT, BSD and Apache components listed in the notices. The complete corresponding 	text	Launcher.java:2030
-The app checks each file after the download and adds it turned off. Most are for the USA edition.	text	Launcher.java:3538
+The app checks each file after the download and adds it turned off. Most are for the USA edition.	text	Launcher.java:3539
 The app has no bundled driver	label	Drivers.java:141
 The app makes what is missing on the phone: the boot files, the resolution files and the Unlock Everything mod (left off). It only reads your copy and never changes it, and needs no internet or computer.	text	Launcher.java:1837
 The app refuses any mod that does not match your game and says why. No mod changes the game files, and a mod that changes progress uses a separate save.	text	Launcher.java:2156
@@ -961,14 +954,14 @@ The folder is read where it is, never copied or changed (read-only permission).	
 The folder is too large: choose the backup folder itself	text	SaveExport.java:203
 The folder name does not match id	label	Mods.java:537 Mods.java:601
 The folder now holds: 	label	Launcher.java:157
-The game could not load a track of the mod: 	text	MainActivity.java:508
-The game could not load this track.	label	MainActivity.java:507
+The game could not load a track of the mod: 	text	MainActivity.java:509
+The game could not load this track.	label	MainActivity.java:508
 The game does not pause when you leave it. After 3 minutes away it is closed.	text	WifiActivity.java:561
 The game files are ready.	label	GamePrep.java:149
 The game folder could not be read: 	label	Launcher.java:1323
 The game folder is no longer there (moved or deleted)	text	GameFolder.java:206
 The game folder is no longer there (moved or deleted) or cannot be reached	text	GameFolder.java:210
-The game goes on: no pause in a room	label	MainActivity.java:487
+The game goes on: no pause in a room	label	MainActivity.java:488
 The game in your folder has changed	label	Launcher.java:156
 The game is open. Close it first.	text	WifiActivity.java:295 WifiActivity.java:402
 The game is running	label	Launcher.java:2962
@@ -979,7 +972,7 @@ The game reads one gamepad: any connected gamepad controls player 1. Touch contr
 The game runs from the folder you choose without copying it, and the folder stays as it is. Android's picker cannot choose Android/data: keep the game in an ordinary folder such as Download or Games.	text	Launcher.java:1581
 The game shows it from its next start. Saves are not changed.	text	Launcher.java:1131
 The game stopped with it in all our tests on Adreno 	text	DriverMatch.java:225
-The game was closed: you were away for 3 minutes. The room's save was written first.	text	MainActivity.java:581
+The game was closed: you were away for 3 minutes. The room's save was written first.	text	MainActivity.java:582
 The game was tested with it in races on a GPU like yours. You are using: 	text	Launcher.java:1168
 The game's eboot.bin is not in the game folder	text	GameFolder.java:445 GameInfo.java:157
 The game's edition changed since the room was opened.	text	WifiSession.java:386
@@ -996,16 +989,17 @@ The host starts the race; the game then opens here by itself.	text	WifiActivity.
 The install was cancelled. The downloaded file is kept: you can install it later.	text	Launcher.java:934
 The internet connection is lost. Waiting for it to come back…	text	WifiSession.java:504
 The large number of frames is golden while the speed is good.\n	text	Indicators.java:701
-The layout you are editing	label	ControlsEditor.java:530
+The layout you are editing	label	ControlsEditor.java:521
+The layout you choose or change here is the one you get in a race.	text	ControlsEditor.java:529
 The mod does not match your game: 	label	ModPackage.java:89
-The mod lacks a track-select icon; one of the game's own is shown instead.	text	Launcher.java:3500
+The mod lacks a track-select icon; one of the game's own is shown instead.	text	Launcher.java:3501
 The mod package is damaged or not valid: 	text	ModPackage.java:88
-The mod was added; it is off until you turn it on: 	text	Launcher.java:3387
-The mod's files and options are deleted. Its separate save stays.	text	Launcher.java:3506
+The mod was added; it is off until you turn it on: 	text	Launcher.java:3388
+The mod's files and options are deleted. Its separate save stays.	text	Launcher.java:3507
 The name is too long: 16 characters at most.	text	Launcher.java:1143
 The next start uses: 	label	Drivers.java:236
 The online files could not be made: 	label	MainActivity.java:390
-The options are used from the next PLAY.	label	Launcher.java:3504
+The options are used from the next PLAY.	label	Launcher.java:3505
 The package is another app (	label	Updater.java:298
 The package's signature cannot be read.	label	Updater.java:308
 The package's signature differs from the installed app's: Android would refuse it over this app, and it may not come from the project. Not installed.	text	Updater.java:315
@@ -1013,7 +1007,7 @@ The patch file is damaged: 	label	Mods.java:374
 The phone was charging	label	DriverRuns.java:40
 The phone's own driver	label	Drivers.java:83 Launcher.java:2860
 The picture could not be used: 	label	Launcher.java:1929
-The player's name or a part of it	label	QuickPanel.java:273
+The player's name or a part of it	label	QuickPanel.java:278
 The previous save is in the manual backup: 	text	Launcher.java:2356
 The process was ended from outside	label	Game.java:455
 The program ended normally	label	Game.java:454
@@ -1035,18 +1029,17 @@ The room is open	label	WifiService.java:26
 The room is over.	label	Game.java:106 WifiSession.java:402
 The safety backup is incomplete: 	label	Saves.java:103
 The server and the code to play on it are the work of Ryu7w7 and the OCTR project. Thank you!	text	WifiActivity.java:376
-The server did not accept this name.	label	QuickPanel.java:211
-The server is not answering. Trying again…	text	QuickPanel.java:212
+The server did not accept this name.	label	QuickPanel.java:216
+The server is not answering. Trying again…	text	QuickPanel.java:217
 The service could not be reached. Check the internet connection.	text	WifiSession.java:156 WifiSession.java:168
 The service is busy or its share for today is used up. Try again later, or race on the same Wi-Fi.	text	WifiSession.java:152 WifiSession.java:167
 The staged copy does not match the backup: 	text	SaveBackup.java:287
-The stored layout does not change until you touch Save.	text	ControlsEditor.java:544
 The system's heat warning	label	Readings.java:37
 The texts and voices inside the game, apart from the language of this app. Used from the next PLAY; saves are not touched.	text	Launcher.java:395
 The update is installed.	label	Launcher.java:933
 The version needs a newer Android (API 	label	Updater.java:306
 There is another mod with the same name: 	text	Mods.java:647
-There is no Sticky Hold in the driving view: auto-accelerate takes its place. Choose another layout to change it.	text	ControlsEditor.java:472
+There is no Sticky Hold in the driving view: auto-accelerate takes its place. Choose another layout to change it.	text	ControlsEditor.java:463
 There is no room with this code now. Is the host still in it?	text	WifiSession.java:149
 There is no save for this edition	label	SaveBackup.java:127 SaveExport.java:152
 There is no save to export	label	SaveExport.java:87
@@ -1054,11 +1047,11 @@ There is no shader cache to export	label	ShaderCache.java:93 ShaderCache.java:10
 There was no previous save.	label	Launcher.java:2356
 Thermal	label	Readings.java:50
 Thermal status	label	PanelLayout.java:101
-These are the buttons of the driving view during a race. What you hide here is not in it; the faint buttons can be shown. The left stick is there only while steering by tilt is off.	text	ControlsEditor.java:535
-These change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver are changed in the app before starting the game.	text	QuickPanel.java:357
+These are the buttons of the driving view during a race. What you hide here is not in it; the faint buttons can be shown. The left stick is there only while steering by tilt is off.	text	ControlsEditor.java:526
+These change at once. Resolution, motion blur, frame limit, mods, display mode and GPU driver are changed in the app before starting the game.	text	QuickPanel.java:362
 This Wi-Fi has no internet and the phone prefers mobile data: turn it off before the race, or the game will not see the others.	text	WifiActivity.java:438
 This backup cannot be restored	label	Launcher.java:2330
-This button is always shown: it opens the pause menu and the way out.	text	ControlsEditor.java:441
+This button is always shown: it opens the pause menu and the way out.	text	ControlsEditor.java:431
 This character cannot be used in the name: 	text	Launcher.java:1144
 This device has no folder picker	label	Launcher.java:1372
 This edition is not published yet, so there are no updates for it here.	text	Updater.java:173
@@ -1069,40 +1062,40 @@ This is not a service's address.	label	WifiActivity.java:267
 This is one part of a RAR file split into several; only a single whole file can be added.	text	ModRar.java:52
 This is the Vulkan shader cache, made on the phone by itself. It is not the boot files (step 3), nor FEX's JIT disk cache (off by default, nothing to do).	text	Launcher.java:1885
 This is the game in use, from its original folder.	text	Launcher.java:1641
+This layout is for all the buttons. The driving view has its own, and the editor opens what you use in a race.	text	Launcher.java:3300
 This list comes from content.bin, one of the boot files. To add DLC you own: put its packages (.pkg) in the DLC folder 	text	Launcher.java:2384
-This mod changes the game while it runs, and stays on until you turn it off.	text	Launcher.java:3459
-This mod does not say which edition of the game it was made for.	text	Launcher.java:3501
-This mod is already added. Replace it?	text	Launcher.java:3391
-This mod is incomplete: it needs files that neither it nor your game has, and its track may never finish loading:	text	Launcher.java:3498
-This mod is not from this project and may put program code into the game. Turn it on only if you trust where it came from.	text	Launcher.java:3460
+This mod changes the game while it runs, and stays on until you turn it off.	text	Launcher.java:3460
+This mod does not say which edition of the game it was made for.	text	Launcher.java:3502
+This mod is already added. Replace it?	text	Launcher.java:3392
+This mod is incomplete: it needs files that neither it nor your game has, and its track may never finish loading:	text	Launcher.java:3499
+This mod is not from this project and may put program code into the game. Turn it on only if you trust where it came from.	text	Launcher.java:3461
 This mod needs what the app does not support yet: 	text	ModPackage.java:90
-This phone has no motion sensor.	label	Launcher.java:3313
+This phone has no motion sensor.	label	Launcher.java:3314
 This room uses the service below instead of the app's. Whoever runs it can see your internet address (IP), but not what is sent. Join only if you trust the person who sent the code.	text	WifiActivity.java:226
 This save will replace the current 	label	Launcher.java:2336
-This switch is shown only during a race and always starts at OFF. Touch it for ON: a button you chose for Sticky Hold stays pressed after a tap until you tap it again, and all others work as usual. Touch it once more for OFF, and all held buttons are released. It goes off by itself when you pause, when the race ends and in the menus.	text	ControlsEditor.java:442
+This switch is shown only during a race and always starts at OFF. Touch it for ON: a button you chose for Sticky Hold stays pressed after a tap until you tap it again, and all others work as usual. Touch it once more for OFF, and all held buttons are released. It goes off by itself when you pause, when the race ends and in the menus.	text	ControlsEditor.java:432
 This track's files are locked for OCTR's PC version and cannot be opened on Android	text	Mods.java:604
 This version has no internet rooms.	label	WifiSession.java:146 WifiSession.java:165
 This version needs Android API 	label	Updater.java:207
-This will not finish loading	label	MainActivity.java:506
-Tilt sensitivity: 	label	Launcher.java:3318 QuickPanel.java:379
-Tilt the phone right or left to turn	label	Launcher.java:3316
-To play together, open Private Match in the game first, then invite. Nobody can join while you are in the main menu.	text	QuickPanel.java:250
+This will not finish loading	label	MainActivity.java:507
+Tilt sensitivity: 	label	Launcher.java:3319 QuickPanel.java:395
+Tilt the phone right or left to turn	label	Launcher.java:3317
+To play together, open Private Match in the game first, then invite. Nobody can join while you are in the main menu.	text	QuickPanel.java:255
 Touch a PS4 button below, then press the gamepad button you want for it.	text	Launcher.java:2075
-Touch a button in the preview to change its size and opacity or to hide it, and drag it to move it.	text	ControlsEditor.java:434
-Touch a button to choose it, then drag it to move it.	text	ControlsEditor.java:301
-Touch a button to switch it between Normal and Sticky.	text	ControlsEditor.java:300
-Touch a mod's name to open its page on GameBanana.	text	Launcher.java:3582
+Touch a button in the preview to change its size and opacity or to hide it, and drag it to move it.	text	ControlsEditor.java:424
+Touch a button to choose it, then drag it to move it.	text	ControlsEditor.java:291
+Touch a button to switch it between Normal and Sticky.	text	ControlsEditor.java:290
+Touch a mod's name to open its page on GameBanana.	text	Launcher.java:3583
 Touch controls	label	Launcher.java:964 Launcher.java:2051 Launcher.java:3293
-Touch controls: 	label	QuickPanel.java:364
 Touch: 	label	Launcher.java:1214
-Touchpad	label	Controls.java:142
-Tracks	label	Launcher.java:3549
+Touchpad	label	Controls.java:146
+Tracks	label	Launcher.java:3550
 Trial	label	Launcher.java:2375
-Turn off all mods	label	Launcher.java:3509
+Turn off all mods	label	Launcher.java:3510
 Turn off and delete	label	WifiActivity.java:406
 Turn off online play and delete its files	text	WifiActivity.java:368 WifiActivity.java:403
-Turn on	label	Launcher.java:3462
-Turn on “	label	Launcher.java:3458
+Turn on	label	Launcher.java:3463
+Turn on “	label	Launcher.java:3459
 Turn the mod off to play without it.	label	Launcher.java:1325
 Turning motion blur off is for the USA and European editions only	text	Mods.java:274
 Turning the panel on or off here takes effect the next time the game starts. The panel looks for a place that covers no touch control, no indicator and nothing of the race display, and gets smaller when there is little room. Tap it to switch between one line, compact and detailed, drag it to another place, double-tap to shrink it to a tag, hold it to change the text size.	text	Launcher.java:2639
@@ -1110,12 +1103,13 @@ Turnip drivers by independent developers on GitHub, not by this project. Newer i
 Turnip drives Qualcomm Adreno GPUs only; this phone's chip is by 	text	Drivers.java:219
 Type a name first.	label	Launcher.java:1142
 Type a ratio like 19:9 (1 to 100)	label	Launcher.java:2682
-Type at least 2 English letters.	label	QuickPanel.java:281
+Type at least 2 English letters.	label	QuickPanel.java:286
 USA	label	GameInfo.java:45 Launcher.java:1420
 USA (CUSA13795)	label	Launcher.java:1224
 USA 1.21 (tested)	label	Launcher.java:1806
 USA files (CUSA13795)	label	Launcher.java:1490
 Ultra — 2160p (experimental, very heavy)	label	Mods.java:62
+Undo	label	ControlsEditor.java:260
 Unknown	label	GameInfo.java:45 Launcher.java:2805
 Unknown edition: 	label	SaveBackup.java:124
 Unknown format	label	Launcher.java:2373
@@ -1125,7 +1119,6 @@ Unlock every character from the original roster.	text	Trophies.java:56
 Unlocks every character and all content: every check of the game's _unlockAll flag (a demo-build flag) sees it as on. 24 changes to the game's code while it runs.	text	Mods.java:456
 Unofficial: neither it nor this app has anything to do with Activision or Sony.	text	WifiActivity.java:375
 Unreadable	label	Launcher.java:2458
-Unsaved changes	label	ControlsEditor.java:91 ControlsEditor.java:144
 Unstable connection	label	Indicators.java:481
 Unsupported	label	Launcher.java:1364
 Unsupported backup format: 	label	SaveBackup.java:208
@@ -1155,23 +1148,24 @@ Use the Tiger Temple shortcut.	label	Trophies.java:47
 Use the preferred one	label	Launcher.java:1170
 Use this game from its folder (no copy)	label	Launcher.java:1642
 Used from the next start. The first races with a new driver may stutter until its own shader cache is built; the previous driver's cache is kept.	text	Launcher.java:2848
-Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.	text	Launcher.java:3488
+Used in a race while all the buttons are shown, and in battles and the adventure hub.	text	ControlsEditor.java:528
+Uses a separate save file (saves/mods-…) and does not touch your own save. The licence agreement shows in it the first time.	text	Launcher.java:3489
 Variable not allowed: 	label	Mods.java:551
 Version	label	Launcher.java:1554
 Version 	label	GameFolder.java:158 GameInfo.java:161 Launcher.java:503
 Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again.	text	Launcher.java:1556
 Version: 	label	Launcher.java:2952
 Vulkan errors	label	DriverRuns.java:84
-Wait	label	MainActivity.java:512
-Waiting for 	label	QuickPanel.java:232
-Waiting for another player.	label	QuickPanel.java:305 WifiActivity.java:530
+Wait	label	MainActivity.java:513
+Waiting for 	label	QuickPanel.java:237
+Waiting for another player.	label	QuickPanel.java:310 WifiActivity.java:530
 Waiting for everyone to press Ready.	label	WifiActivity.java:531
 Warning when the connection has a problem	text	Readings.java:32
 We have not examined this file. It is examined after the download, before it is installed	text	DriverMatch.java:215
 What the colours mean	label	Indicators.java:716
 What the game has prepared to draw on this phone, as one zip file to put back after deleting it or reinstalling the app. It fits only the same edition and the same GPU, and every file is checked before anything is replaced. 	text	Launcher.java:3170
 When you report a problem, always say that you play on Android.	text	WifiActivity.java:377
-Which buttons stay pressed?	label	ControlsEditor.java:474
+Which buttons stay pressed?	label	ControlsEditor.java:465
 Why? (Game setup)	label	Launcher.java:1289
 Wi-Fi Room	label	WifiActivity.java:318
 Wi-Fi lost. Waiting for it to come back…	text	WifiSession.java:505
@@ -1185,29 +1179,27 @@ Win all five Gem Cups.	label	Trophies.java:23
 Win first place on every CTR and CNK track.	text	Trophies.java:38
 Win your first Adventure race.	label	Trophies.java:11
 Without them the game runs at 1080p. "Prepare game files" in step 3 makes them.	text	Launcher.java:1877
-Works during races only. The more you tilt, the sharper the turn. A finger on the left stick and a controller come first. In a race, swipe in from the right edge to change it or to set what is straight ahead.	text	Launcher.java:3325
+Works during races only. The more you tilt, the sharper the turn. A finger on the left stick and a controller come first. In a race, swipe in from the right edge to change it or to set what is straight ahead.	text	Launcher.java:3326
 Worst	label	PanelLayout.java:134
 Wrong or old code. Scan the one the host shows now.	text	WifiSession.java:480
-Yes	label	Launcher.java:715 Launcher.java:3624 MainActivity.java:520
+Yes	label	Launcher.java:715 Launcher.java:3625 MainActivity.java:521
 You are no longer in the room. Scan the code again.	text	WifiSession.java:486
 You are no longer in this room. Enter the public server again.	text	WifiSession.java:486
 You are now the host.	label	Friends.java:145
 You can leave the game.	label	WifiSession.java:502
-You changed this layout and have not saved it yet.	text	ControlsEditor.java:92
 You will play with people you do not know. Your name is shown to everyone who opens this page. The devices connect directly to each other, so those in your room can learn your internet address (IP). Do not use your real name.	text	WifiActivity.java:213
 Your earlier folder was kept as its edition's folder. You can go on using it, or choose folders in the new layout: the earlier one stays until a new one is checked.	text	Launcher.java:1494
 Your edition of the game does not have the language of this app.	text	Launcher.java:399
 Your game	label	Launcher.java:2153
-Your game files and your save are unchanged. Exit, then turn the mod off or try another version of it.	text	MainActivity.java:510
+Your game files and your save are unchanged. Exit, then turn the mod off or try another version of it.	text	MainActivity.java:511
 Your game is another edition than the host's. Both must be of the same region.	text	WifiSession.java:481
 Your name: 	label	WifiActivity.java:215 WifiActivity.java:328
 Your phone hosts this room: if you leave, it ends for everyone.	text	WifiActivity.java:466
 Your phone's GPU could not be identified	label	DriverMatch.java:212
 Your phone's own driver; the game was not tried with it on this GPU	text	DriverMatch.java:207
-Your room	label	QuickPanel.java:248
+Your room	label	QuickPanel.java:253
 Your save stays inside the app and is used as usual. "Export Save" copies one edition's save and its backups to a folder you choose on the phone, inside a new folder CTR-port-Save-Backup-<date> with a list of SHA-256 fingerprints. 	text	Launcher.java:2239
 Your service's address is too long for a QR code. Copy the code and send it.	text	WifiActivity.java:492
-Your unsaved changes are back	label	ControlsEditor.java:99
 a copy inside the app: files/	label	Launcher.java:1549
 already added as "	label	DriverStore.java:133
 an unknown maker	label	Drivers.java:220
@@ -1248,7 +1240,7 @@ not a picture that can be read	label	MenuPicture.java:59
 not a shared library	label	Drivers.java:297
 not for 64-bit ARM (machine 	label	Drivers.java:298
 of OCTR on the PC, run it once, then copy the new content.bin to boot/ on the phone. CTR's DLC is only a licence 	text	Launcher.java:2385
-off	label	Launcher.java:2508 Launcher.java:2528 QuickPanel.java:155
+off	label	Launcher.java:2508 Launcher.java:2528 QuickPanel.java:154
 on	label	Launcher.java:2528
 only for app updates and for the GPU drivers and mods you choose to download. So there is no online play option here.	text	Launcher.java:2019
 p, motion blur 	label	Launcher.java:2528
@@ -1271,7 +1263,7 @@ the last try stopped before its first picture	text	Drivers.java:228
 the zip has no driver library	label	DriverStore.java:60
 too large	label	DriverStore.java:51 DriverStore.java:98 DriverStore.java:107
 works	label	Drivers.java:37
-”?	label	Launcher.java:3458
+”?	label	Launcher.java:3459
 ▶ Go to Play	label	Launcher.java:1529
 ● Green: below the target, comfortable\n● White: normal and steady\n● Orange: nearing a limit\n● Red: at or past a limit\n● Grey N/A: this device has no readable sensor\n\n	text	Indicators.java:697
 ✓ Set up on this phone, waiting for the server to open.	text	WifiActivity.java:366 WifiActivity.java:397

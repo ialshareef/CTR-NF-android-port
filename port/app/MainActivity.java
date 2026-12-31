@@ -433,7 +433,8 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         visible = true;
-        controls.reload(); // the editor may have changed the layout
+        controls.reload(); // the editor may have changed the layout, and which one is in use
+        if (editing && touchButton != null) { controls.view(Controls.view(Mods.load(Launcher.appState(this)))); showTouchButton(); }
         if (editing) { editing = false; menu = false; }
         apply();
     }

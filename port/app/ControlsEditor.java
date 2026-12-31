@@ -24,12 +24,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.util.List;
 
-/** Edit Touch Controls: a bar with Back and Save, the pad as it is in the game (a smaller picture of the whole screen,
+/** Edit Touch Controls: a bar with Back, Undo and Done, the pad as it is in the game (a smaller picture of the whole screen,
  *  or the whole screen itself on request), and beside it one part of the settings at a time: the chosen button,
  *  the buttons for Sticky Hold or the layout. Touch a control to choose it, drag it to move it.
  *
- *  Nothing is lost without a question: Back, Android's back gesture and the Back button all lead to leave(), and
- *  unsaved work is kept in a draft (EditorDraft) until it is saved or thrown away. Opened from the start screen or
+ *  Every change is stored at once (EditorDraft) and can be taken back with Undo, so there is nothing to save or to lose on
+ *  the way out. It opens the layout whose buttons are used in a race. Opened from the start screen or
  *  from the game's pause menu (the game is stopped meanwhile: MainActivity has lost the focus). */
 public final class ControlsEditor extends Activity {
     private static final int WHITE = Color.WHITE, GREY = Color.rgb(170, 178, 190), BG = Color.rgb(16, 20, 28), CARD = Color.rgb(28, 34, 46),
@@ -40,10 +40,10 @@ public final class ControlsEditor extends Activity {
     private EditorDraft draft;
     private Controls pad;
     private String tab = BUTTON;
-    private boolean full, advanced, left, tell; // tell: earlier work came back and the screen has not said so yet
+    private boolean full, advanced;
     private LinearLayout panel, page; // the settings part; where the building blocks add to
     private ScrollView scroll;
-    private TextView state, save, hint;
+    private TextView state, undo, hint;
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) { SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
     @Override protected void onCreate(Bundle saved) {
@@ -51,7 +51,6 @@ public final class ControlsEditor extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        draft = new EditorDraft(Controls.layoutDir(this));
         pad = new Controls(this, null); // no pad file: nothing reaches the game from here
         pad.art(PadArt.racing(Mods.load(Launcher.appState(this))));
         pad.editing = true;
@@ -61,88 +60,74 @@ public final class ControlsEditor extends Activity {
         pad.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.setSystemGestureExclusionRects(java.util.Collections.singletonList(new Rect(0, 0, r - l, b - t))));
         String first = saved != null ? saved.getString(TAB) : getIntent() == null ? null : getIntent().getStringExtra(TAB);
         if (first != null) tab = first;
+        String begin = saved != null ? saved.getString("layout") : null;
+        // The driving view has no Sticky Hold: who comes to choose its buttons gets the layout that has it.
+        if (begin == null) begin = tab.equals(STICKY) ? Controls.active(this) : Controls.inUse(this, Mods.load(Launcher.appState(this)));
+        try { draft = new EditorDraft(Controls.layoutDir(this), begin, this::use); }
+        catch (Exception e) { Toast.makeText(this, L.t("لم يُحفظ", "Not saved") + ": " + e, Toast.LENGTH_LONG).show(); finish(); return; }
         show();
-        tell = draft.restored && saved == null;
     }
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString(TAB, tab); }
-    @Override protected void onPause() { super.onPause(); if (!left) draft.keep(); }
-    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); build(); }
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putString(TAB, tab); if (draft != null) out.putString("layout", draft.id); }
+    @Override protected void onPause() { super.onPause(); if (draft != null) store(true); } // a finger still on a button
+    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); if (draft != null) build(); }
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
         WindowInsetsController c = getWindow().getInsetsController();
         if (!focus || c == null) return;
         c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         c.hide(WindowInsets.Type.systemBars());
-        if (tell) { tell = false; found(); } // only now: a dialog opened before this keeps the bars on the screen
     }
 
-    // ---- leaving and saving ----
-    /** Android's Back, by button or by a swipe from the edge: never more than one step, and never past a question. */
+    // ---- storing ----
+    /** Android's Back, by button or by a swipe from the edge: from the full screen to the settings, then out. */
     @Override public void onBackPressed() {
-        if (full) { full = false; build(); } else leave();
+        if (full) { full = false; build(); } else finish();
     }
-    private void leave() {
-        if (!draft.dirty()) { close(); return; }
-        unsaved(L.t("حفظ وخروج", "Save and Exit"), () -> { if (store()) close(); }, () -> { draft.discard(); close(); });
-    }
-    private void close() { left = true; draft.keep(); finish(); }
-    /** The question before unsaved work could be lost. Closing it without a choice goes on editing. */
-    private void unsaved(String saveLabel, Runnable save, Runnable discard) {
-        new Popup(this).setTitle(L.t("تغييرات غير محفوظة", "Unsaved changes"))
-            .setMessage(L.t("التخطيط: ", "Layout: ") + layoutName() + "\n" + L.t("عدّلت هذا التخطيط ولم تحفظه بعد.", "You changed this layout and have not saved it yet."))
-            .setPositiveButton(saveLabel, (d, w) -> save.run())
-            .setNegativeButton(L.t("تجاهل التغييرات", "Discard Changes"), (d, w) -> discard.run())
-            .setNeutralButton(L.t("متابعة التعديل", "Continue Editing"), null).show();
-    }
-    /** Work from an earlier visit that was neither saved nor thrown away: already on the screen. */
-    private void found() {
-        new Popup(this).setTitle(L.t("استُعيدت تغييراتك غير المحفوظة", "Your unsaved changes are back"))
-            .setMessage(L.t("التخطيط: ", "Layout: ") + layoutName() + "\n" + L.t("خرجت في المرة السابقة قبل الحفظ. لم يضع شيء.", "Last time you left before saving. Nothing was lost."))
-            .setPositiveButton(L.t("متابعة التعديل", "Continue Editing"), null)
-            .setNegativeButton(L.t("تجاهل التغييرات", "Discard Changes"), (d, w) -> { draft.discard(); show(); }).show();
-    }
-    /** Save, or Done when there is nothing to save. */
-    private void done() {
-        if (draft.dirty()) { if (!store()) return; Toast.makeText(this, L.t("حُفظ التخطيط", "Layout saved"), Toast.LENGTH_SHORT).show(); }
-        close();
-    }
-    private boolean store() {
-        List<int[]> hits = pad.overlaps(), before;
-        // What the stored layout already had on this screen (PAD and OPT meet on a 2:1 one) is no reason to refuse.
-        pad.layout = draft.stored();
-        try { before = pad.overlaps(); } finally { pad.layout = draft.layout; }
-        hits.removeIf(p -> { for (int[] q : before) if (p[0] == q[0] && p[1] == q[1]) return true; return false; });
-        if (!hits.isEmpty()) {
-            StringBuilder s = new StringBuilder();
-            for (int[] p : hits) s.append(L.ltr(Controls.title(p[0]) + "  /  " + Controls.title(p[1]))).append('\n');
-            new Popup(this).setTitle(L.t("أزرار متداخلة (بالأحمر)", "Controls overlap (red)"))
-                .setMessage(L.t("أبعدها عن بعض أو صغّرها قبل الحفظ:\n", "Move them apart or make them smaller before saving:\n") + s).setPositiveButton(L.t("حسنًا", "OK"), null).show();
-            return false;
-        }
-        try { draft.save(); }
+    private interface Work { void run() throws Exception; }
+    private boolean attempt(Work w) {
+        try { w.run(); return true; }
         catch (Exception e) {
             new Popup(this).setTitle(L.t("لم يُحفظ", "Not saved")).setMessage(String.valueOf(e)).setPositiveButton(L.t("حسنًا", "OK"), null).show();
             return false;
         }
-        return true;
+    }
+    private void store(boolean uses) { attempt(() -> draft.change(uses)); }
+    private void undo() { attempt(() -> draft.undo()); show(); }
+    /** The layout that was changed or chosen last is the one on the screen in a race. */
+    private void use(String layout) {
+        java.util.Properties app = Mods.load(Launcher.appState(this));
+        int view = Controls.viewOf(layout);
+        if (Controls.view(app) == view) return;
+        app.setProperty(Controls.VIEW, "" + view);
+        try { Mods.store(Launcher.appState(this), app); } catch (Exception e) { throw new RuntimeException(e); }
     }
     private String layoutName() { return Controls.layoutName(java.util.Arrays.asList(Controls.EDITED).indexOf(draft.id)); }
 
     // ---- what the parts of the screen tell each other ----
-    /** The draft's layout on the pad, and everything drawn again. */
-    private void show() { pad.layout = draft.layout; pad.selected = -1; build(); }
-    /** After every change: the draft is kept at once, and the bar says that there is something to save. */
-    private void changed() { draft.keep(); pad.invalidate(); bar(); }
+    /** The draft's layout on the pad, and everything drawn again. In the driving view the many buttons it does not have are only in the way: they are
+     *  there on request. */
+    private void show() {
+        if (!draft.id.equals(shown)) pad.ghosts = !draft.driving();
+        shown = draft.id;
+        pad.layout = draft.layout;
+        pad.selected = -1;
+        build();
+    }
+    private String shown;
+    /** After every change: stored at once. */
+    private void changed() { changed(true); }
+    private void changed(boolean uses) { store(uses); pad.invalidate(); bar(); }
     private void selected() {
         if (pad.selected >= 0) tab = BUTTON;
         if (!full) fill();
     }
     private void bar() {
-        if (save == null) return;
-        boolean dirty = draft.dirty();
-        save.setText(dirty ? L.t("حفظ", "Save") : L.t("تم", "Done"));
-        state.setText(dirty ? L.t("تغييرات غير محفوظة", "Unsaved changes") : L.t("كل شيء محفوظ", "Everything is saved"));
-        state.setTextColor(dirty ? WARN : GREY);
+        if (undo == null) return;
+        boolean crossed = !pad.overlaps().isEmpty();
+        undo.setEnabled(draft.canUndo());
+        undo.setAlpha(draft.canUndo() ? 1 : .4f);
+        state.setText(crossed ? L.t("أزرار متداخلة (بالأحمر)", "Controls overlap (red)") : L.t("يُحفظ كل تعديل تلقائيًا", "Every change is saved by itself"));
+        state.setTextColor(crossed ? WARN : GREY);
     }
 
     // ---- the screen ----
@@ -162,7 +147,7 @@ public final class ControlsEditor extends Activity {
     }
     /** The pad at its real size, with one small button back to the settings. */
     private void whole(FrameLayout root) {
-        state = save = null;
+        state = undo = null;
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         TextView back = word(L.t("العودة إلى الإعدادات", "Back to the settings"), 13, Color.BLACK);
         back.setGravity(Gravity.CENTER);
@@ -261,7 +246,7 @@ public final class ControlsEditor extends Activity {
         r.setPadding(dp(8), dp(4), dp(8), dp(4));
         r.setBackgroundColor(Color.rgb(22, 27, 37));
         TextView back = barButton((L.ar() ? "→  " : "←  ") + L.t("رجوع", "Back"), FIELD, WHITE);
-        back.setOnClickListener(v -> leave());
+        back.setOnClickListener(v -> finish());
         r.addView(back);
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
@@ -272,9 +257,14 @@ public final class ControlsEditor extends Activity {
         state = word("", 12, GREY);
         names.addView(state);
         r.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
-        save = barButton("", ACCENT, Color.BLACK);
-        save.setOnClickListener(v -> done());
-        r.addView(save);
+        undo = barButton("↶  " + L.t("تراجع", "Undo"), FIELD, WHITE);
+        undo.setOnClickListener(v -> undo());
+        LinearLayout.LayoutParams up = new LinearLayout.LayoutParams(-2, -2);
+        up.setMarginEnd(dp(8));
+        r.addView(undo, up);
+        TextView done = barButton(L.t("تم", "Done"), ACCENT, Color.BLACK);
+        done.setOnClickListener(v -> finish());
+        r.addView(done);
         return r;
     }
     private TextView barButton(String s, int color, int letters) {
@@ -442,6 +432,7 @@ public final class ControlsEditor extends Activity {
             else if (i == Controls.SWITCH) text(L.t("هذا المفتاح يظهر أثناء السباق فقط، ويبدأ دائمًا على OFF. المسه ليصير ON: كل زر اخترته للتثبيت يبقى مضغوطًا بعد لمسه حتى تلمسه ثانية، وبقية الأزرار تعمل كالمعتاد. المسه مرة أخرى ليصير OFF فتُفلت كل الأزرار المثبّتة. يتوقف وحده عند الإيقاف المؤقت ونهاية السباق وفي القوائم.", "This switch is shown only during a race and always starts at OFF. Touch it for ON: a button you chose for Sticky Hold stays pressed after a tap until you tap it again, and all others work as usual. Touch it once more for OFF, and all held buttons are released. It goes off by itself when you pause, when the race ends and in the menus."), 12, GREY);
             else onOff(L.t("إظهار هذا الزر", "Show this button"), 14, !l.hidden[i], on -> { l.hidden[i] = !on; changed(); });
         });
+        card(() -> onOff(L.t("إظهار الأزرار المخفية لإضافتها", "Show the hidden buttons, to add them"), 14, pad.ghosts, on -> { pad.ghosts = on; pad.invalidate(); }));
         more(() -> {
             if (i >= 0 && group(i) != null) {
                 text(L.t("المسافة بين أزرار هذه المجموعة", "Distance between the buttons of this group"), 13, GREY);
@@ -515,12 +506,12 @@ public final class ControlsEditor extends Activity {
     private void pick(int i) {
         if (!HoldToggle.can(i) || draft.driving()) return;
         draft.layout.sticky[i] = !draft.layout.sticky[i];
-        changed();
+        changed(false);
         if (!full) fill();
     }
     private void chooseAll(boolean on) {
         for (int i = 0; i < draft.layout.sticky.length; ++i) draft.layout.sticky[i] = on && HoldToggle.can(i);
-        changed();
+        changed(false);
         fill();
     }
 
@@ -534,15 +525,15 @@ public final class ControlsEditor extends Activity {
             page.addView(g);
             if (draft.driving()) text(L.t("هذه أزرار عرض القيادة أثناء السباق. ما تخفيه هنا لا يظهر فيه، والأزرار الباهتة يمكنك إظهارها. العصا اليسرى تظهر فقط حين يكون التوجيه بالميلان مطفأ.",
                 "These are the buttons of the driving view during a race. What you hide here is not in it; the faint buttons can be shown. The left stick is there only while steering by tilt is off."), 12, GREY);
-            else text(L.t("الحفظ يجعله تخطيط اللعب.", "Saving makes it the one used in the game."), 12, GREY);
+            else text(L.t("يُستعمل في السباق حين تظهر كل الأزرار، وفي المعارك وساحة المغامرة.", "Used in a race while all the buttons are shown, and in battles and the adventure hub."), 12, GREY);
+            text(L.t("التخطيط الذي تختاره أو تعدّله هنا هو الذي يظهر في السباق.", "The layout you choose or change here is the one you get in a race."), 12, GREY);
         });
         card(() -> {
             head(L.t("البدء من جديد", "Start over"));
             action(L.t("استعادة هذا التخطيط…", "Reset this layout…"), () -> new Popup(this).setTitle(L.t("استعادة التخطيط؟", "Reset the layout?"))
                 .setMessage(L.t("يعود كل زر إلى مكانه وحجمه الأصليين.", "Every button returns to its original place and size.")
-                    + "\n" + L.t("ويعود التثبيت باللمس إلى الزر ✕ وحده.", "Sticky Hold goes back to ✕ alone.")
-                    + "\n" + L.t("لا يتغير التخطيط المحفوظ حتى تلمس «حفظ».", "The stored layout does not change until you touch Save."))
-                .setPositiveButton(L.t("استعادة", "Reset"), (d, w) -> { draft.reset(); draft.keep(); show(); })
+                    + "\n" + L.t("ويعود التثبيت باللمس إلى الزر ✕ وحده.", "Sticky Hold goes back to ✕ alone."))
+                .setPositiveButton(L.t("استعادة", "Reset"), (d, w) -> { attempt(() -> draft.reset()); show(); })
                 .setNegativeButton(L.t("إلغاء", "Cancel"), null).show());
         });
     }
@@ -558,9 +549,8 @@ public final class ControlsEditor extends Activity {
     }
     private void switchTo(String other) {
         if (other.equals(draft.id)) return;
-        Runnable go = () -> { draft.select(other); draft.keep(); show(); };
-        if (!draft.edited()) { go.run(); return; }
-        fill(); // the mark stays on the present layout until the question is answered
-        unsaved(L.t("حفظ التغييرات", "Save Changes"), () -> { if (store()) go.run(); else fill(); }, go);
+        store(true);
+        attempt(() -> draft.select(other));
+        show();
     }
 }
