@@ -9,7 +9,7 @@
 [![Licence: GPL-2.0-or-later](https://img.shields.io/badge/licence-GPL--2.0--or--later-blue)](LICENSE)
 
 **Stable:** [1.4.1](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.1), with multiplayer on the same Wi-Fi, and over the internet as an experiment.
-**Beta:** [1.5.0-beta.2](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.5.0-beta.2), with a new card for the readings, resolution buttons and experimental 60 FPS at 180p to 480p on both editions.
+**Beta:** [1.5.0-beta.3](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.5.0-beta.3), with a fix for computers joining a room during the game, a new card for the readings, resolution buttons and experimental 60 FPS at 180p to 480p on both editions.
 [All versions](https://github.com/ialshareef/CTR-NF-android-port/releases)
 
 **CTR port** is an open-source Android app that runs **your own PS4 copy** of *Crash Team Racing Nitro-Fueled* (USA or
