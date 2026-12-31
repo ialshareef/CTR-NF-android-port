@@ -47,6 +47,7 @@ final class QuickPanel {
     private final Controls controls;
     private final Host host;
     private ScrollView panel;
+    private FrameLayout shell; // the panel and the picture behind it
 
     QuickPanel(Context c, FrameLayout root, Controls controls, Host host) {
         context = c;
@@ -81,44 +82,102 @@ final class QuickPanel {
     boolean isOpen() { return panel != null; }
     void close() {
         if (panel == null) return;
-        root.removeView(panel);
+        root.removeView(shell);
+        shell = null;
         panel = null;
     }
 
     private void label(LinearLayout box, String text, int size) {
         TextView t = new TextView(context);
         t.setText(text);
-        t.setTextColor(0xffffffff);
         t.setTextSize(size);
-        t.setPadding(dp(12), dp(10), dp(12), dp(6));
+        t.setTextColor(Look.WHITE);
+        if (size >= 14) { // a heading; the smaller ones are explanations, in the phone's own letters
+            Look.title(t);
+            t.setTextColor(Look.GOLD);
+            t.setTextSize(size >= 16 ? 23 : 17);
+        }
+        t.setPadding(dp(8), dp(size >= 14 ? 10 : 6), dp(8), dp(4));
         box.addView(t);
     }
-    private void button(LinearLayout box, String text, Runnable action) {
-        Button b = new Button(context);
-        b.setAllCaps(false);
+    /** The start screen's leaning blue button. */
+    private Button looks(Button b, String text) {
         b.setText(text);
-        b.setOnClickListener(v -> { close(); action.run(); });
-        box.addView(b);
+        Look.menu(b, 16);
+        b.setTextColor(Look.SKY);
+        b.setStateListAnimator(null);
+        b.setMinHeight(dp(44));
+        b.setMinimumHeight(dp(44));
+        b.setPadding(dp(14), dp(4), dp(14), dp(4));
+        b.setBackground(Look.slant(context, Look.TILE_TOP, Look.TILE, 0xff6fa8e6, false));
+        return b;
+    }
+    private Button add(LinearLayout box, Button b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(5);
+        box.addView(b, lp);
+        return b;
+    }
+    private android.widget.Switch toggle(LinearLayout box, String text, boolean on, java.util.function.Consumer<Boolean> set) {
+        android.widget.Switch s = new android.widget.Switch(context);
+        s.setText(text);
+        Look.menu(s, 16);
+        s.setTextColor(Look.WHITE);
+        s.setPadding(dp(8), dp(8), dp(8), dp(8));
+        s.setChecked(on);
+        s.setOnCheckedChangeListener((v, to) -> set.accept(to));
+        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        return s;
     }
 
-    /** A switch for each reading; what is changed is seen at once. */
+    /** The readings as buttons, two in a row: golden is shown. What is touched is seen at once on the card. */
+    private void chips(LinearLayout box, String[] keys) {
+        LinearLayout row = null;
+        for (int i = 0; i < keys.length; ++i) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(context);
+                row.setBaselineAligned(false); // two kinds of letters in one row
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+                lp.topMargin = dp(4);
+                box.addView(row, lp);
+            }
+            String key = keys[i];
+            Button b = looks(new Button(context), Readings.label(key));
+            b.setSingleLine(true);
+            paint(b, key, host.reading(key));
+            b.setOnClickListener(v -> { boolean to = !host.reading(key); host.reading(key, to); paint(b, key, to); });
+            row.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+    }
+    private void paint(Button b, String key, boolean on) {
+        b.setTextColor(on ? Look.NIGHT : Look.SKY);
+        b.setBackground(on ? Look.slant(context, 0xffffe45c, Look.GOLD, 0xfffff6c8, false) : Look.slant(context, Look.TILE_TOP, Look.TILE, 0xff6fa8e6, false));
+        b.setContentDescription(Readings.name(key) + ": " + (on ? L.t("تعمل", "On") : L.t("متوقفة", "off")));
+    }
+    /** Which readings are over the game: first in the panel, so that a swipe and a touch are enough. */
+    private void overGame(LinearLayout box) {
+        LinearLayout more = new LinearLayout(context);
+        more.setOrientation(LinearLayout.VERTICAL);
+        boolean on = host.indicators();
+        more.setVisibility(on ? View.VISIBLE : View.GONE);
+        toggle(box, L.t("إظهار القراءات", "Show the readings"), on, to -> { host.indicators(to); more.setVisibility(to ? View.VISIBLE : View.GONE); });
+        box.addView(more, new LinearLayout.LayoutParams(-1, -2));
+        chips(more, new String[] {"fps", "cpu", "gpu", "battery", "skin", "thermal", "ram", "game"});
+        label(more, L.t("اسحب لوحة القراءات إلى أي مكان على الشاشة.", "Drag the readings to any place on the screen."), 12);
+        button(more, Readings.title(1), this::readings);
+    }
+
+    private void button(LinearLayout box, String text, Runnable action) {
+        add(box, looks(new Button(context), text)).setOnClickListener(v -> { close(); action.run(); });
+    }
+
+    /** The connection's own readings, which are there in rooms only. */
     private void readings() {
         LinearLayout box = begin();
         if (box == null) return;
-        label(box, L.t("اختيار القراءات", "Choose the readings"), 16);
+        label(box, Readings.title(1), 16);
         button(box, L.t("إغلاق", "Close"), () -> {});
-        for (int g = 0; g < Readings.GROUPS.length; ++g) {
-            label(box, Readings.title(g), 14);
-            for (String key : Readings.GROUPS[g]) {
-                android.widget.Switch s = new android.widget.Switch(context);
-                s.setText(Readings.name(key));
-                s.setTextColor(0xffffffff);
-                s.setPadding(dp(12), dp(8), dp(12), dp(8));
-                s.setChecked(host.reading(key));
-                s.setOnCheckedChangeListener((v, to) -> host.reading(key, to));
-                box.addView(s, new LinearLayout.LayoutParams(-1, -2));
-            }
-        }
+        for (String key : Readings.NET) toggle(box, Readings.name(key), host.reading(key), to -> host.reading(key, to));
         show(box);
     }
 
@@ -192,13 +251,7 @@ final class QuickPanel {
         for (String n : v.members) stay(box, L.ltr(n), () -> choose(n, new String[] {L.t("إخراج من الغرفة", "Remove from the room")}, new String[] {"kick"}, f));
     }
     private void toggle(LinearLayout box, String text, String key, String order, Friends f) {
-        android.widget.Switch s = new android.widget.Switch(context);
-        s.setText(text);
-        s.setTextColor(0xffffffff);
-        s.setPadding(dp(12), dp(8), dp(12), dp(8));
-        s.setChecked(host.choice(key));
-        s.setOnCheckedChangeListener((x, to) -> { host.choice(key, to); f.ask(order + (to ? " 1" : " 0")); });
-        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        toggle(box, text, host.choice(key), to -> { host.choice(key, to); f.ask(order + (to ? " 1" : " 0")); });
     }
     /** What became of the last order, in the server's word. */
     private static String result(Friends.View v) {
@@ -230,11 +283,7 @@ final class QuickPanel {
     }
     /** A button that leaves the panel open. */
     private void stay(LinearLayout box, String text, Runnable action) {
-        Button b = new Button(context);
-        b.setAllCaps(false);
-        b.setText(text);
-        b.setOnClickListener(v -> action.run());
-        box.addView(b);
+        add(box, looks(new Button(context), text)).setOnClickListener(v -> action.run());
     }
 
     /** In a room: everyone else in it with the signal bars and the ping, best first, kept current while the panel is open. */
@@ -278,6 +327,7 @@ final class QuickPanel {
         button(box, L.t("إغلاق", "Close"), () -> {});
         players(box);
         if (host.friends() != null) button(box, L.t("الأصدقاء والغرفة", "Friends and room"), this::friends);
+        overGame(box);
         label(box, L.t("مستوى صوت اللعبة", "Game volume"), 14);
         SeekBar volume = new SeekBar(context);
         volume.setMax(100);
@@ -288,12 +338,11 @@ final class QuickPanel {
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) { }
         });
+        volume.setProgressTintList(android.content.res.ColorStateList.valueOf(Look.GOLD));
+        volume.setThumbTintList(android.content.res.ColorStateList.valueOf(Look.GOLD));
         box.addView(volume);
         tilt(box);
         touch(box);
-        boolean on = host.indicators();
-        button(box, on ? L.t("إخفاء القراءات", "Hide the readings") : L.t("إظهار القراءات", "Show the readings"), () -> host.indicators(!on));
-        if (on) button(box, L.t("اختيار القراءات", "Choose the readings"), this::readings);
         PerfOverlay overlay = host.overlay();
         if (overlay != null) {
             button(box, L.t("لوحة القياس: سطر واحد", "Measurement panel: one line"), () -> overlay.choose(PanelLayout.LINE));
@@ -313,45 +362,27 @@ final class QuickPanel {
     /** How much of the touch controls is shown, and whether ✕ is pressed without a finger (Controls.auto). */
     private void touch(LinearLayout box) {
         String title = L.t("أزرار اللمس: ", "Touch controls: ");
-        Button view = new Button(context);
-        view.setAllCaps(false);
-        view.setText(title + Controls.viewName(controls.view()));
+        Button view = add(box, looks(new Button(context), title + Controls.viewName(controls.view())));
         view.setOnClickListener(v -> { host.touchView(Controls.nextView(controls.view())); view.setText(title + Controls.viewName(controls.view())); });
-        box.addView(view);
-        android.widget.Switch s = new android.widget.Switch(context);
-        s.setText(L.t("تسارع تلقائي", "Auto-accelerate"));
-        s.setTextColor(0xffffffff);
-        s.setPadding(dp(12), dp(8), dp(12), dp(8));
-        s.setChecked(Controls.auto(host.settings()));
-        s.setOnCheckedChangeListener((v, to) -> host.auto(to));
-        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        toggle(box, L.t("تسارع تلقائي", "Auto-accelerate"), Controls.auto(host.settings()), host::auto);
     }
 
     /** Steering by tilting the phone (Tilt.java): on or off, how much, and which position is straight ahead. */
     private void tilt(LinearLayout box) {
         if (!host.canTilt()) return;
         java.util.Properties app = host.settings();
-        android.widget.Switch s = new android.widget.Switch(context);
-        s.setText(L.t("التوجيه بميلان الهاتف", "Steer by tilting the phone"));
-        s.setTextColor(0xffffffff);
-        s.setPadding(dp(12), dp(8), dp(12), dp(8));
-        s.setChecked(Tilt.on(app));
         LinearLayout more = new LinearLayout(context);
         more.setOrientation(LinearLayout.VERTICAL);
         more.setVisibility(Tilt.on(app) ? View.VISIBLE : View.GONE);
-        s.setOnCheckedChangeListener((v, to) -> { host.tilt(Tilt.ON, to ? "1" : "0"); more.setVisibility(to ? View.VISIBLE : View.GONE); });
-        box.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        toggle(box, L.t("التوجيه بميلان الهاتف", "Steer by tilting the phone"), Tilt.on(app), to -> { host.tilt(Tilt.ON, to ? "1" : "0"); more.setVisibility(to ? View.VISIBLE : View.GONE); });
         box.addView(more, new LinearLayout.LayoutParams(-1, -2));
-        Button feel = new Button(context);
-        feel.setAllCaps(false);
         String title = L.t("حساسية الميلان: ", "Tilt sensitivity: ");
-        feel.setText(title + Tilt.feelName(Tilt.feel(app)));
+        Button feel = add(more, looks(new Button(context), title + Tilt.feelName(Tilt.feel(app))));
         feel.setOnClickListener(v -> {
             int next = (Tilt.feel(host.settings()) + 1) % Tilt.FULL.length;
             host.tilt(Tilt.FEEL, "" + next);
             feel.setText(title + Tilt.feelName(next));
         });
-        more.addView(feel);
         stay(more, L.t("اجعل وضع الهاتف الآن هو الاتجاه المستقيم", "Make the phone's position now straight ahead"), () -> {
             float now = host.tiltNow();
             if (Float.isNaN(now)) return;
@@ -375,10 +406,12 @@ final class QuickPanel {
     }
     private void show(LinearLayout box) {
         ScrollView scroll = new ScrollView(context);
-        scroll.setBackgroundColor(0xee18212b);
         scroll.setClickable(true); // a finger on the panel presses nothing under it
         scroll.addView(box);
         panel = scroll;
-        root.addView(scroll, new FrameLayout.LayoutParams(Math.min(dp(280), root.getWidth() / 2), -1, Gravity.RIGHT));
+        shell = new FrameLayout(context);
+        shell.addView(new PanelBack(context, true), new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(shell, new FrameLayout.LayoutParams(Math.min(dp(310), root.getWidth() / 2), -1, Gravity.RIGHT));
     }
 }

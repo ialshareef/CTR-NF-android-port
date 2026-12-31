@@ -633,3 +633,18 @@ public class TouchPathTest {
         check(open.isEmpty() && presses == lets && presses > 1000, presses + " presses, " + lets + " releases, none left over");
     }
 }
+
+/** Stand-in for the pause menu's own look: the same choices in a plain list, answered by the test. */
+final class GameMenu {
+    static void show(android.content.Context c, String title, String[] items, java.util.function.IntConsumer chosen, Runnable closed) {
+        new Popup(c).setTitle(title).setItems(items, (d, i) -> chosen.accept(i)).setOnDismissListener(d -> closed.run()).show();
+    }
+}
+
+/** Stand-ins for what is only looks: letters, leaning buttons and the moving picture. */
+final class Look {
+    static void title(android.widget.TextView t) { }
+    static void menu(android.widget.TextView t, int size) { }
+    static android.graphics.drawable.Drawable slant(android.content.Context c, int top, int bottom, int edge, boolean glow) { return null; }
+}
+final class PanelBack extends android.view.View { PanelBack(android.content.Context c, boolean side) { super(c); } }

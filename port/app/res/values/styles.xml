@@ -6,6 +6,11 @@
         <item name="android:windowBackground">@color/night</item>
         <item name="android:alertDialogTheme">@style/StartDialog</item>
     </style>
+    <!-- The game screen and the buttons' editor: the same gold and dialogs. -->
+    <style name="Play" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FFFFB81F</item>
+        <item name="android:alertDialogTheme">@style/StartDialog</item>
+    </style>
     <style name="StartDialog" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#FFFFB81F</item>
         <item name="android:colorBackgroundFloating">#FF101F48</item>

@@ -5,5 +5,7 @@ public class SeekBar extends View {
     public SeekBar(android.content.Context c) { super(c); }
     public void setMax(int m) { }
     public void setProgress(int p) { }
+    public void setProgressTintList(android.content.res.ColorStateList c) { }
+    public void setThumbTintList(android.content.res.ColorStateList c) { }
     public void setOnSeekBarChangeListener(OnSeekBarChangeListener l) { }
 }

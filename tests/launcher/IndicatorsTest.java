@@ -38,6 +38,10 @@ public class IndicatorsTest {
             Indicators.ping(p, x[0]);
             check(p.color() == x[1] && p.value.equals(x[0] < 0 ? "…" : x[0] + "ms"), "ping " + x[0] + ": " + p.value + " " + Integer.toHexString(p.color()));
         }
+        check(Indicators.part(50, 100) == .5f && Indicators.part(130, 95) == 1 && Indicators.part(-5, 95) == 0 && Indicators.part(5, 0) == 0, "a line's bar: full at its red limit, never beyond");
+        float[] first = Indicators.Card.at(""), kept = Indicators.Card.at("0.5000,0.2500");
+        check(kept[0] == .5f && kept[1] == .25f, "the card's place is kept");
+        for (String bad : new String[] {"x", "0.5", "2,0", "0.1,-1", "0.1,0.1,0.1", "NaN,0"}) check(java.util.Arrays.equals(Indicators.Card.at(bad), first), "no place that is not on the screen: " + bad);
         // The rest needs Android: that a pause clears the old speed and tells the chip at once is read from the source.
         String app = System.getProperty("ctrnf.app"), game = Files.readString(new File(app, "Game.java").toPath()), main = Files.readString(new File(app, "MainActivity.java").toPath());
         String pause = game.substring(game.indexOf("void pause(boolean on"), game.indexOf("void kill()"));

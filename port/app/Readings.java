@@ -5,9 +5,10 @@ import java.util.Properties;
 import java.util.Set;
 
 /** The readings over the game that the player can turn on and off one by one. Kept as "show_" + key in the app's settings; what
- *  was never chosen is on. The whole overlay has its own switch ("stats"). */
+ *  was never chosen is as in FIRST: the speed and the two chips' temperatures, and in a room the ping, a warning and who joined. The whole overlay has its own switch ("stats"). */
 final class Readings {
     static final String[] GAME = {"fps"}, NET = {"ping", "people", "jitter", "loss", "route", "trouble"}, HEAT = {"skin", "battery", "cpu", "gpu", "thermal"}, MEMORY = {"ram", "game"};
+    static final java.util.List<String> FIRST = java.util.Arrays.asList("fps", "cpu", "gpu", "ping", "trouble", "people");
     static final String[][] GROUPS = {GAME, NET, HEAT, MEMORY};
 
     static String title(int group) {
@@ -36,8 +37,18 @@ final class Readings {
             default: return L.t("ذاكرة اللعبة", "Game memory");
         }
     }
+    /** Its short name on the card over the game and on the quick settings' buttons. */
+    static String label(String key) {
+        switch (key) {
+            case "skin": return L.t("الجهاز", "Device");
+            case "battery": return L.t("البطارية", "Battery");
+            case "game": return L.t("اللعبة", "Game");
+            case "thermal": return L.t("حراري", "Thermal");
+            default: return key.toUpperCase(java.util.Locale.ROOT);
+        }
+    }
     static String setting(String key) { return "show_" + key; }
-    static boolean on(Properties app, String key) { return !app.getProperty(setting(key), "1").equals("0"); }
+    static boolean on(Properties app, String key) { return !app.getProperty(setting(key), FIRST.contains(key) ? "1" : "0").equals("0"); }
     static Set<String> chosen(Properties app) {
         Set<String> s = new HashSet<>();
         for (String[] g : GROUPS) for (String k : g) if (on(app, k)) s.add(k);

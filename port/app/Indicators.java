@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** The device indicators over the game: FPS, device (skin) temperature, battery, CPU, GPU, RAM and the game's own
- *  memory, each a separate chip whose number is coloured by state:
+ *  memory, each a line of one card (Card) whose number is coloured by state:
  *  green = below the target, comfortable; white = normal; orange = nearing a limit; red = at or past a limit.
  *  - Only real readings: thermal zones of the kernel (/sys/class/thermal, under their own names), the battery's
  *    sensor (ACTION_BATTERY_CHANGED), Android's thermal status, ActivityManager.MemoryInfo, /proc/PID/status, the
@@ -32,8 +32,8 @@ import java.util.Locale;
  *    starts to slow the chip, and its severe point). Without trip points the number is shown white (no limit known).
  *  - Hysteresis: a colour goes up at once, and comes down only when the value is clearly below that limit
  *    (temperatures 1 °C, RAM 2 points, FPS 1.5), so small jitter does not make it flicker.
- *  - In an internet room the ping stands beside the FPS with signal bars, and under the row the connection: jitter, loss,
- *    direct or relay, and what is wrong with it, if anything (Quality.java).
+ *  - In a room the card also has the ping with signal bars and, if chosen, jitter, loss, direct or relay; what is wrong with the
+ *    connection, if anything, stands by itself in the middle of the top (Quality.java).
  *  - The player chooses each reading (Readings.java).
  *  - One background thread reads every 2 s (a handful of small files); the views change only when the text or the
  *    colour does. Nothing here touches the game's threads or its Vulkan work. */
@@ -50,6 +50,7 @@ final class Indicators {
         String value = "N/A";
         boolean known;
         String limits = ""; // for the legend
+        float part = -1; // how much of the line's bar is filled, 0 to 1 at the red limit; -1: no bar
         Gauge(String key) { this.key = key; }
         int update(double v) {
             known = true;
@@ -175,9 +176,11 @@ final class Indicators {
         }
         return m;
     }
+    static float part(double v, double full) { return full > 0 && v > 0 ? (float) Math.min(1, v / full) : 0; }
     private void temp(Gauge g, double c) {
-        if (Double.isNaN(c)) { g.known = false; g.value = "N/A"; return; }
+        if (Double.isNaN(c)) { g.known = false; g.value = "N/A"; g.part = 0; return; }
         g.update(c);
+        g.part = part(c, g.up == null ? 100 : g.up[2]);
         g.value = String.format(Locale.US, "%.0f°", c);
     }
 
@@ -280,14 +283,16 @@ final class Indicators {
             if (mi.totalMem > 0) {
                 double used = (mi.totalMem - mi.availMem) * 100.0 / mi.totalMem;
                 ram.update(mi.lowMemory ? 100 : used);
+                ram.part = part(used, 100);
                 ram.value = String.format(Locale.US, "%.1f/%.0fG", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0);
             } else { ram.known = false; ram.value = "N/A"; }
             int pid = gm == null ? 0 : gm.pid();
             String status = pid > 0 ? read("/proc/" + pid + "/status") : null;
-            game.known = false; game.value = "N/A";
+            game.known = false; game.value = "N/A"; game.part = 0;
             if (status != null) for (String line : status.split("\n")) if (line.startsWith("VmRSS:")) {
                 double gb = Long.parseLong(line.replaceAll("[^0-9]", "")) / 1048576.0;
                 game.update(0);
+                game.part = part(gb * 1073741824.0, mi.totalMem);
                 game.value = String.format(Locale.US, "%.1fG", gb);
             }
             thermalStatus = context.getSystemService(PowerManager.class).getCurrentThermalStatus();
@@ -333,58 +338,26 @@ final class Indicators {
     }
     static int barColor(int bars) { return bars >= 3 ? GREEN : bars == 2 ? ORANGE : RED; }
 
-    /** The chips in one row, under it in a room the connection, and for some seconds, when one
-     *  has joined, each other player's own (always in the quick panel); tap for what the colours mean. */
+    /** Under the touch button: what is wrong with a room's connection and, for some seconds when one has joined, each
+     *  other player's ping (always in the quick panel). */
     static final class Bar extends LinearLayout {
         private final Indicators in;
-        private final String[] keys = {"fps", "skin", "battery", "cpu", "gpu", "ram", "game", "thermal"};
-        private final TextView[] values = new TextView[8];
-        private final LinearLayout[] chips = new LinearLayout[8];
-        private final Gauge[] gauges;
-        private final LinearLayout row, net;
+        private final LinearLayout net;
         private final LinearLayout[] crowd = new LinearLayout[2]; // four players in a line
         private final TextView[] people = new TextView[LanRoom.MAX - 1];
         private final String[] said = new String[LanRoom.MAX - 1];
-        private final TextView jitter, loss, route, trouble;
-        private TextView first; // the name over the FPS
-        private String both = "";
+        private final TextView trouble;
 
         Bar(Context c, Indicators in) {
             super(c);
             this.in = in;
-            gauges = new Gauge[] {in.fps, in.skin, in.battery, in.cpu, in.gpu, in.ram, in.game};
-            String[] names = {"FPS", L.t("الجهاز", "Device"), L.t("البطارية", "Battery"), "CPU", "GPU", "RAM", L.t("اللعبة", "Game")};
             setOrientation(VERTICAL);
             setLayoutDirection(LAYOUT_DIRECTION_LTR); // numbers keep one order in both languages
             setGravity(Gravity.CENTER_HORIZONTAL);
-            row = line(c, 0);
-            net = line(c, 3);
-            for (int i = 0; i <= gauges.length; ++i) {
-                LinearLayout chip = new LinearLayout(c);
-                chip.setOrientation(VERTICAL);
-                chip.setGravity(Gravity.CENTER);
-                chip.setPadding(dp(5), dp(1), dp(5), dp(2));
-                chip.setBackground(back(0x8c000000));
-                TextView name = new TextView(c);
-                name.setText(i < gauges.length ? names[i] : L.t("حراري", "Thermal"));
-                name.setTextSize(8.5f);
-                name.setTextColor(0xffdfe5ee);
-                name.setTypeface(Typeface.DEFAULT_BOLD);
-                TextView value = new TextView(c);
-                value.setTextSize(13.5f);
-                value.setTypeface(Typeface.DEFAULT_BOLD);
-                value.setShadowLayer(3, 0, 1, 0xff000000);
-                if (i == 0) first = name;
-                chip.addView(name);
-                chip.addView(value);
-                add(row, chip);
-                chips[i] = chip;
-                values[i] = value;
-            }
-            jitter = small(c, net); loss = small(c, net); route = small(c, net); trouble = small(c, net);
+            net = line(c, 0);
+            trouble = small(c, net);
             for (int i = 0; i < crowd.length; ++i) crowd[i] = line(c, 3);
             for (int i = 0; i < people.length; ++i) people[i] = small(c, crowd[i / 4]);
-            setOnClickListener(v -> legend());
             refresh();
         }
         private LinearLayout line(Context c, float top) {
@@ -411,7 +384,7 @@ final class Indicators {
             t.setTextSize(10.5f);
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setPadding(dp(6), dp(1), dp(6), dp(2));
-            t.setBackground(back(0x8c000000));
+            t.setBackground(back(0xd00b1a40));
             add(in, t);
             return t;
         }
@@ -425,41 +398,8 @@ final class Indicators {
         void refresh() {
             java.util.Set<String> on = in.chosen;
             Quality.Health h = in.health;
-            boolean ping = h != null && on.contains("ping"), any = false;
-            int ts = in.thermalStatus;
-            for (int i = 0; i < keys.length; ++i) {
-                boolean show = i == 0 ? on.contains("fps") || ping : on.contains(keys[i]) && (i < gauges.length || ts >= 1); // the last only when Android reports throttling
-                seen(chips[i], show);
-                any |= show;
-                if (show && i > 0 && i < gauges.length) put(values[i], gauges[i].value, gauges[i].color());
-            }
-            if (on.contains("fps") || ping) together(on.contains("fps"), ping ? h : null);
-            if (ts >= 1) {
-                String[] word = {"", L.t("خفيف", "light"), L.t("متوسط", "moderate"), L.t("شديد", "severe"), L.t("حرج", "critical"), L.t("طارئ", "emergency"), L.t("إيقاف", "shutdown")};
-                put(values[gauges.length], word[Math.min(ts, 6)], ts == 1 ? WHITE : ts == 2 ? ORANGE : RED);
-            }
-            seen(row, any);
             connection(on, h);
             people(in.crowd && on.contains("people") ? h : null);
-        }
-
-        /** FPS and ping in one chip, each in its own colour, the signal bars between them. */
-        private void together(boolean fps, Quality.Health h) {
-            Gauge f = in.fps, p = in.ping;
-            int bars = h == null ? -1 : h.bars();
-            String now = (fps ? f.value : "") + (h == null ? "" : (fps ? "  " : "") + (bars < 0 ? "" : "# ") + p.value), key = now + f.color() + p.color() + bars + fps;
-            if (key.equals(both)) return;
-            both = key;
-            String name = h == null ? "FPS" : fps ? "FPS · PING" : "PING";
-            if (!name.contentEquals(first.getText())) first.setText(name);
-            android.text.SpannableString s = new android.text.SpannableString(now);
-            if (fps) s.setSpan(new android.text.style.ForegroundColorSpan(f.color()), 0, f.value.length(), 0);
-            if (h != null) {
-                int at = now.length() - p.value.length();
-                s.setSpan(new android.text.style.ForegroundColorSpan(p.color()), at, now.length(), 0);
-                if (bars >= 0) s.setSpan(new android.text.style.ImageSpan(new Bars(bars, barColor(bars), dp(11)), android.text.style.ImageSpan.ALIGN_BASELINE), at - 2, at - 1, 0);
-            }
-            values[0].setText(s);
         }
 
         /** Name, signal bars and ping of each other player, in the colour of its bars. */
@@ -480,22 +420,208 @@ final class Indicators {
         }
 
         private void connection(java.util.Set<String> on, Quality.Health h) {
-            boolean others = h != null && h.players > 0;
             Quality.Trouble t = in.trouble;
-            seen(jitter, others && on.contains("jitter"));
-            seen(loss, others && !h.wifi && on.contains("loss"));
-            seen(route, others && !h.wifi && on.contains("route"));
             seen(trouble, h != null && t.kind != Quality.Trouble.NONE && on.contains("trouble"));
-            seen(net, jitter.getVisibility() == VISIBLE || loss.getVisibility() == VISIBLE || route.getVisibility() == VISIBLE || trouble.getVisibility() == VISIBLE);
+            seen(net, trouble.getVisibility() == VISIBLE);
             if (h == null) return;
-            put(jitter, "JITTER " + in.jitter.value, in.jitter.color());
-            put(loss, "LOSS " + in.loss.value, in.loss.color());
-            put(route, h.near == 0 ? L.t("عبر الخدمة", "Relay") : h.near == h.players ? L.t("مباشر", "Direct") : L.t("مباشر", "Direct") + " " + h.near + "/" + h.players, h.near == h.players ? GREEN : WHITE);
             if (t.kind == Quality.Trouble.NONE) return;
             String what = t.kind == Quality.Trouble.GONE ? L.t("لا يوجد اتصال", "No connection") : t.kind == Quality.Trouble.LOSS ? L.t("بيانات مفقودة", "Data is getting lost")
                 : t.kind == Quality.Trouble.JITTER ? L.t("اتصال غير مستقر", "Unstable connection") : L.t("بنق مرتفع", "High ping");
             put(trouble, "⚠ " + what + (t.who.isEmpty() ? "" : ": " + t.who), t.bad ? RED : ORANGE);
         }
+    }
+
+    /** The card of readings, as on a race game's screen: the frames per second large and golden, under them a line for each other reading
+     *  with a bar that is full at its red limit. A tap says what the colours mean; a finger that moves takes it to another place. */
+    static final class Card extends android.view.View {
+        private static final class Row { String label, value; int hue, color, bars; float part; }
+        private static final String[] LINES = {"cpu", "gpu", "battery", "skin", "thermal", "ram", "game"};
+        private static final int[] HUES = {0xff4db4ff, 0xffffb81f, 0xff7be36d, 0xffff8f5a, 0xffff8f5a, 0xffb79bff, 0xffff8fc7};
+        private static final int ROOM = 0xff7fd6ff;
+        private final Indicators in;
+        private final java.util.function.Consumer<String> store;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.drawable.Drawable back;
+        private final float dp;
+        private List<Row> rows = new ArrayList<>();
+        private boolean fps;
+        private String shown = "";
+        private float[] at; // its left top corner, in parts of the screen
+        private final OnLayoutChangeListener again = (v, l, t, r, b, ol, ot, or, ob) -> place();
+
+        Card(Context c, Indicators in, String at, java.util.function.Consumer<String> store) {
+            super(c);
+            this.in = in;
+            this.store = store;
+            this.at = at(at);
+            dp = getResources().getDisplayMetrics().density * 1.12f;
+            back = Look.glass(0xd01a3672, 0xd0091636, 12 * dp, Math.max(1, Math.round(1.6f * dp)), Look.EDGE);
+            setLayoutDirection(LAYOUT_DIRECTION_LTR); // numbers keep one order in both languages
+            refresh();
+        }
+
+        /** Where it was left; the first place is between the race's clock and the middle, where the game and the touch buttons have nothing. */
+        static float[] at(String s) {
+            try {
+                String[] p = s.split(",");
+                float x = Float.parseFloat(p[0]), y = Float.parseFloat(p[1]);
+                if (p.length == 2 && x >= 0 && x <= 1 && y >= 0 && y <= 1) return new float[] {x, y};
+            } catch (RuntimeException ignored) { }
+            return new float[] {.225f, .015f};
+        }
+
+        private boolean off;
+        /** Out of sight while the game is ended or being ended. */
+        void off(boolean to) { off = to; shown = "?"; refresh(); }
+
+        void refresh() {
+            java.util.Set<String> on = in.chosen;
+            Quality.Health h = in.health;
+            List<Row> now = new ArrayList<>();
+            fps = on.contains("fps");
+            if (h != null && on.contains("ping")) row(now, "PING", in.ping, ROOM).bars = h.bars();
+            if (h != null && h.players > 0) {
+                if (on.contains("jitter")) row(now, "JITTER", in.jitter, ROOM);
+                if (!h.wifi && on.contains("loss")) row(now, "LOSS", in.loss, ROOM);
+                if (!h.wifi && on.contains("route")) {
+                    Row r = row(now, "NET", in.ping, ROOM);
+                    r.value = h.near == 0 ? L.t("عبر الخدمة", "Relay") : L.t("مباشر", "Direct") + (h.near == h.players ? "" : " " + h.near + "/" + h.players);
+                    r.color = h.near == h.players ? GREEN : WHITE;
+                }
+            }
+            Gauge[] gauges = {in.cpu, in.gpu, in.battery, in.skin, null, in.ram, in.game};
+            for (int i = 0; i < LINES.length; ++i) if (on.contains(LINES[i])) {
+                if (gauges[i] != null) { row(now, Readings.label(LINES[i]), gauges[i], HUES[i]).part = gauges[i].part; continue; }
+                int t = in.thermalStatus;
+                if (t < 0) continue;
+                String[] word = {L.t("طبيعي", "normal"), L.t("خفيف", "light"), L.t("متوسط", "moderate"), L.t("شديد", "severe"), L.t("حرج", "critical"), L.t("طارئ", "emergency"), L.t("إيقاف", "shutdown")};
+                Row r = row(now, Readings.label("thermal"), in.skin, HUES[i]);
+                r.value = word[Math.min(t, 6)];
+                r.color = t == 0 ? GREEN : t == 1 ? WHITE : t == 2 ? ORANGE : RED;
+            }
+            StringBuilder key = new StringBuilder(fps ? "FPS " + in.fps.value + in.fps.color() : "");
+            StringBuilder say = new StringBuilder(fps ? "FPS " + in.fps.value : "");
+            for (Row r : now) {
+                key.append('|').append(r.label).append(r.value).append(r.color).append(r.bars).append(Math.round(r.part * 100));
+                say.append(", ").append(r.label).append(' ').append(r.value);
+            }
+            if (key.toString().equals(shown)) return;
+            shown = key.toString();
+            boolean grown = now.size() != rows.size();
+            rows = now;
+            setContentDescription(say);
+            int to = !off && (fps || !rows.isEmpty()) ? VISIBLE : GONE;
+            if (getVisibility() != to) setVisibility(to);
+            if (grown || width() != getWidth() || height() != getHeight()) requestLayout();
+            invalidate();
+        }
+        private static Row row(List<Row> to, String label, Gauge g, int hue) {
+            Row r = new Row();
+            r.label = label; r.value = g.value; r.hue = hue; r.color = g.color(); r.bars = -2; r.part = -1;
+            to.add(r);
+            return r;
+        }
+
+        private float text(String s, float size) {
+            Typeface own = Look.letters(getContext(), s);
+            paint.setTypeface(own == null ? Typeface.DEFAULT_BOLD : own);
+            paint.setTextSize(size * dp);
+            paint.setTextSkewX(Look.LATIN.equals(Look.font(s)) ? -.08f : 0);
+            paint.setLetterSpacing(Look.LATIN.equals(Look.font(s)) ? .05f : 0);
+            return paint.measureText(s);
+        }
+        private static final float PAD = 9, TOP = 33, LINE = 19.5f, SMALL = 13.5f, LARGE = 32;
+        private int width() {
+            float w = 98 * dp;
+            for (Row r : rows) w = Math.max(w, text(r.label, SMALL) + text(r.value, SMALL) + (r.bars >= 0 ? 18 * dp : 0) + (2 * PAD + 10) * dp);
+            return (int) Math.ceil(w / (6 * dp)) * Math.round(6 * dp); // in steps, so that it does not tremble with each number
+        }
+        private int height() { return Math.round(((fps ? TOP : 5) + rows.size() * LINE + 6) * dp); }
+        @Override protected void onMeasure(int w, int h) { setMeasuredDimension(width(), height()); }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            int w = getWidth();
+            back.setBounds(0, 0, w, getHeight());
+            back.draw(c);
+            float l = PAD * dp, r = w - PAD * dp, y = 5 * dp;
+            if (fps) {
+                Gauge g = in.fps;
+                float wide = text(g.value, LARGE);
+                paint.setShadowLayer(2 * dp, 0, 1.5f * dp, 0xcc000820);
+                paint.setColor(!g.known ? NA_COLOR : g.level >= 2 ? g.color() : 0xffffd23d);
+                c.drawText(g.value, l, 30.5f * dp, paint);
+                text("FPS", 14);
+                paint.setColor(WHITE);
+                c.drawText("FPS", l + wide + 5 * dp, 30.5f * dp, paint);
+                paint.clearShadowLayer();
+                y = TOP * dp;
+            }
+            for (Row row : rows) {
+                float base = y + 13 * dp;
+                text(row.label, SMALL);
+                paint.setColor(row.hue);
+                c.drawText(row.label, l, base, paint);
+                float wide = text(row.value, SMALL);
+                paint.setColor(row.color);
+                c.drawText(row.value, r - wide, base, paint);
+                if (row.bars >= 0) {
+                    Bars b = new Bars(row.bars, barColor(row.bars), Math.round(10 * dp));
+                    c.save();
+                    c.translate(r - wide - 17 * dp, base - 10 * dp);
+                    b.draw(c);
+                    c.restore();
+                }
+                if (row.part >= 0) {
+                    float top = base + 3.6f * dp, thick = 2.4f * dp;
+                    paint.setColor(0x40ffffff);
+                    c.drawRoundRect(l, top, r, top + thick, thick, thick, paint);
+                    paint.setColor(row.color == ORANGE || row.color == RED ? row.color : row.hue);
+                    if (row.part > 0) c.drawRoundRect(l, top, l + Math.max(thick, (r - l) * row.part), top + thick, thick, thick, paint);
+                }
+                y += LINE * dp;
+            }
+        }
+
+        // ---- its place ----
+        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); ((android.view.View) getParent()).addOnLayoutChangeListener(again); addOnLayoutChangeListener(again); }
+        @Override protected void onDetachedFromWindow() { ((android.view.View) getParent()).removeOnLayoutChangeListener(again); removeOnLayoutChangeListener(again); super.onDetachedFromWindow(); }
+        private void place() {
+            if (moving || !(getParent() instanceof android.view.View)) return;
+            android.view.View p = (android.view.View) getParent();
+            put(at[0] * p.getWidth(), at[1] * p.getHeight());
+        }
+        private void put(float x, float y) {
+            android.view.View p = (android.view.View) getParent();
+            setX(Math.max(0, Math.min(p.getWidth() - getWidth(), x)));
+            setY(Math.max(0, Math.min(p.getHeight() - getHeight(), y)));
+        }
+        /** left, top, right, bottom on the screen. */
+        float[] area() { return new float[] {getX(), getY(), getX() + getWidth(), getY() + getHeight()}; }
+
+        private float fromX, fromY, startX, startY;
+        private boolean moving;
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    fromX = e.getRawX(); fromY = e.getRawY(); startX = getX(); startY = getY();
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    float dx = e.getRawX() - fromX, dy = e.getRawY() - fromY;
+                    if (!moving && Math.hypot(dx, dy) < 12 * dp) return true;
+                    moving = true;
+                    put(startX + dx, startY + dy);
+                    return true;
+                case android.view.MotionEvent.ACTION_UP: case android.view.MotionEvent.ACTION_CANCEL:
+                    if (!moving) { if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) performClick(); return true; }
+                    moving = false;
+                    android.view.View p = (android.view.View) getParent();
+                    at = new float[] {getX() / p.getWidth(), getY() / p.getHeight()};
+                    store.accept(String.format(Locale.US, "%.4f,%.4f", at[0], at[1]));
+                    return true;
+            }
+            return true;
+        }
+        @Override public boolean performClick() { super.performClick(); legend(); return true; }
 
         private void legend() {
             StringBuilder s = new StringBuilder();
@@ -503,6 +629,7 @@ final class Indicators {
                 "● Green: below the target, comfortable\n● White: normal and steady\n● Orange: nearing a limit\n● Red: at or past a limit\n● Grey N/A: this device has no readable sensor\n\n"));
             s.append(L.t("الحدود على هذا الجهاز (أبيض / برتقالي / أحمر):\n", "Limits on this device (white / orange / red):\n"));
             line(s, "FPS", in.fps.limits.isEmpty() ? "…" : in.fps.limits);
+            s.append(L.t("عدد الإطارات الكبير ذهبي ما دامت السرعة جيدة.\n", "The large number of frames is golden while the speed is good.\n"));
             if (in.health != null) {
                 line(s, "PING", in.ping.limits);
                 line(s, "JITTER", in.jitter.limits);

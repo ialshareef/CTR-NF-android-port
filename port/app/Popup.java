@@ -21,7 +21,16 @@ final class Popup extends AlertDialog.Builder {
         if (w != null && w.getCallback() != null) w.setCallback(watched(w.getCallback(), where));
         return d;
     }
-    @Override public AlertDialog show() { AlertDialog d = super.show(); direct(d); return d; }
+    @Override public AlertDialog show() { 
+        AlertDialog d = super.show();
+        direct(d);
+        Window w = d.getWindow();
+        if (w == null) return d;
+        int id = w.getContext().getResources().getIdentifier("alertTitle", "id", "android");
+        View head = id == 0 ? null : d.findViewById(id);
+        if (head instanceof android.widget.TextView && ((android.widget.TextView) head).length() > 0) Look.title((android.widget.TextView) head); // the menus' letters
+        return d;
+    }
     /** After show(): before it the window has no content yet, and asking for it would be too early. Set on the content,
      *  not on the window's outermost view: Android gives that one the phone's direction again at its first layout. */
     static void direct(AlertDialog d) {

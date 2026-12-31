@@ -8,4 +8,6 @@ public class TextView extends View {
     public void setTextSize(float s) { }
     public void setGravity(int g) { }
     public void setAllCaps(boolean on) { }
+    public void setMinHeight(int h) { }
+    public void setSingleLine(boolean on) { }
 }

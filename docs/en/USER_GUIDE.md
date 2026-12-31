@@ -111,7 +111,7 @@ launcher.
 
 At the top centre of the game screen:
 - **👆 Hide controls** hides the touch controls (a gamepad keeps working; ☰ stays);
-- below it, the **device indicators**. See [Graphics settings](GRAPHICS_SETTINGS.md#reading-the-device-indicators) and
+- beside it, the card with the **device indicators**. See [Graphics settings](GRAPHICS_SETTINGS.md#reading-the-device-indicators) and
   [Touch controls](TOUCH_CONTROLS.md).
 
 A swipe inward from the right edge opens the

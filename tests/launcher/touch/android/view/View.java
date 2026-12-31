@@ -45,6 +45,9 @@ public class View {
     public void setLayoutDirection(int d) { }
     public void setPadding(int l, int t, int r, int b) { }
     public void setBackgroundColor(int c) { }
+    public void setBackground(android.graphics.drawable.Drawable d) { }
+    public void setStateListAnimator(android.animation.StateListAnimator a) { }
+    public void setMinimumHeight(int h) { }
     public void setClickable(boolean on) { }
     public void setContentDescription(CharSequence s) { }
     public WindowInsets getRootWindowInsets() { return null; }

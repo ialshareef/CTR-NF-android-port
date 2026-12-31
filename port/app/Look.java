@@ -56,7 +56,7 @@ final class Look {
     private static final java.util.Map<String, Typeface> FONTS = new java.util.HashMap<>();
     /** The titles' letters: Bangers for Latin, Lalezar where there is Arabic (both SIL Open Font License, licenses/third-party). null for a text
      *  they have not every letter of (Russian, Chinese, Japanese, Korean), which would be set in two styles. */
-    private static Typeface letters(Context c, String text) {
+    static Typeface letters(Context c, String text) {
         String name = font(text);
         if (name == null) return null;
         try { return FONTS.computeIfAbsent(name, n -> Typeface.createFromAsset(c.getAssets(), "fonts/" + n)); }
@@ -98,6 +98,14 @@ final class Look {
         t.getPaint().setTextSkewX(latin ? 0 : own != null ? -.1f : -.16f);
         t.setLetterSpacing(latin ? .07f : 0);
         t.setShadowLayer(3 * t.getResources().getDisplayMetrics().density, 0, 1.5f * t.getResources().getDisplayMetrics().density, 0xcc000820);
+    }
+
+    /** A button, switch or heading of the menus over the game: the start screen's letters, without the titles' shadow. */
+    static void menu(TextView t, int size) {
+        title(t);
+        t.setShadowLayer(0, 0, 0, 0);
+        t.setAllCaps(false);
+        t.setTextSize(size + (LATIN.equals(font(t.getText().toString())) ? 1 : 0)); // Bangers is narrow
     }
 
     /** A leaning button of the main menu: its two sides slope as the letters on it do. The large one glows. */

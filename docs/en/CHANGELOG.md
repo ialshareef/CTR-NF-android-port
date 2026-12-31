@@ -2,6 +2,12 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## Unreleased
+
+- **A new card for the readings.** The FPS stands in large golden numbers, with the CPU and GPU temperatures and a bar under each. Drag it to any place on the screen.
+- **Fewer readings from the start:** FPS, CPU and GPU, and the ping in rooms. The others are turned on when you want them. What you had chosen yourself is kept.
+- **Quick settings with the app's own look:** its moving picture, letters and buttons. The readings are at the top, one touch each. The pause menu and the game screen's dialogs match.
+
 ## 1.5.0-beta.1 (2026-12-31)
 
 **This is a beta.** It installs over 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.

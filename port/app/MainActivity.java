@@ -50,14 +50,14 @@ public final class MainActivity extends Activity {
         @Override public boolean indicators() { return indicators != null; }
         @Override public void indicators(boolean on) {
             saveSetting("stats", on ? "1" : "0");
-            if (indicators != null) { indicators.stop(); indicators = null; bar = null; }
+            if (indicators != null) { indicators.stop(); indicators = null; bar = null; root.removeView(card); card = null; }
             root.removeView(top);
             addTop();
         }
         @Override public boolean reading(String key) { return Readings.on(Mods.load(Launcher.appState(MainActivity.this)), key); }
         @Override public void reading(String key, boolean on) {
             saveSetting(Readings.setting(key), on ? "1" : "0");
-            if (indicators != null) { indicators.chosen = Readings.chosen(Mods.load(Launcher.appState(MainActivity.this))); if (bar != null) bar.refresh(); }
+            if (indicators != null) { indicators.chosen = Readings.chosen(Mods.load(Launcher.appState(MainActivity.this))); readings(); }
         }
         @Override public Quality.Health room() { return Game.current != null && Game.current.wifi ? WifiSession.health() : null; }
         @Override public Friends friends() { return Game.current == null ? null : Game.current.friends; }
@@ -88,6 +88,7 @@ public final class MainActivity extends Activity {
         overlay.obstacles = () -> {
             java.util.List<float[]> on = controls.circles();
             for (float[] a : Hud.AREAS) on.add(onScreen(a));
+            if (card != null && card.getVisibility() == View.VISIBLE && card.getWidth() > 0) on.add(card.area());
             return on;
         };
         overlay.middle = () -> onScreen(Hud.MIDDLE);
@@ -222,6 +223,8 @@ public final class MainActivity extends Activity {
     private TextView touchButton;
     private Indicators indicators;
     private Indicators.Bar bar;
+    private Indicators.Card card;
+    private void readings() { if (bar != null) { bar.refresh(); card.refresh(); } }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     /** Centred at the top: a small button that hides or shows the touch controls (kept in settings), and under it the
@@ -255,7 +258,9 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
             blp.topMargin = dp(4);
             top.addView(bar, blp);
-            indicators.start(() -> { if (bar != null) bar.refresh(); });
+            card = new Indicators.Card(this, indicators, app.getProperty("readings_at", ""), to -> saveSetting("readings_at", to));
+            root.addView(card, root.indexOfChild(controls) + 1, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
+            indicators.start(this::readings);
         }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lp.topMargin = dp(4);
@@ -279,6 +284,7 @@ public final class MainActivity extends Activity {
         controls.release();
         controls.setVisibility(View.VISIBLE);
         if (top != null) top.setVisibility(View.VISIBLE);
+        if (card != null) card.off(false);
         if (OnlineStart.asked(mode) && !OnlineStart.ready()) { onlineFiles(mode); return; }
         try {
             float volume = Game.current == null ? 1 : Game.current.volume(); // "Restart" keeps the volume
@@ -304,6 +310,7 @@ public final class MainActivity extends Activity {
         java.util.concurrent.atomic.AtomicBoolean stop = making = new java.util.concurrent.atomic.AtomicBoolean();
         controls.setVisibility(View.GONE);
         if (top != null) top.setVisibility(View.GONE);
+        if (card != null) card.off(true);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
@@ -434,13 +441,13 @@ public final class MainActivity extends Activity {
         apply();
         String[] items = {L.t("متابعة", "Continue"), L.t("تعديل أزرار اللمس", "Edit Touch Controls"), L.t("الخروج من اللعبة", "Exit Game")};
         final int[] chosen = {0};
-        new Popup(this).setTitle(wifi() || online() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused")).setItems(items, (d, which) -> chosen[0] = which)
-            .setOnDismissListener(d -> { // the game stays stopped on the way to the editor or the question
-                if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
-                if (chosen[0] == 2) { confirmExit(); return; }
-                menu = false;
-                apply();
-            }).show();
+        GameMenu.show(this, wifi() || online() ? L.t("اللعبة مستمرة: لا إيقاف في الغرفة", "The game goes on: no pause in a room") : L.t("إيقاف مؤقت", "Paused"), items, which -> chosen[0] = which, () -> {
+            // the game stays stopped on the way to the editor or the question
+            if (chosen[0] == 1) { editing = true; startActivity(new Intent(this, ControlsEditor.class)); return; }
+            if (chosen[0] == 2) { confirmExit(); return; }
+            menu = false;
+            apply();
+        });
     }
     private boolean editing;
 
@@ -487,12 +494,15 @@ public final class MainActivity extends Activity {
         controls.release();
         controls.setVisibility(View.GONE);
         if (top != null) top.setVisibility(View.GONE);
+        if (card != null) card.off(true);
         game.pause(false, "Exit Game: a save may finish");
         TextView note = new TextView(this);
         note.setText(L.t("جارٍ الخروج… ينتظر انتهاء أي حفظ", "Exiting… waiting for any save to finish"));
         note.setTextSize(18);
         note.setGravity(Gravity.CENTER);
-        note.setBackgroundColor(0xc0101418);
+        note.setBackgroundColor(0xd0081230);
+        note.setTextColor(Look.WHITE);
+        Look.title(note);
         root.addView(note, new FrameLayout.LayoutParams(-1, -1));
         final long from = android.os.SystemClock.uptimeMillis();
         final Runnable[] check = new Runnable[1];
@@ -531,6 +541,7 @@ public final class MainActivity extends Activity {
         quick.close();
         controls.setVisibility(View.GONE);
         if (top != null) top.setVisibility(View.GONE);
+        if (card != null) card.off(true);
         if (ending != null) root.removeView(ending);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);

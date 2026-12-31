@@ -57,12 +57,13 @@ Five buttons, from 180p to 1080p; the others are under **More resolutions**. The
 
 ## Reading the device indicators
 
-While playing, small chips at the top show:
-- **FPS**;
-- the **device** (surface) temperature;
-- **battery**, **CPU** and **GPU** temperatures;
-- **RAM** used of the phone's total;
-- the **game**'s own memory.
+While playing, a small card shows the **FPS** in large golden numbers and, under it, the **CPU** and **GPU** temperatures. The bar under a reading is
+full at its red limit. You can add:
+- the **battery** and **device** (surface) temperatures, and Android's own heat state (**Thermal**);
+- **RAM** used of the phone's total, and the **game**'s own memory;
+- in rooms: ping (on from the start), jitter, packet loss and the connection type.
+
+**Drag the card** to any place; it stays there the next time.
 
 The number's colour:
 - **green**: below the target, comfortable;
@@ -72,10 +73,10 @@ The number's colour:
 
 N/A means that sensor cannot be read on your device: nothing is guessed. FPS also shows N/A while the game is paused; after you continue, the number
 comes back once about a second of new frames has been counted. While the game starts it shows "…". Limits come from your own phone's thermal
-trip points, so they differ between devices. Tap the chips for the exact limits.
+trip points, so they differ between devices. Tap the card for the exact limits.
 
 **Choose what you see** (from 1.4.0): **Graphics → Readings over the game (overlay)** has one switch for everything and one for each reading. While
-playing: quick settings → **Choose the readings**; that works at once. In an [internet room](INTERNET_ROOMS.md#the-ping) the ping and the state of the
+playing: swipe from the right edge and touch a reading; golden is shown. That works at once. In an [internet room](INTERNET_ROOMS.md#the-ping) the ping and the state of the
 connection are there too.
 
 When orange or red stays on, choose a lower resolution, or 30 FPS.
