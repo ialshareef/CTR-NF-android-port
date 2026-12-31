@@ -2,11 +2,17 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
-## Unreleased
+## 1.5.0-beta.2 (2026-12-31)
+
+**This is a beta.** It installs over 1.5.0-beta.1, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
 
 - **A new card for the readings.** The FPS stands in large golden numbers, with usage, clock and temperature of the CPU and GPU under them. Drag it to any place on the screen.
 - **Fewer readings from the start:** FPS, CPU and GPU, and the ping in rooms. The others are turned on when you want them. What you had chosen yourself is kept.
 - **Quick settings with the app's own look:** its moving picture, letters and buttons. The readings are at the top, one touch each. The pause menu and the game screen's dialogs match.
+
+**Not tested:** the new readings in a multiplayer room, the quick settings open at 60 FPS, the pause menu with a controller, and other phones. Usage and clock of the GPU need a phone that lets apps
+read them (seen on an Adreno 750); elsewhere they show N/A.
 
 ## 1.5.0-beta.1 (2026-12-31)
 

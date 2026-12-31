@@ -16,7 +16,7 @@ def sub(f,*rs):
         if s.count(a)!=n: sys.exit(f'{f}: {s.count(a)} times: {a}')
         s=s.replace(a,b)
     open(f'{A}/{f}','w',encoding='utf-8',newline='\n').write(s)
-sub('AndroidManifest.xml',('android:versionCode="84" android:versionName="1.5.0-test8"','android:versionCode="18" android:versionName="0.0.18-net7"',1),('android:label="CTR port"','android:label="CTR MP TEST"',2),('android:name="ctrnf.relay" android:value="wss://ctr-rooms.ctrport.workers.dev"',f'android:name="ctrnf.relay" android:value="{url}"',1))
+sub('AndroidManifest.xml',('android:versionCode="85" android:versionName="1.5.0-beta.2"','android:versionCode="18" android:versionName="0.0.18-net7"',1),('android:label="CTR port"','android:label="CTR MP TEST"',2),('android:name="ctrnf.relay" android:value="wss://ctr-rooms.ctrport.workers.dev"',f'android:name="ctrnf.relay" android:value="{url}"',1))
 sub('MainActivity.java',('"dev.ctrnf.testapp.COMMAND"','"dev.ctrnf.mptest.COMMAND"',1))
 sub('Updater.java',('static Result check(Context c) {','static Result check(Context c) { return new Result(); } // TEST APP: never offers a release\n    static Result checkOff(Context c) {',1))
 PY
