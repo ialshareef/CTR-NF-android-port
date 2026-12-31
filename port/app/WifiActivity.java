@@ -62,9 +62,12 @@ public final class WifiActivity extends Activity {
         root.setLayoutDirection(L.direction());
         root.setOnApplyWindowInsetsListener((v, i) -> { android.graphics.Insets b = i.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout()); v.setPadding(b.left, b.top, b.right, b.bottom); return i; });
         getWindow().setDecorFitsSystemWindows(false);
+        getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; // beside the camera too, now that no bar is there
+        Bars.hide(getWindow());
         setContentView(root);
         PadFocus.frame(root, () -> { });
     }
+    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) Bars.hide(getWindow()); }
     @Override protected void onResume() { super.onResume(); front = true; drawn = ""; service(); refresh(); second(); }
     /** Android is told of the open room (WifiService); again on each return here, in case it was refused before. */
     private void service() {

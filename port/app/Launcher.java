@@ -131,6 +131,8 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         getWindow().setStatusBarColor(0); // the track goes on behind the phone's bars
         getWindow().setNavigationBarColor(0);
         getWindow().setDecorFitsSystemWindows(false);
+        getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; // beside the camera too, now that no bar is there
+        Bars.hide(getWindow());
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
@@ -141,6 +143,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
         if (navChoice != null) out.putBoolean("nav", navChoice);
     }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { byPad = false; SettingsLog.touched(this, e); return super.dispatchTouchEvent(e); }
+    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) Bars.hide(getWindow()); }
     @Override protected void onResume() {
         super.onResume();
         ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(this, null);

@@ -24,6 +24,7 @@ final class Popup extends AlertDialog.Builder {
     @Override public AlertDialog show() { 
         AlertDialog d = super.show();
         direct(d);
+        Bars.hide(d.getWindow());
         Window w = d.getWindow();
         if (w == null) return d;
         int id = w.getContext().getResources().getIdentifier("alertTitle", "id", "android");

@@ -1,2 +1,2 @@
 package android.view;
-public class Window { public WindowInsetsController getInsetsController() { return null; } }
+public class Window { public View getDecorView() { return null; } public WindowInsetsController getInsetsController() { return null; } }

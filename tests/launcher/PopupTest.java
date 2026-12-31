@@ -27,6 +27,7 @@ public class PopupTest {
             String s = Files.readString(f.toPath());
             check(!s.contains("AlertDialog.Builder("), f.getName() + ": its dialogs are Popups");
             if (s.contains("extends Activity")) check(s.contains("SettingsLog.touched(this, e)"), f.getName() + ": its own touches are noted");
+            if (s.contains("extends Activity") || f.getName().equals("Popup.java")) check(s.contains("Bars.hide(") || s.contains("c.hide(WindowInsets.Type.systemBars())"), f.getName() + ": the phone's status bar is hidden");
         }
         System.out.println("PopupTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
