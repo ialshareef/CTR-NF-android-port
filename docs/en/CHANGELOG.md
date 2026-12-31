@@ -2,6 +2,16 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.5.0-beta.3 (2026-12-31)
+
+**This is a beta.** It installs over 1.5.0-beta.2, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
+
+- **Fixed: a computer could not join a room while its host was playing.** The question "A computer asks to join" was only on the room's page, which the host cannot reach during the game, and the computer
+  got "Connection timed out". It now shows as a small bar over the game with **Allow** and **Refuse**, and does not stop the race. With a controller, **Allow** is in the pause menu.
+
+**Not tested:** Refuse, Allow pressed with a real controller, players on other networks, a race to the finish in a room with this version, and other phones.
+
 ## 1.5.0-beta.2 (2026-12-31)
 
 **This is a beta.** It installs over 1.5.0-beta.1, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
@@ -11,7 +21,7 @@ The part that runs the game is the same as in 1.4.1.
 - **Fewer readings from the start:** FPS, CPU and GPU, and the ping in rooms. The others are turned on when you want them. What you had chosen yourself is kept.
 - **Quick settings with the app's own look:** its moving picture, letters and buttons. The readings are at the top, one touch each. The pause menu and the game screen's dialogs match.
 
-**Not tested:** the new readings in a multiplayer room, the quick settings open at 60 FPS, the pause menu with a controller, and other phones. Usage and clock of the GPU need a phone that lets apps
+**Not tested:** other phones. (The readings in a multiplayer room were tried with 1.5.0-beta.3.) Usage and clock of the GPU need a phone that lets apps
 read them (seen on an Adreno 750); elsewhere they show N/A.
 
 ## 1.5.0-beta.1 (2026-12-31)
