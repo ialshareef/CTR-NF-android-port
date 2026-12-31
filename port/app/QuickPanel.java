@@ -54,6 +54,7 @@ final class QuickPanel {
         this.root = root;
         this.controls = controls;
         this.host = host;
+        controls.onSwipe(dp(EDGE), new EdgeSwipe(dp(45), dp(90)), () -> { if (panel == null && host.ready()) open(); });
         root.addView(new Edge(c), new FrameLayout.LayoutParams(dp(EDGE), -1, Gravity.RIGHT));
         // With gesture navigation the same swipe is Android's Back, which would open the pause menu. Back still works
         // from the left edge.

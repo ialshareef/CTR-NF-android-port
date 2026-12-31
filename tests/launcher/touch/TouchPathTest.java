@@ -110,6 +110,37 @@ public class TouchPathTest {
     static void off() throws Exception { menu(); race(true); }
     static void on() throws Exception { off(); turn(); same(log(), "", "the switch sends nothing"); writes = 0; }
 
+    /** The quick panel's swipe over a button at the right edge: the button is let go of and the panel opens once; a finger that holds
+     *  the button, one that lands further in and one on a stick open nothing; the other finger goes on. */
+    static void swipeOverButton() throws Exception {
+        for (int b : new int[] {R1, SQUARE}) for (boolean sticky : new boolean[] {false, true}) {
+            if (sticky) on(); else off();
+            int[] opened = {0};
+            c.onSwipe(44, new EdgeSwipe(124, 248), () -> ++opened[0]);
+            // its place is moved to the edge
+            Properties p = c.layout.toProperties();
+            p.setProperty(Controls.NAMES[b], "-0.08,0.5,1.0,1.0,0");
+            c.layout = Controls.Layout.from(p, c.layout);
+            String name = Controls.NAMES[b], where = name + (sticky ? ", Sticky Hold on" : "");
+            float y = c.py(b);
+            check(c.hits(2470, y), "the button covers the edge, " + where);
+            MotionEvent.clock = 1000; down(1, L2); String other = now(); log();
+            down(0, 2470, y); check(pressed.contains(name), "pressed as always, " + where);
+            MotionEvent.clock = 1080; move(0, 2400, y); same(opened[0], 0, "not far enough yet, " + where);
+            MotionEvent.clock = 1160; move(0, 2300, y + 20); same(opened[0], 1, "a quick swipe opens the panel, " + where);
+            same(now(), other, "and lets go of the button only, " + where);
+            move(0, 2100, y); same(opened[0], 1, "once, " + where); same(now(), other, "it presses nothing more, " + where);
+            up(0); same(now(), other, "nothing left held, " + where);
+            MotionEvent.clock = 2000; down(0, 2470, y); MotionEvent.clock = 2600; move(0, 2300, y); same(opened[0], 1, "a finger that held it opens nothing, " + where); up(0);
+            MotionEvent.clock = 3000; down(0, 2420, y); MotionEvent.clock = 3050; move(0, 2200, y); same(opened[0], 1, "nor one that landed further in, " + where); up(0);
+            up(1); if (sticky) turn(); same(now(), "", "all let go, " + where);
+        }
+        off();
+        int[] opened = {0};
+        c.onSwipe(3000, new EdgeSwipe(124, 248), () -> ++opened[0]);
+        down(0, Controls.RSTICK); MotionEvent.clock += 50; move(0, c.px(Controls.RSTICK) - 200, c.py(Controls.RSTICK)); same(opened[0], 0, "a stick keeps its finger"); up(0);
+    }
+
     /** Wherever a layout has put the switch, it is on the screen during a race and lets go. */
     static void switchAlwaysAnswers() throws Exception {
         int sw = Controls.SWITCH;
@@ -155,6 +186,7 @@ public class TouchPathTest {
         lateNews();
         fingersThatMove();
         switchAlwaysAnswers();
+        swipeOverButton();
         releases();
         lifecycle();
         tilt(); views(); menus(); scenes(); drawing();

@@ -22,6 +22,10 @@ public class QuickPanelTest {
         check(!s.move(2200, 600), "nothing after the finger left");
         s.down(2470, 600);
         check(!s.move(2479, 600), "outward is not a swipe");
+        s.down(2470, 600);
+        check(!s.move(2400, 600, 100) && s.move(2330, 600, EdgeSwipe.QUICK), "over a button: a swipe at once is one");
+        s.down(2470, 600);
+        check(!s.move(2460, 600, EdgeSwipe.QUICK + 1) && !s.move(2200, 600, EdgeSwipe.QUICK + 9), "over a button: a finger that held it first opens nothing");
 
         // ---- slow frames and drops ----
         float t30 = FrameGraph.target(30), t60 = FrameGraph.target(60);

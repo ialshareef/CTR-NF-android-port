@@ -13,6 +13,11 @@ public class MotionEvent {
     public int getPointerId(int i) { return id[i]; }
     public float getX(int i) { return x[i]; }
     public float getY(int i) { return y[i]; }
+    /** The time of every event, in ms: a test sets it. */
+    public static long clock;
+    private final long time = clock;
+    public long getEventTime() { return time; }
+    public int findPointerIndex(int pointer) { for (int i = 0; i < id.length; ++i) if (id[i] == pointer) return i; return -1; }
     public float getX() { return x[0]; }
     public float getY() { return y[0]; }
     public InputDevice getDevice() { return null; }

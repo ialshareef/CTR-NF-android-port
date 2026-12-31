@@ -8,7 +8,7 @@
   button.
 - **☰** (top left) opens the pause menu: Continue, Edit Touch Controls, **Exit Game**.
 - **Three views:** the **driving view** (next section; used from the start), all the buttons, and no buttons. To change during a race, **swipe in from the
-  right edge**: the three stand at the top of the quick settings. The small button at the top centre goes round them too.
+  right edge**, quickly when a button lies there (it is pressed for that moment): the three stand at the top of the quick settings. The small button at the top centre goes round them too.
   - With no buttons the whole picture is visible, and the screen presses nothing except ☰, so a stray touch cannot steer or brake.
   - A finger's button is released at that moment; a button that Sticky Hold keeps pressed, such as ✕, **stays pressed**.
   - A connected **gamepad keeps working** exactly as before.
@@ -21,7 +21,7 @@
 ## The driving view (in a race only)
 
 Few buttons, for steering by tilt: a **jump and drift to each side** (L1 left, R1 right), the **weapon** (○), the **brake** (□), the **camera** (L2)
-and the **pause button** (OPT, at the top beside ☰), which opens the game's own pause menu. It is the view the app starts with. Choose another under
+and the **pause button** (OPT, at the top right of the middle), which opens the game's own pause menu. It is the view the app starts with. Choose another under
 **Controls → Touch controls → Buttons during a race**, in the quick settings, or with the small button at the top.
 
 - **Auto-accelerate** presses ✕ for you from GO to the finish line. The brake stops it for as long as you press it. With no buttons on the

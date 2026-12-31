@@ -90,7 +90,7 @@ final class Controls extends View {
             put(l, 5, .385f, .20f, 1.7f); put(l, 7, -.135f, .26f, 1.7f); // L1, R1
             put(l, 1, -.125f, .505f, 1.25f); put(l, 2, .60f, .13f, 1); // the weapon, the brake
             put(l, 4, .78f, .12f, .9f); // the camera
-            put(l, OPTIONS, .43f, .92f, 1.1f); // the game's own pause, beside the app's menu
+            put(l, OPTIONS, -.46f, .92f, 1.1f); // the game's own pause, between the fruit and the lap: on the left it would cover the race clock
             put(l, LSTICK, .60f, .42f, 1);
             l.hidden[MENU] = false;
             return l;
@@ -208,6 +208,14 @@ final class Controls extends View {
         driving = load(context, DRIVING);
     }
     void onMenu(Runnable r) { onMenu = r; }
+    /** The quick panel's swipe where a button covers the edge (in the driving view most of it): the button is pressed as always,
+     *  and let go of when the finger goes on inward at once. A stick keeps its finger. */
+    private EdgeSwipe swipe;
+    private Runnable onSwipe;
+    private float edge;
+    private int swiping = NONE;
+    private long landed;
+    void onSwipe(float edge, EdgeSwipe s, Runnable open) { this.edge = edge; swipe = s; onSwipe = open; }
     /** The stored layout again (after the editor). */
     void reload() {
         release();
@@ -560,16 +568,30 @@ final class Controls extends View {
                     if (first) { peeking = id; held.put(id, NONE); break; } // this touch only brings them: it presses nothing that appears under it
                 }
                 held.put(id, land(find(e.getX(index), e.getY(index))));
+                if (swipe != null && swiping == NONE && e.getX(index) >= getWidth() - edge && held.get(id) >= 0 && (held.get(id) < STICK || held.get(id) >= TAPPED)) {
+                    swiping = id;
+                    landed = e.getEventTime();
+                    swipe.down(e.getX(index), e.getY(index));
+                }
                 break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: {
                 Integer was = held.get(id);
                 if (id == peeking) peeking = NONE;
+                if (id == swiping) swiping = NONE;
                 if (was != null && was >= STICK && was < TAPPED) axes[(was - STICK) * 2] = axes[(was - STICK) * 2 + 1] = 128;
                 held.remove(id);
                 if (was != null && was == MENU && find(e.getX(index), e.getY(index)) == MENU && onMenu != null) post(onMenu);
                 break;
             }
-            case MotionEvent.ACTION_CANCEL: release(); return true;
+            case MotionEvent.ACTION_CANCEL: swiping = NONE; release(); return true;
+        }
+        if (swiping != NONE) {
+            int p = e.findPointerIndex(swiping);
+            if (p >= 0 && swipe.move(e.getX(p), e.getY(p), e.getEventTime() - landed)) {
+                forget(swiping);
+                swiping = NONE;
+                onSwipe.run();
+            }
         }
         for (int p = 0; p < e.getPointerCount(); ++p) {
             Integer what = held.get(e.getPointerId(p));
