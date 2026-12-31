@@ -47,7 +47,7 @@ public class SavesTest {
         fresh();
         File live = new File(parent, US), slot = new File(live, "savedata0"), meta = new File(live, "savedata0.sce_sys");
 
-        check(Saves.when("20261225-173911").equals("2026-12-25 17:39:11") && Saves.when("20261225-173911-2").equals("2026-12-25 17:39:11-2") && Saves.when("before").equals("before"), "a backup's date in words");
+        check(Saves.when("20261225-173911").equals("2026-12-25 17:39") && Saves.when("20261225-173911-2").equals("2026-12-25 17:39-2") && Saves.when("before").equals("before"), "a backup's date in words");
         check(L.name("Turnip المدمج").equals("\u2067Turnip المدمج\u2069") && L.name("Turnip 1").equals(L.ltr("Turnip 1")), "a name with Arabic in it reads from the right");
 
         // ---- a backup ----

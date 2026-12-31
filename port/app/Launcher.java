@@ -1241,7 +1241,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
     /** Upright: how much of the track stays free above PLAY; less of it where the whole menu would not fit under it. */
     private float upright() {
         float h = getResources().getConfiguration().screenHeightDp;
-        return Math.max(h * .18f, Math.min(h * .29f, h - 672));
+        return Math.max(h * .18f, Math.min(h * .29f, h - 612));
     }
     private void playButton(GameInfo g) {
         Properties app = Mods.load(appState(this));
