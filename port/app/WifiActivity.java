@@ -318,7 +318,7 @@ public final class WifiActivity extends Activity {
         page.setPadding(dp(20), dp(12), dp(20), dp(20));
         scroll.addView(page);
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        TextView head = text((s == null ? L.t("اللعب الجماعي", "Multiplayer") : s.open ? L.t("الخادم العام", "Public server") : s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
+        TextView head = text((s == null ? OnlineStart.pageName(this) : s.open ? L.t("الخادم العام", "Public server") : s.relay != null ? L.t("غرفة عبر الإنترنت", "Internet Room") : L.t("غرفة الواي فاي", "Wi-Fi Room")).toUpperCase(L.locale()), 26, Look.WHITE);
         Look.title(head);
         LinearLayout bar = new LinearLayout(this); // the way back, as on the app's other pages
         bar.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -345,7 +345,7 @@ public final class WifiActivity extends Activity {
             if (g.ready()) text(L.t("اسمك: ", "Your name: ") + L.ltr(WifiSession.playerName(this)) + "  ·  " + GameInfo.regionArabic(g.region) + " " + L.ltr(g.version), 13, Look.GREY);
             else text(g.problem, 14, Look.WARN);
         });
-        if (OnlineStart.edition(this)) { panel(this::ryunet); return; } // our own rooms are the other edition's
+        if (OnlineStart.edition(this)) { panel(this::ryunet); friends(); offButton(); return; } // our own rooms are the other edition's
         if (WifiSession.relay(this, null) != null) panel(() -> {
             text(L.t("الخادم العام (تجربة)", "Public server (trial)"), 17, Look.GOLD);
             text(L.t("العب مع أي شخص متصل، دون رمز.", "Play with anyone who is online, without a code."), 13, Look.GREY);
@@ -367,7 +367,7 @@ public final class WifiActivity extends Activity {
             far.setEnabled(g.ready() && !working && WifiSession.relay(this, WifiSession.service(this)) != null);
             button(L.t("الخدمة: ", "Service: ") + serviceName(), v -> chooseService()).setEnabled(!working);
         });
-        if (OnlineStart.here(this)) panel(this::ryunet);
+        if (OnlineStart.here(this)) { panel(this::ryunet); offButton(); }
         a.requestFocus();
     }
     // ---- RyuNET: turned on by the player, not open yet ----
@@ -382,7 +382,27 @@ public final class WifiActivity extends Activity {
         try { all = on && OnlineStart.parts(this).missing(OnlineStart.fetched(this)).isEmpty(); } catch (java.io.IOException e) { text(e.getMessage(), 13, Look.WARN); return; }
         if (all) text(L.t("✓ مجهّز على هذا الهاتف، وينتظر فتح الخادم.", "✓ Set up on this phone, waiting for the server to open."), 14, Look.WHITE);
         else button(on ? L.t("تنزيل الملفات الناقصة", "Download the missing files") : L.t("تجهيز الأونلاين", "Set up online play"), v -> { if (on) fetch(); else agree(); }).setEnabled(!working);
-        if (on || OnlineStart.kept(this)) button(L.t("إيقاف الأونلاين وحذف ملفاته", "Turn off online play and delete its files"), v -> turnOff()).setEnabled(!working);
+    }
+    /** Turning it off is there, but small and last: not what a player comes for. turnOff() asks first. */
+    private void offButton() {
+        if (!OnlineStart.on(this) && !OnlineStart.kept(this)) return;
+        Button off = button(L.t("إيقاف الأونلاين وحذف ملفاته", "Turn off online play and delete its files"), v -> turnOff());
+        off.setTextSize(12);
+        off.setTextColor(Look.GREY);
+        off.setBackground(Look.glass(0, 0, dp(10), dp(1), 0x40ffffff));
+        ((LinearLayout.LayoutParams) off.getLayoutParams()).topMargin = dp(28);
+        off.setEnabled(!working);
+    }
+    /** In the RyuNET edition: what can be played today, in the app that has our own rooms. */
+    private void friends() {
+        panel(() -> {
+            text(L.t("للعب مع أصدقائك الآن استعمل الغرف في تطبيق CTR port.", "To play with friends now, use the rooms in the CTR port app."), 14, Look.WHITE);
+            button(L.t("افتح CTR port", "Open CTR port"), v -> {
+                Intent other = getPackageManager().getLaunchIntentForPackage(OnlineStart.FIRST);
+                try { startActivity(other != null ? other : new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Updater.PAGE))); } // not installed: where to get it
+                catch (android.content.ActivityNotFoundException e) { said = Updater.PAGE; refresh(); }
+            });
+        });
     }
     /** What RyuNET is, before anything of it is on the phone. */
     private void agree() {

@@ -85,8 +85,8 @@ cd "$work"
 "$tools/aapt2" compile --dir "$here/res" -o res.zip
 if [ "$edition" = online ]; then
     manifest=$work/AndroidManifest.xml; rename=(--rename-manifest-package dev.ctrnf.online --rename-resources-package dev.ctrnf.online)
-    sed -e 's/android:label="CTR port"/android:label="CTR port RyuNET"/' -e 's|\(android:name="ctrnf.relay" android:value="\)[^"]*"|\1"|' "$here/AndroidManifest.xml" > "$manifest"
-    [ "$(grep -c 'label="CTR port RyuNET"' "$manifest")" = 2 ] && grep -q 'ctrnf.relay" android:value=""' "$manifest" || { echo "the manifest is not as expected" >&2; exit 1; }
+    sed -e 's/android:label="CTR port"/android:label="CTR port RyuNET"/' -e 's|\(android:name="ctrnf.relay" android:value="\)[^"]*"|\1"|' -e 's|^\( *\)<application |\1<queries><package android:name="dev.ctrnf.testapp" /></queries>\n&|' "$here/AndroidManifest.xml" > "$manifest" # it opens the first edition
+    [ "$(grep -c 'label="CTR port RyuNET"' "$manifest")" = 2 ] && grep -q 'ctrnf.relay" android:value=""' "$manifest" && grep -q '<queries>' "$manifest" || { echo "the manifest is not as expected" >&2; exit 1; }
 fi
 "$tools/aapt2" link --manifest "$manifest" ${rename[@]+"${rename[@]}"} -A assets --auto-add-overlay -R res.zip -I "$jar" -o base.apk
 javac -Xlint:-options --release 11 -cp "$jar" -d classes "$here"/*.java "$android/frontend/src/ro/cobrabm/fexdroid/BbPresent.java"

@@ -35,6 +35,10 @@ final class OnlineStart {
     static boolean here(Context c) { return new File(c.getApplicationInfo().nativeLibraryDir, START).isFile(); }
     /** The second edition (build.sh, EDITION=online): an app of its own with this and without our own rooms. */
     static boolean edition(Context c) { return c.getPackageName().equals("dev.ctrnf.online"); }
+    /** The first edition's package, with our own rooms. */
+    static final String FIRST = "dev.ctrnf.testapp";
+    /** The name of the page for playing with others: the two apps lie side by side on a phone, so it says which one this is. */
+    static String pageName(Context c) { return edition(c) ? "RyuNET Online" : L.t("اللعب الجماعي", "Multiplayer"); }
     /** The player turned it on, having read what it is. */
     static boolean on(Context c) { return Mods.load(Launcher.appState(c)).getProperty(ON, "0").equals("1"); }
     static OnlineParts parts(Context c) throws IOException {

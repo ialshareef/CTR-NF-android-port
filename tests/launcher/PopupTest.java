@@ -28,6 +28,7 @@ public class PopupTest {
             check(!s.contains("AlertDialog.Builder("), f.getName() + ": its dialogs are Popups");
             if (s.contains("extends Activity")) check(s.contains("SettingsLog.touched(this, e)"), f.getName() + ": its own touches are noted");
             if (s.contains("extends Activity") || f.getName().equals("Popup.java")) check(s.contains("Bars.hide(") || s.contains("c.hide(WindowInsets.Type.systemBars())"), f.getName() + ": the phone's status bar is hidden");
+            if (f.getName().equals("WifiActivity.java")) check(s.contains("L.t(\"رجوع\", \"Back\")") && s.contains("v -> onBackPressed()") && s.contains("OnlineStart.pageName(this)") && s.indexOf("offButton(); return;") > s.indexOf("friends();"), "the multiplayer page has a way back and its app's own name, and turning online play off comes last");
         }
         System.out.println("PopupTest: " + passed + " passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
