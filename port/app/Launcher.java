@@ -1564,7 +1564,7 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                        known ? good : bad);
                 status(L.t("الإصدار", "Version"), g.version.isEmpty() ? "?" : g.version, "01.21".equals(g.version) ? good : bad);
                 if (!"01.21".equals(g.version) && g.sfo)
-                    text(L.t("يلزم الإصدار 01.21: ادمج التحديث 1.21 في نسختك على الحاسب ثم انسخها من جديد.", "Version 01.21 is needed: merge update 1.21 into your copy on the computer, then copy it again."), 12, bad);
+                    text(L.t("يلزم الإصدار 01.21: ضع مجلد التحديث 1.21 بجانب اللعبة، ثم اختر المجلد الذي يضمهما.", "Version 01.21 is needed: put the folder of update 1.21 beside the game, then choose the folder that holds both."), 12, bad);
             } else if ("choose".equals(w.state)) {
                 text(L.t("في مجلد التطبيق أكثر من نسخة. اختر النسخة التي تلعب بها (لكل نسخة حفظها):", "The app's folder holds more than one copy. Choose the one to play (each edition keeps its own saves):"), 13, warn);
             } else {

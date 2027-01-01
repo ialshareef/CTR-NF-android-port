@@ -155,7 +155,7 @@ final class GamePrep {
     static String message(Throwable e) {
         if (!(e instanceof BootMaker.BadGame)) return e.getMessage() == null ? e.toString() : e.getMessage();
         String kind = ((BootMaker.BadGame) e).kind;
-        return (kind.equals("old") ? L.t("ملف التشغيل من دون التحديث 1.21: ادمج التحديث في نسختك.", "The executable is without update 1.21: merge the update into your copy.")
+        return (kind.equals("old") ? L.t("ملف التشغيل من دون التحديث 1.21: أضف التحديث إلى نسختك.", "The executable is without update 1.21: add the update to your copy.")
               : kind.equals("unknown") ? L.t("ملف التشغيل ليس من إصدار 1.21 المعروف.", "The executable is not from the known version 1.21.")
               : L.t("ملفات اللعبة مشفّرة أو ناقصة أو تالفة.", "The game's files are encrypted, incomplete or damaged.")) + " (" + L.ltr(e.getMessage()) + ")";
     }
