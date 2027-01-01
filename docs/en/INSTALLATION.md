@@ -45,8 +45,8 @@ The app reads the game's files as they are on the storage. Nothing is merged, co
 | What you have, from your own copy | What to choose |
 |---|---|
 | One folder with the update already merged (`eboot.bin`, `sce_sys`, …) | That folder, or any folder above it |
-| The folders PS4 PKG Tool makes: `Image0` and `Sc0` (from the version after 1.5.0-beta.4) | The folder that holds **both**, not `Image0` itself |
-| The base game and the 1.21 update in two folders, in either layout (from the version after 1.5.0-beta.4) | A folder that holds **both of them**, for example `Games/CTR` with `CUSA14876` and `CUSA14876-patch` in it. The app reads the update's files over the base game's |
+| The folders PS4 PKG Tool makes: `Image0` and `Sc0` (from 1.5.0-beta.5) | The folder that holds **both**, not `Image0` itself |
+| The base game and the 1.21 update in two folders, in either layout (from 1.5.0-beta.5) | A folder that holds **both of them**, for example `Games/CTR` with `CUSA14876` and `CUSA14876-patch` in it. The app reads the update's files over the base game's |
 | A `.pkg` file | The app does not open it. Extract your own copy on a computer first, then choose the folder |
 
 The update must be for the same edition as the base game. With two base games of one edition in the chosen folder the app does not
