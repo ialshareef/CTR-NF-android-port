@@ -201,7 +201,7 @@ final class GameFolder {
      *  in a loop (each call is a few milliseconds). */
     static String problem(Context c, Reg r) {
         if (!granted(c, r.tree)) return L.t("فُقد إذن قراءة مجلد اللعبة", "Permission to read the game folder was lost");
-        try (Cursor q = c.getContentResolver().query(DocumentsContract.buildDocumentUriUsingTree(r.tree, r.doc),
+        for (GameLayers.Layer l : GameLayers.of(r.doc)) try (Cursor q = c.getContentResolver().query(DocumentsContract.buildDocumentUriUsingTree(r.tree, l.doc),
                 new String[] {Document.COLUMN_DOCUMENT_ID}, null, null, null)) {
             if (q == null || !q.moveToFirst()) return L.t("مجلد اللعبة لم يعد في مكانه (نُقل أو حُذف)", "The game folder is no longer there (moved or deleted)");
         } catch (SecurityException e) {
@@ -285,13 +285,23 @@ final class GameFolder {
     /** Lists the whole game folder (every file and folder below it), and writes the loader's index and the documents. */
     static List<Item> index(Context c, Reg r) throws Exception {
         List<Item> out = new ArrayList<>();
-        walk(c.getContentResolver(), r.tree, r.doc, "", out, 0);
+        for (GameLayers.Layer l : GameLayers.of(r.doc)) {
+            if (!l.at.isEmpty()) out.add(new Item(l.at, l.doc, true, 0, 0));
+            walk(c.getContentResolver(), r.tree, l.doc, l.at, out, 0);
+        }
+        out = over(out);
         File idx = new File(indexDir(c), "index.part"), docs = new File(indexDir(c), "docs.part");
         write(out, idx, docs);
         stampFile(c).delete(); // the stamp last: a half-written index is never taken for this folder
         if (!idx.renameTo(indexFile(c)) || !docs.renameTo(docsFile(c))) throw new IllegalStateException("index");
         java.nio.file.Files.write(stampFile(c).toPath(), stamp(r).getBytes(StandardCharsets.UTF_8));
         return out;
+    }
+    /** One entry for each place: of a file in two of the game's folders, the one of the higher folder (the update's). */
+    static List<Item> over(List<Item> all) {
+        Map<String, Item> m = new LinkedHashMap<>();
+        for (Item i : all) m.put(i.rel, i);
+        return new ArrayList<>(m.values());
     }
     /** Throws when the phone's storage is full: a list cut short would look like a game with files missing. */
     static void write(List<Item> items, File idx, File docs) throws java.io.IOException {
@@ -346,6 +356,8 @@ final class GameFolder {
         }
         return null;
     }
+    /** The document of a file of the game, or null. */
+    static String find(Context c, Reg r, String path) throws Exception { return GameLayers.find(r.doc, path, (parent, name) -> child(c, r.tree, parent, name)); }
     /** The documents of a folder by name: one question to Android, where child() asks for the whole folder again each time
      *  (about a second for the game's archives), so work that opens many files keeps this. */
     static Map<String, String> documents(Context c, Uri tree, String parent) {
@@ -360,18 +372,21 @@ final class GameFolder {
     static List<String> children(Context c, Reg r, String folder) {
         List<String> out = new ArrayList<>();
         try {
-            String in = child(c, r.tree, r.doc, folder);
-            if (in == null) return out;
-            try (Cursor q = c.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(r.tree, in), new String[] {Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
-                while (q != null && q.moveToNext()) out.add(q.getString(0));
+            java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+            for (GameLayers.Layer l : GameLayers.of(r.doc)) {
+                String in = l.at.isEmpty() ? child(c, r.tree, l.doc, folder) : l.at.equals(folder) ? l.doc : null;
+                if (in != null) try (Cursor q = c.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(r.tree, in), new String[] {Document.COLUMN_DISPLAY_NAME}, null, null, null)) {
+                while (q != null && q.moveToNext()) seen.add(q.getString(0));
+                }
             }
+            out.addAll(seen);
         } catch (RuntimeException unreachable) { out.clear(); }
         return out;
     }
     /** Reads the folder's param.sfo again: if the folder now holds another edition or version (files replaced in
      *  place), the registration follows the files, never the other way round. Returns what changed, or null. */
     static String refreshIdentity(Context c, Reg r) throws Exception {
-        String sys = child(c, r.tree, r.doc, "sce_sys"), sfo = sys == null ? null : child(c, r.tree, sys, "param.sfo");
+        String sfo = find(c, r, "sce_sys/param.sfo");
         if (sfo == null) throw new IllegalStateException(L.t("ملف sce_sys/param.sfo غير موجود أو لا يُقرأ", "sce_sys/param.sfo is missing or unreadable"));
         byte[] b;
         try (InputStream in = c.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(r.tree, sfo))) {
@@ -413,8 +428,8 @@ final class GameFolder {
 
     /** The executable's document and its "size time" key, or null. */
     static String[] eboot(Context c, Reg r) {
-        Uri u = DocumentsContract.buildChildDocumentsUriUsingTree(r.tree, r.doc);
-        try (Cursor q = c.getContentResolver().query(u, new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
+        List<GameLayers.Layer> layers = GameLayers.of(r.doc);
+        for (int i = layers.size() - 1; i >= 0; --i) if (layers.get(i).at.isEmpty()) try (Cursor q = c.getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(r.tree, layers.get(i).doc), new String[] {Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
                 Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED}, null, null, null)) {
             while (q != null && q.moveToNext()) if ("eboot.bin".equals(q.getString(1))) return new String[] {q.getString(0), q.getLong(2) + " " + q.getLong(3)};
         } catch (Exception ignored) { }

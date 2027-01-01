@@ -43,6 +43,8 @@ final class Importer {
     static final class Found {
         String id, path = "", title = "", version = "", name = "", problem;
         Entry eboot;
+        long size;      // of a 1.21 game: all its files
+        boolean joined; // the base game with its update's folder over it (GameLayers)
         @Override public String toString() { return (path.isEmpty() ? "." : path) + " " + title + " " + version; }
     }
 
@@ -57,6 +59,8 @@ final class Importer {
         boolean namesBesideJson;
         int looked;
         boolean truncated;
+        int packages;     // .pkg files seen: the app does not open them
+        boolean noSystem; // an eboot.bin without its sce_sys: PKG Tool's Image0 picked without the Sc0 beside it
         Inspection(Uri tree) { this.tree = tree; }
     }
 
@@ -68,6 +72,14 @@ final class Importer {
         }
         return out;
     }
+    /** A picked folder as the code that looks through it needs it (the tests have one of their own). */
+    interface Tree { List<Entry> in(String id); byte[] read(String id, int max) throws Exception; }
+    static Tree tree(ContentResolver r, Uri tree) {
+        return new Tree() {
+            @Override public List<Entry> in(String id) { return children(r, tree, id); }
+            @Override public byte[] read(String id, int max) throws Exception { return Importer.read(r, tree, id, max); }
+        };
+    }
     static Entry child(List<Entry> kids, String name, boolean dir) {
         for (Entry e : kids) if (e.name != null && e.name.equals(name) && e.dir() == dir) return e;
         return null;
@@ -75,23 +87,25 @@ final class Importer {
 
     /** Looks through the picked folder (and its subfolders, DEPTH levels) for game folders and boot files. Read only. */
     static Inspection inspect(Context c, Uri tree) {
-        ContentResolver r = c.getContentResolver();
         Inspection in = new Inspection(tree);
-        walk(r, in, DocumentsContract.getTreeDocumentId(tree), "", 0);
+        look(tree(c.getContentResolver(), tree), in, DocumentsContract.getTreeDocumentId(tree));
         return in;
     }
-    private static void walk(ContentResolver r, Inspection in, String id, String path, int depth) {
+    static void look(Tree t, Inspection in, String root) {
+        walk(t, in, root, "", 0);
+        GameLayers.join(t, in.games);
+    }
+    private static void walk(Tree t, Inspection in, String id, String path, int depth) {
         if (in.looked >= MAX_ENTRIES) { in.truncated = true; return; }
-        List<Entry> kids = children(r, in.tree, id);
+        List<Entry> kids = t.in(id);
         in.looked += kids.size();
-        Entry eboot = child(kids, "eboot.bin", false), sys = child(kids, "sce_sys", true);
-        if (eboot != null && sys != null) { // a game folder: its own subfolders are the game's, not searched
+        GameLayers.Dump d = GameLayers.dump(t, id, kids);
+        if (d != null) { // a game folder: its own subfolders are the game's, not searched
             Found f = new Found();
-            f.id = id; f.path = path; f.eboot = eboot;
-            Entry sfo = child(children(r, in.tree, sys.id), "param.sfo", false);
-            if (sfo == null) f.problem = "sce_sys/param.sfo";
+            f.id = d.doc; f.path = path; f.eboot = d.eboot;
+            if (d.sfo == null) f.problem = "sce_sys/param.sfo";
             else try {
-                Map<String, Object> p = GameInfo.readSfo(read(r, in.tree, sfo.id, 1 << 20));
+                Map<String, Object> p = GameInfo.readSfo(t.read(d.sfo.id, 1 << 20));
                 f.title = String.valueOf(p.getOrDefault("TITLE_ID", ""));
                 f.version = String.valueOf(p.getOrDefault("APP_VER", ""));
                 f.name = String.valueOf(p.getOrDefault("TITLE", ""));
@@ -99,6 +113,8 @@ final class Importer {
             in.games.add(f);
             return;
         }
+        if (child(kids, "eboot.bin", false) != null) in.noSystem = true;
+        for (Entry e : kids) if (!e.dir() && e.name != null && e.name.toLowerCase(java.util.Locale.ROOT).endsWith(".pkg")) ++in.packages;
         Entry bootJson = child(kids, "boot.json", false);
         for (Entry e : kids) {
             if (e.dir()) continue;
@@ -109,7 +125,7 @@ final class Importer {
         }
         if (bootJson != null && child(kids, "import_names.txt", false) != null) in.namesBesideJson = true;
         if (depth >= DEPTH) return;
-        for (Entry e : kids) if (e.dir() && e.name != null && !e.name.startsWith(".")) walk(r, in, e.id, path.isEmpty() ? e.name : path + "/" + e.name, depth + 1);
+        for (Entry e : kids) if (e.dir() && e.name != null && !e.name.startsWith(".")) walk(t, in, e.id, path.isEmpty() ? e.name : path + "/" + e.name, depth + 1);
     }
 
     static byte[] read(ContentResolver r, Uri tree, String id, int max) throws Exception {
@@ -128,16 +144,14 @@ final class Importer {
 
     /** Every file of a game folder in the picked tree. */
     static List<Item> list(Context c, Uri tree, String gameId) {
-        List<Item> out = new ArrayList<>();
-        list(c.getContentResolver(), tree, gameId, "", out, 0);
-        return out;
+        return new ArrayList<>(GameLayers.files(tree(c.getContentResolver(), tree), gameId).values());
     }
-    private static void list(ContentResolver r, Uri tree, String id, String rel, List<Item> out, int depth) {
+    static void list(Tree t, String id, String rel, List<Item> out, int depth) {
         if (depth > 16) throw new IllegalStateException(L.t("المجلدات متداخلة بعمق زائد", "the folders are nested too deep"));
-        for (Entry e : children(r, tree, id)) {
+        for (Entry e : t.in(id)) {
             String p = rel.isEmpty() ? e.name : rel + "/" + e.name;
             if (e.name == null || e.name.contains("..") || e.name.contains("/")) continue;
-            if (e.dir()) list(r, tree, e.id, p, out, depth + 1);
+            if (e.dir()) list(t, e.id, p, out, depth + 1);
             else out.add(new Item(p, e.id, e.size));
         }
     }

@@ -2,6 +2,12 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## Unreleased
+
+- **Extracted games are taken as they are.** The app finds the game in PS4 PKG Tool's `Image0` and `Sc0` folders, and reads the 1.21 update from a folder of its own beside the base game. Nothing has to be merged or copied. PKG files themselves are not opened, and the app now says so and what to do.
+- **CTR port RyuNET** (the separate edition): its page has a back arrow, its own name and a button to the rooms in CTR port; turning online play off is small and last.
+- Not tested with a real game yet: the two new folder layouts were checked with made-up folders on a computer.
+
 ## 1.5.0-beta.4 (2027-01-01)
 
 **This is a beta.** It installs over 1.5.0-beta.3, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.

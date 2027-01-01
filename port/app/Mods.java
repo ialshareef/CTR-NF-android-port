@@ -676,12 +676,15 @@ final class Mods {
         if (r == null) { File dir = GameInfo.gameDir(c); return path -> { File f = new File(dir, path); return f.isFile() ? new FileInputStream(f) : null; }; }
         Map<String, Map<String, String>> seen = new java.util.HashMap<>(); // folders already listed in this piece of work
         return path -> {
-            String doc = r.doc;
-            for (String name : path.split("/")) {
-                Map<String, String> in = seen.get(doc);
-                if (in == null) seen.put(doc, in = GameFolder.documents(c, r.tree, doc));
-                if ((doc = in.get(name)) == null) return null;
-            }
+            String doc;
+            try {
+                doc = GameLayers.find(r.doc, path, (parent, name) -> {
+                    Map<String, String> in = seen.get(parent);
+                    if (in == null) seen.put(parent, in = GameFolder.documents(c, r.tree, parent));
+                    return in.get(name);
+                });
+            } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new java.io.IOException(e); }
+            if (doc == null) return null;
             return new android.os.ParcelFileDescriptor.AutoCloseInputStream(
                 c.getContentResolver().openFileDescriptor(android.provider.DocumentsContract.buildDocumentUriUsingTree(r.tree, doc), "r"));
         };

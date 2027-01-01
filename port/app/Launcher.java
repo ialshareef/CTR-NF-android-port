@@ -1395,7 +1395,10 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                 in = Importer.inspect(ctx, tree);
                 if (code == PICK_GAME && in.games.isEmpty()) {
                     GameFolder.releaseUnused(ctx, Mods.load(appState(ctx)), tree.toString()); // nothing in it to read or copy later
-                    note = L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
+                    note = in.noSystem ? L.t("اختر المجلد الذي فوق هذا: الذي فيه Image0 وSc0 معًا.", "Choose the folder above this one: the one that holds both Image0 and Sc0.")
+                         : in.packages > 0 ? L.t("في هذا المجلد ملف PKG، لا ملفات اللعبة نفسها. التطبيق لا يفتح ملفات PKG: استخرج اللعبة وتحديثها 1.21 من نسختك على كمبيوتر، ثم اختر المجلد الذي يضمهما.",
+                                                 "This folder holds a PKG file, not the game's own files. The app does not open PKG files: extract the game and its update 1.21 from your own copy on a computer, then choose the folder that holds them.")
+                         : L.t("لم يوجد في المجلد المختار مجلد فيه eboot.bin وsce_sys/param.sfo", "No folder with eboot.bin and sce_sys/param.sfo was found in the chosen folder")
                          + (in.truncated ? L.t(" (المجلد كبير جدًا: اختر مجلدًا أقرب إلى اللعبة)", " (the folder is very large: choose one closer to the game)") : "");
                 } else if (code == PICK_GAME) {
                     Properties a = Mods.load(appState(ctx));
@@ -1640,7 +1643,9 @@ public final class Launcher extends Activity implements InputManager.InputDevice
                    f.problem != null || !known || !v121 ? bad : good);
             if (f.problem != null) { text(L.t("ناقص: ", "Missing: ") + f.problem, 12, bad); continue; }
             if (!known) { text(L.t("ليست CTR Nitro-Fueled بنسختيها المعروفتين (CUSA13795 الأمريكية، CUSA14876 الأوروبية).", "Not one of the known CTR Nitro-Fueled editions (CUSA13795 USA, CUSA14876 Europe)."), 12, bad); continue; }
-            if (!v121) { text(L.t("الإصدار ", "Version ") + f.version + L.t(" غير مدعوم: يلزم 01.21 (دمج التحديث 1.21 على الحاسب).", " is not supported: 01.21 is needed (merge update 1.21 on a computer)."), 12, bad); continue; }
+            if (!v121) { text(L.t("الإصدار ", "Version ") + f.version + L.t(" غير مدعوم: يلزم 01.21. ضع مجلد التحديث 1.21 بجانبه، ثم اختر المجلد الذي يضمهما.", " is not supported: 01.21 is needed. Put the folder of update 1.21 beside it, then choose the folder that holds both."), 12, bad); continue; }
+            if (f.joined) text(L.t("اللعبة الأساسية وتحديثها 1.21، يقرؤهما التطبيق معًا من مجلديهما.", "The base game and its update 1.21, read together from their two folders."), 12, grey);
+            if (GameLayers.small(f)) text(L.t("حجم هذا المجلد: ", "Size of this folder: ") + gb(f.size) + L.t(". اللعبة كاملة نحو 22 GB: إن كان هذا هو التحديث وحده، فضع مجلد اللعبة الأساسية بجانبه واختر المجلد الذي يضمهما.", ". The whole game is about 22 GB: if this is the update alone, put the base game's folder beside it and choose the folder that holds both."), 12, warn);
             GameLocator.Candidate same = null;
             for (GameLocator.Candidate c : w.found) if (c.title.equals(f.title) && !c.rel.equals(GameFolder.SOURCE)) same = c; // not the played folder itself (GameInfo.locate lists it as "folder")
             File target = new File(getExternalFilesDir(null), "game-" + f.title);

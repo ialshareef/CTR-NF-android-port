@@ -170,9 +170,9 @@ final class GamePrep {
             return path -> { File f = new File(dir, path); return f.isFile() ? new java.io.FileInputStream(f) : null; };
         }
         return path -> {
-            String doc = r.doc;
-            for (String name : path.split("/")) if ((doc = GameFolder.child(c, r.tree, doc, name)) == null) return null;
-            return c.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(r.tree, doc));
+            String doc;
+            try { doc = GameFolder.find(c, r, path); } catch (IOException | RuntimeException e) { throw e; } catch (Exception e) { throw new IOException(e); }
+            return doc == null ? null : c.getContentResolver().openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(r.tree, doc));
         };
     }
     /** Whether anything "Prepare game files" makes is missing for this game (its executable's fingerprint known or not). */
