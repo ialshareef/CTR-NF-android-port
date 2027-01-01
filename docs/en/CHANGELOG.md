@@ -2,6 +2,255 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
+## 1.5.0-beta.4 (2027-01-01)
+
+**This is a beta.** It installs over 1.5.0-beta.3, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
+
+- **The driving view is what a race starts with** when you have not chosen another. In it the app accelerates for you; auto-accelerate can be turned off in the quick settings.
+- **The pause button (OPT) is in the driving view too**, between the fruit and the lap. It opens the game's own pause menu.
+- **Change the view during a race:** swipe in from the right edge and choose driving view, all buttons or no buttons. The swipe now also works where a button lies on the edge; before, it opened nothing there.
+- **The button editor keeps every change at once.** There is nothing to save, a change survives when the app is closed, and **Undo** takes back up to 50 steps.
+- **The phone's status bar is hidden in every page of the app**, so the clock and other apps' notification icons are not over it. A swipe down from the top shows it for a moment.
+- **The menu button ☰ no longer covers the race clock**; it is under it now. If you moved it yourself, it stays where you put it.
+- **The Multiplayer page has a back arrow** like the other pages, and Settings no longer says that online play is not available.
+- **In Arabic:** names such as "Bundled Turnip", backup dates, achievement names and the gamepad button list are shown in the right order. Backups show a date and a time in every language.
+- **Upright, the whole main menu fits** on the test phone; before, its last row was cut off.
+
+**Not tested:** a race to the finish with this version, the USA edition with this version, and other phones.
+
+## 1.5.0-beta.3 (2026-12-31)
+
+**This is a beta.** It installs over 1.5.0-beta.2, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
+
+- **Fixed: a computer could not join a room while its host was playing.** The question "A computer asks to join" was only on the room's page, which the host cannot reach during the game, and the computer
+  got "Connection timed out". It now shows as a small bar over the game with **Allow** and **Refuse**, and does not stop the race. With a controller, **Allow** is in the pause menu.
+
+**Not tested:** Refuse, Allow pressed with a real controller, players on other networks, a race to the finish in a room with this version, and other phones.
+
+## 1.5.0-beta.2 (2026-12-31)
+
+**This is a beta.** It installs over 1.5.0-beta.1, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
+
+- **A new card for the readings.** The FPS stands in large golden numbers, with usage, clock and temperature of the CPU and GPU under them. Drag it to any place on the screen.
+- **Fewer readings from the start:** FPS, CPU and GPU, and the ping in rooms. The others are turned on when you want them. What you had chosen yourself is kept.
+- **Quick settings with the app's own look:** its moving picture, letters and buttons. The readings are at the top, one touch each. The pause menu and the game screen's dialogs match.
+
+**Not tested:** other phones. (The readings in a multiplayer room were tried with 1.5.0-beta.3.) Usage and clock of the GPU need a phone that lets apps
+read them (seen on an Adreno 750); elsewhere they show N/A.
+
+## 1.5.0-beta.1 (2026-12-31)
+
+**This is a beta.** It installs over 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
+
+- **Resolution buttons.** The Graphics page has a row of buttons: 180p, 360p, 480p, 720p and 1080p. 900p, 1440p and 2160p are under **More resolutions**. Your present choice is kept, and no new preparation of the game files is needed.
+- **60 and 45 FPS at 180p, 360p and 480p, on both editions.** 60 FPS was only at 480p and only on the USA edition. On the test phone 360p held 58–60 FPS while driving, with a short fall around the start; choosing 60 FPS from a higher resolution now takes 360p.
+  It stays experimental: the phone heats quickly, and in earlier tests a GPU error stopped the game now and then.
+- **The performance recorder no longer stops the game for a moment every 5 seconds.** It was visible only with the detailed panel on.
+
+**Not tested:** a whole race to the finish at 60 FPS, long sessions, other tracks, 180p and 480p at 60 FPS on the USA edition with this version, and other phones.
+
+## 1.4.1 (2026-12-30)
+
+It installs over 1.4.0 and earlier versions; settings, saves, mods, touch layouts and game setup are kept. The part that runs the game is the same as in 1.4.0.
+
+- **The preferred graphics driver is named.** When a driver that was measured slower on your GPU, or one we did not try on it, is in use, the main menu and the drivers page say which
+  one we recommend, and one tap takes it. You can also keep yours. So far this is for the Adreno 750, the only GPU we tested. On the test phone Mr. Purple's Turnip T30 held about 20 FPS in a heavy scene of the European game and the bundled driver 30.
+- **European edition:** the app and the guides now call it supported and tested, like the USA one. 60 FPS stays for the USA edition only.
+- **Arabic main menu:** it stood at the wrong side for a moment when it opened. It is in its place from the first picture.
+
+**Measured on the USA edition** ([details](https://github.com/ialshareef/CTR-NF-android-port/blob/v1.5.0-beta.4/analysis/USA_PACING_AND_HEAT_20261230.md)): **Frame pacing** on the Graphics page makes the picture more even and does not warm the phone more. 480p at
+30 FPS (**Custom**) uses about 1.5 W less than 720p in a heavy scene, with a softer picture.
+
+**Not tested:** a whole race to the finish, long sessions, rooms with this version or together with 1.4.0, and other phones.
+
+## 1.4.0 (2026-12-30)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.3.0, the 1.4.0 betas and earlier versions; settings, saves, mods, touch layouts and game setup
+are kept. Going back to an older version means uninstalling, so export your saves first. It holds everything from the five 1.4.0 betas. What is new since 1.3.0:
+
+- **Multiplayer on the same Wi-Fi:** race friends, each on their own phone. One opens a room, the others scan its code. No internet, no account and no other app. Rooms
+  have a save of their own. **Two phones with each other were not tried yet,** only one phone with a computer. [Guide](WIFI_MULTIPLAYER.md).
+- **Internet rooms and a public server (experiment):** with a room code, or with whoever is online. **The players of a room can learn each other's IP address;** on the
+  public server these are strangers. Tried in one home only. [Guide](INTERNET_ROOMS.md).
+- **Steer by tilting the phone,** in races, with three sensitivities and an **Auto-drive** button. Off until you turn it on under **Controls → Touch controls**.
+- **Driving view and a clean screen:** few buttons in a race, only the useful ones in menus and scenes, none while the game loads. Touch the screen to see the buttons for
+  four seconds. Racing icons on the buttons; the plain look can be chosen instead. The left stick's first place moved to the right, off the racers' pictures.
+- **Game language:** the game's texts and voices can have another language than the app (**Settings → Game language**), among those your edition has.
+- **Added tracks on the European game** find the files they expect from the USA game in your own copy. A load that will not finish says so and names the mod.
+- **Choose each reading over the game:** FPS, ping and the state of the connection, temperatures, memory. Swipe in from the right edge for each player's ping.
+- **The part that runs the game now stands on OCTR 0.9.14.** In short races the speed was the same as before (30 FPS).
+- **New permissions,** used only for rooms: the camera (to read the code), notifications, Wi-Fi state, and a background service that keeps a room open.
+
+**Corrected since 1.4.0-beta.5:** after leaving a battle, the menus showed the driving buttons, without the arrows, until the next choice.
+
+**Not tested:** two phones in one room, rooms between two homes, a whole race to the finish with this version, the results screen with the new buttons, the Calm and Fast tilt
+sensitivities, the USA edition's races with this version, long sessions, and other phones.
+
+**Known:** if two separate lobbies open in one room, they do not merge. One of the players leaves and searches again. In a room everybody needs the same version.
+
+## 1.4.0-beta.5 (2026-12-30)
+
+**This is a beta.** It installs over 1.4.0-beta.4 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
+your saves first. In a room everybody needs the same version.
+
+- **Steer by tilting the phone,** in races. Off until you turn it on under **Controls → Touch controls**, or in a race from the right edge. Three sensitivities. While it is on,
+  an **Auto-drive** button keeps the gas pressed after one touch.
+- **Driving view:** few buttons during a race: a jump and drift to each side, the weapon, the brake and the camera, with auto-accelerate. The small button at the top goes round
+  all the buttons, the driving view and no buttons.
+- **A clean screen:** in menus only the arrows, ✕ ○ □ △ and L1/L2/R1/R2; in the opening and in scenes only △; nothing while the game loads. Touch the screen to see the
+  buttons for four seconds. In a race the arrows are gone while the left stick is shown. It can be turned off.
+- **Racing icons on the buttons,** and L1 and R1 now show a drift to their own side. The plain look can be chosen instead.
+- **The left stick's first place moved to the right,** so that it leaves the racers' pictures free. A place you chose yourself stays as it is.
+- **Hiding the buttons** no longer lets go of a button that Sticky Hold keeps pressed.
+- **Rooms:** the game's clock no longer goes back when the phone corrects its time, which could throw the other players out of a room. An invitation that the game gave up
+  can be asked for again.
+
+**Not tested:** battles and the results screen with the new buttons, the Calm and Fast sensitivities, rooms with this version, long sessions, and other phones.
+
+## 1.4.0-beta.4 (2026-12-29)
+
+**This is a beta.** It installs over 1.4.0-beta.3 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
+your saves first. In a room everybody needs the same version.
+
+- **The part that runs the game now stands on OCTR 0.9.14,** the newest version of the PC project this port is based on. It brings OCTR's own corrections since the version used
+  until now. In short races on the test phone the speed was the same as before (30 FPS). OCTR's online service is not part of this app.
+- **A room with a computer no longer crashes the phone's game** when the vote falls on a track that only the PC version has. The phone goes back to its lobby instead, without a
+  message that says why. Phones cannot play those tracks.
+- **Matchmaking with a computer:** the computer waits up to two and a half minutes for a phone to open the lobby, so that the vote shows tracks everybody has.
+- **Pictures that stay half loaded:** the app now looks at freshly loaded pictures a second time and loads them again if they changed. This is meant for a red square seen once in a
+  track's preview online. It has not been seen since, but it was rare, so we cannot say that it is gone.
+
+**Not tested:** a whole race to the finish with this version, long sessions, and the USA edition on the phone.
+
+**Known:** if two separate lobbies open in one room, they do not merge. One of the players leaves and searches again.
+
+## 1.4.0-beta.3 (2026-12-28)
+
+**This is a beta.** It installs over 1.4.0-beta.2 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so export
+your saves first.
+
+- **"Wi-Fi race" is now called "Multiplayer",** because it holds the same Wi-Fi, internet rooms and the public server.
+- **Internet rooms (experiment):** race friends who are somewhere else, with a room code. No account and no other app. The phones connect directly where
+  their routers allow it, otherwise through a relay that cannot read what it passes on. **The players of a room can learn each other's IP address.** It was
+  tried with one phone and one computer in the same home only. How it works and its limits: [Race over the internet](INTERNET_ROOMS.md).
+- **Public server (trial):** play with whoever is online, without a code. The page shows who is there, the app puts you in a room with them, and the game's own
+  Matchmaking brings you together. **Strangers in your room can learn your IP address.** Tried with one phone and one computer in the same home, not yet with strangers.
+- **Matchmaking works in every room,** also on the same Wi-Fi. Tried with a phone and two computers in one race.
+- **The app's service or your own:** internet rooms work without any setup. Whoever does not want to share the free daily limit can enter the address of a relay they
+  run themselves; it travels in the room's code, so friends set nothing.
+- **Computers in your rooms:** when you host, choose Ask me first, Always allowed or Not allowed. The app remembers it. (There is no ready-made program for the PC yet.)
+- **A ping for each player:** swipe in from the right edge while playing to see everyone by name, best connection first. The list also appears for some seconds when
+  somebody joins. In Wi-Fi rooms too.
+- **The connection at a glance:** in internet rooms the ping stands next to the FPS with signal bars, and under it jitter, loss, direct or relay, and a
+  warning when something is wrong.
+- **Choose each reading:** Graphics → Readings over the game (overlay) has a switch for FPS, each connection reading, each temperature and the memory. The same
+  list is in the quick settings while playing.
+
+The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
+
+## 1.4.0-beta.2 (2026-12-27)
+
+**This is a beta.** It installs over 1.4.0-beta.1, 1.3.0 and earlier versions; saves, settings and mods are kept. Going back to 1.3.0 means uninstalling, so
+export your saves first.
+
+- **Wi-Fi race (beta):** race friends on the same Wi-Fi, each on their own phone. One opens a room, the others scan its code. No internet, no account and no
+  public server. Rooms have a save of their own, so your main save is not touched. **Two phones with each other were not tried yet:** it was tried with one
+  phone and one computer. How it works, its limits and what comes next: [Wi-Fi race](WIFI_MULTIPLAYER.md).
+- New permissions, used only for rooms: the camera (to read the code), notifications (while a room is open), Wi-Fi state, and a background service that keeps a room open.
+
+There is no internet play. The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
+
+## 1.4.0-beta.1 (2026-12-27)
+
+**This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It has the same package name as 1.3.0, so it **replaces** 1.3.0 and earlier versions
+and cannot be installed beside them; settings, saves, mods, touch layouts and game setup are kept. **Going back** to 1.3.0 means uninstalling, which can erase
+the app's data, saves included: export your saves first. What is new since 1.3.0:
+
+- **Game language:** the texts and voices inside the game can have another language than the app. **Settings → Game language** offers those your
+  edition has: English, French, German, Spanish, Italian and Arabic in the European one; English, French, Spanish and Portuguese in the USA one. It stays
+  English until you choose, and saves are not touched.
+- **Added tracks on the European game:** a track made on the USA game can count on files the European one keeps elsewhere, and then never finishes loading.
+  The app now takes those files from your own game (about 210 MB of storage while such a mod is on). This was seen with two tracks only: Neo Bowser City,
+  which now loads on the test phone, and Baku Christmas, tried on OCTR's PC version only; its files are locked, so this app refuses it.
+- **Neo Bowser City** (version 1.3.1 of the track only) can be left without the game stopping. On the test phone it was loaded and left twice in one session,
+  on the European game. **Not tested:** driving it to the finish, repeated races or a long session, and the USA game on a phone.
+- **A load that will not finish says so:** it names the mod and the missing file and offers Exit Game or Wait. A load that is only slow is not affected.
+- **Clearer about mods:** a mod with missing files is marked. Tracks locked for OCTR's PC version are refused with that reason; they cannot be opened on
+  Android.
+- **Another edition in the same folder** is noticed by itself: the app says so and shows that edition's saves and mods. Nothing is moved.
+
+Online play is not part of this version. The game's own part (loader, graphics, Turnip) is the same as in 1.3.0.
+
+## 1.3.0 (2026-12-25)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.2, the 1.3.0 betas and earlier versions; settings, saves, mods, touch
+layouts and game setup are kept. What is new since 1.2.2:
+
+- **A main menu like a racing game's:** a large PLAY and a leaning button for each page. The GPU drivers have a page of their own. It works by touch
+  and by controller, fits low screens too, and has short sounds that can be turned off in Settings.
+- **New backgrounds:** a jungle track on the main menu and a race circuit behind the other pages. Both were made with an AI image tool; they are not
+  official art of the game. **Settings → Menu picture** puts a picture of your own on the main menu; it stays on your phone.
+- **Mods from files:** characters, tracks, sounds and other mods made for OCTR's PC port, from a ZIP or RAR file or from a list of GameBanana's mods
+  inside the app. Every file is checked, a mod is off until you turn it on, and it plays on a save of its own. Not every mod works. See the
+  [mods guide](https://github.com/ialshareef/CTR-NF-android-port/blob/v1.3.0/docs/en/MODS_GUIDE.md).
+- **Pages open sooner:** compared with 1.3.0-beta.2 on the test phone, the way back to the main menu went from about 0.28 to 0.13 seconds and Graphics from about 0.27 to 0.10.
+- No button of a controller closes the app, and the phone's own Back asks for a second press before it leaves the main menu.
+- A long reason on the PLAY button (for example a lost folder permission) is no longer cut off.
+
+**Corrected since 1.3.0-beta.3:** moving with a controller onto a choice or a switch, for example on the Graphics page, stopped the app. All three 1.3.0
+betas had this. Tried with a simulated controller on every page, not yet with a real one.
+
+The game's own part (loader, graphics, Turnip) is the same as in 1.2.2.
+
+## 1.3.0-beta.3 (2026-12-25)
+
+- **Pages open sooner.** The main menu, Graphics and Saves & Mods asked the phone's storage for the game's file, some of them several times, and waited for the answer each time. The app now remembers the answer and checks it in the background; PLAY still checks it before the game starts. On the test phone the way back to the main menu went from about 0.28 to 0.13 seconds and the Graphics page from about 0.27 to 0.10.
+- A page is visible at once instead of fading in from nothing, and a tap right after a page change is accepted sooner.
+
+## 1.3.0-beta.2 (2026-12-25)
+
+- **By controller, going back no longer closes the app.** A controller's View button (and Xbox / PS) closed it at once from the main menu, so
+  a second press after leaving a page ended the app. Now no button of a controller closes it.
+- The phone's own Back asks for a second press before it leaves the main menu.
+
+## 1.3.0-beta.1 (2026-12-25)
+
+**This is a beta, tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.2 and earlier versions; settings, saves, mods, touch
+layouts and game setup are kept. What is new since 1.2.2:
+
+- **A main menu like a racing game's:** a large PLAY and a leaning button for each page. The GPU drivers have a page of their own. It fits low screens
+  too, works by touch and by controller, and has short sounds that can be turned off in Settings.
+- **New backgrounds:** a jungle track on the main menu and a race circuit behind the other pages. Both were made with an AI image tool; they are not
+  official art of the game. **Settings → Menu picture** puts a picture of your own on the main menu; it stays on your phone.
+- **Mods from files:** characters, tracks, sounds and other mods made for OCTR's PC port, from a ZIP or RAR file or from a list of GameBanana's mods
+  inside the app. Every file is checked, a mod is off until you turn it on, and it plays on a save of its own. See the
+  [mods guide](https://github.com/ialshareef/CTR-NF-android-port/blob/v1.3.0-beta.1/docs/en/MODS_GUIDE.md).
+- A long reason on the PLAY button (for example a lost folder permission) is no longer cut off.
+
+The game's own part (loader, graphics, Turnip) is the same as in 1.2.2.
+
+## 1.2.2 (2026-12-25)
+
+**Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.1 and earlier versions; settings, saves, mods, touch layouts and game
+setup are kept. No new game features. What is new since 1.2.1:
+
+- **European edition (CUSA14876):** no longer called experimental. Its executable was compared with the USA one: the same game code, built less than a
+  minute earlier, with one function compiled differently. The app says instead that it was tested less and has no 60 FPS.
+- 60 FPS stays unavailable on it: the game still stopped with a GPU error in 1 of 9 new test sessions (3 of 17 in all). The picture fix of 1.2.1 does
+  not prevent that. The USA edition runs the same code, so its 60 FPS option may stop the same way.
+- **Measurement panel:** a second line, in blue, shows FPS beside the frame time over the same 8 seconds, each with its own scale. FPS is each frame's
+  own time, so a drop is not averaged away. The panel looks for a place that covers no touch control, no indicator and nothing of the race display,
+  gets smaller when there is little room, and can be dragged to any place that is free of controls. The detailed view adds waits for the GPU, CPU time, shader compile time and
+  the time between pictures on the screen; where the whole of it has no place, these times are shown alone. In some languages with enlarged
+  letters the compact view is shown instead.
+- **Two experimental measurements**, off by default, under the panel's switch: visual flash detection (looks at small copies of the real pictures, only
+  in races) and real GPU time. Tried on one phone (REDMAGIC 9 Pro) in short races at 720p and 30 FPS; no real flash
+  happened there, so finding one was only checked on earlier recordings.
+
 ## 1.2.1 (2026-12-24)
 
 **Tested on one phone model only (REDMAGIC 9 Pro).** It installs over 1.2.0 and earlier versions; settings, saves, mods, touch layouts and game

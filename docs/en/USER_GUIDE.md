@@ -3,18 +3,19 @@
 **English** · [العربية](../ar/USER_GUIDE.md)
 
 The app is called **CTR port** on the phone's home screen (from 0.9.0-beta; the package and the app's folders are
-unchanged, so updating keeps everything). The launcher is its start screen, with five pages: **Play**, **Graphics**,
-**Controls**, **Saves & Mods** and **Settings**. They are in a bar at the bottom in portrait and in a list at the side in
-landscape. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
+unchanged, so updating keeps everything). The launcher is its start screen, with six pages: **Play**, **Drivers**, **Graphics**,
+**Controls**, **Saves & Mods** and **Settings** (from 1.3.0; before that the drivers were on the Graphics page). It opens on the main menu:
+**PLAY** and a button for each page. On the other pages they are in a bar at the bottom in portrait and in a list at the side in
+landscape; the Back button returns to the main menu. Rarely needed settings and long explanations are folded: tap a line with **▸** to open it.
 
-This guide describes **1.2.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
+This guide describes **1.4.1**. In 1.0.0 the pages were rearranged, and nothing was removed; these moved:
 
 | In 0.9.6-beta and earlier | From 1.0.0 |
 |---|---|
 | Settings → Graphics, Display, GPU driver, Performance | **Graphics** |
 | Settings → Touch; Gamepad | **Controls** |
 | Saves; Mods; DLC; Achievements | **Saves & Mods** |
-| Settings → Language, Defaults; About; Tools; Online | **Settings** |
+| Settings → Language, Defaults; About; Tools | **Settings** |
 | Run log on the Play page | **Settings → Run log and diagnostics** |
 
 ## Languages
@@ -34,6 +35,12 @@ Korean, Polish, Portuguese, Russian, Spanish.
   the name and description of a mod made by someone else. The game has its own language setting.
 - The coverage per language is in [tools/i18n/REPORT.md](../../tools/i18n/REPORT.md).
 
+### Game language (from 1.4.0)
+
+**Settings → Game language** sets the texts and voices inside the game, apart from the language of the app. It lists only what your edition has: English,
+French, German, Spanish, Italian and Arabic (Europe), or English, French (Canada), Spanish (Latin America) and Portuguese (Brazil) (USA). Each edition
+keeps its own choice, English at first. It is used from the next **PLAY**, and saves are not touched.
+
 ## Game setup
 
 Shown by itself while the app finds no game, and from **Play → Game setup…** at any time. Each step is worked out from
@@ -43,7 +50,7 @@ the files every time, so a step already done shows as done and is not repeated.
 |---|---|
 | Overall | **Ready**, **Needs setup** (something can still be added or chosen) or **Unsupported** (another title, or not version 1.21) |
 | 1. Game files | Where the game runs from: **its original folder** (the default: read in place, never copied or written) or **a copy inside the app**, with edition and version. **Add Game: choose its folder…** picks a folder with Android's picker and finds the game inside (any name, a few levels down); a single supported game is added at once, several are listed (**Use this game from its folder (no copy)**). **Optional: copy it into the app…** makes an internal copy (22 GB more; **Stop** and **Continue the copy** at any time). With more than one, choose the one to play. If the folder was moved or the permission lost: **Fix it: pick the folder again…**. In **Settings → Files and shader cache**, **Measure reading speed from the folder** compares the folder with an internal copy, when there is one. |
-| 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21 (tested), Europe 1.21 (experimental), or unknown |
+| 2. Executable fingerprint | The SHA-256 of `eboot.bin`, computed once (about a second): USA 1.21, Europe 1.21, or unknown |
 | 3. Boot files | The three files the game starts from, and whether they were made from this executable. **Prepare game files** makes them on the phone in a few seconds, with the files of step 4; files already right are left alone. **Import boot files from a folder…** takes ones made on a computer instead ([installation](INSTALLATION.md#3-boot-resolution-and-mod-files)). |
 | 4. Resolution and mod files | Made by **Prepare game files** too: the resolutions other than 1080p, and the *Unlock Everything* mod (off until you turn it on). Without them the game runs at 1080p |
 | 5. GPU driver | The driver in use |
@@ -90,7 +97,7 @@ only (**Restore Defaults** keeps it too); saves and game files are not changed.
 |---|---|
 | Overall | Ready, Needs setup or Unsupported |
 | Game files | ready, or what is missing |
-| Region | USA (supported) or Europe (experimental), detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name) |
+| Region | USA or Europe, detected from the title ID in `param.sfo` and, for USA 1.21, confirmed by the executable's SHA-256 (never from a folder name) |
 | GPU driver | bundled Turnip (Mesa 26.3.2) or the driver you imported |
 | Display, Mods, Controls, Frame pacing | the current choices |
 
@@ -104,22 +111,30 @@ launcher.
 
 At the top centre of the game screen:
 - **👆 Hide controls** hides the touch controls (a gamepad keeps working; ☰ stays);
-- below it, the **device indicators**. See [Graphics settings](GRAPHICS_SETTINGS.md#reading-the-device-indicators) and
+- beside it, the card with the **device indicators**. See [Graphics settings](GRAPHICS_SETTINGS.md#reading-the-device-indicators) and
   [Touch controls](TOUCH_CONTROLS.md).
 
 A swipe inward from the right edge opens the
 [quick settings](GRAPHICS_SETTINGS.md#quick-settings-while-playing) without stopping the game.
 
+## Drivers
+
+| Part | What it does |
+|---|---|
+| Installed, Download | Your GPU, the driver in use (bundled Turnip by default), and the drivers on your phone. Find, download, add, compare or delete drivers; if one fails, the app goes back to a safe one by itself. |
+| Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
+
+More: [GPU driver](DRIVER_INSTALLATION.md).
+
 ## Graphics
 
 | Part | What it changes |
 |---|---|
-| Rendering resolution | 720p Performance, **900p Saver** (FSR 1 upscaled to 1080p), 1080p Native (default), 1440p Quality, 2160p Ultra, or your own values. A choice that cannot run says why. Lowering quality is never required; it's for heat and battery. |
-| Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 480p; 60 on the USA edition only), motion blur, and frame pacing (on by default, recommended) |
-| Measurements while playing | Device indicators (on by default) and the detailed measurement panel (off by default) |
+| Rendering resolution | Buttons for 180p, 360p, 480p, 720p and 1080p (default); 900p, 1440p and 2160p under **More resolutions**. A choice that cannot run says why. Lowering quality is never required; it's for heat and battery. |
+| Smoothness | Frame limit (30; 45 or 60 FPS experimental, at 180p to 480p), motion blur, and frame pacing (on by default, recommended) |
+| Readings over the game (overlay) | One switch for all (on by default) and one for each reading: FPS, connection, temperatures, memory |
+| Measurements while playing | The detailed measurement panel (off by default) |
 | ▸ Display | Fit (default, no distortion), Stretch, Fill with crop, Integer scale, Custom aspect (4:3 … 21:9), and picture size. A live preview shows the result. |
-| ▸ GPU Driver Manager | Your GPU, the driver in use (bundled Turnip by default), and the drivers on your phone. Find, download, add, compare or delete drivers; if one fails, the app goes back to a safe one by itself. |
-| ▸ GPU Driver Manager → Shader cache | **Export shader cache** writes this edition's cache to one `.zip` in a place you pick, then reads it back. **Import shader cache** checks every file first, shows what it found, and only then replaces the present cache; a damaged, cut-short or foreign file changes nothing. It fits the same edition and the same GPU. It is made from your own game's shaders: keep it for yourself, do not publish it. Deleting the cache stays under **Settings**. |
 
 More: [graphics settings](GRAPHICS_SETTINGS.md) and [GPU driver](DRIVER_INSTALLATION.md).
 
@@ -138,8 +153,8 @@ Bluetooth and USB (OTG) controllers are detected automatically and listed with t
 - **Remapping:** tap a PS4 button, then press the controller button you want for it. *Restore default buttons* undoes
   this. Sticks and analog triggers stay on their axes.
 - The game reads one controller (player 1). With several connected, any of them drives player 1.
-- **The app itself by controller** (from 1.1.0): the D-pad or left stick moves a white frame, ✕ or A selects, ○ or B goes back to
-  Play, L1 and R1 turn the pages. Dialogs and the pause menu work the same way. The touch controls editor is by touch only.
+- **The app itself by controller** (from 1.1.0): the D-pad or left stick moves a glowing frame, ✕ or A selects, ○ or B goes back to
+  the main menu, L1 and R1 turn the pages. Dialogs and the pause menu work the same way. The touch controls editor is by touch only.
 - The touch controls hide while you use a controller and come back when you touch the screen.
 
 ## Saves & Mods
@@ -190,12 +205,16 @@ while you play. All 48 trophies are listed with their grade, and unlocked ones s
 | Part | What it does |
 |---|---|
 | Language | The language of the app |
+| Menu sounds | The short sounds when the menu is used (from 1.3.0); on by default |
+| Menu picture | A picture of your own on the main menu instead of the app's (from 1.3.0). It stays on your phone |
+| Saves | Opens the saves and their backups on **Saves & Mods** |
 | Updates | The installed version, the latest one on the project's GitHub Releases (marked Beta or Stable as published) and the update status; the check when the app opens can be turned off here |
 | ▸ Run log and diagnostics | Copies `game.log`, `game.log.old` and `crash.txt` (app crashes). **Export diagnostics report** writes a report to `files/diagnostics/` and copies it: device, driver, game, settings, mods, controls. It contains no personal data, no game files and no saves. |
 | ▸ Files and shader cache | Checks each game and boot file, can hash `eboot.bin` (SHA-256) to compare it with the mod packages, and measures reading speed. Shows the shader cache's size, with a button to delete it (the next start is slower). |
 | ▸ Restore Defaults | Turns all mods off, or resets everything: graphics, display, touch layouts, gamepad buttons, driver, performance and mods. It never touches saves or game files. |
-| ▸ Online play | Not available. The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. The app uses the internet only to check for and download app updates. |
 | ▸ Licences and source | GPL-2.0 text, third-party notices, how to get the source |
+
+**Multiplayer** (on the main menu): From 1.4.0: [Multiplayer on the same Wi-Fi](WIFI_MULTIPLAYER.md), and as an experiment [internet rooms and the public server](INTERNET_ROOMS.md). The PC version goes online through components (Epic Online Services, RyuNet, Discord sign-in) that are not ported to Android. All offline modes work. Apart from internet rooms, the app uses the internet only for app updates, and for the GPU drivers and mods (from 1.3.0) you choose to download.
 
 ### Updates
 

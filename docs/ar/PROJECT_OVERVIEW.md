@@ -19,7 +19,7 @@ Android app (Java: launcher, touch/gamepad, settings)
        └─ libbbpresent.so  frames → the app's surface (with frame pacing); sound through a pipe; pad state from a file
 ```
 
-- [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) هو مشغّل الكمبيوتر الذي يقوم عليه هذا النقل (الإصدار `309417b`
+- [OCTR](https://github.com/Ryu7w7/OCTR-NitroFueled-PC) هو مشغّل الكمبيوتر الذي يقوم عليه هذا النقل (الإصدار 0.9.14, `ba02756`
   مع رقع `port/patches` في هذا المستودع).
 - BBA 1.2.0 وFEX 2609.1 يوفّران جسر المعالج ومسار عرض الصورة على Android.
 - رقع اللعبة (الدقات، وضبابية الحركة، والمودات) تُبنى على بايتات ملف `eboot.bin` عندك بالضبط، وتُطبَّق في الذاكرة فقط.

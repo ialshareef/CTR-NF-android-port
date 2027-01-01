@@ -8,25 +8,32 @@ Two separate things, both on the **Graphics** page:
 
 ## Graphics: render resolution
 
-| Preset | 3D scene | Notes |
-|---|---|---|
-| Performance | 720p | coolest, for long sessions or hot rooms |
-| Saver | 900p | upscaled to 1080p with FSR 1 |
-| **Native** (default) | 1080p | the game's own resolution |
-| Quality | 1440p | sharper, but very slow: 19 FPS in a race on the test phone (European edition; not measured on the USA edition), and hot |
-| Ultra | 2160p | not available on the test phone: the game crashes at start |
-| Custom | your values | |
+Five buttons, from 180p to 1080p; the others are under **More resolutions**. The chosen one is golden, and a line under the row says what it is for.
+(Up to 1.4.1 these were presets named Performance, Saver, Native and so on; your choice is kept.)
 
+| Button | Limits | Notes |
+|---|---|---|
+| 180p | 30, 45, 60 | the lightest, with a very blurred picture |
+| 360p | 30, 45, 60 | a soft picture; the one we suggest for 60 FPS |
+| 480p | 30, 45, 60 | clearer; at 60 FPS the GPU works near its limit in the heaviest scenes |
+| 720p | 30 | cool, for long sessions or hot rooms |
+| **1080p** (default) | 30 | the game's own resolution |
+| *More:* 900p | 30 | upscaled to 1080p with FSR 1 |
+| *More:* 1440p | 30 | sharper, but very slow: 19 FPS in a race on the test phone (European edition; not measured on the USA edition), and hot |
+| *More:* 2160p | 30 | not available on the test phone: the game crashes at start |
+
+- Only the 3D scene gets smaller. Menus, numbers and the map stay sharp.
+- 180p and 360p need no new preparation: the app makes them from the 480p file.
 - On an Adreno 7xx, before you choose anything here, the **Play** page suggests 720p with one tap (from 1.1.0). It was measured on an Adreno 750.
 - **Motion blur** can be turned off.
 - Lowering quality is never required. It is there for heat and battery.
 - Resolutions other than 1080p need the resolution files that **Game setup → Prepare game files** makes from your own game (from 1.1.0; in 1.0.0,
   `tools/mods/make_packages.py` on a computer).
 - The European edition uses its own files, `graphics-CUSA14876/`, made the same way from its own executable. Turning motion
-  blur off works on it from 0.9.6-beta; 60 FPS is not available on it.
+  blur off works on it from 0.9.6-beta, and 60 FPS from 1.5.0.
 - Not available in this version: texture quality, shadows, anti-aliasing, filtering, effects quality.
-- The game runs at its own **30 FPS** cap. **Smoothness → Frame limit** has two experimental ones, both at 480p without motion blur:
-  **45 FPS** (both editions, from 1.1.0) and **60 FPS** (USA edition).
+- The game runs at its own **30 FPS** cap. **Smoothness → Frame limit** has two experimental ones for both editions, **45 FPS** and **60 FPS**,
+  at 180p, 360p or 480p without motion blur. Choosing a higher resolution goes back to 30.
 - 45 FPS needs a screen running at 90 Hz for even motion. The game asks for it, but some phones stay at 60 Hz (the
   test phone does on *Auto*). Then choose 90 Hz in the phone's display settings, and set it back afterwards if you like.
 
@@ -50,12 +57,14 @@ Two separate things, both on the **Graphics** page:
 
 ## Reading the device indicators
 
-While playing, small chips at the top show:
-- **FPS**;
-- the **device** (surface) temperature;
-- **battery**, **CPU** and **GPU** temperatures;
-- **RAM** used of the phone's total;
-- the **game**'s own memory.
+While playing, a small card shows the **FPS** in large golden numbers and, under it, a line each for the **CPU** and **GPU**: usage,
+clock and temperature, with a bar for the usage. CPU usage is what the game uses of all cores together, and its clock is the fastest core's. Usage
+and clock have their own buttons (**Usage**, **MHz**). Under the other readings the bar is full at the red limit. You can add:
+- the **battery** and **device** (surface) temperatures, and Android's own heat state (**Thermal**);
+- **RAM** used of the phone's total, and the **game**'s own memory;
+- in rooms: ping (on from the start), jitter, packet loss and the connection type.
+
+**Drag the card** to any place; it stays there the next time.
 
 The number's colour:
 - **green**: below the target, comfortable;
@@ -65,27 +74,34 @@ The number's colour:
 
 N/A means that sensor cannot be read on your device: nothing is guessed. FPS also shows N/A while the game is paused; after you continue, the number
 comes back once about a second of new frames has been counted. While the game starts it shows "…". Limits come from your own phone's thermal
-trip points, so they differ between devices. Tap the chips for the exact limits.
+trip points, so they differ between devices. Tap the card for the exact limits.
 
-Turn them off in **Graphics → Measurements while playing**. When orange or red stays on, lower the preset (Saver or Performance).
+**Choose what you see** (from 1.4.0): **Graphics → Readings over the game (overlay)** has one switch for everything and one for each reading. While
+playing: swipe from the right edge and touch a reading; golden is shown. That works at once. In an [internet room](INTERNET_ROOMS.md#the-ping) the ping and the state of the
+connection are there too.
+
+When orange or red stays on, choose a lower resolution, or 30 FPS.
 
 ## Measurement panel and frame-time graph
 
 **Graphics → Measurements while playing → Detailed measurement panel** turns it on or off (off by default). It takes effect the next
 time the game starts, and also writes a session file to `perf/`.
 
-- Tap: compact or detailed. Double-tap: shrink to a small tag. Hold: text size.
-- The panel stays at the left, beside the device indicators. Touch controls under it (L1, L2, L3, ☰) are covered but still
-  work.
-- It follows your phone's font size. When the detailed view does not fit at the size you chose, its text gets smaller so
-  that every line stays visible.
-- The graph shows the real time of each of the last 240 frames (about 8 seconds at 30 FPS), from the game's own frame
-  log. It updates about once a second. Higher is slower; the bright line is the target (33 ms at 30 FPS, 22 ms at 45 FPS, 17 ms at 60 FPS).
+- Tap: one line, compact or detailed. Double-tap: shrink to a small tag. Hold: text size. Drag: another place.
+- The panel looks for a place that covers no touch control, no device indicator and nothing of the race display, also with your own touch layout. Its
+  text follows your phone's font size and gets smaller when there is little room. When a view has no free place, a smaller one is shown: on
+  a phone the detailed view often shows only its times (GPU, CPU, shader compile, display). Hidden or smaller controls leave more room for all of it.
+- The graph shows the last 8 seconds from the game's own frame log, updated about once a second, as two lines over the same time. **ms** (scale at the
+  left): each frame's time, higher is slower; the bright line is the target (33 ms at 30 FPS, 22 ms at 45 FPS, 17 ms at 60 FPS). **FPS** (blue, scale
+  at the right): worked out from each frame's own time, so a single long frame shows as a drop.
 - **Orange bar**: a slow frame (1.4 times the target or more). **Red bar**: a severe drop (3 times or more). The line above
   counts them and gives the worst frame. **Grey line**: no new frames are arriving (loading or paused).
 - *Resolution* is what you chose. *Measured* is the size the engine itself reported when it first drew the scene
   (N/A until then). Above 1080p or below it, the picture is then scaled for the screen.
-- N/A means there is no reading. The time the game is paused is not counted as a drop.
+- N/A means there is no reading. The time the game is paused is a gap in the graph and is not counted as a drop.
+- Two experimental switches appear under the panel's own, both off: **Detect visual flashes** looks at small copies of the real pictures, only in races,
+  and counts *Flashes* (the race display was gone or damaged for 1 to 6 pictures and came back) apart from *Suspected* (a smaller change, maybe just
+  movement). A slow frame alone is never counted. **Measure real GPU time** uses the GPU's own timestamps. Both add work for the device.
 
 ## Quick settings while playing
 
