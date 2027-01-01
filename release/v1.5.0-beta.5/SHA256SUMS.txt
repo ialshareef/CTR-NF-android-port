@@ -1,0 +1,2 @@
+d3b7fc545605ab7a9159fb3ffb0a41854d67ca60051e9076aed073623f90dd66  CTR-NF-Android-1.5.0-beta.5.apk
+e6baf10c829bca87fa02780e53e9a5f62f8ab2c833e581b93d4869ec6a24f941  CTR-NF-Android-1.5.0-beta.5-source.tar.xz
