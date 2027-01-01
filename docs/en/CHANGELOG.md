@@ -2,7 +2,10 @@
 
 **English** · [العربية](../ar/CHANGELOG.md)
 
-## 1.5.0 (not released yet)
+## 1.5.0-beta.4 (2027-01-01)
+
+**This is a beta.** It installs over 1.5.0-beta.3, 1.4.1 and earlier versions; saves, settings and mods are kept. Going back to 1.4.1 means uninstalling, so export your saves first.
+The part that runs the game is the same as in 1.4.1.
 
 - **The driving view is what a race starts with** when you have not chosen another. In it the app accelerates for you; auto-accelerate can be turned off in the quick settings.
 - **The pause button (OPT) is in the driving view too**, between the fruit and the lap. It opens the game's own pause menu.
@@ -13,6 +16,8 @@
 - **The Multiplayer page has a back arrow** like the other pages, and Settings no longer says that online play is not available.
 - **In Arabic:** names such as "Bundled Turnip", backup dates, achievement names and the gamepad button list are shown in the right order. Backups show a date and a time in every language.
 - **Upright, the whole main menu fits** on the test phone; before, its last row was cut off.
+
+**Not tested:** a race to the finish with this version, the USA edition with this version, and other phones.
 
 ## 1.5.0-beta.3 (2026-12-31)
 
