@@ -23,7 +23,7 @@ described in [section 6](#6-advanced-reference-folder-layout).
 | Android | 11 or newer, 64-bit |
 | Storage | The game (22 GB) stays where you keep it; the app adds the boot files (62 MB; about 300 MB must be free for a moment while they are made) and the shader cache (grows while you play). An optional copy into the app takes another 22 GB; the app checks the space first. |
 | Computer | Not needed from 1.1.0. In 1.0.0 and earlier: once, for the boot files. Optional for copying the game (USB cable and `adb`). |
-| Your game | PS4 *CTR Nitro-Fueled*, update **1.21** merged. USA **CUSA13795** and Europe **CUSA14876**: both supported and tested ([details](SUPPORTED_VERSIONS.md)). |
+| Your game | PS4 *CTR Nitro-Fueled*, with update **1.21**, merged or in a folder of its own. USA **CUSA13795** and Europe **CUSA14876**: both supported and tested ([details](SUPPORTED_VERSIONS.md)). |
 | Cooling | The game is heavy. At 1080p the phone's surface warms about 2 °C per minute; for long sessions use **Performance 720p** or **Saver 900p**. |
 
 ## 1. Install the app
@@ -37,6 +37,60 @@ described in [section 6](#6-advanced-reference-folder-layout).
 uninstalling deletes the whole app folder, including the game and your saves ([signing](SIGNING.md)).
 
 ## 2. Add your game
+
+### Which folders the app takes
+
+The app reads the game's files as they are on the storage. Nothing is merged, copied or changed.
+
+| What you have, from your own copy | What to choose |
+|---|---|
+| One folder with the update already merged (`eboot.bin`, `sce_sys`, …) | That folder, or any folder above it |
+| The folders PS4 PKG Tool makes: `Image0` and `Sc0` (from 1.5.0-beta.5) | The folder that holds **both**, not `Image0` itself |
+| The base game and the 1.21 update in two folders, in either layout (from 1.5.0-beta.5) | A folder that holds **both of them**, for example `Games/CTR` with `CUSA14876` and `CUSA14876-patch` in it. The app reads the update's files over the base game's |
+| A `.pkg` file | The app does not open it. Extract your own copy on a computer first ([how](#from-a-pkg-file-to-a-folder)), then choose the folder |
+
+The update must be for the same edition as the base game. With two base games of one edition in the chosen folder the app does not
+guess: choose a folder with one.
+
+### From a PKG file to a folder
+
+This is for a `.pkg` of **your own copy** of the game. If your copy is already in folders (`eboot.bin`, `sce_sys`, …), you need no
+tool: go to the next part.
+
+These are independent open-source projects. They are not part of this app and we do not host them:
+
+| Tool | Runs on | Notes |
+|---|---|---|
+| [shadPS4Plus PKG Extractor](https://github.com/AzaharPlus/shadPS4Plus/releases) | Windows, Linux | The simplest. Take **version 1.1 or newer**: its authors say 1.0 damages some files of a PKG larger than 2 GB, and this game is larger. Tried by this project's developer |
+| [LibOrbisPkg (PkgEditor)](https://github.com/maxton/LibOrbisPkg) | Windows | Has a window, and shows what is in a PKG. Not tried with this app yet |
+
+**With the shadPS4Plus extractor, on Windows:**
+
+1. Put the PKG of the base game and the PKG of update 1.21 in one new folder, for example `CTR`. Keep enough free space: the game
+   is about 22 GB once extracted, and the PKG files stay as they are.
+2. Drag the base game's PKG onto `pkg_extractor.exe` and wait for the end. Then do the same with the update's PKG.
+3. You should now have two folders (the USA edition has `CUSA13795` in the names):
+
+   ```text
+   CTR
+   ├── CUSA14876          the base game: eboot.bin, sce_sys, …
+   └── CUSA14876-patch    update 1.21:   eboot.bin, sce_sys, …
+   ```
+
+4. Copy the `CTR` folder to the phone, for example into `Games`. The PKG files are not needed there.
+5. In the app, press **Add Game: choose its folder…** and choose `CTR`, not one of the two folders in it. Do not merge them: from
+   1.5.0-beta.5 the app reads the update over the base game. The stable 1.4.1 still needs one merged folder.
+
+**If it does not work**
+
+| What you see | Why |
+|---|---|
+| The tool cannot open or extract the PKG | The original packages of the PlayStation Store are encrypted, and these tools do not open them. This project cannot help with removing that protection |
+| The app says the folder holds a PKG file | You chose the folder before extracting, or copied only the PKG |
+| The app says the update is missing | Only the base game was extracted, or you chose its folder instead of the one above it |
+| The app says the files are encrypted, incomplete or damaged | The extraction or the copy to the phone stopped early, or version 1.0 of the extractor was used. Extract again with 1.1 and compare the sizes |
+
+Please do not ask for or share game files, or links to them, here or on Discord.
 
 ### In the app (Game setup)
 

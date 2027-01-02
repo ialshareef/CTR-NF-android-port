@@ -12,7 +12,7 @@
 | | Version | What it brings |
 |---|---|---|
 | **Stable** | [1.4.1](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.4.1) | Multiplayer on the same Wi-Fi, internet rooms as an experiment, tilt steering, the driving view |
-| **Beta** | [1.5.0-beta.4](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.5.0-beta.4) | Races start with the driving view and a pause button, resolution buttons, experimental 60 FPS on both editions, a new card for the readings |
+| **Beta** | [1.5.0-beta.5](https://github.com/ialshareef/CTR-NF-android-port/releases/tag/v1.5.0-beta.5) | Races start with the driving view and a pause button, resolution buttons, experimental 60 FPS on both editions, a new card for the readings, the base game and update 1.21 read from two folders |
 
 [All versions](https://github.com/ialshareef/CTR-NF-android-port/releases) · [Changelog](docs/en/CHANGELOG.md)
 
@@ -86,7 +86,7 @@ Details: [device compatibility](docs/COMPATIBILITY.md) · [supported versions](d
    no computer is needed ([details](docs/en/INSTALLATION.md#3-boot-resolution-and-mod-files)).
 
 The game takes about 22 GB. Full steps, requirements and the folder layout for two editions are in the
-[installation guide](docs/en/INSTALLATION.md).
+[installation guide](docs/en/INSTALLATION.md). If your copy is a `.pkg` file, see [from a PKG file to a folder](docs/en/INSTALLATION.md#from-a-pkg-file-to-a-folder).
 
 **Updating:** use **Settings → Check for Updates**, or install the new APK over the old one. The in-app update downloads only
 from this repository's releases, checks the SHA-256 and the signature, and asks before installing. If you download by hand,
